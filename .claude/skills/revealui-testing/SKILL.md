@@ -1,10 +1,6 @@
 ---
 name: revealui-testing
-description: |
-  RevealUI monorepo testing rules and failure-triage guidance. Use when changing tests,
-  fixing flaky suites, adjusting Vitest config, debugging Turbo test failures, handling
-  React Testing Library warnings, or deciding between scoped timeouts, worker limits,
-  and test refactors in this repo.
+description: "RevealUI monorepo testing rules and failure-triage guidance. Use when changing tests,\nfixing flaky suites, adjusting Vitest config, debugging Turbo test failures, handling\nReact Testing Library warnings, or deciding between scoped timeouts, worker limits,\nand test refactors in this repo."
 ---
 
 # RevealUI Testing
@@ -147,7 +143,7 @@ Do not keep stacking unrelated fixes without re-verifying the exact failing lane
 - `pnpm gate --phase=3 --no-build` is the fastest useful repro for test/build instability
 - if a gate hang appears, inspect shared process helpers before changing many tests
 - Turbo warnings about missing outputs are configuration debt, not test correctness
-- a warning-level test check in the gate still deserves cleanup if it hides real regressions
+- test failures block the gate; only checks explicitly marked warnOnly are advisory
 
 ## What Not To Do
 

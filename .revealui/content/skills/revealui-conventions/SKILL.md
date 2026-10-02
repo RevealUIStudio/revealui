@@ -1,5 +1,5 @@
 ---
-name: RevealUI Conventions
+name: revealui-conventions
 description: "RevealUI coding conventions for any code task  -  writing, editing, reviewing, creating,\nfixing, refactoring, changing, adding, or updating TypeScript, React, CSS, or config files.\nCovers TypeScript strict mode, ES Modules, Biome formatting, Tailwind v4 syntax,\nconventional commits, monorepo workspace protocol, feature gating, parameterization,\nand unused declaration policy."
 ---
 
@@ -34,7 +34,7 @@ Follow these conventions for ALL code in the RevealUI monorepo.
 - Chore: `chore/<short-description>`
 
 ### Identity
-- RevealUI Studio <founder@revealui.com>
+- Use the committer's own verified GitHub noreply identity from the supported Git configuration; do not substitute another author.
 
 ## Monorepo
 

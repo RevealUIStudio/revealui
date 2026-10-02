@@ -7,7 +7,7 @@ export const tailwind4DocsSkill: Skill = {
   description:
     'Agent-optimized access to Tailwind CSS v4 documentation for answering questions, selecting utilities/variants, configuring Tailwind v4, and avoiding v3→v4 migration pitfalls.',
   disableModelInvocation: false,
-  skipFrontmatter: true,
+  skipFrontmatter: false,
   filePatterns: [],
   bashPatterns: [],
   references: {

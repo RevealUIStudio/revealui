@@ -1,5 +1,5 @@
 ---
-name: RevealUI Safety
+name: revealui-safety
 description: "RevealUI safety guardrails for any code task  -  editing, writing, creating, fixing,\nrefactoring, changing, adding, updating, or removing files. Protects credentials,\nenforces import boundaries, ensures code quality, and verifies work before completion."
 ---
 
@@ -22,6 +22,8 @@ Follow these rules for ALL code changes in the RevealUI monorepo.
 
 `@supabase/supabase-js` has been phased out from internal runtime — do not reintroduce it as a runtime dependency. NeonDB (via `@revealui/db` + Drizzle) is the primary store. The legacy customer Supabase MCP adapter was also removed; do not re-add `supabase-mcp` launchers.
 
+Application persistence goes through `@revealui/db`. Extend its owning database client and schema; do not introduce parallel persistence clients or stores.
+
 ## Code Quality
 
 - Never use `any`  -  use `unknown` + type guards
@@ -43,7 +45,7 @@ Run `npx biome check --write <file>` on each file you edit before moving on.
 1. Run `pnpm gate:quick` and confirm no new errors
 2. Review `git diff` for unintended changes
 3. Ensure conventional commit format: `type(scope): description`
-4. Git identity: RevealUI Studio <founder@revealui.com>
+4. Git identity: Use the committer's own verified GitHub noreply identity from the supported Git configuration; do not substitute another author.
 
 ## Known Limitation
 

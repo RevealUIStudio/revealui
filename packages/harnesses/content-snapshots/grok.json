@@ -12,7 +12,7 @@
     },
     {
       "relativePath": ".grok/agents/gate-runner.md",
-      "sha256": "64146810df48f71d114272d0b42ad764853c1b9b8f1b285e3aa19146b38d5614"
+      "sha256": "818cf667919d95a80f3e17b934ac615ff81d09b4269c96f8198c4c7b3a566b97"
     },
     {
       "relativePath": ".grok/agents/linter.md",
@@ -20,7 +20,7 @@
     },
     {
       "relativePath": ".grok/agents/security-reviewer.md",
-      "sha256": "33a2ebfaeb1740286522e5b542830b7d95dde26270f886d6d356a2169334b075"
+      "sha256": "ddd8d88ce99bede1f83176a9fa2ef19eccee6d9fb57f1af290fabe88e17ef578"
     },
     {
       "relativePath": ".grok/agents/tester.md",
@@ -32,7 +32,7 @@
     },
     {
       "relativePath": ".grok/commands/gate.md",
-      "sha256": "70a9f25da6147d06cd9108db6e1e86c27e42791cbddf290989696ff367791a2f"
+      "sha256": "da5e7c2b1edbef1576205aac2bccfc077f20eef997e59685c19efbd1b4fab1ff"
     },
     {
       "relativePath": ".grok/commands/new-package.md",
@@ -48,7 +48,7 @@
     },
     {
       "relativePath": ".grok/rules/00-spawn-map.md",
-      "sha256": "4ce3374a4ad5224b4c57f86bdefb7e1c055204b0a36a1dc740c236324b933fd5"
+      "sha256": "c180ff29fb4fd20fd11d93e3b5c1fb77b1f8c92c736506610f2ccbaeef4ac25c"
     },
     {
       "relativePath": ".grok/rules/adapter-only.md",
@@ -104,7 +104,7 @@
     },
     {
       "relativePath": ".grok/skills/rule-agent-dispatch/SKILL.md",
-      "sha256": "ea8dbaed3f3f1099758a26ebdab3b71a6cc2d1c6e7548e1adae41967bc23e37f"
+      "sha256": "a1a81c47822583db5416f572706ac9229210313b9d65f56d041eaf15c3dd9037"
     },
     {
       "relativePath": ".grok/skills/rule-biome/SKILL.md",

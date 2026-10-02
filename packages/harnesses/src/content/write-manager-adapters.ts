@@ -5,7 +5,7 @@
  * - `cursor` → `.cursor/hooks.json` (vendor-native hooks only)
  * - `opencode` → `.opencode/{agents,commands}/`
  * - `grok` → `.grok/rules/` (preamble tier 1) + on-demand rule skills + commands + agents
- * - GAP-421 phase 2: definition rules also mirrored to `.claude/rules/<id>.md`
+ * - GAP-421 phase 2: all definition content also mirrored to `.claude/{rules,commands,agents,skills}/`
  *   so Claude Code loads the same body as content (no hand duals). Grok does
  *   not scan `.revealui/content/`; the grok generator is its load path.
  *
@@ -20,6 +20,8 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { loadManager } from '../manager/materialize.js';
+import { MANAGER_DIR } from '../manager/schema.js';
 import { buildManifest } from './definitions/index.js';
 import { getGenerator } from './generators/index.js';
 import { DEFAULT_CONTENT_GENERATOR_ID, MANAGER_CONTENT_OUTPUT } from './generators/types.js';
@@ -53,11 +55,13 @@ export interface WriteManagerAdapterContentResult {
   paths: string[];
   /** Definition rules mirrored into `.claude/rules/` (GAP-421 phase 2). */
   claudeRuleMirrors: string[];
+  /** All definition-backed content mirrored into Claude's native load paths. */
+  claudeContentMirrors: string[];
 }
 
 /**
  * Generate + write files for each manager-materialize generator under projectRoot.
- * Also mirrors definition-backed rule bodies into `.claude/rules/` so Claude Code
+ * Also mirrors definition-backed content into `.claude/rules/` so Claude Code
  * cannot drift from definitions (ADR 2026-07-25 phase 2).
  */
 export function writeManagerAdapterContent(
@@ -66,9 +70,11 @@ export function writeManagerAdapterContent(
 ): WriteManagerAdapterContentResult {
   const generatorIds = options?.generatorIds ?? MANAGER_MATERIALIZE_GENERATORS;
   const manifest = options?.manifest ?? buildManifest();
+  const managerContentOutput = join(MANAGER_DIR, loadManager(projectRoot).contentRoot);
   const byGenerator: Record<string, number> = {};
   const paths: string[] = [];
   const claudeRuleMirrors: string[] = [];
+  const claudeContentMirrors: string[] = [];
   let total = 0;
 
   for (const id of generatorIds) {
@@ -80,26 +86,33 @@ export function writeManagerAdapterContent(
     }
     const files = generator.generateAll(manifest, { projectRoot });
     for (const file of files) {
-      const absolutePath = join(projectRoot, file.relativePath);
+      const relativePath =
+        id === DEFAULT_CONTENT_GENERATOR_ID
+          ? join(managerContentOutput, file.relativePath.slice(`${MANAGER_CONTENT_OUTPUT}/`.length))
+          : file.relativePath;
+      const absolutePath = join(projectRoot, relativePath);
       mkdirSync(dirname(absolutePath), { recursive: true });
       writeFileSync(absolutePath, file.content, 'utf-8');
-      paths.push(file.relativePath);
+      paths.push(relativePath);
 
-      // GAP-421 phase 2: same rule body under Claude's load path.
+      // Same definition-generated content under Claude's native load paths.
       if (
         id === DEFAULT_CONTENT_GENERATOR_ID &&
-        file.relativePath.startsWith(CONTENT_RULES_PREFIX)
+        file.relativePath.startsWith(`${MANAGER_CONTENT_OUTPUT}/`)
       ) {
+        const contentPath = file.relativePath.slice(`${MANAGER_CONTENT_OUTPUT}/`.length);
         const ruleFile = basename(file.relativePath);
         if (!ruleFile.endsWith('.md') || ruleFile.startsWith('00-')) {
           continue;
         }
-        const ruleId = ruleFile.slice(0, -'.md'.length);
-        const claudeRel = claudeRulePathForDefinitionId(ruleId);
+        const claudeRel = join('.claude', contentPath);
         const claudeAbs = join(projectRoot, claudeRel);
         mkdirSync(dirname(claudeAbs), { recursive: true });
         writeFileSync(claudeAbs, file.content, 'utf-8');
-        claudeRuleMirrors.push(claudeRel);
+        if (file.relativePath.startsWith(CONTENT_RULES_PREFIX)) {
+          claudeRuleMirrors.push(claudeRel);
+        }
+        claudeContentMirrors.push(claudeRel);
         paths.push(claudeRel);
         total += 1;
       }
@@ -108,5 +121,5 @@ export function writeManagerAdapterContent(
     total += files.length;
   }
 
-  return { byGenerator, total, paths, claudeRuleMirrors };
+  return { byGenerator, total, paths, claudeRuleMirrors, claudeContentMirrors };
 }

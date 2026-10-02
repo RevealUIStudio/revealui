@@ -9,9 +9,9 @@ too large or specialized for the current session.
 |---------|--------------|
 | `gate-runner` | Running the full CI gate (`pnpm gate`), verifying the repo is clean before a push or release |
 | `security-reviewer` | Auditing auth flows, reviewing security-sensitive PRs, checking new API routes for vulnerabilities |
-| `builder` | Large feature implementation spanning multiple packages that would pollute the current session context |
-| `tester` | Writing test suites, achieving coverage targets, fixing batches of failing tests |
-| `docs-sync` | Updating public docs, syncing API reference, writing changelogs, keeping MASTER_PLAN in sync |
+| `builder` | Building and typechecking specified packages; diagnosing build failures without changing source |
+| `tester` | Running test suites and coverage; reporting failures and suggested fixes without changing source |
+| `docs-sync` | Checking documentation against code and reporting drift; no file or planning edits |
 | `linter` | Bulk lint fixes, unused declaration sweeps, `any` type removal, Biome cleanup across the monorepo |
 
 ## Rules
@@ -23,4 +23,5 @@ too large or specialized for the current session.
    - Relevant workboard state
    - The specific task and acceptance criteria
 4. Spawned agents report findings back to the parent. Only the parent updates MASTER_PLAN.md.
-5. Spawned agents must not create plan files outside MASTER_PLAN.md (see `planning.md`).
+5. Builder, tester, docs-sync, and gate-runner are validation profiles. Implementation, test writing, and documentation edits stay with the parent or an explicitly authorized editing agent; do not assign them to report-only profiles.
+6. Spawned agents must not create plan files outside MASTER_PLAN.md (see `planning.md`).

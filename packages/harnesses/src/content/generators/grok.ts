@@ -81,7 +81,11 @@ export const GROK_SPAWN_MAP: ReadonlyArray<{
 }> = [
   { grokType: 'explore', contentAgent: null, when: 'read-only codebase search (builtin)' },
   { grokType: 'plan', contentAgent: null, when: 'implementation plans (builtin)' },
-  { grokType: 'implementer', contentAgent: 'builder', when: 'specced feature or bug work' },
+  {
+    grokType: 'implementer',
+    contentAgent: null,
+    when: 'specced feature or bug work (builtin editing agent)',
+  },
   { grokType: 'reviewer', contentAgent: 'security-reviewer', when: 'PR / code / security review' },
   { grokType: 'mechanic', contentAgent: 'linter', when: 'renames, mechanical sweeps' },
   {
@@ -122,8 +126,9 @@ SSOT. Prefer one well-scoped subagent (token economy).
 |-----------|---------------|------|
 ${rows}
 
-When spawning \`implementer\`, \`reviewer\`, or \`mechanic\`, follow the matching
-content agent prompt. Project agents (\`builder\`, \`tester\`, \`linter\`,
+When a Grok type maps to a content agent, follow that agent prompt.
+The builtin \`implementer\` performs authorized source edits; \`builder\` only
+builds and typechecks and must not be assigned implementation work. Project agents (\`builder\`, \`tester\`, \`linter\`,
 \`security-reviewer\`, \`gate-runner\`, \`docs-sync\`) are also valid spawn names
 when Grok discovers them under \`.grok/agents/\`.
 

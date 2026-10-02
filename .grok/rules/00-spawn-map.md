@@ -8,13 +8,14 @@ SSOT. Prefer one well-scoped subagent (token economy).
 |-----------|---------------|------|
 | `explore` | (builtin / home) | read-only codebase search (builtin) |
 | `plan` | (builtin / home) | implementation plans (builtin) |
-| `implementer` | `builder` | specced feature or bug work |
+| `implementer` | (builtin / home) | specced feature or bug work (builtin editing agent) |
 | `reviewer` | `security-reviewer` | PR / code / security review |
 | `mechanic` | `linter` | renames, mechanical sweeps |
 | `senior-architect` | (builtin / home) | design, ADRs, multi-system trade-offs |
 
-When spawning `implementer`, `reviewer`, or `mechanic`, follow the matching
-content agent prompt. Project agents (`builder`, `tester`, `linter`,
+When a Grok type maps to a content agent, follow that agent prompt.
+The builtin `implementer` performs authorized source edits; `builder` only
+builds and typechecks and must not be assigned implementation work. Project agents (`builder`, `tester`, `linter`,
 `security-reviewer`, `gate-runner`, `docs-sync`) are also valid spawn names
 when Grok discovers them under `.grok/agents/`.
 

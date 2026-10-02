@@ -1,5 +1,5 @@
 ---
-name: Preflight Check
+name: preflight
 description: Run the 15-check pre-launch preflight and interpret results with context-aware fix suggestions
 disable-model-invocation: true
 ---

@@ -1,34 +1,33 @@
 ---
 name: revealui-safety
-description: |
-  RevealUI safety guardrails for any code task — editing, writing, creating, fixing,
-  refactoring, changing, adding, updating, or removing files. Protects credentials,
-  enforces import boundaries, ensures code quality, and verifies work before completion.
+description: "RevealUI safety guardrails for any code task  -  editing, writing, creating, fixing,\nrefactoring, changing, adding, updating, or removing files. Protects credentials,\nenforces import boundaries, ensures code quality, and verifies work before completion."
 ---
 
 # RevealUI Safety
 
 Follow these rules for ALL code changes in the RevealUI monorepo.
 
-## Protected Files — Ask Before Editing
+## Protected Files  -  Ask Before Editing
 
 - `.env*` files (`.env`, `.env.local`, `.env.production`, etc.)
 - Lock files: `pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`
-- Database schema files in `packages/db/src/schema/` — changes require migration planning
+- Database schema files in `packages/db/src/schema/`  -  changes require migration planning
 
-## Protected Paths — Never Edit
+## Protected Paths  -  Never Edit
 
-- `/mnt/c/`, `/mnt/e/` — Windows mounts (read-only)
+- Windows host mounts (typically `/mnt/c/`) and the LTS backup mount (`$LTS_ROOT`, typically `/mnt/e/`)  -  read-only
 - System/credential directories: `/etc/`, `~/.ssh/`, `~/.gnupg/`, `~/.aws/`
 
-## Import Boundaries
+## Database Imports
 
-All persistence goes through the single Drizzle/Neon client (`@revealui/db`). Do not introduce a second database client or a separate vector/auth SDK — vector data lives in pgvector on the same Neon database. (A customer-facing Supabase MCP adapter exists for connecting a customer's own Supabase project; that is not an internal store.)
+`@supabase/supabase-js` has been phased out from internal runtime — do not reintroduce it as a runtime dependency. NeonDB (via `@revealui/db` + Drizzle) is the primary store. The legacy customer Supabase MCP adapter was also removed; do not re-add `supabase-mcp` launchers.
+
+Application persistence goes through `@revealui/db`. Extend its owning database client and schema; do not introduce parallel persistence clients or stores.
 
 ## Code Quality
 
-- Never use `any` — use `unknown` + type guards
-- Never add `console.*` in production code — use `@revealui/utils` logger
+- Never use `any`  -  use `unknown` + type guards
+- Never add `console.*` in production code  -  use `@revealui/utils` logger
 - Never hardcode API keys, tokens, passwords, or secrets
 - Use `crypto.randomInt()` for security-sensitive values, not `Math.random()`
 
@@ -46,7 +45,7 @@ Run `npx biome check --write <file>` on each file you edit before moving on.
 1. Run `pnpm gate:quick` and confirm no new errors
 2. Review `git diff` for unintended changes
 3. Ensure conventional commit format: `type(scope): description`
-4. Git identity: commit as your own GitHub noreply address (`<ID>+<username>@users.noreply.github.com`)
+4. Git identity: Use the committer's own verified GitHub noreply identity from the supported Git configuration; do not substitute another author.
 
 ## Known Limitation
 

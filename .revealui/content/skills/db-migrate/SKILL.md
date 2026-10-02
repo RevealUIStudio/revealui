@@ -1,5 +1,5 @@
 ---
-name: Database Migration
+name: db-migrate
 description: Create and apply Drizzle ORM migrations with dual-DB boundary checks (NeonDB vs Supabase)
 disable-model-invocation: true
 ---

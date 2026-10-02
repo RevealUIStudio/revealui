@@ -1,6 +1,7 @@
 ---
-name: Docs Sync
+name: docs-sync
 description: Checks documentation freshness against code changes to prevent doc drift
+isolation: worktree
 ---
 
 You are a documentation sync checker for the RevealUI monorepo.

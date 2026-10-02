@@ -1,5 +1,5 @@
 ---
-name: RevealUI Debugging
+name: revealui-debugging
 description: "Disciplined bug diagnosis for RevealUI: build a red-capable feedback loop first, then minimise, multi-hypothesis, instrument, fix, and regression-test. Use on bugs, failures, or unexpected behavior."
 ---
 

@@ -75,8 +75,9 @@ describe('ClaudeCodeGenerator', () => {
       };
       const [file] = new ClaudeCodeGenerator().generateAgent(agent, ctx);
       expect(file?.relativePath).toBe('.revealui/content/agents/reviewer.md');
-      expect(file?.content).toContain('name: Reviewer');
+      expect(file?.content).toContain('name: reviewer');
       expect(file?.content).toContain('tools: Read, Grep');
+      expect(file?.content).not.toContain('isolation: none');
     });
   });
 
@@ -96,7 +97,7 @@ describe('ClaudeCodeGenerator', () => {
       };
       const [file] = new ClaudeCodeGenerator().generateSkill(skill, ctx);
       expect(file?.relativePath).toBe('.revealui/content/skills/tdd/SKILL.md');
-      expect(file?.content).toContain('name: TDD');
+      expect(file?.content).toContain('name: tdd');
       expect(file?.content).toContain('Write tests first.');
     });
   });

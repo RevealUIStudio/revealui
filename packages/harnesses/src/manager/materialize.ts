@@ -1,7 +1,9 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { buildManifest } from '../content/definitions/index.js';
+import { ClaudeCodeGenerator } from '../content/generators/claude-code.js';
 import { grokCommandPath, grokRulePathForDefinitionId } from '../content/generators/grok.js';
+import { MANAGER_CONTENT_OUTPUT } from '../content/generators/types.js';
 import { alwaysOnRuleIds } from '../content/preamble-ids.js';
 import { claudeRulePathForDefinitionId } from '../content/write-manager-adapters.js';
 import {
@@ -380,6 +382,14 @@ export function checkManager(projectRoot: string): ManagerCheckResult {
       // Phase 2: definition rule bodies under .claude/rules must match content
       // (Claude load path). Monorepo-only rules (git.md, …) are not checked.
       const manifest = buildManifest();
+      const expectedContent = new Map(
+        new ClaudeCodeGenerator()
+          .generateAll(manifest, { projectRoot })
+          .map((file) => [
+            file.relativePath.slice(`${MANAGER_CONTENT_OUTPUT}/`.length),
+            file.content,
+          ]),
+      );
       const grokAlwaysOn = alwaysOnRuleIds(manifest);
       for (const rule of manifest.rules) {
         const contentRel = join(MANAGER_DIR, parsedConfig.contentRoot, 'rules', `${rule.id}.md`);
@@ -388,6 +398,11 @@ export function checkManager(projectRoot: string): ManagerCheckResult {
         const claudeAbs = join(projectRoot, claudeRel);
         const contentBody = readFileOrNull(contentAbs);
         const claudeBody = readFileOrNull(claudeAbs);
+        if (contentBody !== null && contentBody !== expectedContent.get(`rules/${rule.id}.md`)) {
+          errors.push(
+            `definition drift: ${contentRel} — run: revealui-harnesses manager materialize`,
+          );
+        }
         if (contentBody === null) {
           errors.push(`missing ${contentRel} — run: revealui-harnesses manager materialize`);
           continue;
@@ -415,6 +430,31 @@ export function checkManager(projectRoot: string): ManagerCheckResult {
               `dual drift: ${grokRel} !== ${contentRel} — run: revealui-harnesses manager materialize`,
             );
           }
+        }
+      }
+      const claudeDefinitions = [
+        ...manifest.agents.map((agent) => `agents/${agent.id}.md`),
+        ...manifest.commands.map((command) => `commands/${command.id}.md`),
+        ...manifest.skills.map((skill) => `skills/${skill.id}/SKILL.md`),
+      ];
+      for (const relativePath of claudeDefinitions) {
+        const contentRel = join(MANAGER_DIR, parsedConfig.contentRoot, relativePath);
+        const claudeRel = join('.claude', relativePath);
+        const contentBody = readFileOrNull(join(projectRoot, contentRel));
+        const claudeBody = readFileOrNull(join(projectRoot, claudeRel));
+        if (contentBody !== null && contentBody !== expectedContent.get(relativePath)) {
+          errors.push(
+            `definition drift: ${contentRel} — run: revealui-harnesses manager materialize`,
+          );
+        }
+        if (contentBody === null || claudeBody === null) {
+          errors.push(
+            `missing ${contentBody === null ? contentRel : claudeRel} — run: revealui-harnesses manager materialize`,
+          );
+        } else if (contentBody !== claudeBody) {
+          errors.push(
+            `dual drift: ${claudeRel} !== ${contentRel} — run: revealui-harnesses manager materialize`,
+          );
         }
       }
       for (const cmd of manifest.commands) {

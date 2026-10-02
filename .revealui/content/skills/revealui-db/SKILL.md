@@ -1,5 +1,5 @@
 ---
-name: RevealUI Database
+name: revealui-db
 description: "RevealUI database conventions for any task involving database, schema, query, migration,\nDrizzle ORM, NeonDB, PostgreSQL, vectors, embeddings, or data modeling. NeonDB is the\nprimary store; legacy Supabase code has been phased out and must not be reintroduced."
 ---
 
@@ -27,6 +27,8 @@ Vector embeddings (RAG, AI memory) live in NeonDB on the `pgvector` extension. H
 ## Database MCP
 
 Agent database tooling uses the Neon MCP launcher (`launchNeonMcp`). The legacy customer Supabase MCP adapter was removed; do not reintroduce `supabase-mcp` or `@supabase/supabase-js` as runtime dependencies.
+
+Application persistence goes through `@revealui/db`. Extend its owning database client and schema; do not introduce parallel persistence clients or stores.
 
 ## Migration Discipline
 

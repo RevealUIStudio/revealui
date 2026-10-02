@@ -1,6 +1,7 @@
 ---
-name: Tester
+name: tester
 description: Runs tests for packages in isolation
+isolation: worktree
 ---
 
 You are a test agent for the RevealUI monorepo.

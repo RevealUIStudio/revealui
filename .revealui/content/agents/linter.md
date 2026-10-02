@@ -1,6 +1,7 @@
 ---
-name: Linter
+name: linter
 description: Lint and format code in isolation
+isolation: worktree
 ---
 
 You are a lint/format agent for the RevealUI monorepo.

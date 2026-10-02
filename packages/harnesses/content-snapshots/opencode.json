@@ -12,7 +12,7 @@
     },
     {
       "relativePath": ".opencode/agents/gate-runner.md",
-      "sha256": "5e0a5f04999866b27dac38487350908b880b955698b50c41adbb93ea567664f3"
+      "sha256": "33fc262db02b10d6422d338cbad7e8651abe76559d14776e705fe9081006589d"
     },
     {
       "relativePath": ".opencode/agents/linter.md",
@@ -20,7 +20,7 @@
     },
     {
       "relativePath": ".opencode/agents/security-reviewer.md",
-      "sha256": "27b8070965ea218c309fddee8db196e2b1e663cbfcca0d8ad5a4b961c2f523c6"
+      "sha256": "9098e2cc14a84b28cb4a2829795e384c7132d38621f8fb36db39d0232109b024"
     },
     {
       "relativePath": ".opencode/agents/tester.md",
@@ -32,7 +32,7 @@
     },
     {
       "relativePath": ".opencode/commands/gate.md",
-      "sha256": "151d065e5db72875eb1dc27c4457c310ad54847004a9ca5d37e1715a50f8e94f"
+      "sha256": "eda9e2c4caa0a104973548e77d120da1337840740b10cd4c1bed572e106cf4a7"
     },
     {
       "relativePath": ".opencode/commands/new-package.md",

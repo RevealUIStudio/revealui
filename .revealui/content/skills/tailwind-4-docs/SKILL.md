@@ -1,3 +1,8 @@
+---
+name: tailwind-4-docs
+description: "Agent-optimized access to Tailwind CSS v4 documentation for answering questions, selecting utilities/variants, configuring Tailwind v4, and avoiding v3→v4 migration pitfalls."
+---
+
 # Tailwind CSS v4 Documentation Skill
 
 ## Purpose

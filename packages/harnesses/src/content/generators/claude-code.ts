@@ -93,9 +93,10 @@ export class ClaudeCodeGenerator implements ContentGenerator {
   generateAgent(agent: Agent, _ctx: ResolverContext): GeneratedFile[] {
     const frontmatter = [
       '---',
-      `name: ${yamlEscape(agent.name)}`,
+      `name: ${yamlEscape(agent.id)}`,
       `description: ${yamlEscape(agent.description)}`,
     ];
+    if (agent.isolation === 'worktree') frontmatter.push('isolation: worktree');
     if (agent.tools.length > 0) {
       frontmatter.push(`tools: ${agent.tools.join(', ')}`);
     }
@@ -119,7 +120,7 @@ export class ClaudeCodeGenerator implements ContentGenerator {
     }
     const frontmatter = [
       '---',
-      `name: ${yamlEscape(skill.name)}`,
+      `name: ${yamlEscape(skill.id)}`,
       `description: ${yamlEscape(skill.description)}`,
     ];
     if (skill.disableModelInvocation) frontmatter.push('disable-model-invocation: true');

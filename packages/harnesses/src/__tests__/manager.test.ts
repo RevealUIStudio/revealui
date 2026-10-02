@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MANAGER_MATERIALIZE_GENERATORS, writeManagerAdapterContent } from '../content/index.js';
@@ -166,7 +166,16 @@ describe('project manager (.revealui)', () => {
       written.byGenerator.grok;
     // GAP-421 phase 2: definition rules also mirrored under .claude/rules/
     expect(written.claudeRuleMirrors.length).toBeGreaterThan(0);
-    expect(written.total).toBe(generatorTotal + written.claudeRuleMirrors.length);
+    expect(written.total).toBe(generatorTotal + written.claudeContentMirrors.length);
+    for (const relativePath of written.claudeContentMirrors) {
+      const managerPath = join(
+        '.revealui/content',
+        relative(join(root, '.claude'), join(root, relativePath)),
+      );
+      expect(readFileSync(join(root, relativePath), 'utf-8')).toBe(
+        readFileSync(join(root, managerPath), 'utf-8'),
+      );
+    }
 
     const hooks = JSON.parse(readFileSync(join(root, '.cursor/hooks.json'), 'utf-8')) as {
       version: number;
@@ -221,6 +230,71 @@ describe('project manager (.revealui)', () => {
     const drifted = checkManager(root);
     expect(drifted.ok).toBe(false);
     expect(drifted.errors.some((e) => e.includes('dual drift'))).toBe(true);
+  });
+
+  it.each(['agents/docs-sync.md', 'skills/revealui-testing/SKILL.md', 'commands/gate.md'])(
+    'materialize repairs stale %s policy without altering custom vendor files',
+    (relativePath) => {
+      const root = tempProject();
+      materializeManager(root);
+      writeManagerAdapterContent(root);
+      const dual = join(root, '.claude', relativePath);
+      const custom = join(root, '.claude/rules/custom-project-rule.md');
+      writeFileSync(custom, 'Project-specific rule.');
+      writeFileSync(dual, 'Stale policy.');
+      expect(checkManager(root).errors.some((error) => error.includes(relativePath))).toBe(true);
+      writeManagerAdapterContent(root);
+      expect(checkManager(root).ok).toBe(true);
+      expect(readFileSync(dual, 'utf-8')).toBe(
+        readFileSync(join(root, '.revealui/content', relativePath), 'utf-8'),
+      );
+      expect(readFileSync(custom, 'utf-8')).toBe('Project-specific rule.');
+    },
+  );
+
+  it('materializes and validates a configured content root', () => {
+    const root = tempProject();
+    materializeManager(root, { config: ManagerSchema.parse({ contentRoot: 'policy' }) });
+    const written = writeManagerAdapterContent(root);
+    expect(written.paths).toContain(join('.revealui/policy/agents/docs-sync.md'));
+    expect(readFileSync(join(root, '.claude/agents/docs-sync.md'), 'utf-8')).toBe(
+      readFileSync(join(root, '.revealui/policy/agents/docs-sync.md'), 'utf-8'),
+    );
+    expect(checkManager(root).ok).toBe(true);
+  });
+
+  it('detects equally stale manager and vendor copies', () => {
+    const root = tempProject();
+    materializeManager(root);
+    writeManagerAdapterContent(root);
+    writeFileSync(join(root, '.revealui/content/agents/docs-sync.md'), 'Same stale policy.');
+    writeFileSync(join(root, '.claude/agents/docs-sync.md'), 'Same stale policy.');
+    expect(checkManager(root).errors.some((error) => error.includes('definition drift'))).toBe(
+      true,
+    );
+  });
+
+  it('rejects malformed manager configuration before writing content', () => {
+    const root = tempProject();
+    materializeManager(root);
+    writeFileSync(join(root, '.revealui/manager.json'), '{');
+    expect(() => writeManagerAdapterContent(root)).toThrow();
+  });
+
+  it('mirrors discoverable skill frontmatter and configured agent isolation', () => {
+    const root = tempProject();
+    materializeManager(root);
+    const written = writeManagerAdapterContent(root);
+    for (const relativePath of written.claudeContentMirrors.filter(
+      (path) => basename(path) === 'SKILL.md',
+    )) {
+      const content = readFileSync(join(root, relativePath), 'utf-8');
+      expect(content.startsWith('---\nname: ')).toBe(true);
+      expect(content).toContain('\ndescription: ');
+    }
+    const builder = readFileSync(join(root, '.claude/agents/builder.md'), 'utf-8');
+    expect(builder).toContain('\nname: builder\n');
+    expect(builder).toContain('\nisolation: worktree\n');
   });
 
   it('checkManager fails when .grok/rules dual drifts from content (Grok load path)', () => {

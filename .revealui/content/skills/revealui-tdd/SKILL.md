@@ -1,5 +1,5 @@
 ---
-name: RevealUI TDD
+name: revealui-tdd
 description: "Test-driven development for RevealUI: agree seams first, then red-green vertical slices with Vitest. Use when implementing features, fixing bugs, or writing tests."
 ---
 
