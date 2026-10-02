@@ -55,6 +55,18 @@ describe('materialized policy safety', () => {
     expect(review?.content).toContain('does not authorize a workaround');
   });
 
+  it('does not install retired migration or unsupported snapshot workflows', () => {
+    const migration = manifest.skills.find((entry) => entry.id === 'db-migrate');
+    expect(migration?.content).not.toContain('**Supabase**');
+    expect(migration?.content).not.toContain('Supabase client |');
+    expect(migration?.content).toContain('All application persistence goes through');
+    const tailwind = manifest.skills.find((entry) => entry.id === 'tailwind-4-docs');
+    expect(tailwind?.content).not.toContain('sync_tailwind_docs.py');
+    expect(tailwind?.content).toContain(
+      'report the missing assets to the owning content distribution maintainer',
+    );
+  });
+
   it('preserves persistence, capability, and error disclosure review boundaries', () => {
     const reviewer = manifest.agents.find((entry) => entry.id === 'security-reviewer');
     expect(reviewer?.content).not.toContain('**Dual-DB**');

@@ -128,11 +128,11 @@
     },
     {
       "relativePath": ".revealui/content/skills/db-migrate/SKILL.md",
-      "sha256": "1c18669b1e9f31daddc274cd75281bebb6a4628ebf69479d761b82b848b0a9c8"
+      "sha256": "6c306e68bd97174ffbb8d0c51751bef4399889ba75d1064f58c50e4e79be39a1"
     },
     {
       "relativePath": ".revealui/content/skills/preflight/SKILL.md",
-      "sha256": "0e976672b0298ce4e65921bcd9fcd522f44e8e00ee7c638a066cc8ce623fc470"
+      "sha256": "13e9115df150262bc9bbedecebd9985aa0634e5335d2663acc0ad3bb6b66f163"
     },
     {
       "relativePath": ".revealui/content/skills/revealui-conventions/SKILL.md",
@@ -164,7 +164,7 @@
     },
     {
       "relativePath": ".revealui/content/skills/tailwind-4-docs/SKILL.md",
-      "sha256": "a6f5d391154190207a9ab60790132b022ed064c5a783f8d5a0aefd1794bea842"
+      "sha256": "52e9846dbc24f4f1c5d59eee862d14f233635ec6deac195865fe5f0c620f4bde"
     }
   ]
 }
