@@ -257,7 +257,7 @@
     "validate:incubate-posture": "tsx scripts/validate/incubate-posture.ts",
     "validate:engines-posture": "tsx scripts/validate/engines-posture.ts",
     "validate:structure": "tsx scripts/validate/structure.ts",
-    "validate:content-freshness": "pnpm turbo run build --filter=@revealui/harnesses... && node packages/harnesses/dist/cli.js content diff --generator claude-code --check --project .",
+    "validate:content-freshness": "pnpm turbo run build --filter=@revealui/harnesses... && node packages/harnesses/dist/cli.js content diff --generator revealui --check --project .",
     "validate:catalog": "tsx scripts/validate/catalog-changeset.ts --warn",
     "validate:claims": "tsx scripts/validate/claim-drift.ts",
     "validate:claims-evidence": "tsx scripts/validate/claims-evidence.ts",
