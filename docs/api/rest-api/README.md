@@ -272,7 +272,7 @@ See API schema for request body shape.
 
 ### `GET` `/a2a/agent-tasks/exists`
 
-**Check whether any agent task has ever run**
+**Check for attributed terminal task receipts and completed executions**
 
 **Responses**
 
@@ -3962,6 +3962,7 @@ After the client PUTs to the presigned URL, confirm HEADs the object, re-checks 
 **Responses**
 
 - `201`  -  Site created
+- `409`  -  Site address already in use
 
 ---
 
@@ -4026,6 +4027,29 @@ After the client PUTs to the presigned URL, confirm HEADs the object, re-checks 
 
 ---
 
+### `GET` `/api/content/pages`
+
+**List pages across owned sites**
+
+**Query parameters**
+
+| Name | Type | Required | Default | Description |
+|------|------|:--------:|---------|-------------|
+| `siteId` | `string` | - |  -  |  |
+| `status` | `string` | - |  -  |  |
+| `createdByMe` | `string` | - |  -  |  |
+| `limit` | `integer` | - | `50` |  |
+| `offset` | `integer` | - | `0` |  |
+
+**Responses**
+
+- `200`  -  Page list
+- `401`  -  Authentication required
+- `403`  -  Forbidden
+- `404`  -  Site not found
+
+---
+
 ### `GET` `/api/content/sites/{siteId}/pages`
 
 **List pages for a site**
@@ -4041,6 +4065,7 @@ After the client PUTs to the presigned URL, confirm HEADs the object, re-checks 
 | Name | Type | Required | Default | Description |
 |------|------|:--------:|---------|-------------|
 | `status` | `string` | - |  -  |  |
+| `createdByMe` | `string` | - |  -  |  |
 
 **Responses**
 
@@ -5043,6 +5068,7 @@ After the client PUTs to the presigned URL, confirm HEADs the object, re-checks 
 **Responses**
 
 - `201`  -  Site created
+- `409`  -  Site address already in use
 
 ---
 
@@ -5107,6 +5133,29 @@ After the client PUTs to the presigned URL, confirm HEADs the object, re-checks 
 
 ---
 
+### `GET` `/api/v1/content/pages`
+
+**List pages across owned sites**
+
+**Query parameters**
+
+| Name | Type | Required | Default | Description |
+|------|------|:--------:|---------|-------------|
+| `siteId` | `string` | - |  -  |  |
+| `status` | `string` | - |  -  |  |
+| `createdByMe` | `string` | - |  -  |  |
+| `limit` | `integer` | - | `50` |  |
+| `offset` | `integer` | - | `0` |  |
+
+**Responses**
+
+- `200`  -  Page list
+- `401`  -  Authentication required
+- `403`  -  Forbidden
+- `404`  -  Site not found
+
+---
+
 ### `GET` `/api/v1/content/sites/{siteId}/pages`
 
 **List pages for a site**
@@ -5122,6 +5171,7 @@ After the client PUTs to the presigned URL, confirm HEADs the object, re-checks 
 | Name | Type | Required | Default | Description |
 |------|------|:--------:|---------|-------------|
 | `status` | `string` | - |  -  |  |
+| `createdByMe` | `string` | - |  -  |  |
 
 **Responses**
 
