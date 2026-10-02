@@ -69,7 +69,7 @@ pnpm exec revealui-harnesses manager check
 # Content only — default generator is the manager tree (not a vendor fork)
 pnpm exec revealui-harnesses content sync
 # equivalent:
-pnpm exec revealui-harnesses content sync --generator claude-code
+pnpm exec revealui-harnesses content sync --generator revealui
 
 # Definition ↔ committed generator snapshot (CI lock, GAP-406)
 pnpm --filter @revealui/harnesses content:snapshot:check

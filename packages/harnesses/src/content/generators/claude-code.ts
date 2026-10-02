@@ -4,7 +4,7 @@
  * Primary emit lands under the **project manager** tree:
  *   `.revealui/content/{rules,commands,agents,skills}/`
  *
- * Vendor homes (`.claude`, `.cursor`, …) are **equal-rank adapters**.
+ * Vendor homes (`.claude`, `.cursor`, …) are third-party projections.
  * Thin stubs that *reference* the manager are produced by
  * `revealui-harnesses manager materialize` — not by forking policy here.
  *
@@ -63,15 +63,15 @@ function ensureNl(body: string): string {
   return body.endsWith('\n') ? body : `${body}\n`;
 }
 
-export class ClaudeCodeGenerator implements ContentGenerator {
-  readonly id = 'claude-code';
+export class RevealUIContentGenerator implements ContentGenerator {
+  readonly id: string = 'revealui';
   /** Manager content root — not a vendor-private tree. */
-  readonly outputDir = CONTENT;
+  readonly outputDir: string = CONTENT;
 
   generateRule(rule: Rule, _ctx: ResolverContext): GeneratedFile[] {
     return [
       {
-        relativePath: `${CONTENT}/rules/${rule.id}.md`,
+        relativePath: `${this.outputDir}/rules/${rule.id}.md`,
         content: ensureNl(rule.content),
       },
     ];
@@ -84,7 +84,7 @@ export class ClaudeCodeGenerator implements ContentGenerator {
     frontmatter.push('---');
     return [
       {
-        relativePath: `${CONTENT}/commands/${cmd.id}.md`,
+        relativePath: `${this.outputDir}/commands/${cmd.id}.md`,
         content: `${frontmatter.join('\n')}\n\n${ensureNl(cmd.content)}`,
       },
     ];
@@ -103,7 +103,7 @@ export class ClaudeCodeGenerator implements ContentGenerator {
     frontmatter.push('---');
     return [
       {
-        relativePath: `${CONTENT}/agents/${agent.id}.md`,
+        relativePath: `${this.outputDir}/agents/${agent.id}.md`,
         content: `${frontmatter.join('\n')}\n\n${ensureNl(agent.content)}`,
       },
     ];
@@ -113,7 +113,7 @@ export class ClaudeCodeGenerator implements ContentGenerator {
     if (skill.skipFrontmatter) {
       return [
         {
-          relativePath: `${CONTENT}/skills/${skill.id}/SKILL.md`,
+          relativePath: `${this.outputDir}/skills/${skill.id}/SKILL.md`,
           content: ensureNl(skill.content),
         },
       ];
@@ -127,7 +127,7 @@ export class ClaudeCodeGenerator implements ContentGenerator {
     frontmatter.push('---');
     return [
       {
-        relativePath: `${CONTENT}/skills/${skill.id}/SKILL.md`,
+        relativePath: `${this.outputDir}/skills/${skill.id}/SKILL.md`,
         content: `${frontmatter.join('\n')}\n\n${ensureNl(skill.content)}`,
       },
     ];
@@ -149,4 +149,10 @@ export class ClaudeCodeGenerator implements ContentGenerator {
     }
     return files;
   }
+}
+
+/** Third-party Claude projection of the first-party content format. */
+export class ClaudeCodeGenerator extends RevealUIContentGenerator {
+  override readonly id = 'claude-code';
+  override readonly outputDir = '.claude';
 }

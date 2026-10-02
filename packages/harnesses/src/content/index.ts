@@ -5,9 +5,10 @@
  * Generators produce tool-specific output from canonical definitions.
  *
  * Generators registered today:
- * - `claude-code` (**default** via `DEFAULT_CONTENT_GENERATOR_ID`) — full
+ * - `revealui` (**default** via `DEFAULT_CONTENT_GENERATOR_ID`) — full
  *   rules/commands/agents/skills under the **project manager** tree
  *   `.revealui/content/` (GAP-406). Not a vendor-private `.claude/` fork.
+ * - `claude-code` — third-party projection under `.claude/`
  * - `opencode` — agents + commands under `.opencode/`
  * - `cursor` — hooks.json only (vendor-native surface; policy still in manager)
  * - `vscode` — plugin.json hooks contribution only
@@ -16,8 +17,7 @@
  *   (Grok does not scan `.revealui/content`)
  *
  * `manager materialize` runs `writeManagerAdapterContent` so Cursor/OpenCode/Grok
- * vendor surfaces are emitted on the **same path** as manager content (equal
- * adapters), not only as orphaned hooks-tree tooling.
+ * configured third-party surfaces are emitted after first-party manager content.
  *
  * The adapter layer (`../adapters/`) ships `revealui-agent`, `opencode`, and
  * `cursor` — `vscode` has no adapter (no headless CLI to exec).
@@ -62,6 +62,7 @@ export {
   listGenerators,
   MANAGER_CONTENT_OUTPUT,
   OpenCodeGenerator,
+  RevealUIContentGenerator,
   registerGenerator,
   VSCodeGenerator,
 } from './generators/index.js';

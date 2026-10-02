@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,13 +32,81 @@ describe('project manager (.revealui)', () => {
     const cfg = ManagerSchema.parse({});
     expect(cfg.version).toBe(1);
     expect(cfg.contentRoot).toBe('content');
-    expect(cfg.adapters.some((a) => a.id === 'claude-code' && a.rank === 'equal')).toBe(true);
+    expect(cfg.adapters.some((a) => a.id === 'claude-code' && a.rank === 'third-party')).toBe(true);
     expect(cfg.adapters.some((a) => a.id === 'revdev' && a.projectTree === null)).toBe(true);
     expect(cfg.adapters.some((a) => a.id === 'grok' && a.projectTree === '.grok')).toBe(true);
-    expect(cfg.adapters.every((a) => a.rank === 'equal')).toBe(true);
+    expect(
+      cfg.adapters
+        .filter((a) => ['revealui-agent', 'revdev'].includes(a.id))
+        .every((a) => a.rank === 'first-party'),
+    ).toBe(true);
   });
 
-  it('materialize writes manager.json and equal adapter stubs', () => {
+  it('normalizes legacy equal ranks durably without changing project fields', () => {
+    const root = tempProject();
+    const config = ManagerSchema.parse({
+      name: 'Legacy project',
+      adapters: [
+        { id: 'claude-code', projectTree: '.claude', rank: 'equal' },
+        { id: 'revealui-agent', rank: 'equal' },
+        { id: 'revdev', rank: 'equal' },
+      ],
+    });
+    materializeManager(root, { config });
+    const persisted = loadManager(root);
+    expect(persisted.name).toBe('Legacy project');
+    expect(persisted.adapters.map((adapter) => adapter.rank)).toEqual([
+      'third-party',
+      'first-party',
+      'first-party',
+    ]);
+    expect(readFileSync(join(root, '.revealui/manager.json'), 'utf-8')).not.toContain('"equal"');
+  });
+
+  it('materializes and checks a native-only manager without vendor dependencies', () => {
+    const root = tempProject();
+    materializeManager(root, { config: ManagerSchema.parse({ adapters: [] }) });
+    const written = writeManagerAdapterContent(root);
+    expect(Object.keys(written.byGenerator)).toEqual(['revealui']);
+    expect(written.paths.every((path) => path.startsWith('.revealui/'))).toBe(true);
+    expect(written.claudeContentMirrors).toEqual([]);
+    for (const vendor of ['.claude', '.cursor', '.opencode', '.grok']) {
+      expect(existsSync(join(root, vendor))).toBe(false);
+    }
+    expect(checkManager(root).ok).toBe(true);
+    expect(
+      checkManager(root).warnings.some((warning) =>
+        ['claude', 'cursor', 'opencode', 'grok', 'revdev'].some((vendor) =>
+          warning.includes(vendor),
+        ),
+      ),
+    ).toBe(false);
+    writeFileSync(join(root, '.revealui/content/agents/docs-sync.md'), 'Stale native policy.');
+    expect(checkManager(root).errors.some((error) => error.includes('definition drift'))).toBe(
+      true,
+    );
+  });
+
+  it('propagates only configured third-party adapters after native content', () => {
+    const root = tempProject();
+    materializeManager(root, {
+      config: ManagerSchema.parse({
+        adapters: [{ id: 'grok', projectTree: '.grok' }],
+      }),
+    });
+    const written = writeManagerAdapterContent(root);
+    expect(Object.keys(written.byGenerator)).toEqual(['revealui', 'grok']);
+    expect(written.paths[0]).toContain('.revealui/content/');
+    expect(existsSync(join(root, '.grok'))).toBe(true);
+    expect(existsSync(join(root, '.claude'))).toBe(false);
+    expect(existsSync(join(root, '.cursor'))).toBe(false);
+    expect(existsSync(join(root, '.opencode'))).toBe(false);
+    expect(checkManager(root).ok).toBe(true);
+    rmSync(join(root, '.grok/rules/code-over-docs.md'));
+    expect(checkManager(root).errors.some((error) => error.includes('.grok/'))).toBe(true);
+  });
+
+  it('materialize writes manager.json and configured adapter stubs', () => {
     const root = tempProject();
     const result = materializeManager(root);
     expect(result.managerPath).toContain('.revealui/manager.json');
@@ -46,7 +114,7 @@ describe('project manager (.revealui)', () => {
     expect(cfg.version).toBe(1);
     const stub = readFileSync(join(root, '.claude/rules/00-revealui-manager.md'), 'utf-8');
     expect(stub).toContain('.revealui/manager.json');
-    expect(stub).toContain('equal');
+    expect(stub).toContain('first-party');
     expect(result.stubs.length).toBeGreaterThanOrEqual(3);
     expect(result.stubs).toContain('.claude/settings.json');
     expect(result.stubs).toContain('.grok/config.toml');
@@ -62,14 +130,14 @@ describe('project manager (.revealui)', () => {
     expect(grokToml).toContain('command = "revealui-mcp"');
     const cursorStub = readFileSync(join(root, '.cursor/revealui-manager.md'), 'utf-8');
     expect(cursorStub).toContain('.revealui/content/');
-    expect(cursorStub).toContain('Equal');
+    expect(cursorStub).toContain('third-party');
     const opencodeStub = readFileSync(join(root, '.opencode/revealui-manager.md'), 'utf-8');
     expect(opencodeStub).toContain('.revealui/manager.json');
-    expect(opencodeStub).toContain('equal');
+    expect(opencodeStub).toContain('third-party');
     const revdevStub = readFileSync(join(root, '.revealui/adapters/revdev.md'), 'utf-8');
     expect(revdevStub).toContain('.revealui/content/');
     expect(revdevStub).toContain('Do not create');
-    expect(revdevStub).toContain('equal adapter');
+    expect(revdevStub).toContain('first-party consumers');
   });
 
   it('materialize emits Grok peer SessionStart/SessionEnd control-layer hooks', () => {
@@ -154,19 +222,27 @@ describe('project manager (.revealui)', () => {
     const root = tempProject();
     materializeManager(root);
     const written = writeManagerAdapterContent(root);
-    expect(MANAGER_MATERIALIZE_GENERATORS).toEqual(['claude-code', 'cursor', 'opencode', 'grok']);
+    expect(MANAGER_MATERIALIZE_GENERATORS).toEqual([
+      'revealui',
+      'claude-code',
+      'cursor',
+      'opencode',
+      'grok',
+    ]);
+    expect(written.byGenerator.revealui).toBeGreaterThan(0);
     expect(written.byGenerator['claude-code']).toBeGreaterThan(0);
     expect(written.byGenerator.cursor).toBe(1);
     expect(written.byGenerator.opencode).toBeGreaterThan(0);
     expect(written.byGenerator.grok).toBeGreaterThan(0);
     const generatorTotal =
+      written.byGenerator.revealui +
       written.byGenerator['claude-code'] +
       written.byGenerator.cursor +
       written.byGenerator.opencode +
       written.byGenerator.grok;
     // GAP-421 phase 2: definition rules also mirrored under .claude/rules/
     expect(written.claudeRuleMirrors.length).toBeGreaterThan(0);
-    expect(written.total).toBe(generatorTotal + written.claudeContentMirrors.length);
+    expect(written.total).toBe(generatorTotal);
     for (const relativePath of written.claudeContentMirrors) {
       const managerPath = join(
         '.revealui/content',
@@ -185,7 +261,7 @@ describe('project manager (.revealui)', () => {
     expect(hooks.hooks.sessionStart?.[0]?.command).toContain('session adapter cursor');
     expect(hooks.hooks.sessionStart?.[1]?.command).toContain('revealui-harnesses hook cursor');
 
-    // Manager content (claude-code generator) still lands under .revealui/content
+    // Manager content (revealui generator) still lands under .revealui/content
     const contentRule = readFileSync(
       join(root, '.revealui/content/rules/code-over-docs.md'),
       'utf-8',

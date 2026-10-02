@@ -3,8 +3,8 @@ import { z } from 'zod';
 /**
  * Project manager manifest (`.revealui/manager.json`).
  *
- * Equal vendor authority: Claude, Grok, Cursor, OpenCode, VSCode, RevDev all
- * *reference* this tree; none is the policy SSOT (GAP-406 / GAP-293).
+ * First-party authority lives in .revealui. Third-party adapters reference
+ * this tree and receive configured projections; none owns policy.
  */
 export const ManagerSchema = z.object({
   version: z.literal(1).default(1),
@@ -22,30 +22,37 @@ export const ManagerSchema = z.object({
   /** Adapters that may materialize thin stubs pointing here */
   adapters: z
     .array(
-      z.object({
-        id: z.enum([
-          'claude-code',
-          'cursor',
-          'opencode',
-          'vscode',
-          'grok',
-          'revealui-agent',
-          'revdev',
-        ]),
-        /** Vendor tree relative to project root (null = consume .revealui/content) */
-        projectTree: z.string().nullable().default(null),
-        /** Equal rank — no adapter is more authoritative than another */
-        rank: z.literal('equal').default('equal'),
-      }),
+      z
+        .object({
+          id: z.enum([
+            'claude-code',
+            'cursor',
+            'opencode',
+            'vscode',
+            'grok',
+            'revealui-agent',
+            'revdev',
+          ]),
+          /** Vendor tree relative to project root (null = consume .revealui/content) */
+          projectTree: z.string().nullable().default(null),
+          /** Legacy equal input is normalized by adapter ownership below. */
+          rank: z.enum(['equal', 'first-party', 'third-party']).default('equal'),
+        })
+        .transform((adapter) => ({
+          ...adapter,
+          rank: (adapter.id === 'revealui-agent' || adapter.id === 'revdev'
+            ? 'first-party'
+            : 'third-party') as 'first-party' | 'third-party',
+        })),
     )
     .default([
-      { id: 'claude-code', projectTree: '.claude', rank: 'equal' },
-      { id: 'cursor', projectTree: '.cursor', rank: 'equal' },
-      { id: 'opencode', projectTree: '.opencode', rank: 'equal' },
-      { id: 'vscode', projectTree: null, rank: 'equal' },
-      { id: 'grok', projectTree: '.grok', rank: 'equal' },
-      { id: 'revealui-agent', projectTree: null, rank: 'equal' },
-      { id: 'revdev', projectTree: null, rank: 'equal' },
+      { id: 'claude-code', projectTree: '.claude', rank: 'third-party' },
+      { id: 'cursor', projectTree: '.cursor', rank: 'third-party' },
+      { id: 'opencode', projectTree: '.opencode', rank: 'third-party' },
+      { id: 'vscode', projectTree: null, rank: 'third-party' },
+      { id: 'grok', projectTree: '.grok', rank: 'third-party' },
+      { id: 'revealui-agent', projectTree: null, rank: 'first-party' },
+      { id: 'revdev', projectTree: null, rank: 'first-party' },
     ]),
   mcp: z
     .object({
@@ -56,6 +63,8 @@ export const ManagerSchema = z.object({
   /** Package that owns definitions (build-time SSOT) */
   contentPackage: z.string().default('@revealui/harnesses'),
 });
+
+export type ManagerInput = z.input<typeof ManagerSchema>;
 
 export type ManagerConfig = z.infer<typeof ManagerSchema>;
 

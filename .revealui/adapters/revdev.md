@@ -1,11 +1,9 @@
-> **RevealUI manager.** Policy and skills are owned by `.revealui/`.
-> This vendor tree is an **adapter stub only** (equal rank with every other vendor).
-> Do not fork hardlines here. Edit package definitions → generate into `.revealui/content/`.
-> **Quality over speed:** correctness and proof outrank throughput in every session.
+> **First-party RevealUI consumer.** Start with `.revealui/`; policy is owned there.
+> Do not create a parallel rules tree.
 
-# RevealUI manager (RevDev adapter)
+# RevealUI manager (RevDev consumer)
 
-RevDev Studio, Console, and the daemon are an **equal adapter**. They **read**
+RevDev Studio, Console, and the daemon are **first-party consumers**. They **read**
 the project manager and generated content. They do not own a second rules tree.
 
 When cwd is this project:

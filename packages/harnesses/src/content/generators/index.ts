@@ -1,11 +1,11 @@
-import { ClaudeCodeGenerator } from './claude-code.js';
+import { ClaudeCodeGenerator, RevealUIContentGenerator } from './claude-code.js';
 import { CursorGenerator } from './cursor.js';
 import { GrokGenerator } from './grok.js';
 import { OpenCodeGenerator } from './opencode.js';
 import type { ContentGenerator } from './types.js';
 import { VSCodeGenerator } from './vscode.js';
 
-export { ClaudeCodeGenerator } from './claude-code.js';
+export { ClaudeCodeGenerator, RevealUIContentGenerator } from './claude-code.js';
 export { CursorGenerator } from './cursor.js';
 export {
   GROK_MANAGER_RULE_PATH,
@@ -43,6 +43,7 @@ export function listGenerators(): string[] {
 // Built-in generators, registered eagerly so `generateContent()` /
 // `diffContent()` (content/index.ts) work out of the box for any importer
 // of this module -- no manual registration call required.
+registerGenerator(new RevealUIContentGenerator());
 registerGenerator(new OpenCodeGenerator());
 registerGenerator(new CursorGenerator());
 registerGenerator(new VSCodeGenerator());

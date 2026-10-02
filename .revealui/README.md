@@ -1,6 +1,6 @@
-# `.revealui` — project manager (all vendors equal)
+# `.revealui` — first-party project manager
 
-This directory is the **RevealUI project manager**. Claude, Grok, Cursor, OpenCode, VS Code, and the native RevealUI agent all have **the same rank**: they are adapters that **reference** this tree. None of them is a second policy home.
+This directory is the **RevealUI project manager**. Start with this first-party tree. Native RevealUI consumers use it directly. Third-party vendors, including Claude, Grok, Codex, Cursor, OpenCode, and VS Code, receive configured projections where a maintained adapter supports them. Vendor directories never own shared policy.
 
 ## Quality over speed (standing order)
 
@@ -35,14 +35,14 @@ correct slice over a larger weak one. Full bar: content rule \`quality-over-spee
 ## Commands
 
 ```bash
-# Write manager.json + generate content/ + equal-rank adapter stubs
+# Write manager.json + generate content/ + configured third-party adapter stubs
 pnpm exec revealui-harnesses manager materialize
 
 # Verify manager present
 pnpm exec revealui-harnesses manager check
 
 # Generate content only (into .revealui/content)
-pnpm exec revealui-harnesses content sync --generator claude-code
+pnpm exec revealui-harnesses content sync --generator revealui
 ```
 
 ## What adapters must do

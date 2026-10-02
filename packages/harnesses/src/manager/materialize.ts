@@ -1,11 +1,10 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { buildManifest } from '../content/definitions/index.js';
-import { ClaudeCodeGenerator } from '../content/generators/claude-code.js';
+import { RevealUIContentGenerator } from '../content/generators/claude-code.js';
 import { grokCommandPath, grokRulePathForDefinitionId } from '../content/generators/grok.js';
 import { MANAGER_CONTENT_OUTPUT } from '../content/generators/types.js';
 import { alwaysOnRuleIds } from '../content/preamble-ids.js';
-import { claudeRulePathForDefinitionId } from '../content/write-manager-adapters.js';
 import {
   claudeSettingsHasStudioLocalKg,
   grokTomlHasStudioLocalKg,
@@ -18,11 +17,12 @@ import {
   MANAGER_DIR,
   MANAGER_FILE,
   type ManagerConfig,
+  type ManagerInput,
   ManagerSchema,
 } from './schema.js';
 
 const STUB_HEADER = `> **RevealUI manager.** Policy and skills are owned by \`.revealui/\`.
-> This vendor tree is an **adapter stub only** (equal rank with every other vendor).
+> This vendor tree is an **adapter stub only** (third-party projection of the first-party manager).
 > Do not fork hardlines here. Edit package definitions → generate into \`.revealui/content/\`.
 > **Quality over speed:** correctness and proof outrank throughput in every session.
 `;
@@ -70,7 +70,7 @@ export function loadManager(projectRoot: string): ManagerConfig {
  * Always performs a single writeFileSync after mkdir — no existsSync/read
  * then write race (CodeQL js/file-system-race). Manager files are small.
  */
-export function writeManager(projectRoot: string, config?: ManagerConfig): string {
+export function writeManager(projectRoot: string, config?: ManagerInput): string {
   const parsed = ManagerSchema.parse(config ?? {});
   const path = managerPath(projectRoot);
   const next = `${JSON.stringify(parsed, null, 2)}\n`;
@@ -104,7 +104,7 @@ export function materializeClaudeStub(projectRoot: string): string {
 3. Claude loads \`.claude/rules/\`: definition-backed rule bodies are **mirrored** from content (GAP-421 phase 2); monorepo-only rules stay hand-authored here; this stub is adapter-only.
 4. Day-to-day free surfaces: path in \`manager.json\` → \`tracker.path\` (fleet: \`docs/TRACKER.md\`).
 5. Product I/O: RevealUI MCP only (device token via \`rfg\` / revvault) — not vendor side channels.
-6. Equal vendors: Claude is not more authoritative than Grok, Cursor, or OpenCode.
+6. First-party authority starts with \`.revealui/\`; Claude and other vendors are third-party projections.
 
 See \`.revealui/README.md\`.
 `;
@@ -112,7 +112,7 @@ See \`.revealui/README.md\`.
   return rel;
 }
 
-/** Thin Cursor stub: equal-rank adapter pointing at the project manager. */
+/** Thin Cursor stub: third-party adapter pointing at the project manager. */
 export function materializeCursorStub(projectRoot: string): string {
   const rel = join('.cursor', 'revealui-manager.md');
   const abs = join(projectRoot, rel);
@@ -126,7 +126,7 @@ export function materializeCursorStub(projectRoot: string): string {
 2. Shared rules/skills: **\`.revealui/content/\`** (generated from \`@revealui/harnesses\`).
 3. Day-to-day free surfaces: path in \`manager.json\` → \`tracker.path\` (fleet: \`docs/TRACKER.md\`).
 4. Product I/O: RevealUI MCP only (device token via \`rfg\` / revvault) — not vendor side channels.
-5. Equal vendors: Cursor is not more authoritative than Claude, Grok, or OpenCode.
+5. Third-party vendors: Cursor is not more authoritative than Claude, Grok, or OpenCode.
 
 \`manager materialize\` also emits \`.cursor/hooks.json\` (command hooks → \`revealui-harnesses hook cursor\`).
 Do not fork hardline policy under \`.cursor/rules/\`; edit package definitions instead.
@@ -138,7 +138,7 @@ See \`.revealui/README.md\`.
   return rel;
 }
 
-/** Thin OpenCode stub: equal-rank adapter pointing at the project manager. */
+/** Thin OpenCode stub: third-party adapter pointing at the project manager. */
 export function materializeOpenCodeStub(projectRoot: string): string {
   const rel = join('.opencode', 'revealui-manager.md');
   const abs = join(projectRoot, rel);
@@ -154,7 +154,7 @@ export function materializeOpenCodeStub(projectRoot: string): string {
 2. Shared rules/skills: **\`.revealui/content/\`** (generated from \`@revealui/harnesses\`).
 3. Day-to-day free surfaces: path in \`manager.json\` → \`tracker.path\` (fleet: \`docs/TRACKER.md\`).
 4. Product I/O: RevealUI MCP only (device token via \`rfg\` / revvault) — not vendor side channels.
-5. Equal vendors: OpenCode is not more authoritative than Claude, Grok, or Cursor.
+5. Third-party vendors: OpenCode is not more authoritative than Claude, Grok, or Cursor.
 
 \`manager materialize\` also emits \`.opencode/agents/\` and \`.opencode/commands/\` from package definitions.
 Policy text is not owned under \`.opencode/\`.
@@ -259,7 +259,7 @@ Rebuild \`@revealui/harnesses\` so \`dist/cli.js session\` / \`hook grok\` are a
 
 /**
  * GAP-293 Phase A: RevDev consumes `.revealui/content` as SSOT.
- * No second emit tree (would twin the claude-code generator).
+ * No second emit tree (would twin the RevealUI generator).
  */
 export function materializeRevDevPointer(projectRoot: string): string {
   const rel = join(MANAGER_DIR, 'adapters', 'revdev.md');
@@ -267,10 +267,12 @@ export function materializeRevDevPointer(projectRoot: string): string {
   mkdirSync(dirname(abs), { recursive: true });
   writeFileSync(
     abs,
-    `${STUB_HEADER}
-# RevealUI manager (RevDev adapter)
+    `> **First-party RevealUI consumer.** Start with \`.revealui/\`; policy is owned there.
+> Do not create a parallel rules tree.
 
-RevDev Studio, Console, and the daemon are an **equal adapter**. They **read**
+# RevealUI manager (RevDev consumer)
+
+RevDev Studio, Console, and the daemon are **first-party consumers**. They **read**
 the project manager and generated content. They do not own a second rules tree.
 
 When cwd is this project:
@@ -297,7 +299,7 @@ export interface MaterializeResult {
   stubs: string[];
 }
 
-/** Write manager.json + equal-rank adapter stubs. */
+/** Write manager.json + third-party adapter stubs. */
 export function materializeManager(
   projectRoot: string,
   options?: {
@@ -306,7 +308,11 @@ export function materializeManager(
   },
 ): MaterializeResult {
   const managerFile = writeManagerPreserving(projectRoot, options?.config);
-  const adapters = options?.adapters ?? ['claude-code', 'cursor', 'opencode', 'grok', 'revdev'];
+  const config = loadManager(projectRoot);
+  const configuredAdapters = config.adapters.map((adapter) => adapter.id);
+  const adapters = options?.adapters
+    ? options.adapters.filter((id) => configuredAdapters.includes(id))
+    : configuredAdapters;
   const stubs: string[] = [];
   for (const id of adapters) {
     if (id === 'claude-code') stubs.push(materializeClaudeStub(projectRoot));
@@ -351,7 +357,7 @@ function contentTreeHasFiles(contentRoot: string): boolean {
   }
 }
 
-/** Fail if manager missing; warn if equal-rank adapter stubs/surfaces lag materialize. */
+/** Fail if manager missing; warn if third-party adapter stubs/surfaces lag materialize. */
 export function checkManager(projectRoot: string): ManagerCheckResult {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -379,154 +385,137 @@ export function checkManager(projectRoot: string): ManagerCheckResult {
         `missing or empty ${MANAGER_DIR}/${parsedConfig.contentRoot}/ — run: revealui-harnesses manager materialize`,
       );
     } else {
-      // Phase 2: definition rule bodies under .claude/rules must match content
-      // (Claude load path). Monorepo-only rules (git.md, …) are not checked.
       const manifest = buildManifest();
       const expectedContent = new Map(
-        new ClaudeCodeGenerator()
+        new RevealUIContentGenerator()
           .generateAll(manifest, { projectRoot })
           .map((file) => [
             file.relativePath.slice(`${MANAGER_CONTENT_OUTPUT}/`.length),
             file.content,
           ]),
       );
-      const grokAlwaysOn = alwaysOnRuleIds(manifest);
-      for (const rule of manifest.rules) {
-        const contentRel = join(MANAGER_DIR, parsedConfig.contentRoot, 'rules', `${rule.id}.md`);
-        const contentAbs = join(projectRoot, contentRel);
-        const claudeRel = claudeRulePathForDefinitionId(rule.id);
-        const claudeAbs = join(projectRoot, claudeRel);
-        const contentBody = readFileOrNull(contentAbs);
-        const claudeBody = readFileOrNull(claudeAbs);
-        if (contentBody !== null && contentBody !== expectedContent.get(`rules/${rule.id}.md`)) {
+      // The native manager is required independently of any vendor adapter.
+      for (const [relativePath, expectedBody] of expectedContent) {
+        const contentRel = join(MANAGER_DIR, parsedConfig.contentRoot, relativePath);
+        const contentBody = readFileOrNull(join(projectRoot, contentRel));
+        if (contentBody === null) {
+          errors.push(`missing ${contentRel} — run: revealui-harnesses manager materialize`);
+        } else if (contentBody !== expectedBody) {
           errors.push(
             `definition drift: ${contentRel} — run: revealui-harnesses manager materialize`,
           );
         }
-        if (contentBody === null) {
-          errors.push(`missing ${contentRel} — run: revealui-harnesses manager materialize`);
-          continue;
+        if (parsedConfig.adapters.some((adapter) => adapter.id === 'claude-code')) {
+          const claudeRel = join('.claude', relativePath);
+          const claudeBody = readFileOrNull(join(projectRoot, claudeRel));
+          if (claudeBody === null) {
+            errors.push(`missing ${claudeRel} — run: revealui-harnesses manager materialize`);
+          } else if (claudeBody !== contentBody) {
+            errors.push(
+              `dual drift: ${claudeRel} !== ${contentRel} — run: revealui-harnesses manager materialize`,
+            );
+          }
         }
-        if (claudeBody === null) {
-          errors.push(
-            `missing ${claudeRel} (GAP-421 phase 2: definition rules must load under .claude/rules) — run: revealui-harnesses manager materialize`,
-          );
-          continue;
-        }
-        if (claudeBody !== contentBody) {
-          errors.push(
-            `dual drift: ${claudeRel} !== ${contentRel} — run: revealui-harnesses manager materialize`,
-          );
-        }
-        if (grokAlwaysOn.has(rule.id)) {
+      }
+      if (parsedConfig.adapters.some((adapter) => adapter.id === 'grok')) {
+        const grokAlwaysOn = alwaysOnRuleIds(manifest);
+        for (const rule of manifest.rules.filter((rule) => grokAlwaysOn.has(rule.id))) {
+          const contentRel = join(MANAGER_DIR, parsedConfig.contentRoot, 'rules', `${rule.id}.md`);
           const grokRel = grokRulePathForDefinitionId(rule.id);
           const grokBody = readFileOrNull(join(projectRoot, grokRel));
           if (grokBody === null) {
-            errors.push(
-              `missing ${grokRel} (Grok load path: preamble tier 1) — run: revealui-harnesses manager materialize`,
-            );
-          } else if (grokBody !== contentBody) {
+            errors.push(`missing ${grokRel} — run: revealui-harnesses manager materialize`);
+          } else if (grokBody !== readFileOrNull(join(projectRoot, contentRel))) {
             errors.push(
               `dual drift: ${grokRel} !== ${contentRel} — run: revealui-harnesses manager materialize`,
             );
           }
         }
-      }
-      const claudeDefinitions = [
-        ...manifest.agents.map((agent) => `agents/${agent.id}.md`),
-        ...manifest.commands.map((command) => `commands/${command.id}.md`),
-        ...manifest.skills.map((skill) => `skills/${skill.id}/SKILL.md`),
-      ];
-      for (const relativePath of claudeDefinitions) {
-        const contentRel = join(MANAGER_DIR, parsedConfig.contentRoot, relativePath);
-        const claudeRel = join('.claude', relativePath);
-        const contentBody = readFileOrNull(join(projectRoot, contentRel));
-        const claudeBody = readFileOrNull(join(projectRoot, claudeRel));
-        if (contentBody !== null && contentBody !== expectedContent.get(relativePath)) {
-          errors.push(
-            `definition drift: ${contentRel} — run: revealui-harnesses manager materialize`,
-          );
-        }
-        if (contentBody === null || claudeBody === null) {
-          errors.push(
-            `missing ${contentBody === null ? contentRel : claudeRel} — run: revealui-harnesses manager materialize`,
-          );
-        } else if (contentBody !== claudeBody) {
-          errors.push(
-            `dual drift: ${claudeRel} !== ${contentRel} — run: revealui-harnesses manager materialize`,
-          );
-        }
-      }
-      for (const cmd of manifest.commands) {
-        const grokCmdRel = grokCommandPath(cmd.id);
-        if (readFileOrNull(join(projectRoot, grokCmdRel)) === null) {
-          errors.push(
-            `missing ${grokCmdRel} (Grok load path: slash commands) — run: revealui-harnesses manager materialize`,
-          );
+        for (const cmd of manifest.commands) {
+          const grokCmdRel = grokCommandPath(cmd.id);
+          if (readFileOrNull(join(projectRoot, grokCmdRel)) === null) {
+            errors.push(`missing ${grokCmdRel} — run: revealui-harnesses manager materialize`);
+          }
         }
       }
     }
   }
 
-  const claudeStub = join(projectRoot, '.claude', 'rules', '00-revealui-manager.md');
-  if (readFileOrNull(claudeStub) === null) {
-    warnings.push('missing .claude/rules/00-revealui-manager.md stub (materialize claude-code)');
+  const enabled = (id: string): boolean =>
+    parsedConfig?.adapters.some((adapter) => adapter.id === id) ?? false;
+  if (enabled('claude-code')) {
+    const claudeStub = join(projectRoot, '.claude', 'rules', '00-revealui-manager.md');
+    if (readFileOrNull(claudeStub) === null) {
+      warnings.push('missing .claude/rules/00-revealui-manager.md stub (materialize claude-code)');
+    }
   }
-  const cursorStub = join(projectRoot, '.cursor', 'revealui-manager.md');
-  if (readFileOrNull(cursorStub) === null) {
-    warnings.push('missing .cursor/revealui-manager.md stub (materialize cursor)');
+  if (enabled('cursor')) {
+    const cursorStub = join(projectRoot, '.cursor', 'revealui-manager.md');
+    if (readFileOrNull(cursorStub) === null) {
+      warnings.push('missing .cursor/revealui-manager.md stub (materialize cursor)');
+    }
+    const cursorHooks = join(projectRoot, '.cursor', 'hooks.json');
+    if (readFileOrNull(cursorHooks) === null) {
+      warnings.push(
+        'missing .cursor/hooks.json (manager materialize writes cursor generator output)',
+      );
+    }
   }
-  const cursorHooks = join(projectRoot, '.cursor', 'hooks.json');
-  if (readFileOrNull(cursorHooks) === null) {
-    warnings.push(
-      'missing .cursor/hooks.json (manager materialize writes cursor generator output)',
-    );
+  if (enabled('opencode')) {
+    const opencodeStub = join(projectRoot, '.opencode', 'revealui-manager.md');
+    if (readFileOrNull(opencodeStub) === null) {
+      warnings.push('missing .opencode/revealui-manager.md stub (materialize opencode)');
+    }
   }
-  const opencodeStub = join(projectRoot, '.opencode', 'revealui-manager.md');
-  if (readFileOrNull(opencodeStub) === null) {
-    warnings.push('missing .opencode/revealui-manager.md stub (materialize opencode)');
+  if (enabled('grok')) {
+    const grokStub = join(projectRoot, MANAGER_DIR, 'adapters', 'grok.md');
+    if (readFileOrNull(grokStub) === null) {
+      warnings.push('missing .revealui/adapters/grok.md stub (materialize grok)');
+    }
+    const grokSpawnMap = join(projectRoot, '.grok', 'rules', '00-spawn-map.md');
+    if (readFileOrNull(grokSpawnMap) === null) {
+      warnings.push('missing .grok/rules/00-spawn-map.md (materialize grok generator)');
+    }
+    const grokManagerRule = join(projectRoot, '.grok', 'rules', '00-revealui-manager.md');
+    if (readFileOrNull(grokManagerRule) === null) {
+      warnings.push('missing .grok/rules/00-revealui-manager.md (materialize grok generator)');
+    }
+    const grokPreTool = join(projectRoot, GROK_HOOK_TEMPLATE_DIR, 'pre-tool.json');
+    if (readFileOrNull(grokPreTool) === null) {
+      warnings.push('missing Grok PreToolUse template (materialize grok hooks)');
+    }
+    const grokCap = join(projectRoot, GROK_HOOK_TEMPLATE_DIR, 'cap-tool-output.json');
+    if (readFileOrNull(grokCap) === null) {
+      warnings.push('missing Grok output-cap template (materialize grok hooks)');
+    }
+    const grokBudget = join(projectRoot, MANAGER_DIR, 'adapters', 'grok', 'token-budget.json');
+    if (readFileOrNull(grokBudget) === null) {
+      warnings.push('missing Grok token-budget.json (materialize grok hooks)');
+    }
   }
-  const grokStub = join(projectRoot, MANAGER_DIR, 'adapters', 'grok.md');
-  if (readFileOrNull(grokStub) === null) {
-    warnings.push('missing .revealui/adapters/grok.md stub (materialize grok)');
-  }
-  const grokSpawnMap = join(projectRoot, '.grok', 'rules', '00-spawn-map.md');
-  if (readFileOrNull(grokSpawnMap) === null) {
-    warnings.push('missing .grok/rules/00-spawn-map.md (materialize grok generator)');
-  }
-  const grokManagerRule = join(projectRoot, '.grok', 'rules', '00-revealui-manager.md');
-  if (readFileOrNull(grokManagerRule) === null) {
-    warnings.push('missing .grok/rules/00-revealui-manager.md (materialize grok generator)');
-  }
-  const grokPreTool = join(projectRoot, GROK_HOOK_TEMPLATE_DIR, 'pre-tool.json');
-  if (readFileOrNull(grokPreTool) === null) {
-    warnings.push('missing Grok PreToolUse template (materialize grok hooks)');
-  }
-  const grokCap = join(projectRoot, GROK_HOOK_TEMPLATE_DIR, 'cap-tool-output.json');
-  if (readFileOrNull(grokCap) === null) {
-    warnings.push('missing Grok output-cap template (materialize grok hooks)');
-  }
-  const grokBudget = join(projectRoot, MANAGER_DIR, 'adapters', 'grok', 'token-budget.json');
-  if (readFileOrNull(grokBudget) === null) {
-    warnings.push('missing Grok token-budget.json (materialize grok hooks)');
-  }
-  const revdevStub = join(projectRoot, MANAGER_DIR, 'adapters', 'revdev.md');
-  if (readFileOrNull(revdevStub) === null) {
-    warnings.push('missing .revealui/adapters/revdev.md stub (materialize revdev)');
+  if (enabled('revdev')) {
+    const revdevStub = join(projectRoot, MANAGER_DIR, 'adapters', 'revdev.md');
+    if (readFileOrNull(revdevStub) === null) {
+      warnings.push('missing .revealui/adapters/revdev.md stub (materialize revdev)');
+    }
   }
   const readme = join(projectRoot, MANAGER_DIR, 'README.md');
   if (readFileOrNull(readme) === null) {
     warnings.push('missing .revealui/README.md manager contract');
   }
-  const claudeSettings = readFileOrNull(join(projectRoot, '.claude', 'settings.json'));
-  if (claudeSettings === null || !claudeSettingsHasStudioLocalKg(claudeSettings)) {
-    warnings.push(
-      'missing knowledge-graph stdio MCP in .claude/settings.json (materialize claude-code)',
-    );
+  if (enabled('claude-code')) {
+    const claudeSettings = readFileOrNull(join(projectRoot, '.claude', 'settings.json'));
+    if (claudeSettings === null || !claudeSettingsHasStudioLocalKg(claudeSettings)) {
+      warnings.push(
+        'missing knowledge-graph stdio MCP in .claude/settings.json (materialize claude-code)',
+      );
+    }
   }
-  const grokToml = readFileOrNull(join(projectRoot, '.grok', 'config.toml'));
-  if (grokToml === null || !grokTomlHasStudioLocalKg(grokToml)) {
-    warnings.push('missing knowledge-graph stdio MCP in .grok/config.toml (materialize grok)');
+  if (enabled('grok')) {
+    const grokToml = readFileOrNull(join(projectRoot, '.grok', 'config.toml'));
+    if (grokToml === null || !grokTomlHasStudioLocalKg(grokToml)) {
+      warnings.push('missing knowledge-graph stdio MCP in .grok/config.toml (materialize grok)');
+    }
   }
   return { ok: errors.length === 0, errors, warnings };
 }

@@ -1,5 +1,5 @@
 > **RevealUI manager.** Policy and skills are owned by `.revealui/`.
-> This vendor tree is an **adapter stub only** (equal rank with every other vendor).
+> This vendor tree is an **adapter stub only** (third-party projection of the first-party manager).
 > Do not fork hardlines here. Edit package definitions → generate into `.revealui/content/`.
 > **Quality over speed:** correctness and proof outrank throughput in every session.
 

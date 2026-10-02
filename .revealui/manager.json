@@ -10,37 +10,37 @@
     {
       "id": "claude-code",
       "projectTree": ".claude",
-      "rank": "equal"
+      "rank": "third-party"
     },
     {
       "id": "cursor",
       "projectTree": ".cursor",
-      "rank": "equal"
+      "rank": "third-party"
     },
     {
       "id": "opencode",
       "projectTree": ".opencode",
-      "rank": "equal"
+      "rank": "third-party"
     },
     {
       "id": "vscode",
       "projectTree": null,
-      "rank": "equal"
+      "rank": "third-party"
     },
     {
       "id": "grok",
       "projectTree": ".grok",
-      "rank": "equal"
+      "rank": "third-party"
     },
     {
       "id": "revealui-agent",
       "projectTree": null,
-      "rank": "equal"
+      "rank": "first-party"
     },
     {
       "id": "revdev",
       "projectTree": null,
-      "rank": "equal"
+      "rank": "first-party"
     }
   ],
   "mcp": {

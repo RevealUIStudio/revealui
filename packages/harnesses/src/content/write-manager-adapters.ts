@@ -1,7 +1,7 @@
 /**
- * Write equal-rank adapter generator output as part of manager materialize (GAP-406).
+ * Write third-party adapter generator output as part of manager materialize (GAP-406).
  *
- * - `claude-code` (default) → `.revealui/content/` (policy SSOT on disk)
+ * - `revealui` (default) → `.revealui/content/` (policy SSOT on disk)
  * - `cursor` → `.cursor/hooks.json` (vendor-native hooks only)
  * - `opencode` → `.opencode/{agents,commands}/`
  * - `grok` → `.grok/rules/` (preamble tier 1) + on-demand rule skills + commands + agents
@@ -19,7 +19,7 @@
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { loadManager } from '../manager/materialize.js';
 import { MANAGER_DIR } from '../manager/schema.js';
 import { buildManifest } from './definitions/index.js';
@@ -28,18 +28,16 @@ import { DEFAULT_CONTENT_GENERATOR_ID, MANAGER_CONTENT_OUTPUT } from './generato
 import type { Manifest } from './schemas/manifest.js';
 
 /**
- * Generators run by `manager materialize` for equal project-tree adapters.
+ * Generators run by `manager materialize` for configured third-party adapters.
  * Order: manager content first, then vendor-native surfaces.
  */
 export const MANAGER_MATERIALIZE_GENERATORS: readonly string[] = [
   DEFAULT_CONTENT_GENERATOR_ID,
+  'claude-code',
   'cursor',
   'opencode',
   'grok',
 ];
-
-/** Content rules path prefix under the project (relative). */
-const CONTENT_RULES_PREFIX = `${MANAGER_CONTENT_OUTPUT}/rules/`;
 
 /**
  * Relative path for the Claude Code load surface for a definition rule id.
@@ -61,16 +59,28 @@ export interface WriteManagerAdapterContentResult {
 
 /**
  * Generate + write files for each manager-materialize generator under projectRoot.
- * Also mirrors definition-backed content into `.claude/rules/` so Claude Code
- * cannot drift from definitions (ADR 2026-07-25 phase 2).
+ * Always writes first-party manager content before configured third-party projections.
  */
 export function writeManagerAdapterContent(
   projectRoot: string,
   options?: { generatorIds?: readonly string[]; manifest?: Manifest },
 ): WriteManagerAdapterContentResult {
-  const generatorIds = options?.generatorIds ?? MANAGER_MATERIALIZE_GENERATORS;
+  const config = loadManager(projectRoot);
+  const enabled = new Set(config.adapters.map((adapter) => adapter.id));
+  const requested = options?.generatorIds ?? MANAGER_MATERIALIZE_GENERATORS;
+  for (const id of requested) {
+    if (!getGenerator(id)) throw new Error(`Unknown generator "${id}" during manager materialize`);
+  }
+  const generatorIds = [
+    DEFAULT_CONTENT_GENERATOR_ID,
+    ...requested.filter(
+      (id) =>
+        id !== DEFAULT_CONTENT_GENERATOR_ID &&
+        enabled.has(id as (typeof config.adapters)[number]['id']),
+    ),
+  ];
   const manifest = options?.manifest ?? buildManifest();
-  const managerContentOutput = join(MANAGER_DIR, loadManager(projectRoot).contentRoot);
+  const managerContentOutput = join(MANAGER_DIR, config.contentRoot);
   const byGenerator: Record<string, number> = {};
   const paths: string[] = [];
   const claudeRuleMirrors: string[] = [];
@@ -95,26 +105,10 @@ export function writeManagerAdapterContent(
       writeFileSync(absolutePath, file.content, 'utf-8');
       paths.push(relativePath);
 
-      // Same definition-generated content under Claude's native load paths.
-      if (
-        id === DEFAULT_CONTENT_GENERATOR_ID &&
-        file.relativePath.startsWith(`${MANAGER_CONTENT_OUTPUT}/`)
-      ) {
-        const contentPath = file.relativePath.slice(`${MANAGER_CONTENT_OUTPUT}/`.length);
-        const ruleFile = basename(file.relativePath);
-        if (!ruleFile.endsWith('.md') || ruleFile.startsWith('00-')) {
-          continue;
-        }
-        const claudeRel = join('.claude', contentPath);
-        const claudeAbs = join(projectRoot, claudeRel);
-        mkdirSync(dirname(claudeAbs), { recursive: true });
-        writeFileSync(claudeAbs, file.content, 'utf-8');
-        if (file.relativePath.startsWith(CONTENT_RULES_PREFIX)) {
-          claudeRuleMirrors.push(claudeRel);
-        }
-        claudeContentMirrors.push(claudeRel);
-        paths.push(claudeRel);
-        total += 1;
+      // Third-party output is downstream of the already-written manager tree.
+      if (id === 'claude-code') {
+        claudeContentMirrors.push(relativePath);
+        if (relativePath.startsWith('.claude/rules/')) claudeRuleMirrors.push(relativePath);
       }
     }
     byGenerator[id] = files.length;
