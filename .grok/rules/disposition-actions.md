@@ -15,7 +15,7 @@ need special authorization; dispositions always do.
 
 - Merging any PR the agent authored this session
 - Merging any PR whose subject matter is security (design docs included)
-- Applying gate-clearing labels (`sec-review:approved` and siblings)
+- Applying gate-clearing labels (`security-reviewed` and siblings)
 - Deleting remote branches
 - Mutating repo settings, rulesets, required checks, Actions secrets, webhooks
 - Force pushes, history rewrites, removing another session's worktree
@@ -31,19 +31,23 @@ executed state.
 
 ## When a PR is ready and no authorization exists
 
-Stop at the open PR. List the exact one-line owner command under owner actions.
+Stop at the open PR. Identify the owner action in GitHub's UI for security review;
+for other dispositions, list the exact one-line owner command under owner actions.
 Do not re-send a blocked command or accomplish the disposition through another
 tool.
+
+## Security review in GitHub
+
+The named owner uses the GitHub PR UI to apply `security-reviewed` after
+reviewing the current head and its required checks. The base-pinned security
+review gate checks the label actor and PR timeline; a later push or base change
+requires a fresh label. Agents must not apply this label for the owner.
 
 ## Owner-action `gh` form (all sessions, all harnesses)
 
 Prefer short `-R owner/repo` over long `--repo`. Always pin the repo so the
 command works from any cwd. Prefer unquoted label values when the label has no
-spaces. Canonical clearance example:
-
-```bash
-gh pr edit 2482 -R RevealUIStudio/revealui --add-label sec-review:approved
-```
+spaces. Security clearance uses the GitHub UI as described above.
 
 Same shape for other owner one-liners: `gh pr merge <n> -R owner/repo …`,
 `gh pr view <n> -R owner/repo …`, `gh pr checks <n> -R owner/repo`. Hooks that
