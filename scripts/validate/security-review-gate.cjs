@@ -2,7 +2,10 @@
 // security-review-gate.cjs — review-before-merge gate for security-sensitive PRs.
 //
 // Policy: a pull request that touches a security-sensitive surface must carry a
-// RECORDED owner SSHSIG bound to its exact head and a request label before merge. PRs that do not touch such a surface
+// recorded exact-head owner disposition before merge. The maintained GitHub UI
+// label is bound to the head through GitHub's immutable PR timeline. Historical
+// signed dispositions remain valid for already merged promotion coverage.
+// PRs that do not touch such a surface
 // pass immediately, so this check is safe to require on every PR.
 //
 // A live guardrail-2 REQUEST-CHANGES verdict OVERRIDES the label. Verdicts are
@@ -67,9 +70,10 @@ const SECURITY_PATHS = loadSharedSecurityPaths();
 // These labels are request signals only; none grants clearance.
 const SEC_REVIEW_LABELS = new Set([
   'sec-review:approved',
-  'security-reviewed',
   'coordinator-approved',
 ]);
+const UI_ATTESTATION_LABEL = 'security-reviewed';
+const UI_REVIEWER_LOGIN = 'RevealUIStudio';
 
 function gh(args) {
   return execFileSync('gh', args, { encoding: 'utf8', timeout: 15000 });
@@ -121,14 +125,63 @@ function classifyFiles(files) {
   return hits;
 }
 
-/** Labels/reviews request clearance; only the owner signature grants it. */
-function decideReviewGate({ verdict, labels = [], ownerVerification = { ok: false } }) {
+/** A live guardrail hold always wins over owner disposition. */
+function decideReviewGate({ verdict, labels = [], ownerVerification = { ok: false }, uiVerification = { ok: false } }) {
   if (verdict && verdict.status === 'hold') {
     return { action: 'hold', kind: 'request-changes', reviewer: verdict.reviewer, timestamp: verdict.timestamp };
   }
+  if (labels.includes(UI_ATTESTATION_LABEL) && uiVerification.ok === true) {
+    return { action: 'clear', kind: 'github-ui-attestation', url: uiVerification.url };
+  }
   const requested = labels.some((label) => SEC_REVIEW_LABELS.has(label));
   if (requested && ownerVerification.ok === true) return { action: 'clear', kind: 'owner-signature', url: ownerVerification.url };
-  return { action: 'hold', kind: 'no-owner-signature', reason: ownerVerification.reason || (requested ? 'missing-owner-signature' : 'missing-request-label') };
+  return { action: 'hold', kind: 'no-owner-disposition', reason: uiVerification.reason || ownerVerification.reason || 'missing-owner-disposition' };
+}
+
+/**
+ * A GitHub label is an authenticated UI action, but the label alone is stale
+ * after a push. The timeline is ordered by GitHub and includes commit, label,
+ * force-push and base-retarget events. Fail closed unless an allowed user
+ * applied the label after the current head commit and no invalidating event
+ * followed. A missing/truncated timeline never grants clearance.
+ */
+function verifyUiAttestation({ labels = [], timeline = [], head }) {
+  if (!labels.includes(UI_ATTESTATION_LABEL)) return { ok: false, reason: 'missing-ui-attestation-label' };
+  if (!Array.isArray(timeline) || timeline.length === 0 || timeline.length >= 1000 || !/^[a-f0-9]{40}$/.test(head || '')) {
+    return { ok: false, reason: 'incomplete-ui-attestation-evidence' };
+  }
+  let latestCommit = '';
+  let grant = null;
+  for (const event of timeline) {
+    if (!event || typeof event.event !== 'string') return { ok: false, reason: 'invalid-ui-attestation-event' };
+    if (event.event === 'committed') {
+      latestCommit = event.sha || '';
+      grant = null;
+    } else if (event.event === 'head_ref_force_pushed' || event.event === 'base_ref_changed') {
+      grant = null;
+      // A force push may replace commits without a new `committed` timeline
+      // row. Require a fresh observed head commit before another grant.
+      if (event.event === 'head_ref_force_pushed') latestCommit = '';
+    } else if (event.event === 'unlabeled' && event.label?.name === UI_ATTESTATION_LABEL) {
+      grant = null;
+    } else if (event.event === 'labeled' && event.label?.name === UI_ATTESTATION_LABEL) {
+      grant = event.actor?.login === UI_REVIEWER_LOGIN && latestCommit === head
+        ? { ok: true, url: event.url || '' }
+        : null;
+    }
+  }
+  if (latestCommit !== head || !grant) return { ok: false, reason: 'stale-or-unauthorized-ui-attestation' };
+  return grant;
+}
+
+/** Full timeline, paginated; an API or shape error fails the required gate. */
+function fetchPrTimeline(prNumber, repo, ghImpl) {
+  const run = ghImpl || ((args) => execFileSync('gh', args, { encoding: 'utf8', timeout: 120000, maxBuffer: 32 * 1024 * 1024 }));
+  const pages = JSON.parse(run(['api', `repos/${repo}/issues/${prNumber}/timeline?per_page=100`, '--paginate', '--slurp']));
+  if (!Array.isArray(pages) || pages.some((page) => !Array.isArray(page))) throw new Error('invalid paginated timeline response');
+  const events = pages.flat();
+  if (events.length >= 1000) throw new Error('PR timeline reached the review evidence ceiling');
+  return events;
 }
 
 /** REST pagination supplies complete discussion history, or throws closed. */
@@ -144,15 +197,20 @@ function fetchPrDiscussion(prNumber, repo, ghImpl = gh) {
   return { comments: list('comments'), reviews: list('reviews') };
 }
 
-function verifyPrOwnerRecord(data, prNumber, repo, discussion, allowedSigners, verifyImpl) {
+function verifyPrOwnerRecord(data, prNumber, repo, discussion, allowedSigners, verifyImpl, timelineImpl = fetchPrTimeline) {
   const verdict = evaluateGuardrail2({ ...discussion, authorLogin: data.author?.login || '' });
   if (verdict.status === 'hold') return decideReviewGate({ verdict });
   const labels = (data.labels || []).map((label) => typeof label === 'string' ? label : label.name);
-  if (!labels.some((label) => SEC_REVIEW_LABELS.has(label))) return decideReviewGate({ verdict, labels });
+  let uiVerification = { ok: false };
+  if (labels.includes(UI_ATTESTATION_LABEL)) {
+    uiVerification = verifyUiAttestation({ labels, timeline: timelineImpl(prNumber, repo), head: data.headRefOid });
+    if (uiVerification.ok) return decideReviewGate({ verdict, labels, uiVerification });
+  }
+  if (!labels.some((label) => SEC_REVIEW_LABELS.has(label))) return decideReviewGate({ verdict, labels, uiVerification });
   const verifier = verifyImpl || resolveGatesModule()?.verifyOwnerOverrideComments;
   if (typeof verifier !== 'function') throw new Error('shared owner-signature verifier unavailable');
   const ownerVerification = verifier({ comments: discussion.comments, allowedSigners, expected: { repo, pr: Number(prNumber), head: data.headRefOid, gate: 'sec-review' } });
-  return decideReviewGate({ verdict, labels, ownerVerification });
+  return decideReviewGate({ verdict, labels, ownerVerification, uiVerification });
 }
 
 /**
@@ -189,7 +247,7 @@ function decidePromoteUpstreamCoverage(coverage) {
   return { action: 'hold', kind: 'uncovered-commits', uncovered };
 }
 
-/** Promotion coverage requires merged source and the identical signed door. */
+/** Promotion coverage requires merged source and a verified owner disposition. */
 function prRecordHasVerdict({ merged = false, ...decision }) {
   return merged === true && decideReviewGate(decision).action === 'clear';
 }
@@ -204,7 +262,7 @@ function fetchPrCommitShas(prNumber, repo, ghImpl) {
   const path = `repos/${repo || '{owner}/{repo}'}/pulls/${prNumber}/commits`;
   const out = run(['api', path, '--paginate', '--jq', '.[].sha']);
   const shas = out.split('\n').filter((line) => line.length > 0);
-  if (shas.length >= 250) throw new Error('PR commit list reached the API ceiling; signed coverage cannot be established');
+  if (shas.length >= 250) throw new Error('PR commit list reached the API ceiling; review coverage cannot be established');
   return shas;
 }
 
@@ -236,7 +294,7 @@ function fetchCommitPulls(sha, repo, excludePrNumber, ghImpl = gh, options = {})
     if (!cache.has(number)) {
       const data = JSON.parse(ghImpl(['pr', 'view', String(number), '--repo', repo, '--json', 'labels,author,headRefOid,mergedAt']));
       const discussion = fetchPrDiscussion(number, repo, ghImpl);
-      const decision = verifyPrOwnerRecord(data, number, repo, discussion, options.allowedSigners ?? process.env.REVFLEET_OVERRIDE_SIGNERS ?? '', options.verifyImpl);
+      const decision = verifyPrOwnerRecord(data, number, repo, discussion, options.allowedSigners ?? process.env.REVFLEET_OVERRIDE_SIGNERS ?? '', options.verifyImpl, (pr, target) => fetchPrTimeline(pr, target, ghImpl));
       cache.set(number, { head: data.headRefOid, merged: Boolean(data.mergedAt), decision, commits: fetchPrCommitShas(number, repo, ghImpl) });
     }
     const record = cache.get(number);
@@ -317,7 +375,7 @@ function runPrMode(prNumber, repo) {
     const discussion = fetchPrDiscussion(prNumber, target);
     const decision = verifyPrOwnerRecord(data, prNumber, target, discussion, process.env.REVFLEET_OVERRIDE_SIGNERS || '');
     if (decision.action === 'clear') {
-      process.stdout.write(`PR #${prNumber}: verified exact-head owner sec-review signature (${decision.url || 'recorded comment'}).\n`);
+      process.stdout.write(`PR #${prNumber}: verified exact-head owner disposition (${decision.kind}; ${decision.url || 'recorded evidence'}).\n`);
       process.exitCode = 0;
       return;
     }
@@ -333,9 +391,9 @@ function runPrMode(prNumber, repo) {
         process.exitCode = 0;
         return;
       }
-      process.stderr.write(`HOLD — unsigned or expired feature coverage: ${(upstream.uncovered || []).join(', ') || upstream.kind}.\n`);
+      process.stderr.write(`HOLD — missing or expired feature review coverage: ${(upstream.uncovered || []).join(', ') || upstream.kind}.\n`);
     }
-    process.stderr.write(`HOLD — PR #${prNumber} requires a request label and an unexpired owner SSHSIG over its exact repo/PR/head/sec-review context (${decision.reason || decision.kind}). Labels and reviews alone cannot clear it.\n`);
+    process.stderr.write(`HOLD — PR #${prNumber} requires an exact-head owner disposition through the security-reviewed GitHub label (${decision.reason || decision.kind}).\n`);
     process.exitCode = 1;
   } catch (error) {
     process.stderr.write(`HOLD — security review evidence unavailable: ${error instanceof Error ? error.message : 'unknown failure'}.\n`);
@@ -366,7 +424,7 @@ function runDiffMode(base) {
   }
   process.stderr.write(
     `Current branch is SECURITY-SENSITIVE (vs ${base}). Touched: ${[...new Set(hits)].join(', ')}\n` +
-      `   The PR will need a request label and an exact-head owner SSHSIG before merge.\n`,
+      `   The PR will need an exact-head owner disposition through the security-reviewed GitHub label before merge.\n`,
   );
   process.exit(1);
 }
@@ -391,9 +449,13 @@ function main() {
 module.exports = {
   SECURITY_PATHS,
   SEC_REVIEW_LABELS,
+  UI_ATTESTATION_LABEL,
+  UI_REVIEWER_LOGIN,
   MAX_CLASSIFIABLE_FILES,
   classifyFiles,
   decideReviewGate,
+  verifyUiAttestation,
+  fetchPrTimeline,
   isPromotePr,
   decidePromoteUpstreamCoverage,
   prRecordHasVerdict,

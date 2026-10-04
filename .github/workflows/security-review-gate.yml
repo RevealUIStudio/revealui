@@ -13,8 +13,9 @@
 # Cutover: #2114. Residual pull_request dual-trigger removed in this file.
 #
 # Job name stays "Security review gate" (ruleset required context; rename-
-# in-place). pull_request_review has no _target form — re-eval via labels
-# until org-migration companion (design §Review-trigger).
+# in-place). The owner applies the `security-reviewed` label in GitHub's UI;
+# the base-pinned script verifies its timeline actor and exact PR head. Legacy
+# signed records remain readable for merged-feature promotion coverage.
 #
 # Permissions stay least-privilege: pull_request_target defaults are wider.
 
@@ -23,7 +24,7 @@ name: Security Review Gate
 on:
   pull_request_target:
     branches: [test, main]
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+    types: [opened, synchronize, reopened, edited, ready_for_review, labeled, unlabeled]
 
 concurrency:
   # Required check. Labeling retriggers the same PR group; cancelling the

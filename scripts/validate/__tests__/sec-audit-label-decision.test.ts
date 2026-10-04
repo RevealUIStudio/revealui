@@ -4,6 +4,7 @@ const {
   decide,
   checkState,
   CLEAR_LABEL,
+  UI_CLEAR_LABEL,
   OVERRIDE_LABEL,
 } = require('../sec-audit-label-decision.cjs');
 
@@ -44,6 +45,15 @@ describe('decide', () => {
     });
     expect(r.action).toBe('revoke');
     expect(r.reason).toContain('Dependency Review');
+  });
+  it('REVOKES the GitHub UI clearance label on an audit failure', () => {
+    const r = decide({ checkRuns: [red('CodeQL')], labels: [UI_CLEAR_LABEL] });
+    expect(r.action).toBe('revoke');
+    expect(r.labels).toEqual([UI_CLEAR_LABEL]);
+  });
+  it('REVOKES both clearance labels when both are present', () => {
+    const r = decide({ checkRuns: [red('CodeQL')], labels: [CLEAR_LABEL, UI_CLEAR_LABEL] });
+    expect(r.labels).toEqual([CLEAR_LABEL, UI_CLEAR_LABEL]);
   });
   it('SKIPS (never revokes) when the audit is fully green', () => {
     expect(decide({ checkRuns: allGreen(), labels: [CLEAR_LABEL] }).action).toBe('skip');

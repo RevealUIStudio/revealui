@@ -13,6 +13,9 @@ const {
   MAX_CLASSIFIABLE_FILES,
   classifyFiles,
   decideReviewGate,
+  verifyUiAttestation,
+  fetchPrTimeline,
+  UI_ATTESTATION_LABEL,
   fetchPrFiles,
   hitsForFiles,
 } = require('../security-review-gate.cjs');
@@ -74,6 +77,20 @@ describe('classifyFiles — shared SECURITY_PATHS source (GAP-404)', () => {
   });
 });
 
+describe('classifyFiles — seed target and owner authority', () => {
+  it.each([
+    'scripts/lib/seed-env.ts',
+    'scripts/lib/__tests__/seed-env.test.ts',
+    'scripts/seed-fleet-marketing-site.ts',
+    'scripts/seed-fleet-marketing-home-page.ts',
+    'scripts/setup/seed-billing.ts',
+    'apps/admin/src/seed.ts',
+    'scripts/electric-latency-probe/probe.ts',
+  ])('requires a disposition for %s', (file) => {
+    expect(classifyFiles([file])).toContain(file);
+  });
+});
+
 describe('decideReviewGate — a live REQUEST-CHANGES holds, overriding the label', () => {
   it('HOLDS on a live REQUEST-CHANGES even with the clearance label present', () => {
     const d = decideReviewGate({ verdict: holdVerdict, labels: [CLEAR_LABEL] });
@@ -113,6 +130,95 @@ describe('decideReviewGate — owner signature is the only grant', () => {
         ownerVerification: { ok: true },
       }).kind,
     ).toBe('request-changes');
+  });
+});
+
+describe('GitHub UI owner attestation binds the label to the exact PR head', () => {
+  const head = 'a'.repeat(40);
+  const commit = { event: 'committed', sha: head };
+  const label = {
+    event: 'labeled',
+    label: { name: UI_ATTESTATION_LABEL },
+    actor: { login: 'RevealUIStudio' },
+    url: 'https://api.github.com/repos/RevealUIStudio/revealui/issues/events/1',
+  };
+  const verify = (timeline: unknown[], labels = [UI_ATTESTATION_LABEL]) =>
+    verifyUiAttestation({ timeline, labels, head });
+
+  it('clears only a current-head label applied by the allowed GitHub account', () => {
+    const uiVerification = verify([commit, label]);
+    expect(uiVerification.ok).toBe(true);
+    expect(
+      decideReviewGate({ verdict: noMarker, labels: [UI_ATTESTATION_LABEL], uiVerification }),
+    ).toMatchObject({
+      action: 'clear',
+      kind: 'github-ui-attestation',
+    });
+  });
+
+  it.each([
+    { name: 'missing label', timeline: [commit, label], labels: [] },
+    { name: 'label before head', timeline: [label, commit] },
+    {
+      name: 'unauthorized account',
+      timeline: [commit, { ...label, actor: { login: 'joshua-v-dev' } }],
+    },
+    { name: 'new commit', timeline: [commit, label, { event: 'committed', sha: 'b'.repeat(40) }] },
+    { name: 'force push', timeline: [commit, label, { event: 'head_ref_force_pushed' }] },
+    { name: 'base retarget', timeline: [commit, label, { event: 'base_ref_changed' }] },
+    {
+      name: 'label removed',
+      timeline: [commit, label, { event: 'unlabeled', label: { name: UI_ATTESTATION_LABEL } }],
+    },
+    { name: 'no commit evidence', timeline: [label] },
+  ])('holds after $name', ({ timeline, labels }) => {
+    expect(verify(timeline, labels).ok).toBe(false);
+  });
+
+  it('allows re-attestation after a later push or base retarget', () => {
+    expect(
+      verify([commit, label, { event: 'base_ref_changed' }, { ...label, url: 'new-label' }]),
+    ).toEqual({
+      ok: true,
+      url: 'new-label',
+    });
+    expect(
+      verify([
+        commit,
+        label,
+        { event: 'committed', sha: head },
+        { ...label, url: 'new-head-label' },
+      ]),
+    ).toEqual({
+      ok: true,
+      url: 'new-head-label',
+    });
+  });
+
+  it('keeps a live REQUEST-CHANGES above a valid UI disposition', () => {
+    expect(
+      decideReviewGate({
+        verdict: holdVerdict,
+        labels: [UI_ATTESTATION_LABEL],
+        uiVerification: verify([commit, label]),
+      }).action,
+    ).toBe('hold');
+  });
+
+  it('fails closed on malformed or truncated timeline evidence', () => {
+    expect(
+      verifyUiAttestation({
+        labels: [UI_ATTESTATION_LABEL],
+        head,
+        timeline: Array.from({ length: 1000 }, () => commit),
+      }).ok,
+    ).toBe(false);
+    expect(() => fetchPrTimeline(7, 'RevealUIStudio/revealui', () => '{}')).toThrow(
+      'invalid paginated timeline response',
+    );
+    expect(
+      fetchPrTimeline(7, 'RevealUIStudio/revealui', () => JSON.stringify([[commit, label]])),
+    ).toHaveLength(2);
   });
 });
 
@@ -196,7 +302,7 @@ describe('isPromotePr — GAP-458 promote detection', () => {
   });
 });
 
-describe('prRecordHasVerdict — promotion never inherits label-only grants', () => {
+describe('prRecordHasVerdict — promotion requires verified source review', () => {
   it('denies legacy labels and approving reviews', () => {
     expect(
       prRecordHasVerdict({ merged: true, labels: [CLEAR_LABEL], reviewDecision: 'APPROVED' }),
@@ -217,6 +323,24 @@ describe('prRecordHasVerdict — promotion never inherits label-only grants', ()
         verdict: noMarker,
         labels: [CLEAR_LABEL],
         ownerVerification: { ok: true },
+      }),
+    ).toBe(false);
+  });
+  it('accepts a merged source with verified GitHub UI attestation', () => {
+    expect(
+      prRecordHasVerdict({
+        merged: true,
+        verdict: noMarker,
+        labels: [UI_ATTESTATION_LABEL],
+        uiVerification: { ok: true },
+      }),
+    ).toBe(true);
+    expect(
+      prRecordHasVerdict({
+        merged: false,
+        verdict: noMarker,
+        labels: [UI_ATTESTATION_LABEL],
+        uiVerification: { ok: true },
       }),
     ).toBe(false);
   });
@@ -350,6 +474,35 @@ describe('owner grant evidence adapter', () => {
       verifier,
     );
     expect(decision.kind).toBe('request-changes');
+    expect(verifier).not.toHaveBeenCalled();
+  });
+  it('uses the authenticated UI timeline without invoking the legacy signature verifier', () => {
+    const verifier = vi.fn(() => ({ ok: false }));
+    const timeline = vi.fn(() => [
+      { event: 'committed', sha: featureHead },
+      {
+        event: 'labeled',
+        label: { name: UI_ATTESTATION_LABEL },
+        actor: { login: 'RevealUIStudio' },
+        url: 'owner-label-event',
+      },
+    ]);
+    expect(
+      verifyPrOwnerRecord(
+        {
+          author: { login: 'RevealUIStudio' },
+          labels: [{ name: UI_ATTESTATION_LABEL }],
+          headRefOid: featureHead,
+        },
+        91,
+        target,
+        { comments: [], reviews: [] },
+        '',
+        verifier,
+        timeline,
+      ),
+    ).toEqual({ action: 'clear', kind: 'github-ui-attestation', url: 'owner-label-event' });
+    expect(timeline).toHaveBeenCalledWith(91, target);
     expect(verifier).not.toHaveBeenCalled();
   });
   it('denies commit-list truncation at the supported API ceiling', () => {

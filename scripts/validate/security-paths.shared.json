@@ -53,6 +53,12 @@
     "packages/db/src/schema/audit-log",
     "packages/db/src/audit-store",
     "packages/db/migrations/",
-    "packages/apify-actor-governed-run/"
+    "packages/apify-actor-governed-run/",
+    "scripts/lib/seed-env",
+    "scripts/lib/__tests__/seed-env",
+    "scripts/seed-fleet-marketing-",
+    "scripts/setup/seed-billing",
+    "apps/admin/src/seed.ts",
+    "scripts/electric-latency-probe/"
   ]
 }

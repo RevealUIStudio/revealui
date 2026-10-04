@@ -1,7 +1,7 @@
 # Security-audit label guard — server-side companion to the harness
 # sec-review audit gate.
 #
-# The clearance label `sec-review:approved` may only stand while the PR's
+# The clearance labels `sec-review:approved` and `security-reviewed` may only stand while the PR's
 # security audit is green AND no guardrail-2 REQUEST-CHANGES verdict is
 # outstanding. The harness hook withholds the label at APPLY time for commands
 # run through a session; this catches the out-of-band case — the label applied
@@ -179,17 +179,21 @@ jobs:
             echo "decision: $action — $reason"
 
             if [ "$action" = "revoke" ]; then
-              gh pr edit "$pr" --repo "$REPO" --remove-label "sec-review:approved"
-              body=$(printf '%s\n' \
-                "🔒 **sec-review:approved was removed by the security-audit label guard.**" \
-                "" \
-                "Reason: $reason" \
-                "" \
-                "The clearance label may only stand while the security audit is green on the current head AND no guardrail-2 REQUEST-CHANGES verdict is outstanding. Resolve the reason above (a passing audit, or a later non-author guardrail-2 APPROVE marker) and re-apply the label. The guard is deterministic and additive — it never merges around a required check, only withholds a premature approval." \
-                "" \
-                "Overrides: apply the \`sec-audit-override\` label to exempt this PR, or set the repo variable \`SEC_AUDIT_GATE_DISABLED=true\` as a kill switch.")
-              gh pr comment "$pr" --repo "$REPO" --body "$body"
-              echo "Removed sec-review:approved from PR #$pr."
+              for clearance in sec-review:approved security-reviewed; do
+                if printf '%s' "$labels" | jq -e --arg label "$clearance" 'index($label) != null' >/dev/null; then
+                  gh pr edit "$pr" --repo "$REPO" --remove-label "$clearance"
+                  body=$(printf '%s\n' \
+                    "🔒 **$clearance was removed by the security-audit label guard.**" \
+                    "" \
+                    "Reason: $reason" \
+                    "" \
+                    "The clearance label may only stand while the security audit is green on the current head AND no guardrail-2 REQUEST-CHANGES verdict is outstanding. Resolve the reason above (a passing audit, or a later non-author guardrail-2 APPROVE marker) and re-apply the label. The guard is deterministic and additive — it never merges around a required check, only withholds a premature approval." \
+                    "" \
+                    "Overrides: apply the \`sec-audit-override\` label to exempt this PR, or set the repo variable \`SEC_AUDIT_GATE_DISABLED=true\` as a kill switch.")
+                  gh pr comment "$pr" --repo "$REPO" --body "$body"
+                  echo "Removed $clearance from PR #$pr."
+                fi
+              done
             fi
             echo "::endgroup::"
           done

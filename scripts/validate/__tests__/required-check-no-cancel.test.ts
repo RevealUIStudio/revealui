@@ -23,6 +23,13 @@ describe('required-check workflows do not cancel in-flight runs', () => {
       expect(block).not.toContain('cancel-in-progress: true');
     },
   );
+  it.each(['.github/workflows/security.yml', '.github/workflows/security-review-gate.yml'])(
+    '%s reacts to PR metadata changes',
+    (rel) => {
+      const yml = readFileSync(path.join(repoRoot, rel), 'utf8');
+      expect(yml).toMatch(/types: \[[^\]]*edited[^\]]*ready_for_review[^\]]*\]/);
+    },
+  );
 });
 
 describe('required PR checks rerun after a base branch edit', () => {

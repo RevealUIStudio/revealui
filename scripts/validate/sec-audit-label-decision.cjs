@@ -33,6 +33,7 @@ const REQUIRED_AUDIT_CHECKS = [
   "Dependency Review",
 ];
 const CLEAR_LABEL = "sec-review:approved";
+const UI_CLEAR_LABEL = "security-reviewed";
 const OVERRIDE_LABEL = "sec-audit-override";
 
 // Definitive failures only. CANCELLED / SKIPPED / null are NOT here — a
@@ -68,7 +69,8 @@ function decide(input) {
     return { action: "skip", reason: "kill switch set (SEC_AUDIT_GATE_DISABLED)" };
   }
   const labelSet = new Set(labels);
-  if (!labelSet.has(CLEAR_LABEL)) {
+  const presentClearanceLabels = [CLEAR_LABEL, UI_CLEAR_LABEL].filter((label) => labelSet.has(label));
+  if (presentClearanceLabels.length === 0) {
     return { action: "skip", reason: "no clearance label present" };
   }
   if (labelSet.has(OVERRIDE_LABEL)) {
@@ -86,6 +88,7 @@ function decide(input) {
     return {
       action: "revoke",
       reason: `live guardrail-2 REQUEST-CHANGES verdict (reviewer ${verdict.reviewer || "unknown"}, ${verdict.timestamp || "unknown time"})`,
+      labels: presentClearanceLabels,
     };
   }
 
@@ -93,7 +96,7 @@ function decide(input) {
     (n) => checkState(checkRuns, n) === "failing"
   );
   if (failing.length > 0) {
-    return { action: "revoke", reason: `security audit failing: ${failing.join(", ")}` };
+    return { action: "revoke", reason: `security audit failing: ${failing.join(", ")}`, labels: presentClearanceLabels };
   }
   return { action: "skip", reason: "audit not failing (green or in-flight)" };
 }
@@ -103,6 +106,7 @@ module.exports = {
   checkState,
   REQUIRED_AUDIT_CHECKS,
   CLEAR_LABEL,
+  UI_CLEAR_LABEL,
   OVERRIDE_LABEL,
 };
 
