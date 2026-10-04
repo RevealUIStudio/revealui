@@ -45,7 +45,8 @@ executed state.
 
 ## When a PR is ready and no authorization exists
 
-Stop at the open PR. List the exact one-line owner command under owner actions.
+Stop at the open PR. Identify the owner action in GitHub's UI for security review;
+for other dispositions, list the exact one-line owner command under owner actions.
 Do not re-send a blocked command or accomplish the disposition through another
 tool.
 
