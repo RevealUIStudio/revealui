@@ -74,6 +74,57 @@ describe('classifyFiles — shared SECURITY_PATHS source (GAP-404)', () => {
   });
 });
 
+describe('classifyFiles — seed target and identity authority', () => {
+  it.each([
+    'scripts/lib/seed-env.ts',
+    'scripts/lib/__tests__/seed-env.test.ts',
+    'scripts/seed-fleet-marketing-site.ts',
+    'scripts/seed-fleet-marketing-home-page.ts',
+    'scripts/setup/seed-billing.ts',
+    'apps/admin/src/seed.ts',
+    'scripts/electric-latency-probe/README.md',
+    'scripts/electric-latency-probe/probe.ts',
+  ])('requires a security verdict for %s', (file) => {
+    expect(classifyFiles([file])).toContain(file);
+  });
+
+  it('does not classify an unrelated README as seed authority', () => {
+    expect(classifyFiles(['scripts/README.md'])).toEqual([]);
+  });
+});
+
+describe('native ownership stays aligned with shared sensitive paths', () => {
+  const codeowners = readFileSync(new URL('../../../.github/CODEOWNERS', import.meta.url), 'utf8');
+  const patterns = codeowners
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.startsWith('#'))
+    .map((line) => {
+      const [pattern, ...owners] = line.split(/\s+/);
+      expect(owners).toEqual(['@joshua-v-dev', '@RevealUIStudio']);
+      return pattern;
+    });
+
+  it('covers every shared sensitive marker with an owner pattern', () => {
+    for (const marker of SECURITY_PATHS) {
+      const covered = patterns.some((pattern) => {
+        const relative = pattern
+          .replace(/^\*\*\//, '')
+          .replace(/^\//, '')
+          .replace(/\*$/, '');
+        return marker.startsWith(relative) || relative.startsWith(marker);
+      });
+      expect(covered, `CODEOWNERS must cover ${marker}`).toBe(true);
+    }
+  });
+
+  it('owns CODEOWNERS itself and leaves ordinary docs without an owner', () => {
+    expect(patterns).toContain('/.github/CODEOWNERS');
+    expect(patterns).not.toContain('*');
+    expect(patterns).not.toContain('/docs/');
+  });
+});
+
 describe('decideReviewGate — a live REQUEST-CHANGES holds, overriding the label', () => {
   it('HOLDS on a live REQUEST-CHANGES even with the clearance label present', () => {
     const d = decideReviewGate({ verdict: holdVerdict, labels: [CLEAR_LABEL] });

@@ -23,7 +23,7 @@ name: Security Review Gate
 on:
   pull_request_target:
     branches: [test, main]
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+    types: [opened, synchronize, reopened, edited, ready_for_review, labeled, unlabeled]
 
 concurrency:
   # Required check. Labeling retriggers the same PR group; cancelling the
