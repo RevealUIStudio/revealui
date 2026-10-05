@@ -117,7 +117,16 @@ describe.runIf(required || Boolean(databaseUrl))(
       projectId: 'prj_studio',
     });
 
-    async function heldAdvisoryLocks(pid: number) {
+    async function heldAdvisoryLocks(pid: number, owner?: Connection) {
+      const pool = owner?.$client as Parameters<typeof getTransactionContext>[0] | undefined;
+      const context = pool ? getTransactionContext(pool) : null;
+      if (context) {
+        const result = await context.connection.query(
+          "select count(*)::integer as count from pg_locks where pid = $1 and locktype = 'advisory' and granted",
+          [pid],
+        );
+        return Number(result.rows[0]?.count);
+      }
       const result = await observer.execute(sql`select count(*)::integer as count
         from pg_locks where pid = ${pid}::integer and locktype = 'advisory' and granted`);
       return Number(result.rows[0]?.count);
@@ -137,7 +146,7 @@ describe.runIf(required || Boolean(databaseUrl))(
       let admissionPid = 0;
       const result = await withUserDomainCleanupAdmission(admission, fixture.ownerId, async () => {
         admissionPid = await activeAdmissionPid(admission);
-        expect(await heldAdvisoryLocks(admissionPid)).toBeGreaterThan(0);
+        expect(await heldAdvisoryLocks(admissionPid, admission)).toBeGreaterThan(0);
         // A row lock held by admission would deadlock this independent CMS transaction.
         await cms.transaction(async (tx) => {
           const cmsPid = Number(
@@ -237,7 +246,7 @@ describe.runIf(required || Boolean(databaseUrl))(
             throw new Error('Admission ended before barrier');
           }),
         ]);
-        expect(await heldAdvisoryLocks(admissionPid)).toBeGreaterThan(0);
+        expect(await heldAdvisoryLocks(admissionPid, admission)).toBeGreaterThan(0);
         await expect(
           cms.transaction(async (tx) => {
             await tx.execute(sql`SET LOCAL statement_timeout = '3s'`);
@@ -303,7 +312,7 @@ describe.runIf(required || Boolean(databaseUrl))(
       await expect(
         withUserDomainCleanupAdmission(admission, fixture.ownerId, async () => {
           admissionPid = await activeAdmissionPid(admission);
-          expect(await heldAdvisoryLocks(admissionPid)).toBeGreaterThan(0);
+          expect(await heldAdvisoryLocks(admissionPid, admission)).toBeGreaterThan(0);
           throw new Error('Synthetic erasure failure');
         }),
       ).rejects.toThrow('Synthetic erasure failure');

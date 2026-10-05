@@ -24,8 +24,13 @@ const { mockUserQueries } = vi.hoisted(() => ({
 
 vi.mock('@revealui/db/queries/users', () => mockUserQueries);
 
+vi.mock('@revealui/db/queries/sites', () => ({
+  getSiteContentActor: vi.fn().mockResolvedValue(null),
+}));
+
 // ─── Import under test ───────────────────────────────────────────────────────
 
+import { getSiteContentActor } from '@revealui/db/queries/sites';
 import usersApp from '../content/users.js';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -140,6 +145,7 @@ describe('GET /users/:id  -  get single user', () => {
     const app = createApp(USER_A);
     const res = await app.request('/users/user-b');
     expect(res.status).toBe(403);
+    expect(getSiteContentActor).toHaveBeenCalledWith({}, USER_A.id);
   });
 
   it('allows non-admin to view own profile', async () => {
