@@ -148,7 +148,8 @@
       "types": "./dist/remote-client.d.ts",
       "import": "./dist/remote-client.js",
       "default": "./dist/remote-client.js"
-    }
+    },
+    "./cli": "./dist/cli.js"
   },
   "files": [
     "dist",
