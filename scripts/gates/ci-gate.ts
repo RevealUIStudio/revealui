@@ -31,7 +31,7 @@
  */
 
 import { ErrorCode } from '@revealui/scripts/errors.js';
-import { execCommand } from '@revealui/scripts/exec.js';
+import { execCommand, execParallel } from '@revealui/scripts/exec.js';
 import { createLogger, getProjectRoot } from '../utils/base.js';
 
 const logger = createLogger();
@@ -142,7 +142,26 @@ async function runCheck(check: CheckDef): Promise<CheckResult> {
 }
 
 async function runPhaseParallel(checks: CheckDef[]): Promise<CheckResult[]> {
-  return Promise.all(checks.map(runCheck));
+  const active = checks.filter((check) => !check.skip);
+  const batch = await execParallel(
+    active.map((check) => [
+      check.command,
+      check.args,
+      { timeout: check.timeout ?? PHASE_CHECK_TIMEOUT_MS },
+    ]),
+  );
+  let index = 0;
+  return checks.map((check) => {
+    if (check.skip) return { name: check.name, status: 'skip', durationMs: 0 };
+    const result = batch.results[index];
+    const durationMs = batch.durationsMs[index++] ?? 0;
+    if (!result) throw new Error(`Missing gate result: ${check.name}`);
+    return {
+      name: check.name,
+      status: result.success ? 'pass' : check.warnOnly ? 'warn' : 'fail',
+      durationMs,
+    };
+  });
 }
 
 async function runPhaseSerial(checks: CheckDef[]): Promise<CheckResult[]> {
