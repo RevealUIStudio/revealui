@@ -31,6 +31,7 @@
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { findApiSecurityIssues } from '@revealui/scripts/analyzers/api-security-analyzer.js';
 import { findAuthSecurityIssues } from '@revealui/scripts/analyzers/auth-security-analyzer.js';
 import { findCodePatternIssues } from '@revealui/scripts/analyzers/code-pattern-analyzer.js';
@@ -53,53 +54,104 @@ interface CheckResult {
   showDetailOnPass?: boolean;
 }
 
-interface AuditAdvisoryFinding {
-  paths?: string[];
+const AuditSeverities = ['info', 'low', 'moderate', 'high', 'critical'] as const;
+type AuditCounts = Record<(typeof AuditSeverities)[number], number>;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-interface AuditAdvisory {
-  module_name?: string;
-  patched_versions?: string;
-  findings?: AuditAdvisoryFinding[];
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
-interface KnownUpstreamAdvisory {
-  key: string;
-  moduleName: string;
-  patchedVersions: string;
-  pathIncludes: string;
-  description: string;
-}
-
-const KnownUpstreamAdvisories: KnownUpstreamAdvisory[] = [];
-
-function classifyAuditAdvisories(advisories: AuditAdvisory[]): {
-  actionable: AuditAdvisory[];
-  knownUpstream: KnownUpstreamAdvisory[];
-} {
-  const matchedKnownKeys = new Set<string>();
-  const actionable: AuditAdvisory[] = [];
-
-  for (const advisory of advisories) {
-    const paths = advisory.findings?.flatMap((finding) => finding.paths ?? []) ?? [];
-    const matched = KnownUpstreamAdvisories.find(
-      (known) =>
-        advisory.module_name === known.moduleName &&
-        advisory.patched_versions === known.patchedVersions &&
-        paths.some((path) => path.includes(known.pathIncludes)),
-    );
-
-    if (matched) {
-      matchedKnownKeys.add(matched.key);
-      continue;
-    }
-
-    actionable.push(advisory);
+/** Validate the pnpm 10 JSON report, never an error envelope or partial summary.
+ * Contract: pnpm/pnpm v10.28.2 lockfile/audit/src/types.ts and
+ * lockfile/plugin-commands-audit/src/audit.ts. JSON exit1 includes info/low;
+ * --audit-level filters only text output. Counts can exceed advisory records
+ * (dependency paths and pnpm ignore configuration), so they are not equated.
+ */
+function parseAuditCounts(raw: string): AuditCounts {
+  const report: unknown = JSON.parse(raw);
+  if (
+    !isRecord(report) ||
+    'error' in report ||
+    !Array.isArray(report.actions) ||
+    !Array.isArray(report.muted) ||
+    !isRecord(report.advisories) ||
+    !isRecord(report.metadata) ||
+    !isRecord(report.metadata.vulnerabilities)
+  ) {
+    throw new Error('Invalid audit report envelope');
   }
-
-  const knownUpstream = KnownUpstreamAdvisories.filter((known) => matchedKnownKeys.has(known.key));
-
-  return { actionable, knownUpstream };
+  const metadata = report.metadata;
+  for (const action of report.actions) {
+    // The maintained pnpm response fixtures omit isMajor and omit target on
+    // review actions, despite the upstream TypeScript interface requiring both.
+    if (
+      !isRecord(action) ||
+      typeof action.action !== 'string' ||
+      !['update', 'install', 'review'].includes(action.action) ||
+      typeof action.module !== 'string' ||
+      (action.action !== 'review' && typeof action.target !== 'string') ||
+      ('target' in action && typeof action.target !== 'string') ||
+      ('isMajor' in action && typeof action.isMajor !== 'boolean') ||
+      !Array.isArray(action.resolves) ||
+      action.resolves.some(
+        (resolution) =>
+          !(isRecord(resolution) && isCount(resolution.id)) ||
+          typeof resolution.path !== 'string' ||
+          typeof resolution.dev !== 'boolean' ||
+          typeof resolution.optional !== 'boolean' ||
+          typeof resolution.bundled !== 'boolean',
+      )
+    ) {
+      throw new Error('Invalid audit action');
+    }
+  }
+  for (const field of [
+    'dependencies',
+    'devDependencies',
+    'optionalDependencies',
+    'totalDependencies',
+  ]) {
+    if (!isCount(metadata[field])) throw new Error('Invalid audit dependency counts');
+  }
+  const counts = metadata.vulnerabilities as Record<string, unknown>;
+  for (const severity of AuditSeverities) {
+    if (!isCount(counts[severity])) throw new Error('Invalid audit vulnerability counts');
+  }
+  // Reject unknown count fields rather than ignoring a future report severity.
+  if (Object.keys(counts).some((key) => !AuditSeverities.some((severity) => severity === key))) {
+    throw new Error('Unsupported audit severity');
+  }
+  for (const advisory of Object.values(report.advisories)) {
+    if (
+      !isRecord(advisory) ||
+      typeof advisory.module_name !== 'string' ||
+      !advisory.module_name ||
+      typeof advisory.severity !== 'string' ||
+      !AuditSeverities.some((severity) => severity === advisory.severity) ||
+      typeof advisory.patched_versions !== 'string' ||
+      !Array.isArray(advisory.findings) ||
+      advisory.findings.length === 0 ||
+      advisory.findings.some(
+        (finding) =>
+          !isRecord(finding) ||
+          typeof finding.version !== 'string' ||
+          !Array.isArray(finding.paths) ||
+          finding.paths.some((path) => typeof path !== 'string'),
+      )
+    ) {
+      throw new Error('Invalid audit advisory');
+    }
+    if ((counts[advisory.severity] as number) === 0) {
+      throw new Error('Audit advisory contradicts vulnerability counts');
+    }
+  }
+  const total = Object.values(counts).reduce<number>((sum, count) => sum + (count as number), 0);
+  if (!Number.isSafeInteger(total)) throw new Error('Invalid audit vulnerability total');
+  return counts as AuditCounts;
 }
 
 // =============================================================================
@@ -110,7 +162,7 @@ function classifyAuditAdvisories(advisories: AuditAdvisory[]): {
  * Check 1: Dependency vulnerability scan
  * Fails on critical or high severity; warns on moderate.
  */
-async function checkDependencyAudit(projectRoot: string): Promise<CheckResult> {
+export async function checkDependencyAudit(projectRoot: string): Promise<CheckResult> {
   const start = performance.now();
 
   const result = await execCommand('pnpm', ['audit', '--audit-level=moderate', '--json'], {
@@ -121,74 +173,72 @@ async function checkDependencyAudit(projectRoot: string): Promise<CheckResult> {
   const durationMs = performance.now() - start;
   const raw = result.stdout ?? '';
 
-  // Parse vulnerability counts from JSON output
-  let critical = 0;
-  let high = 0;
-  let moderate = 0;
-  let low = 0;
-  let advisories: AuditAdvisory[] = [];
-
-  try {
-    const parsed = JSON.parse(raw) as {
-      metadata?: {
-        vulnerabilities?: { critical?: number; high?: number; moderate?: number; low?: number };
-      };
-      advisories?: Record<string, AuditAdvisory>;
-    };
-    const v = parsed.metadata?.vulnerabilities ?? {};
-    critical = v.critical ?? 0;
-    high = v.high ?? 0;
-    moderate = v.moderate ?? 0;
-    low = v.low ?? 0;
-    advisories = Object.values(parsed.advisories ?? {});
-  } catch {
-    // pnpm audit may exit non-zero even when JSON is valid  -  tolerate parse errors
-  }
-
   // Save report for CI artifacts
   const reportDir = join(projectRoot, '.revealui');
   try {
     await mkdir(reportDir, { recursive: true });
-    await writeFile(join(reportDir, 'security-audit-latest.json'), raw || '{}', 'utf8');
+    await writeFile(join(reportDir, 'security-audit-latest.json'), raw, 'utf8');
   } catch {
     // Non-fatal
   }
 
-  const summary = `critical=${critical} high=${high} moderate=${moderate} low=${low}`;
-  const { actionable, knownUpstream } = classifyAuditAdvisories(advisories);
-  const knownUpstreamDetail =
-    knownUpstream.length > 0
-      ? ` Known upstream advisories: ${knownUpstream.map((advisory) => advisory.description).join('; ')}.`
-      : '';
-
-  if (critical > 0) {
+  // A normal process close is required even when stdout looks like a report.
+  // Never turn simulation, startup failure, deadline or signal into evidence.
+  if (
+    (result.simulated !== undefined && result.simulated !== false) ||
+    result.timedOut !== false ||
+    result.signal !== undefined ||
+    (result.exitCode !== 0 && result.exitCode !== 1) ||
+    result.processExitCode !== result.exitCode ||
+    result.success !== (result.exitCode === 0)
+  ) {
     return {
       name: 'Dependency audit',
       status: 'fail',
       durationMs,
-      detail: `Found critical vulnerabilities: ${summary}. Run 'pnpm audit' for details.${knownUpstreamDetail}`,
+      detail: 'Dependency audit did not complete normally; no valid audit evidence.',
     };
   }
 
-  if (high > 0 || moderate > 0) {
-    if (actionable.length === 0 && knownUpstream.length > 0) {
-      return {
-        name: 'Dependency audit',
-        status: 'pass',
-        durationMs,
-        detail: `No actionable dependency vulnerabilities in this repo: ${summary}.${knownUpstreamDetail}`,
-        showDetailOnPass: true,
-      };
-    }
-
+  let counts: AuditCounts;
+  try {
+    counts = parseAuditCounts(raw);
+  } catch {
+    // Do not echo registry response bodies or subprocess messages into logs.
+    return {
+      name: 'Dependency audit',
+      status: 'fail',
+      durationMs,
+      detail: 'Dependency audit returned an invalid or incomplete pnpm report.',
+    };
+  }
+  const { critical, high, moderate, low, info } = counts;
+  const total = critical + high + moderate + low + info;
+  if (result.exitCode !== (total > 0 ? 1 : 0)) {
+    return {
+      name: 'Dependency audit',
+      status: 'fail',
+      durationMs,
+      detail: 'Dependency audit exit status contradicts its vulnerability report.',
+    };
+  }
+  const summary = `critical=${critical} high=${high} moderate=${moderate} low=${low} info=${info}`;
+  if (critical > 0 || high > 0) {
+    return {
+      name: 'Dependency audit',
+      status: 'fail',
+      durationMs,
+      detail: `Found high or critical vulnerabilities: ${summary}. Run 'pnpm audit' for details.`,
+    };
+  }
+  if (moderate > 0) {
     return {
       name: 'Dependency audit',
       status: 'warn',
       durationMs,
-      detail: `Found actionable vulnerabilities: ${summary}. Run 'pnpm audit' for details.${knownUpstreamDetail}`,
+      detail: `Found moderate vulnerabilities: ${summary}. Run 'pnpm audit' for details.`,
     };
   }
-
   return { name: 'Dependency audit', status: 'pass', durationMs, detail: summary };
 }
 
@@ -583,7 +633,7 @@ function printSummary(results: CheckResult[], totalMs: number): void {
 // Gate Logic
 // =============================================================================
 
-async function gate(): Promise<void> {
+export async function gate(): Promise<void> {
   const projectRoot = await getProjectRoot(import.meta.url);
   const outputJson = process.argv.includes('--json');
 
@@ -648,4 +698,6 @@ async function main(): Promise<void> {
   }
 }
 
-main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}

@@ -62,6 +62,8 @@ describe('classifyFiles — maintained push admission and execution entry points
     'scripts/git-hooks/__tests__/push.test.cjs',
     'packages/scripts/exec.ts',
     'scripts/gates/ci-gate.ts',
+    'scripts/gates/security-gate.ts',
+    'scripts/gates/__tests__/security-gate.test.ts',
     'scripts/gates/__tests__/ci-gate-worker-lifecycle.test.ts',
     'package.json',
     'packages/harnesses/package.json',

@@ -132,6 +132,23 @@ The gate is two-tier (test branch = lighter, main branch = full). Quality phase 
 
 Warn-only: `pnpm audit:any`, `pnpm audit:console`.
 
+The standalone `pnpm gate:security` used by `security.yml` requires a complete,
+valid pnpm audit report and a consistent process outcome. High and critical
+dependency findings fail; moderate findings warn. Empty, malformed, simulated
+or interrupted audit results fail. The Phase 1 wrapper in `ci-gate.ts` still
+treats this entire check as advisory and accepts `--skip=security`; a successful
+feature push is therefore not launch-security approval. The blocking security
+requirements remain in [the launch checklist](LAUNCH-CHECKLIST.md).
+
+Security-policy convergence remains durable follow-up work: the owners of
+`ci-gate.ts` and the security policies must reconcile that advisory wrapper and
+skip option with launch requirements, with propagation tests before changing
+policy. `scripts/validate/pre-launch.ts` separately downgrades audit failures;
+its owner must replace that duplicate decision with the maintained security
+gate and prove failures block readiness. The private fleet review consumer must
+adopt the shared security-path markers through its maintained source and
+classifier tests; this public change does not establish that consumer rollout.
+
 Then the migration-apply job runs every PR/push against a fresh Postgres (catches DDL errors PGlite tests can't see). Then typecheck, unit tests, build. On `main`, also: integration tests, E2E (Playwright smoke + visual regression), coverage.
 
 ### Local CI gate
