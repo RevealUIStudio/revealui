@@ -36,6 +36,18 @@ This document is the honest disclosure of what the RevealUI security stack gover
 | GDPR | Consent management, data deletion, PII anonymization, Neon `pgvector` cleanup | `@revealui/security` GDPR framework |
 | Supply chain | Pinned dependency overrides for known CVEs; Dependabot + CodeQL + Gitleaks in CI; `pnpm audit` in CI gate | Root `package.json` `pnpm.overrides`, `.github/workflows/security.yml` |
 
+### 2.1 Dependency audit follow-ups
+
+After raising the existing override floors to their available patched releases on 2026-10-06, `pnpm audit --json` reported 0 critical, 3 high, and 3 moderate findings. The high findings below have no patched release according to the linked advisories. Keep them visible until the vulnerable dependency paths are removed or upstream releases a fix.
+
+| Finding | Owning path and behavior | Durable target | Removal evidence |
+|---------|--------------------------|----------------|-----------------|
+| [GHSA-86w9-cpqp-85rv](https://github.com/advisories/GHSA-86w9-cpqp-85rv), `node-forge` high | `packages/auth/package.json` → `selfsigned` → `node-forge`; repository search finds `selfsigned` only in `packages/auth/src/server/sso/__tests__/helpers/mock-saml-idp.ts`. | Replace the test-only certificate generation path with a maintained fixture source, or move to a maintained dependency after a patched release. | SSO tests pass and `pnpm audit --json` no longer reports this dependency path. |
+| [GHSA-ch52-4w7c-c8xp](https://github.com/advisories/GHSA-ch52-4w7c-c8xp), `http-cache-semantics` high | `packages/apify-actor-governed-run/package.json` → `apify` → `@crawlee/core` → `got-scraping` → `got` → `cacheable-request` → `http-cache-semantics`. | Upgrade the owning Apify dependency when its chain drops the vulnerable package, or replace that client path with a maintained transport that does not depend on it. | Actor execution tests pass and `pnpm audit --json` no longer reports this dependency path. |
+| [GHSA-vfj7-8cjw-p6xm](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm), `braces` high | Root `package.json` `@changesets/cli` → `@changesets/config` → `micromatch` → `braces`; this path is development tooling. | Upgrade or replace the owning Changesets dependency chain after a patched release becomes available. | Changeset validation passes and `pnpm audit --json` no longer reports this dependency path. |
+| [GHSA-hp3w-g68c-fv3c](https://github.com/advisories/GHSA-hp3w-g68c-fv3c), `sprintf-js` moderate | `@huggingface/transformers` → `onnxruntime-node` → `global-agent` → `roarr`, and `tsup` → `@microsoft/api-extractor` → `@rushstack/ts-command-line` → `argparse` → `sprintf-js`. | Remove or upgrade the owning parent dependency paths when patched releases are available. | Affected package tests pass and `pnpm audit --json` no longer reports these paths. |
+| [GHSA-rj75-hqrm-r3gf](https://github.com/advisories/GHSA-rj75-hqrm-r3gf), `postcss-selector-parser` moderate | `packages/dev` `@tailwindcss/typography` currently resolves the 6.x parser; the advisory's patched release is 7.1.6 or newer. | Update the owning Tailwind plugin chain to a compatible patched parser release. | Tailwind configuration and production builds pass with a patched parser, and `pnpm audit --json` no longer reports the path. |
+
 ## 3. What the security stack does NOT govern (explicit non-scope)
 
 This is the section that auditors trust. We do not handwave these gaps.
