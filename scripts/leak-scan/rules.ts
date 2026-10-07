@@ -23,10 +23,11 @@ export interface Rule {
   readonly matches: (line: string) => boolean;
 }
 
-const literalRule = (tag: string, value: string, reason: string): Rule => ({
+const literalRule = (tag: string, value: string | readonly string[], reason: string): Rule => ({
   tag,
   reason,
-  matches: (line) => literalIncludes(line, value),
+  matches: (line) =>
+    (typeof value === 'string' ? [value] : value).some((term) => literalIncludes(line, term)),
 });
 
 const patternRule = (tag: string, segments: readonly Segment[], reason: string): Rule => ({
@@ -67,7 +68,11 @@ export const BASE_RULES: readonly Rule[] = [
     ],
     'absolute Windows user path (C:\\Users\\<name>)',
   ),
-  literalRule('private-jv-repo', 'revfleet/.jv', 'private repo path (~/revfleet/.jv/...)'),
+  literalRule(
+    'private-jv-repo',
+    ['revealfleet/.jv', ['rev', 'fleet/.jv'].join('')],
+    'private planning repo path',
+  ),
   literalRule('private-jv-name', 'revealui-jv', 'private repo name (revealui-jv)'),
   literalRule('lts-drive', '/mnt/e/', 'LTS drive mount path'),
   literalRule('forge-drive', '/mnt/forge/', 'Forge drive mount path'),

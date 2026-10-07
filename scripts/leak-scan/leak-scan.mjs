@@ -178,7 +178,7 @@ function formatJson(findings) {
 var literalRule = (tag, value, reason) => ({
   tag,
   reason,
-  matches: (line) => literalIncludes(line, value)
+  matches: (line) => (typeof value === "string" ? [value] : value).some((term) => literalIncludes(line, term))
 });
 var patternRule = (tag, segments, reason) => ({
   tag,
@@ -204,7 +204,11 @@ var BASE_RULES = [
     ],
     "absolute Windows user path (C:\\Users\\<name>)"
   ),
-  literalRule("private-jv-repo", "revfleet/.jv", "private repo path (~/revfleet/.jv/...)"),
+  literalRule(
+    "private-jv-repo",
+    ["revealfleet/.jv", ["rev", "fleet/.jv"].join("")],
+    "private planning repo path"
+  ),
   literalRule("private-jv-name", "revealui-jv", "private repo name (revealui-jv)"),
   literalRule("lts-drive", "/mnt/e/", "LTS drive mount path"),
   literalRule("forge-drive", "/mnt/forge/", "Forge drive mount path"),

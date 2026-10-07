@@ -40,7 +40,7 @@ describe('session boundary (soft-optional daemon)', () => {
   it('archives on end even when socket absent (skipArchive false)', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'sess-arch-'));
     dirs.push(dir);
-    process.env.REVFLEET_ARCHIVE = join(dir, 'archive');
+    process.env.REVEALFLEET_ARCHIVE = join(dir, 'archive');
     process.env.REVDEV_DAEMON_SESSION_DIR = join(dir, 'sessions');
     process.env.REVDEV_HOOK_IDENTITY_DIR = join(dir, 'ids');
     const { writeDaemonSessionCache } = await import('../session/identity-cache.js');
@@ -57,7 +57,7 @@ describe('session boundary (soft-optional daemon)', () => {
     expect(existsSync(cold)).toBe(true);
     const files = readdirSync(cold).filter((f) => f.endsWith('.json'));
     expect(files.length).toBeGreaterThanOrEqual(1);
-    delete process.env.REVFLEET_ARCHIVE;
+    delete process.env.REVEALFLEET_ARCHIVE;
     delete process.env.REVDEV_DAEMON_SESSION_DIR;
     delete process.env.REVDEV_HOOK_IDENTITY_DIR;
   });

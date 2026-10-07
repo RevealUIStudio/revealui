@@ -34,6 +34,12 @@ describe('isBackflowPr', () => {
 });
 
 describe('isCanonicalAppBackflow', () => {
+  it('authorizes only the verified canonical fleet App identity', () => {
+    expect(BACKFLOW_APP_LOGIN).toBe('revealfleet-backflow[bot]');
+    expect(
+      isCanonicalAppBackflow(CANONICAL_BACKFLOW_HEAD, ['rev', 'fleet-backflow[bot]'].join('')),
+    ).toBe(false);
+  });
   it('passes the backflow App on the canonical head without the human ack label', () => {
     expect(isCanonicalAppBackflow(CANONICAL_BACKFLOW_HEAD, BACKFLOW_APP_LOGIN)).toBe(true);
   });

@@ -7,7 +7,7 @@
 //   1. PR mode (base=test, backflow-shaped title/head): fail until the PR carries
 //      the human acknowledgment label `backflow:merge-commit`, and print UI
 //      instructions to use **Create a merge commit** (not Squash / Rebase).
-//      The revfleet-backflow App on the canonical head
+//      The revealfleet-backflow App on the canonical head
 //      `chore/backflow-main-into-test` passes without that label. Auto-applying
 //      it would forge the human ack. Squash still fails ancestry mode.
 //   2. Ancestry mode (push to test / offline): fail if origin/main is not an
@@ -32,7 +32,7 @@ const { execFileSync } = require('node:child_process');
 
 const ACK_LABEL = 'backflow:merge-commit';
 const CANONICAL_BACKFLOW_HEAD = 'chore/backflow-main-into-test';
-const BACKFLOW_APP_LOGIN = 'revfleet-backflow[bot]';
+const BACKFLOW_APP_LOGIN = 'revealfleet-backflow[bot]';
 
 function isCanonicalAppBackflow(headRef, authorLogin) {
   return headRef === CANONICAL_BACKFLOW_HEAD && authorLogin === BACKFLOW_APP_LOGIN;
