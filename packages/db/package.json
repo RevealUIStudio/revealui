@@ -26,6 +26,11 @@
     "node": ">=24.13.0"
   },
   "exports": {
+    "./review-controller": {
+      "types": "./dist/review-controller.d.ts",
+      "import": "./dist/review-controller.js",
+      "default": "./dist/review-controller.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",

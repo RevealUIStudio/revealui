@@ -68,7 +68,9 @@
         "app/**",
         "package.json",
         "tsconfig.json",
+        "tsconfig.*.json",
         "tsup.config.ts",
+        "tsup.*.ts",
         "vite.config.ts",
         "next.config.mjs"
       ],
@@ -125,7 +127,8 @@
         "vitest.config.ts",
         "package.json"
       ],
-      "outputs": []
+      "outputs": [],
+      "env": ["REVEALFLEET_OVERRIDE_SIGNERS"]
     },
     "test:watch": {
       "cache": false,
@@ -144,7 +147,8 @@
         "vitest.config.ts",
         "package.json"
       ],
-      "outputs": ["coverage/**", "coverage/lcov.info"]
+      "outputs": ["coverage/**", "coverage/lcov.info"],
+      "env": ["REVEALFLEET_OVERRIDE_SIGNERS"]
     },
     "test:ui": {
       "cache": false,

@@ -40,7 +40,11 @@
   "exports": {
     ".": "./src/index.ts",
     "./vite": "./src/vite/vite.shared.ts",
-    "./vitest": "./src/vitest/create-config.ts",
+    "./vitest": {
+      "types": "./dist/vitest/create-config.d.ts",
+      "import": "./dist/vitest/create-config.js",
+      "default": "./dist/vitest/create-config.js"
+    },
     "./tailwind": "./src/tailwind/tailwind.config.ts",
     "./tailwind/create-config": "./src/tailwind/create-config.ts",
     "./postcss": "./src/postcss/postcss.config.ts",
@@ -64,7 +68,7 @@
     }
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc -p tsconfig.vitest-build.json && tsc",
     "clean": "rm -rf dist",
     "dev": "tsc --watch",
     "format": "biome format --write .",

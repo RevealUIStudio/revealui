@@ -1,0 +1,46 @@
+{
+  "name": "@revealui/review-controller",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./review-library": "./dist/review-library.js",
+    "./publisher-library": "./dist/publisher-library.js"
+  },
+  "description": "Isolated GitHub review-receipt controller for protected pull-request admission.",
+  "dependencies": {
+    "@hono/node-server": ">=2.0.5",
+    "@revealui/db": "workspace:*",
+    "@revealui/security": "workspace:*",
+    "hono": "4.13.8",
+    "pg": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "catalog:",
+    "@revealui/dev": "workspace:*",
+    "drizzle-kit": "^0.31.10",
+    "drizzle-orm": "catalog:",
+    "@types/node": "catalog:",
+    "tsup": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "engines": {
+    "node": ">=24.13.0"
+  },
+  "scripts": {
+    "build": "tsup",
+    "db:migrate": "pnpm --filter @revealui/db build && tsx scripts/migrate-database.ts",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "start:publisher": "node dist/publisher-run.js",
+    "review:pr": "tsx src/trusted-reviewer-run.ts",
+    "test": "vitest run",
+    "test:publisher:postgres": "vitest run --config vitest.publisher-postgres.config.ts",
+    "typecheck": "tsc --noEmit",
+    "provision:shadow": "node --import tsx scripts/provision-shadow.ts",
+    "lint": "biome check ."
+  }
+}

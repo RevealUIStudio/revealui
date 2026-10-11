@@ -16,7 +16,8 @@
     "@revealui/core": "workspace:*",
     "@revealui/knowledge-graph": "workspace:*",
     "@revealui/security": "workspace:*",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "yaml": "catalog:"
   },
   "optionalDependencies": {
     "@revealui/ai": "workspace:*"
@@ -100,7 +101,7 @@
   },
   "scripts": {
     "build": "tsup && tsup --config tsup.gates-cjs.ts && tsc -p tsconfig.build.json",
-    "build:gates": "tsup --config tsup.gates-cjs.ts",
+    "build:gates": "tsup --config tsup.gates-esm.ts && tsup --config tsup.gates-cjs.ts",
     "clean": "rm -rf dist",
     "dev": "tsup --watch",
     "lint": "biome check .",

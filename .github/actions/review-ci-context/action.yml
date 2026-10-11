@@ -1,0 +1,21 @@
+name: Executed review CI context
+description: Record the immutable checkout before executing pull request code
+inputs:
+  sarif-id:
+    description: Trusted analyze output; empty records checkout only
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        REVEALFLEET_SARIF_ID: ${{ inputs.sarif-id }}
+        REVEALFLEET_WORKFLOW_SHA: ${{ github.workflow_sha }}
+      run: |
+        env -i PATH=/usr/bin:/bin \
+          GITHUB_EVENT_NAME="$GITHUB_EVENT_NAME" GITHUB_EVENT_PATH="$GITHUB_EVENT_PATH" \
+          GITHUB_REPOSITORY_ID="$GITHUB_REPOSITORY_ID" GITHUB_RUN_ID="$GITHUB_RUN_ID" \
+          GITHUB_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" GITHUB_SHA="$GITHUB_SHA" \
+          REVEALFLEET_WORKFLOW_SHA="$REVEALFLEET_WORKFLOW_SHA" REVEALFLEET_SARIF_ID="$REVEALFLEET_SARIF_ID" \
+          /usr/bin/node '${{ github.action_path }}/context.cjs'

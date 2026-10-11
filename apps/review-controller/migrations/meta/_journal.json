@@ -1,0 +1,41 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1791198485226,
+      "tag": "0000_review_controller_store",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791198485227,
+      "tag": "0001_review_controller_receipt_immutable",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1791405647000,
+      "tag": "0002_review_controller_runtime_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1791561600000,
+      "tag": "0003_review_controller_publisher_journal",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1791561600001,
+      "tag": "0004_review_controller_publisher_runtime_grants",
+      "breakpoints": true
+    }
+  ]
+}

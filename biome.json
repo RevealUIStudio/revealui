@@ -29,7 +29,7 @@
       "!**/.git",
       "!**/.cursor",
       "!**/.zed",
-      "!**/.worktrees",
+      "!.worktrees",
       "!**/.revealui",
       "!**/.claude",
       "!apps/admin/csp.js",

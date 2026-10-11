@@ -6,6 +6,50 @@
  */
 
 export type {
+  ReviewCheckRun,
+  ReviewCheckSelector,
+  ReviewCiContext,
+  ReviewReceipt,
+  ReviewReceiptContext,
+  ReviewReceiptEnvelope,
+  ReviewReceiptResult,
+  ReviewWorkflowExecution,
+  ReviewWorkflowRun,
+} from '@revealui/security/review-receipt';
+export {
+  canonicalReviewReceipt,
+  canonicalReviewReceiptEnvelope,
+  hasCompleteReviewWorkflowAttempt,
+  hasReviewReceiptCiCheck,
+  hasReviewReceiptSecurityChecks,
+  isSupportedReviewHeadRepository,
+  MAX_REVIEW_WORKFLOW_ATTEMPTS,
+  parseReviewCiContextLog,
+  parseReviewCodeqlContextLog,
+  parseReviewHeadRepositories,
+  parseReviewReceiptEnvelope,
+  REVIEW_CI_CONTEXT_STEP,
+  REVIEW_RECEIPT_SCHEMA,
+  REVIEW_RECEIPT_SECURITY_CHECKS,
+  resolveReviewRequiredChecks,
+  reviewReceiptCheckEvidenceSha256,
+  reviewReceiptReviewEvidenceSha256,
+  reviewWorkflowContextStep,
+  signReviewReceipt,
+  validReviewCheckSelector,
+  validReviewCiContext,
+  validReviewHeadRepositories,
+  verifyReviewReceipt,
+} from '@revealui/security/review-receipt';
+export {
+  classifySecurityPaths,
+  classifySecurityPathsAtApiLimit,
+  MAX_CLASSIFIABLE_SECURITY_PATHS,
+  SECURITY_PATH_CLASSIFIER_VERSION,
+  SECURITY_PATH_MARKERS,
+  SECURITY_SNAPSHOT_CLASSIFIER_VERSION,
+} from '@revealui/security/security-path-classifier';
+export type {
   DeadInboundLink,
   ScanInboundLinksInput,
   ScannedFile,
@@ -50,6 +94,20 @@ export {
   REQUEST_CHANGES,
   verdictForBody,
 } from './guardrail2-verdict.js';
+export type {
+  GapRecord,
+  GapYamlMigration,
+  PlanningRecord,
+  PlanningValue,
+} from './planning-yaml.js';
+export {
+  migrateGapYaml,
+  PLANNING_YAML_LIMITS,
+  PlanningYamlError,
+  parseGapYaml,
+  parsePlanningYaml,
+  serializeGapYaml,
+} from './planning-yaml.js';
 export type {
   ExtractedCommentBody,
   PublicCommentGateResult,

@@ -28,8 +28,8 @@ Current schema and test-file measurements were reconciled on 2026-09-30 for auth
 | Metric | Canonical value | Source of truth (script ref) | Notes |
 |---|---|---|---|
 | Packages in `packages/` | **33** | `countPackages()` — `.ts`-bearing dir | Includes `@revealui/secrets` (GAP-182). |
-| Apps in `apps/` | **6** | `countApps()` | admin / server / docs / marketing / license-signer / rsc-poc (GAP-194 T0 harness). |
-| Workspaces (monorepo total) | **39** | `countWorkspaces()` (= 33 packages + 6 apps) | |
+| Apps in `apps/` | **7** | `countApps()` | admin / server / docs / marketing / license-signer / rsc-poc (GAP-194 T0 harness) / review-controller (isolated internal service). |
+| Workspaces (monorepo total) | **40** | `countWorkspaces()` (= 33 packages + 7 apps) | |
 | Test files | **1470** | `countTestFiles()`, `*.test.ts` / `*.spec.ts` walking | Marketing copy should say "900+ tests" or quote the exact ground-truth number, never "20,000+" (the stale claim). claim-drift allows site.ts METRICS.testFiles within tolerance 100. |
 | UI components in `packages/presentation/` | **68** | `countUIComponents()` | Marketing copy says "68 native React components" or similar. |
 | **MCP servers** | **14** | `countMCPServers()` — `.ts` files in `packages/mcp/src/servers/` excluding `_`-prefixed | Includes `adapter.ts` (BaseAdapter + Vercel/Stripe/Neon subclasses) and the knowledge-graph stdio launcher. |

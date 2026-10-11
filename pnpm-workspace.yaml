@@ -43,3 +43,7 @@ catalog:
   yaml: ^2.6.1
   yjs: ^13.6.31
   zod: ^4.4.3
+
+injectWorkspacePackages: true
+syncInjectedDepsAfterScripts:
+  - build

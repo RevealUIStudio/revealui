@@ -112,8 +112,8 @@ Honest list of things that are not done, not deployed, or not verified.
 
 | Metric | Value | Verified |
 |--------|-------|----------|
-| Workspaces (apps + packages) | 39 | Yes |
-| Apps | 6 (`admin`, `server`, `docs`, `marketing`, `license-signer`, `rsc-poc`) | Yes |
+| Workspaces (apps + packages) | 40 | Yes |
+| Apps | 7 (`admin`, `server`, `docs`, `marketing`, `license-signer`, `rsc-poc`, `review-controller`) | Yes |
 | OSS packages (MIT) | 26 | Yes |
 | Pro packages (FSL-1.1-MIT) | 5 (`ai`, `engines`, `harnesses`, `mcp`, `services`) | Yes |
 | Internal packages | 2 (`@revealui/scripts`, `@revealui/apify-actor-governed-run`) | Yes |
@@ -126,7 +126,7 @@ Honest list of things that are not done, not deployed, or not verified.
 | API route files | run `find apps/server/src/routes -name '*.ts' -not -name '*.test.ts' \| wc -l` | Reproducible |
 | Real production users | 0 | Yes |
 
-> Counting rules (enforced in CI by `pnpm validate:claims`, canonical values in `apps/marketing/app/content/site.ts` `METRICS`): **UI components** counts `.tsx` files in `packages/presentation/src/components/` excluding `_`-prefixed helpers. **MCP servers** counts `.ts` files in `packages/mcp/src/servers/` excluding `index*` and `_`-prefixed helpers, and includes the `adapter.ts` framework module (14). **Workspaces** counts `packages/*` plus `apps/*` that carry a `package.json` (33 + 6 = 39). `license-signer` and `rsc-poc` are in-tree apps, not customer-facing products. **Database tables** counts `pgTable(` CallExpressions; **CHECK constraints** counts `check(` CallExpressions; the **license split** is read from each `packages/*/package.json` `license` field.
+> Counting rules (enforced in CI by `pnpm validate:claims`, canonical values in `apps/marketing/app/content/site.ts` `METRICS`): **UI components** counts `.tsx` files in `packages/presentation/src/components/` excluding `_`-prefixed helpers. **MCP servers** counts `.ts` files in `packages/mcp/src/servers/` excluding `index*` and `_`-prefixed helpers, and includes the `adapter.ts` framework module (14). **Workspaces** counts `packages/*` plus `apps/*` that carry a `package.json` (33 + 7 = 40). `license-signer`, `rsc-poc`, and the isolated `review-controller` are in-tree apps, not customer-facing products. **Database tables** counts product-schema `pgTable(` CallExpressions; **CHECK constraints** counts product-schema `check(` CallExpressions; isolated service schemas under `schema/internal` are excluded; the **license split** is read from each `packages/*/package.json` `license` field.
 
 ---
 
@@ -140,7 +140,7 @@ cd revealui
 pnpm install
 pnpm gate                # Run the full CI gate locally
 pnpm test                # Run the full test suite
-pnpm typecheck:all       # Typecheck all 39 workspaces
+pnpm typecheck:all       # Typecheck all 40 workspaces
 pnpm validate:claims     # Run the marketing/docs claim-drift gate
 ```
 

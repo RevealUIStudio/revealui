@@ -1,0 +1,28 @@
+# Source-only controller/publisher context. This overrides the root ignore file,
+# which excludes the policy JSON required by this owning Dockerfile.
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!.npmrc
+!tsconfig.json
+!packages/
+!packages/**
+!apps/
+!apps/**
+!templates/
+!templates/**
+**/node_modules
+**/.git
+**/dist
+**/.turbo
+**/.next
+**/coverage
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.age
+**/identity.txt
+**/keys.txt
+**/*.log

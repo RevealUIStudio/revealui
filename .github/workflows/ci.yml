@@ -68,7 +68,11 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
+
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
 
       - name: Classify diff
         id: detect
@@ -135,6 +139,13 @@ jobs:
       contents: read
       packages: write
     steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
+
       - name: Log in to GHCR
         uses: docker/login-action@5e57cd118135c172c3672efd75eb46360885c0ef # v3.6.0
         with:
@@ -175,7 +186,11 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
+
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
 
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         with:
@@ -461,11 +476,30 @@ jobs:
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
+      review-controller-postgres:
+        # Match the isolated controller's Neon PostgreSQL 18 project. Product
+        # migrations retain the pgvector-enabled PostgreSQL 16 service above.
+        image: postgres:18
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: postgres
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd="pg_isready -U test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
 
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
+
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
 
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         with:
@@ -489,6 +523,29 @@ jobs:
         env:
           POSTGRES_URL: "postgresql://test:test@localhost:5432/revealui_migrations"
           DATABASE_URL: "postgresql://test:test@localhost:5432/revealui_migrations"
+
+      - name: Prepare isolated Review Controller migration database
+        run: |
+          psql -v ON_ERROR_STOP=1 -d postgres -c \
+            'CREATE ROLE "revealui-review-controller" WITH LOGIN PASSWORD $$review_controller_ci$$ NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS'
+          psql -v ON_ERROR_STOP=1 -d postgres -c \
+            'CREATE DATABASE revealui_review_controller_ci OWNER test'
+        env:
+          PGHOST: localhost
+          PGPORT: 5433
+          PGUSER: test
+          PGPASSWORD: test
+
+      - name: Apply isolated Review Controller migrations (hard fail)
+        run: pnpm --filter @revealui/review-controller db:migrate
+        env:
+          REVIEW_CONTROLLER_MIGRATION_DATABASE_URL: "postgresql://test:test@localhost:5433/revealui_review_controller_ci"
+
+      - name: Verify isolated Review Controller migration and runtime grants
+        run: pnpm --filter @revealui/review-controller exec vitest run --config vitest.postgres.config.ts
+        env:
+          REVIEW_CONTROLLER_MIGRATION_DATABASE_URL: "postgresql://test:test@localhost:5433/revealui_review_controller_ci"
+          REVIEW_CONTROLLER_TEST_RUNTIME_DATABASE_URL: "postgresql://revealui-review-controller:review_controller_ci@localhost:5433/revealui_review_controller_ci"
 
       - name: Verify license and domain erasure concurrency on independent Postgres connections
         run: pnpm --filter @revealui/test exec vitest run --config vitest.integration.config.ts src/integration/database/license-operation-concurrency.integration.test.ts src/integration/database/consultation-domain-erasure.integration.test.ts
@@ -515,10 +572,14 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
           # turbo --affected needs merge-base with the target branch.
           # Full history ensures the merge base is always reachable.
           fetch-depth: 0
+
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
 
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         with:
@@ -570,7 +631,11 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
+
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
 
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         with:
@@ -626,7 +691,11 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
+
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
 
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         with:
@@ -665,7 +734,11 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
+
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
 
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         with:
@@ -716,10 +789,14 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
           # turbo --affected needs merge-base with the target branch.
           # Full history ensures the merge base is always reachable.
           fetch-depth: 0
+
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
 
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         with:
@@ -800,7 +877,11 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
+
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
 
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         with:
@@ -854,7 +935,11 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
+
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
 
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         with:
@@ -937,7 +1022,11 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
+
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
 
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         with:
@@ -1082,7 +1171,11 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
+
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
 
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         with:
@@ -1197,7 +1290,11 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
+
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
 
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         with:
@@ -1281,6 +1378,13 @@ jobs:
     needs: [changes, e2e-smoke, e2e-accessibility, e2e-visual]
     if: always() && needs.changes.result == 'success' && needs.changes.outputs.full_suite == 'true'
     steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
+
       - name: Download suite reports
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
@@ -1346,7 +1450,11 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
+
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
 
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         with:
@@ -1394,6 +1502,13 @@ jobs:
     needs: [changes, test-unit]
     if: always()
     steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
+
       - name: Report Unit Tests
         env:
           CHANGES: ${{ needs.changes.result }}
@@ -1423,6 +1538,13 @@ jobs:
     needs: [changes, build]
     if: always()
     steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
+
       - name: Report Build
         env:
           CHANGES: ${{ needs.changes.result }}
@@ -1452,6 +1574,13 @@ jobs:
     needs: [changes, db-migrations]
     if: always()
     steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
+
       - name: Report Drizzle Migrations
         env:
           CHANGES: ${{ needs.changes.result }}
@@ -1481,6 +1610,13 @@ jobs:
     needs: [changes, test-integration]
     if: always()
     steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
+
       - name: Report Integration Tests
         env:
           CHANGES: ${{ needs.changes.result }}
@@ -1516,6 +1652,13 @@ jobs:
     needs: [changes, e2e-smoke]
     if: always()
     steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
+
       - name: Report E2E Smoke
         env:
           CHANGES: ${{ needs.changes.result }}
@@ -1545,6 +1688,13 @@ jobs:
     needs: [changes, e2e-accessibility]
     if: always()
     steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
+
       - name: Report Accessibility (E2E)
         env:
           CHANGES: ${{ needs.changes.result }}
@@ -1574,6 +1724,13 @@ jobs:
     needs: [changes, e2e-visual]
     if: always()
     steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
+
       - name: Report Visual Regression (E2E)
         env:
           CHANGES: ${{ needs.changes.result }}
@@ -1603,6 +1760,13 @@ jobs:
     needs: [changes, coverage]
     if: always()
     steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
+
       - name: Report Coverage
         env:
           CHANGES: ${{ needs.changes.result }}
@@ -1638,36 +1802,59 @@ jobs:
     name: CI Feedback
     runs-on: ubuntu-latest
     timeout-minutes: 2
-    needs: [quality, typecheck, test-unit, db-migrations, build]
+    needs: [changes, quality, typecheck, test-unit, db-migrations, build]
     if: always() && github.event_name == 'pull_request'
 
     steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Record executed review CI context
+        uses: ./.github/actions/review-ci-context
+
       - name: Determine CI result
         id: result
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          FULL_SUITE: ${{ needs.changes.outputs.full_suite }}
+          QUALITY: ${{ needs.quality.result }}
+          TYPECHECK: ${{ needs.typecheck.result }}
+          UNIT: ${{ needs.test-unit.result }}
+          MIGRATIONS: ${{ needs.db-migrations.result }}
+          BUILD: ${{ needs.build.result }}
         run: |
-          if [[ "${{ needs.quality.result }}" == "failure" ]]; then
-            echo "success=false" >> "$GITHUB_OUTPUT"
-            echo "failed_job=quality" >> "$GITHUB_OUTPUT"
-          elif [[ "${{ needs.typecheck.result }}" == "failure" ]]; then
-            echo "success=false" >> "$GITHUB_OUTPUT"
-            echo "failed_job=typecheck" >> "$GITHUB_OUTPUT"
-          elif [[ "${{ needs.test-unit.result }}" == "failure" ]]; then
-            echo "success=false" >> "$GITHUB_OUTPUT"
-            echo "failed_job=test-unit" >> "$GITHUB_OUTPUT"
-          elif [[ "${{ needs.db-migrations.result }}" == "failure" ]]; then
-            echo "success=false" >> "$GITHUB_OUTPUT"
-            echo "failed_job=db-migrations" >> "$GITHUB_OUTPUT"
-          elif [[ "${{ needs.build.result }}" == "failure" ]]; then
-            echo "success=false" >> "$GITHUB_OUTPUT"
-            echo "failed_job=build" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          failed_job=""
+          if [[ "$CHANGES" != "success" || ! "$FULL_SUITE" =~ ^(true|false)$ ]]; then
+            failed_job="changes"
+          elif [[ "$QUALITY" != "success" ]]; then
+            failed_job="quality"
+          elif [[ "$TYPECHECK" != "success" ]]; then
+            failed_job="typecheck"
           else
-            echo "success=true" >> "$GITHUB_OUTPUT"
-            echo "failed_job=" >> "$GITHUB_OUTPUT"
+            names=(test-unit db-migrations build)
+            results=("$UNIT" "$MIGRATIONS" "$BUILD")
+            for index in "${!names[@]}"; do
+              result="${results[$index]}"
+              if [[ "$result" != "success" &&
+                    ! ( "$FULL_SUITE" == "false" && "$result" == "skipped" ) ]]; then
+                failed_job="${names[$index]}"
+                break
+              fi
+            done
           fi
+          if [[ -n "$failed_job" ]]; then
+            echo "success=false" >> "$GITHUB_OUTPUT"
+            echo "failed_job=$failed_job" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          echo "success=true" >> "$GITHUB_OUTPUT"
+          echo "failed_job=" >> "$GITHUB_OUTPUT"
 
       - name: Post to harness daemon
         # Defense-in-depth: only same-repo PRs with a configured gateway reach this step (fork PRs never do).
-        if: vars.HARNESS_GATEWAY_URL != '' && github.event.pull_request.head.repo.full_name == github.repository
+        if: always() && vars.HARNESS_GATEWAY_URL != '' && github.event.pull_request.head.repo.full_name == github.repository
         continue-on-error: true
         # github.head_ref is attacker-controlled on PRs. All ${{ }} values flow through env (never
         # interpolated into the shell) and jq encodes them into JSON — so no value can break out and

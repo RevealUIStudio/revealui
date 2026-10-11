@@ -1,0 +1,15 @@
+# Candidate selectors, not an accepted binding or installed service capability.
+# Reviewed root provisioning uses the maintained RevVault init/import primitives.
+version = 1
+uid = 1001
+command = ["/usr/local/bin/node", "/app/dist/publisher-run.js"]
+
+[environment]
+HOME = "/var/lib/revealfleet/publisher"
+NODE_ENV = "production"
+PORT = "8081"
+PATH = "/usr/local/bin:/usr/bin:/bin"
+
+[secrets]
+REVEALFLEET_PUBLISHER_GITHUB_APP_PRIVATE_KEY = "revealfleet/publisher/github-app-private-key"
+REVEALFLEET_PUBLISHER_DATABASE_URL = "revealfleet/publisher/database-url"

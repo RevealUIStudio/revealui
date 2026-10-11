@@ -63,7 +63,7 @@ feature/* ──PR──▶ test ──PR──▶ main
 
 ## Package Map
 
-### Apps (6)
+### Apps (7)
 | App | Port | Framework | Purpose |
 |-----|------|-----------|---------|
 | server | 3004 | Hono | REST API (OpenAPI + Swagger) |
@@ -72,6 +72,7 @@ feature/* ──PR──▶ test ──PR──▶ main
 | marketing | 3000 | Vite/React | Product marketing site (revealui.com) |
 | license-signer | n/a | Hono | Internal license-signing service |
 | rsc-poc | n/a | Next.js | In-tree RSC experiment (not a customer app) |
+| review-controller | n/a | Hono | Isolated internal reviewer/controller/publisher service |
 
 > Note: the RevealUI Studio agency site (revealuistudio.com) lives in a
 > separate repo. It consumes `@revealui/{router,presentation,core,contracts}`
