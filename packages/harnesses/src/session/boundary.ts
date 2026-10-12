@@ -12,6 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import { resolve } from 'node:path';
 import { archiveSessionExit } from './archive-exit.js';
+import { ensureDaemonForSession } from './ensure-daemon.js';
 import {
   clearDaemonSessionCache,
   clearHookIdentity,
@@ -107,6 +108,7 @@ function asRegisterResult(raw: unknown): {
  */
 export async function sessionRegister(options: RegisterOptions): Promise<SessionBoundaryResult> {
   const socketPath = options.socketPath;
+  await ensureDaemonForSession(socketPath);
   if (!isDaemonSocketPresent(socketPath)) {
     return { ok: false, skipped: true, reason: 'daemon socket absent' };
   }
