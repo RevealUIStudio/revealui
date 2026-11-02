@@ -81,6 +81,12 @@ const nextConfig = {
   // Use standalone output for all environments including Vercel
   // Required for monorepo workspace packages to resolve correctly in serverless
   output: 'standalone',
+  // The native compiler resolves its platform package dynamically. Trace the
+  // pnpm dependency lookup path as well as the target files so that resolution
+  // still works after standalone output is moved away from this workspace.
+  outputFileTracingIncludes: {
+    '/*': ['../../node_modules/.pnpm/typescript@*/node_modules/@typescript/typescript-*/**/*'],
+  },
   // Configure Turbopack for monorepo support
   // This is critical for resolving workspace packages outside the project root
   turbopack: {
