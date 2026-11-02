@@ -32,4 +32,4 @@ Canary (`release-canary.yml`) is **decommissioned**. Do not document it as a liv
 
 ## Changesets ignore
 
-Must include every `private: true` app/package that must never publish: `server`, `admin`, `docs`, `marketing`, `@revealui/test`, `@revealui/scripts`, `@revealui/dev`, plus `@revealui/engines`, `@revealui/apify-actor-governed-run`, `revealui`, `@revealui/ts-strada`, `@revealui/license-signer`, `@rsc-poc/app`. Pro **public** packages (ai, harnesses, mcp, services) stay on the changesets pipeline (Fair Source).
+Must include every `private: true` app/package that must never publish: `server`, `admin`, `docs`, `marketing`, `@revealui/test`, `@revealui/scripts`, `@revealui/dev`, plus `@revealui/engines`, `@revealui/apify-actor-governed-run`, `revealui`, `@revealui/license-signer`, `@rsc-poc/app`. Pro **public** packages (ai, harnesses, mcp, services) stay on the changesets pipeline (Fair Source).

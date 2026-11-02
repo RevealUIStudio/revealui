@@ -10,15 +10,15 @@ Tool-agnostic convention files for AI-assisted development in the RevealUI monor
 
 ## What This Is
 
-These files describe RevealUI's coding conventions, safety rules, and architectural boundaries. Any AI coding tool (Claude Code, Codex CLI, Gemini, Cursor, etc.) can reference them to produce code that follows project standards.
+These files are reference documentation for RevealUI's coding conventions, safety rules, and architectural boundaries. Active project policy is selected by `.revealui/manager.json` and delivered under its configured content root.
 
 ## How AI Tools Consume These Files
 
-| Tool | Integration |
+| Consumer | Integration |
 |------|-------------|
-| **Claude Code** | `.claude/rules/*.md` files reference these conventions (Claude also has lifecycle hooks for enforcement) |
-| **Codex CLI** | `.agents/skills/revealui-*/SKILL.md` files include this content with Codex-specific frontmatter |
-| **Other tools** | Point your tool's instruction file at the relevant `docs/agent-rules/*.md` file |
+| **Native RevealUI and RevDev** | Read the project manager's canonical content and shared skill catalog |
+| **Explicitly selected vendor adapters** | Consume manager-generated projections of the same sources |
+| **Documentation readers** | Use these notes alongside current manager policy; these files do not create an independent runtime policy tree |
 
 ## Files
 
@@ -39,7 +39,10 @@ These files describe RevealUI's coding conventions, safety rules, and architectu
 ## Updating Conventions
 
 When a convention changes:
-1. Update the canonical file here
-2. Update the corresponding Codex skill in `.agents/skills/revealui-*/SKILL.md`
-3. Claude rules in `.claude/rules/` are independent  -  update if needed
-4. Run 2-3 test prompts from `test-prompts.md` to verify both tools pick up the change
+
+1. Update its owning package definition under `packages/harnesses/src/content/definitions/`, or its project canonical rule under the configured manager content root.
+2. Regenerate selected consumers with `revealui-harnesses manager materialize`. Existing unowned files require an explicit reviewed ownership transition.
+3. Update these reference notes when their explanation changes.
+4. Run `revealui-harnesses manager check` and the relevant maintained validation. Never edit an adapter projection as an independent policy source.
+
+See [native project ownership](../HARNESS_PROTOCOL.md#native-project-ownership) for the review and interrupted-publication contract.

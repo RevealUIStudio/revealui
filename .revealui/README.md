@@ -1,6 +1,9 @@
-# `.revealui` — project manager (all vendors equal)
+# `.revealui` — native project manager
 
-This directory is the **RevealUI project manager**. Claude, Grok, Cursor, OpenCode, VS Code, and the native RevealUI agent all have **the same rank**: they are adapters that **reference** this tree. None of them is a second policy home.
+This directory is the **RevealUI project manager**. Its configuration selects the adapters that participate in delivery. Native consumers read the configured content tree; optional vendor adapters reference the same policy with equal rank.
+
+The maintained ownership, review and recovery contract is documented in
+[Harness Protocol](../docs/HARNESS_PROTOCOL.md#native-project-ownership).
 
 ## Quality over speed (standing order)
 
@@ -14,19 +17,18 @@ correct slice over a larger weak one. Full bar: content rule \`quality-over-spee
 
 | Layer | Role |
 |-------|------|
-| `@revealui/harnesses` package definitions | Build-time SSOT for rules/skills/commands/agents |
-| **`.revealui/` (this tree)** | On-disk manager for the project |
-| `.claude` / `.cursor` / `.opencode` / `~/.grok` | Thin adapter stubs or machine prefs only |
+| `@revealui/harnesses` package definitions | Sources for package-owned rules, skills, commands and agents |
+| **`.revealui/` (this tree)** | Project configuration, canonical project rules and recorded generated ownership |
+| Explicitly selected adapters | Generated consumers of the native manager |
 
 ## Layout
 
 ```text
 .revealui/
-  manager.json          # adapters[], contentRoot, tracker path, mcp config path
-  content/              # generated rules, commands, agents, skills
+  manager.json          # selections, contentRoot, project metadata, ownership, pinned bundles
+  content/              # project canonical rules and package-owned generated content
   adapters/             # optional vendor notes (e.g. grok.md)
   code-standards.json   # code validator standards
-  skills/               # committed skill pack (may merge with content/ over time)
   templates/            # package.json script templates
   vscode-plugin/        # VS Code agent plugin (already under manager)
   README.md             # this file
@@ -35,23 +37,26 @@ correct slice over a larger weak one. Full bar: content rule \`quality-over-spee
 ## Commands
 
 ```bash
-# Write manager.json + generate content/ + equal-rank adapter stubs
+# Materialize configured native content and selected adapters
 pnpm exec revealui-harnesses manager materialize
 
-# Verify manager present
+# Verify configuration, generated content and complete publication
 pnpm exec revealui-harnesses manager check
 
 # Generate content only (into .revealui/content)
 pnpm exec revealui-harnesses content sync --generator revealui
+
+# Discover delivered native skills and package definitions
+pnpm exec revealui-harnesses skills list --json --project .
 ```
 
 ## What adapters must do
 
 1. Open **`manager.json`** when entering the project.
-2. Treat **`content/`** as the generated, committed shared-policy tree (from `@revealui/harnesses`). Claude Code loads definition bodies from `.claude/rules/` (GAP-421 mirrors). Grok loads preamble tier 1 from `.grok/rules/` (Grok generator); remaining definition rules are on-demand skills under `.grok/skills/rule-*/`. Do not turn `[compat.claude] rules` on to ingest the Claude dump.
+2. Read shared policy from the configured **`contentRoot`**. Edit package definitions for package-owned output, or the preserved project canonical source for project rules. Regenerate selected adapters through the manager.
 3. Use **tracker.path** for day-to-day free surfaces (fleet: `docs/TRACKER.md`).
 4. Product I/O via **RevealUI MCP** (token from revvault / `rfg`) — not vendor side channels.
-5. **Do not** full-copy hardlines into `~/.claude` or `~/.grok`.
+5. Discover skills through the shared manager catalog. A definition entry alone does not prove delivered resources or invocation capability.
 
 ## Machine vs project
 

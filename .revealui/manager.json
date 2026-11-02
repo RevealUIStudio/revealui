@@ -8,31 +8,6 @@
   },
   "adapters": [
     {
-      "id": "claude-code",
-      "projectTree": ".claude",
-      "rank": "equal"
-    },
-    {
-      "id": "cursor",
-      "projectTree": ".cursor",
-      "rank": "equal"
-    },
-    {
-      "id": "opencode",
-      "projectTree": ".opencode",
-      "rank": "equal"
-    },
-    {
-      "id": "vscode",
-      "projectTree": null,
-      "rank": "equal"
-    },
-    {
-      "id": "grok",
-      "projectTree": ".grok",
-      "rank": "equal"
-    },
-    {
       "id": "revealui-agent",
       "projectTree": null,
       "rank": "equal"
@@ -46,5 +21,180 @@
   "mcp": {
     "configPath": "mcp.json"
   },
+  "generatedFiles": {
+    ".revealui/adapters/revdev.md": {
+      "source": "adapter:.revealui/adapters/revdev.md",
+      "sha256": "f68f3f906bf78082472b3e1cfd0c1be2843136869b5d5f9c5aff83e7ec0d6f3c"
+    },
+    ".revealui/content/rules/adapter-only.md": {
+      "source": "harnesses:rules/adapter-only.md",
+      "sha256": "e68a2f1723af0790de34453e8e87e6e96734da1b9941bbf63cded0bc6f0c3c3c"
+    },
+    ".revealui/content/rules/agent-dispatch.md": {
+      "source": "harnesses:rules/agent-dispatch.md",
+      "sha256": "5f1b33ca30f4b2a8f1d01c1b93e594e78249e9df5a9609fe21ddf0d8eb90a0c4"
+    },
+    ".revealui/content/rules/ai-mechanics.md": {
+      "source": "harnesses:rules/ai-mechanics.md",
+      "sha256": "802943574202960b588a4d6d6d7b481a7a079b70e22db7f3179230f865321ed2"
+    },
+    ".revealui/content/rules/biome.md": {
+      "source": "harnesses:rules/biome.md",
+      "sha256": "8049adb8d903bcf30de99a95ad11a2b8bfbe50b09f640db37f24a41272247532"
+    },
+    ".revealui/content/rules/code-analysis-policy.md": {
+      "source": "harnesses:rules/code-analysis-policy.md",
+      "sha256": "0ec5699691c7505d6c9ac3fa7b2150c546b5e738e0089af42732ac1a6272a04e"
+    },
+    ".revealui/content/rules/code-over-docs.md": {
+      "source": "harnesses:rules/code-over-docs.md",
+      "sha256": "092c970e6638e76ca6a14f8fb0f25ca70eb76fa3da95e34fcdb0f6cd18c59561"
+    },
+    ".revealui/content/rules/database.md": {
+      "source": "harnesses:rules/database.md",
+      "sha256": "861acd93c300dbc33edc5e309826989c86500ba594b4eade3fa92186d202b756"
+    },
+    ".revealui/content/rules/disposition-actions.md": {
+      "source": "harnesses:rules/disposition-actions.md",
+      "sha256": "521e36946f1d899fdc66e9b2bc6f58a7807bd389ef36074bea7009ef5b9ba909"
+    },
+    ".revealui/content/rules/durable-solutions.md": {
+      "source": "harnesses:rules/durable-solutions.md",
+      "sha256": "c1b1ba64e96e0ce6a42c81550b72ef732024d37dfae18babaf1bfa8324be8fda"
+    },
+    ".revealui/content/rules/monorepo.md": {
+      "source": "harnesses:rules/monorepo.md",
+      "sha256": "b0864ce8e71e80b23b87a740c0b22d18b583b71c4150713c973a8225bad9c494"
+    },
+    ".revealui/content/rules/npm-oidc-publish.md": {
+      "source": "harnesses:rules/npm-oidc-publish.md",
+      "sha256": "37efdefbf18f2d446841803c303c2dc01abc3fb4d09b3bb0f022344ca3720a87"
+    },
+    ".revealui/content/rules/parameterization.md": {
+      "source": "harnesses:rules/parameterization.md",
+      "sha256": "bfe4e287ca33926d9ee04f9eec6490ddffb04058594a4a9e1a20a5eb9e82e9e1"
+    },
+    ".revealui/content/rules/public-issue-redaction.md": {
+      "source": "harnesses:rules/public-issue-redaction.md",
+      "sha256": "23664f7279944b1c3b7069339089ff9d876247138cf3165a846bd89afb260e07"
+    },
+    ".revealui/content/rules/quality-over-speed.md": {
+      "source": "harnesses:rules/quality-over-speed.md",
+      "sha256": "8bfcbe93c5b73d738859656926478798a8bed2d55ca5be5dca50b6c997e9b009"
+    },
+    ".revealui/content/rules/skills-usage.md": {
+      "source": "harnesses:rules/skills-usage.md",
+      "sha256": "7bda36a98712cedaa6e9c9917e80f4942c04ee5f66e0f764ff9812476d31d67f"
+    },
+    ".revealui/content/rules/stream-safe-secrets.md": {
+      "source": "harnesses:rules/stream-safe-secrets.md",
+      "sha256": "a8dd8ee4f106df0590c05f7e68a21c056a8338fd035af290e20a04d161326f0c"
+    },
+    ".revealui/content/rules/tailwind.md": {
+      "source": "harnesses:rules/tailwind.md",
+      "sha256": "498578c8bc2c7d3370667efd6a60d17c09903ab774659ce5a031b3acdb70e6d3"
+    },
+    ".revealui/content/rules/token-economy.md": {
+      "source": "harnesses:rules/token-economy.md",
+      "sha256": "5746f5fa868589c21cf232b39302bd9cd995199d8d575bfded3ea174d23c6c46"
+    },
+    ".revealui/content/rules/tracker-first.md": {
+      "source": "harnesses:rules/tracker-first.md",
+      "sha256": "a31d4380657565bcb45e65c34458de01e77d0f547b9304e627f6764d90f55f1c"
+    },
+    ".revealui/content/rules/unused-declarations.md": {
+      "source": "harnesses:rules/unused-declarations.md",
+      "sha256": "3b1ff6f14af5f8dbdb896b3da4412b482b0f2db9eca3f16011ae4be65543c086"
+    },
+    ".revealui/content/rules/versioning.md": {
+      "source": "harnesses:rules/versioning.md",
+      "sha256": "867b51c786950448031ae902f245ba07c2015acfe7ec0f5372de425f5088d04a"
+    },
+    ".revealui/content/commands/audit.md": {
+      "source": "harnesses:commands/audit.md",
+      "sha256": "599f5e84841b49adc751fea3deaa193477b7c8670afa2b28aaf35b11d8733771"
+    },
+    ".revealui/content/commands/gate.md": {
+      "source": "harnesses:commands/gate.md",
+      "sha256": "70a9f25da6147d06cd9108db6e1e86c27e42791cbddf290989696ff367791a2f"
+    },
+    ".revealui/content/commands/new-package.md": {
+      "source": "harnesses:commands/new-package.md",
+      "sha256": "f7a9cec2fe1eafbb13ce7c0c96f98bedab85a864085d7facd20a9b8ed17b8c2c"
+    },
+    ".revealui/content/commands/stripe-best-practices.md": {
+      "source": "harnesses:commands/stripe-best-practices.md",
+      "sha256": "60508313d8412871180cd9897dd49eebc178277cb877aa0e35ef02d621ef7b1f"
+    },
+    ".revealui/content/agents/builder.md": {
+      "source": "harnesses:agents/builder.md",
+      "sha256": "23f88ef81bb1f491b72d28ee8547efb347ef62e01ecabb1953852e3c00704dcc"
+    },
+    ".revealui/content/agents/docs-sync.md": {
+      "source": "harnesses:agents/docs-sync.md",
+      "sha256": "a11efaa434d85d473240a0dddd1406484a0a5c192f4257c7cf84d9cfe2da7a93"
+    },
+    ".revealui/content/agents/gate-runner.md": {
+      "source": "harnesses:agents/gate-runner.md",
+      "sha256": "ef0f23bb19408a779c48e31d16ea8319d51850c78d5c0e1266d9b038fc1db1a9"
+    },
+    ".revealui/content/agents/linter.md": {
+      "source": "harnesses:agents/linter.md",
+      "sha256": "05c4ed2419edc0b6c9158b61fbf89883c39ad9d918944202bccf834cef91df1d"
+    },
+    ".revealui/content/agents/security-reviewer.md": {
+      "source": "harnesses:agents/security-reviewer.md",
+      "sha256": "d381b193ce8243ab97fe94ee536b8be3327dc33ea566908c43e571012580e3aa"
+    },
+    ".revealui/content/agents/tester.md": {
+      "source": "harnesses:agents/tester.md",
+      "sha256": "835e1cf0da42614d375b4e671aa5c635044a5e306c07df89dbcd94078c08c329"
+    },
+    ".revealui/content/skills/db-migrate/SKILL.md": {
+      "source": "harnesses:skills/db-migrate/SKILL.md",
+      "sha256": "415ca913640e24181be20dc1b7867c4a61fbec617c15e54ca5b6887306fd560d"
+    },
+    ".revealui/content/skills/preflight/SKILL.md": {
+      "source": "harnesses:skills/preflight/SKILL.md",
+      "sha256": "14db3848cd2a89f04e56b1dab1a82197a3c030fe292cd6d6baa6fff1cf960b1b"
+    },
+    ".revealui/content/skills/revealui-conventions/SKILL.md": {
+      "source": "harnesses:skills/revealui-conventions/SKILL.md",
+      "sha256": "81017b01d8c5bda00a1df1d710da249295318aa8887a1a03faa80087cd97f603"
+    },
+    ".revealui/content/skills/revealui-db/SKILL.md": {
+      "source": "harnesses:skills/revealui-db/SKILL.md",
+      "sha256": "92c1cd8ee31e113395a17c19b95001d71235a385966f32c565e4d0abf21046b0"
+    },
+    ".revealui/content/skills/revealui-debugging/SKILL.md": {
+      "source": "harnesses:skills/revealui-debugging/SKILL.md",
+      "sha256": "e6cd0857fee361483c7d932880a855a579c8e9705152c92c64aa51e63ca94fd3"
+    },
+    ".revealui/content/skills/revealui-review/SKILL.md": {
+      "source": "harnesses:skills/revealui-review/SKILL.md",
+      "sha256": "420a65c8f5b28d5bc36294305d619a9f02cb45bac1762a1025921aa1eb323f73"
+    },
+    ".revealui/content/skills/revealui-safety/SKILL.md": {
+      "source": "harnesses:skills/revealui-safety/SKILL.md",
+      "sha256": "46430c8c872efc933731412254a15503402efa6075684eabac36d3592a799572"
+    },
+    ".revealui/content/skills/revealui-tdd/SKILL.md": {
+      "source": "harnesses:skills/revealui-tdd/SKILL.md",
+      "sha256": "18251bd58c25168f0ae3d1f5303838921eba9995c8789bab2ab5e496ab3f80b2"
+    },
+    ".revealui/content/skills/revealui-testing/SKILL.md": {
+      "source": "harnesses:skills/revealui-testing/SKILL.md",
+      "sha256": "30e26f6bd81af5edf702e9079c09cd978c3ee8ef6a5e918906ee61d18b20e556"
+    },
+    ".revealui/content/skills/tailwind-4-docs/SKILL.md": {
+      "source": "harnesses:skills/tailwind-4-docs/SKILL.md",
+      "sha256": "5b657a2230eb9934fd7a8aa13f275c4b702d1d1c7254c6aba82d275355bd0e4a"
+    },
+    ".revealui/content/skills/tailwind-4-docs/references/gotchas.md": {
+      "source": "harnesses:skills/tailwind-4-docs/references/gotchas.md",
+      "sha256": "20eead374c72d5db386e25b4cb4294400e9f75bc21499eaad33c1462a2bc5180"
+    }
+  },
+  "skillBundles": [],
   "contentPackage": "@revealui/harnesses"
 }

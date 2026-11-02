@@ -1,7 +1,9 @@
 # Agent Profile Dispatch
 
-Profiles live in `.claude/agents/`. Spawn them via the Agent tool when a task is
-too large or specialized for the current session.
+Profiles live in `.revealui/content/agents/`. Read the applicable profile and
+use the supported dispatch capability exposed by the current runtime when work
+requires a specialist. If dispatch is unavailable, report that capability gap;
+do not infer a tool name or load profiles from another adapter home.
 
 ## Profiles
 

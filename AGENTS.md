@@ -6,9 +6,9 @@ status: verified
 audience: agent
 ---
 
-> **Project manager (all vendors equal):** open [`.revealui/manager.json`](.revealui/manager.json) first.
-> Shared policy is generated from `@revealui/harnesses` into [`.revealui/content/`](.revealui/content/) (committed; refresh with `revealui-harnesses manager materialize`).
-> Vendor adapter trees (`.claude/`, `.cursor/`, …) remain the files each harness loads until control-layer phase 2.
+> **Native project manager:** open [`.revealui/manager.json`](.revealui/manager.json) first.
+> Shared policy lives in the configured [`.revealui/content/`](.revealui/content/) tree. Package definitions generate owned files; project canonical rules remain project sources. Refresh with `revealui-harnesses manager materialize`.
+> Only adapters explicitly selected in the manager participate in delivery. Native policy and skill discovery use `.revealui`; optional vendor trees are generated consumers.
 > This file is an adapter orientation doc, not a second policy home. See [`.revealui/README.md`](.revealui/README.md).
 
 # RevealUI
@@ -85,30 +85,17 @@ npm create revealui
 
 ## Skills
 
-A skill is a set of local instructions to follow that is stored in a `SKILL.md` file. Below is the list of skills that can be used. Each entry includes a name, description, and file path so you can open the source for full instructions when using a specific skill.
+A skill is a set of instructions stored in a `SKILL.md` file. Use the maintained catalog to find its canonical identity, description, source and path.
 
 ### Available skills
 
-- next-best-practices: Next.js best practices - file conventions, RSC boundaries, data patterns, async APIs, metadata, error handling, route handlers, image/font optimization, bundling
-- vitest-testing: Vitest fast unit testing framework — mocking, coverage, test filtering, fixtures. Use when writing or debugging tests in this repo.
-- tailwind-v4: Tailwind CSS v4 migration and usage patterns. Use when writing or auditing Tailwind v4 utility classes.
-- drizzle-db: Drizzle ORM patterns — schema definitions, migrations, queries. Use for any NeonDB / Postgres work in this repo.
-- electric-sync: ElectricSQL real-time sync integration. Use when working on `@revealui/sync` or Electric shape subscriptions.
-- mcp-server: MCP server authoring and adapter patterns. Use when building or debugging MCP servers in `packages/mcp`.
-- multi-agent-memory: Multi-agent CRDT memory patterns. Use for `@revealui/ai` memory and A2A coordination work.
-- security-hardening: Security hardening checklist for this codebase. Use when reviewing auth, headers, access control, or cryptography.
-- yjs-collaboration: Yjs collaborative editing patterns. Use when working on real-time collaborative features backed by CRDT.
-- revealui-doctor: Environment and dependency health check for RevealUI. Use to diagnose setup issues or verify dev environment state.
-- revealui-handoff: Session handoff notes. Use to leave structured context for the next Claude Code session.
-- revealui-recover: Recovery workflow for interrupted sessions or broken states.
-- revealui-sync-lts: Sync repos on LTS drive with GitHub. Use when running the weekly LTS backup pipeline.
-- revealui-sync-rules: Sync RevCon harness rule files across agents. Use when rules in `revcon/harnesses/rules/` change.
+Run `revealui-harnesses skills list --json --project .` using the installed package. The catalog reports delivered native content and package definitions; inspect the reported source and file before use. A listed definition does not establish workflow invocation or recovery capability. Missing delivery requires repair through the manager owner.
 
 ### How to use skills
 
-- Discovery: The list above is the skills available in this session (name + description + file path). Skill bodies live on disk at the listed paths.
+- Discovery: The manager catalog supplies canonical skill IDs, sources and paths. Read delivered skill bodies at their reported paths.
 - Trigger rules: If the user names a skill (with `$SkillName` or plain text) OR the task clearly matches a skill's description shown above, you must use that skill for that turn. Multiple mentions mean use them all. Do not carry skills across turns unless re-mentioned.
-- Missing/blocked: If a named skill isn't in the list or the path can't be read, say so briefly and continue with the best fallback.
+- Missing/blocked: If a named skill is absent or its delivered path cannot be read, report the missing capability. Do not substitute a vendor-home or source-checkout copy.
 - How to use a skill (progressive disclosure):
   1. After deciding to use a skill, open its `SKILL.md`. Read only enough to follow the workflow.
   2. When `SKILL.md` references relative paths (e.g., `scripts/foo.py`), resolve them relative to the skill directory listed above first, and only consider other paths if needed.
