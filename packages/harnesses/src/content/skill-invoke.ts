@@ -9,6 +9,7 @@
 
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { z } from 'zod';
 import type { SkillCatalogEntry } from './skill-catalog.js';
 import { skimSkillFrontmatter } from './skill-catalog.js';
@@ -24,15 +25,8 @@ export type NativeWorkflowSkillId = (typeof NATIVE_WORKFLOW_SKILL_IDS)[number];
 /** Product default Inference Snap (US-origin catalog). */
 export const PHASE_C_INFERENCE_SNAP = 'gemma3';
 
-const ALIASES: Record<string, NativeWorkflowSkillId> = {
-  doctor: 'revealui-doctor',
-  recover: 'revealui-recover',
-  checkpoint: 'revealui-checkpoint',
-};
-
 export function resolveNativeWorkflowSkillId(raw: string): NativeWorkflowSkillId | null {
   const key = raw.trim();
-  if (key in ALIASES) return ALIASES[key] ?? null;
   for (const id of NATIVE_WORKFLOW_SKILL_IDS) {
     if (id === key) return id;
   }
@@ -44,7 +38,7 @@ export function isNativeWorkflowSkillId(id: string): id is NativeWorkflowSkillId
 }
 
 /** Tools a native workflow may request. Names match SKILL.md `allowed-tools`. */
-export const NATIVE_WORKFLOW_TOOL_NAMES = ['Read', 'Grep', 'Glob', 'Bash'] as const;
+export const NATIVE_WORKFLOW_TOOL_NAMES = ['Read', 'Grep', 'Glob'] as const;
 export type NativeWorkflowToolName = (typeof NATIVE_WORKFLOW_TOOL_NAMES)[number];
 
 export const SKILL_INVOKE_MAX_COMPLETION_TOKENS = 2_048;
@@ -82,7 +76,9 @@ export function isNativeWorkflowToolName(name: string): name is NativeWorkflowTo
 export function parseNativeWorkflowTools(raw: readonly string[]): NativeWorkflowToolName[] {
   const out: NativeWorkflowToolName[] = [];
   for (const name of raw) {
-    if (isNativeWorkflowToolName(name) && !out.includes(name)) out.push(name);
+    if (!isNativeWorkflowToolName(name))
+      throw new Error(`Unsupported native workflow tool: ${name}`);
+    if (!out.includes(name)) out.push(name);
   }
   return out;
 }
@@ -92,7 +88,6 @@ export const NATIVE_TO_CODING_TOOL = {
   Read: 'file_read',
   Grep: 'file_grep',
   Glob: 'file_glob',
-  Bash: 'shell_exec',
 } as const;
 
 export function mapNativeToolsToCodingInclude(
@@ -116,13 +111,13 @@ export function buildSkillInvokeRequest(
   const resolved = resolveNativeWorkflowSkillId(skillId);
   if (!resolved) {
     return {
-      error: `skills.invoke allowlist is ${NATIVE_WORKFLOW_SKILL_IDS.join(', ')} (or doctor/recover/checkpoint). Got: ${skillId}`,
+      error: `skills.invoke allowlist is ${NATIVE_WORKFLOW_SKILL_IDS.join(', ')}. Got: ${skillId}`,
     };
   }
   const entry = catalog.find((s) => s.id === resolved);
   if (!entry) {
     return {
-      error: `skill ${resolved} is not in the catalog (materialize content or set revskills root)`,
+      error: `skill ${resolved} is not in the catalog (declare a pinned skill bundle and materialize the native manager)`,
     };
   }
   let body: string;
@@ -132,7 +127,12 @@ export function buildSkillInvokeRequest(
     const msg = err instanceof Error ? err.message : String(err);
     return { error: `cannot read ${entry.path}: ${msg}` };
   }
-  const allowedTools = parseNativeWorkflowTools(skimSkillFrontmatter(body).allowedTools);
+  let allowedTools: NativeWorkflowToolName[];
+  try {
+    allowedTools = parseNativeWorkflowTools(skimSkillFrontmatter(body).allowedTools);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
   const skillSha256 = createHash('sha256').update(body).digest('hex');
   if (
     assessment &&
@@ -161,6 +161,7 @@ export function buildSkillInvokeRequest(
     path: entry.path,
     system: body,
     user: [
+      `Skill resource directory: ${dirname(resolve(entry.path))}. Resolve skill-relative references from this directory.`,
       `Run the ${resolved} workflow as a RevDev-native pass.`,
       `Local model is the product default Inference Snap: ${PHASE_C_INFERENCE_SNAP}.`,
       toolClause,
@@ -278,18 +279,6 @@ const TOOL_DEFS: Record<NativeWorkflowToolName, SkillInvokeToolDefinition> = {
           path: { type: 'string' },
         },
         required: ['pattern'],
-      },
-    },
-  },
-  Bash: {
-    type: 'function',
-    function: {
-      name: 'Bash',
-      description: 'Run a shell command. No commits, no pushes, no secret prints.',
-      parameters: {
-        type: 'object',
-        properties: { command: { type: 'string' } },
-        required: ['command'],
       },
     },
   },

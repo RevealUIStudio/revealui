@@ -38,7 +38,6 @@ import {
   listSkillCatalog,
   loadContentSnapshot,
   MANAGER_CONTENT_OUTPUT,
-  MANAGER_MATERIALIZE_GENERATORS,
   snapshotPathFor,
   validateManifest,
   writeAllContentSnapshots,
@@ -47,6 +46,7 @@ import {
 import { defaultHookRunOptions, isImplementedHookSource, runHookCommand } from './hooks/index.js';
 import { runHotfixCli } from './hotfix/cli.js';
 import { checkManager, MANAGER_DIR, materializeManager } from './manager/index.js';
+import { withManagerLock } from './manager/publication.js';
 import { InferenceService } from './server/inference-service.js';
 import { runSessionCli } from './session/cli.js';
 import { resolveSessionAdapter } from './session/resolve-adapter.js';
@@ -261,13 +261,10 @@ async function handleContentCommand(subcommand: string | undefined, args: string
           process.stdout.write(`  ${file.relativePath}\n`);
         }
       } else {
-        let written = 0;
-        for (const file of files) {
-          const absolutePath = join(projectRoot, file.relativePath);
-          mkdirSync(dirname(absolutePath), { recursive: true });
-          writeFileSync(absolutePath, file.content, 'utf-8');
-          written++;
-        }
+        const written = writeManagerAdapterContent(projectRoot, {
+          generatorIds: [generatorId],
+          manifest,
+        }).total;
         const destNote =
           generatorId === DEFAULT_CONTENT_GENERATOR_ID
             ? ` → ${MANAGER_CONTENT_OUTPUT} (project manager)`
@@ -384,96 +381,14 @@ async function handleContentCommand(subcommand: string | undefined, args: string
     }
 
     case 'pull': {
-      const genIdx = args.indexOf('--generator');
-      const generatorId =
-        genIdx >= 0
-          ? (args[genIdx + 1] ?? DEFAULT_CONTENT_GENERATOR_ID)
-          : DEFAULT_CONTENT_GENERATOR_ID;
-      const tierIdx = args.indexOf('--tier');
-      const tierFilter = tierIdx >= 0 ? (args[tierIdx + 1] ?? 'oss') : 'oss';
-
-      if (!['oss', 'pro', 'all'].includes(tierFilter)) {
-        process.stderr.write(`Invalid tier: ${tierFilter}. Use: oss, pro, all\n`);
-        process.exit(1);
-      }
-
-      const baseUrl =
-        args[args.indexOf('--url') + 1] ??
-        process.env.REVEALUI_RULES_URL ??
-        'https://raw.githubusercontent.com/RevealUIStudio/editor-configs/main/harnesses';
-
-      // Fetch manifest from remote
-      process.stdout.write(`Fetching manifest from ${baseUrl}/manifest.json...\n`);
-      const manifestRes = await fetch(`${baseUrl}/manifest.json`);
-      if (!manifestRes.ok) {
-        process.stderr.write(
-          `Failed to fetch manifest: ${manifestRes.status} ${manifestRes.statusText}\n`,
-        );
-        process.exit(1);
-      }
-
-      const remoteManifest = (await manifestRes.json()) as {
-        definitions: Array<{
-          id: string;
-          type: string;
-          name: string;
-          tier: string;
-          generatorPaths: Record<string, string[]>;
-        }>;
-      };
-
-      // Filter definitions by tier
-      const filtered = remoteManifest.definitions.filter((def) => {
-        if (tierFilter === 'all') return true;
-        return def.tier === tierFilter;
-      });
-
-      process.stdout.write(`Found ${filtered.length} definitions (tier: ${tierFilter})\n`);
-
-      // Download pre-rendered files for the selected generator
-      let written = 0;
-      let errors = 0;
-      for (const def of filtered) {
-        const paths = def.generatorPaths[generatorId] ?? [];
-        for (const relPath of paths) {
-          const fileUrl = `${baseUrl}/generators/${generatorId}/${relPath}`;
-          try {
-            const fileRes = await fetch(fileUrl);
-            if (!fileRes.ok) {
-              process.stderr.write(`  ✗ ${relPath} (${fileRes.status})\n`);
-              errors++;
-              continue;
-            }
-            const content = await fileRes.text();
-            const absolutePath = join(projectRoot, relPath);
-            // Guard against path traversal  -  ensure output stays within project root
-            if (!absolutePath.startsWith(projectRoot)) {
-              process.stderr.write(`  ✗ ${relPath} (path traversal blocked)\n`);
-              errors++;
-              continue;
-            }
-            mkdirSync(dirname(absolutePath), { recursive: true });
-            writeFileSync(absolutePath, content, 'utf-8');
-            written++;
-          } catch (err) {
-            process.stderr.write(
-              `  ✗ ${relPath} (${err instanceof Error ? err.message : 'fetch error'})\n`,
-            );
-            errors++;
-          }
-        }
-      }
-
-      process.stdout.write(`✓ Pulled ${written} files via ${generatorId} generator\n`);
-      if (errors > 0) {
-        process.stderr.write(`  ${errors} file(s) failed to download\n`);
-      }
-      break;
+      throw new Error(
+        'Direct v1 content pull is retired. Install the reviewed content package and run manager materialize through native ownership checks.',
+      );
     }
 
     default:
       process.stderr.write(`Unknown content subcommand: ${subcommand ?? '(none)'}\n`);
-      process.stderr.write(`Available: list, validate, diff, sync, export, pull\n`);
+      process.stderr.write(`Available: list, validate, diff, sync, export\n`);
       process.exit(1);
   }
 }
@@ -583,16 +498,18 @@ async function main() {
   if (command === 'skills') {
     const [subcommand] = args;
     const projectIdx = args.indexOf('--project');
-    const revskillsIdx = args.indexOf('--revskills');
+    if (args.includes('--revskills'))
+      throw new Error(
+        '--revskills is a manager materialize build input; skills read delivered native content',
+      );
     const asJson = args.includes('--json');
     const projectRoot =
       projectIdx >= 0 ? (args[projectIdx + 1] ?? DEFAULT_PROJECT) : DEFAULT_PROJECT;
-    const revskillsRoot = revskillsIdx >= 0 ? args[revskillsIdx + 1] : undefined;
     if (subcommand === 'invoke') {
       const skillId = args[1];
       if (!skillId) {
         process.stderr.write(
-          'Usage: revealui-harnesses skills invoke <doctor|recover|checkpoint> [--dry-run] [--assessment <json-file>] [--project <dir>] [--revskills <dir>]\n',
+          'Usage: revealui-harnesses skills invoke <revealui-doctor|revealui-recover|revealui-checkpoint> [--dry-run] [--assessment <json-file>] [--project <dir>]\n',
         );
         process.exit(1);
       }
@@ -618,7 +535,6 @@ async function main() {
       }
       const catalog = listSkillCatalog({
         projectRoot,
-        revskillsRoot,
         includeDefinitions: true,
       });
       const prepared = buildSkillInvokeRequest(skillId, catalog, assessment);
@@ -637,7 +553,6 @@ async function main() {
         skillId,
         catalog,
         projectRoot,
-        revskillsRoot,
         assessment,
       });
       process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
@@ -646,13 +561,12 @@ async function main() {
     }
     if (subcommand !== 'list') {
       process.stderr.write(
-        'Usage: revealui-harnesses skills <list|invoke> [--json] [--project <dir>] [--revskills <dir>]\n',
+        'Usage: revealui-harnesses skills <list|invoke> [--json] [--project <dir>]\n',
       );
       process.exit(1);
     }
     const catalog = listSkillCatalog({
       projectRoot,
-      revskillsRoot,
       includeDefinitions: true,
     });
     if (asJson) {
@@ -673,28 +587,35 @@ async function main() {
       projectIdx >= 0 ? (args[projectIdx + 1] ?? DEFAULT_PROJECT) : DEFAULT_PROJECT;
 
     if (subcommand === 'materialize') {
-      const result = materializeManager(projectRoot);
-      // Equal-rank adapters: manager content + Cursor hooks + OpenCode agents/commands
-      const content = writeManagerAdapterContent(projectRoot);
-      process.stdout.write(`✓ Manager: ${result.managerPath}\n`);
-      process.stdout.write(
-        `✓ Content files: ${content.total} (${MANAGER_MATERIALIZE_GENERATORS.join(', ')})\n`,
-      );
-      for (const [genId, count] of Object.entries(content.byGenerator)) {
-        const dest =
-          genId === DEFAULT_CONTENT_GENERATOR_ID
-            ? ` → ${MANAGER_CONTENT_OUTPUT}`
-            : genId === 'cursor'
-              ? ' → .cursor/'
-              : genId === 'opencode'
-                ? ' → .opencode/'
-                : genId === 'grok'
-                  ? ' → .grok/'
-                  : '';
-        process.stdout.write(`  ${genId}: ${count}${dest}\n`);
-      }
-      process.stdout.write(`✓ Adapter stubs:\n`);
-      for (const s of result.stubs) process.stdout.write(`  ${s}\n`);
+      withManagerLock(projectRoot, () => {
+        // Equal-rank adapters: manager content + Cursor hooks + OpenCode agents/commands
+        const revskillsIdx = args.indexOf('--revskills');
+        const revskillsRoot = revskillsIdx >= 0 ? args[revskillsIdx + 1] : undefined;
+        if (revskillsIdx >= 0 && (!revskillsRoot || revskillsRoot.startsWith('--'))) {
+          throw new Error('--revskills requires an explicit build-time source directory');
+        }
+        const result = materializeManager(projectRoot, { revskillsRoot });
+        const content = result.content;
+        process.stdout.write(`✓ Manager: ${result.managerPath}\n`);
+        process.stdout.write(
+          `✓ Content files: ${content.total} (${Object.keys(content.byGenerator).join(', ')})\n`,
+        );
+        for (const [genId, count] of Object.entries(content.byGenerator)) {
+          const dest =
+            genId === DEFAULT_CONTENT_GENERATOR_ID
+              ? ` → ${MANAGER_CONTENT_OUTPUT}`
+              : genId === 'cursor'
+                ? ' → .cursor/'
+                : genId === 'opencode'
+                  ? ' → .opencode/'
+                  : genId === 'grok'
+                    ? ' → .grok/'
+                    : '';
+          process.stdout.write(`  ${genId}: ${count}${dest}\n`);
+        }
+        process.stdout.write(`✓ Adapter stubs:\n`);
+        for (const s of result.stubs) process.stdout.write(`  ${s}\n`);
+      });
       return;
     }
 
@@ -839,7 +760,7 @@ Commands:
   session adapter <vendor> [--write]  Control layer first, then the vendor adapter
   session register|end|peers|reap   Soft-optional RevDev session boundary + peer panel + reaper (GAP-459)
   content <subcommand>              Manage canonical content definitions
-  manager materialize [--project p] Write manager.json + .revealui/content + Cursor/OpenCode surfaces + equal stubs
+  manager materialize [--project p] [--revskills source] Write native content + selected adapters + pinned skill bundles
   manager check [--project p]       Verify project manager present and valid
   hotfix <subcommand>               Durable-debt registry (long-term fixes only; GAP-405)
   tmpscript <subcommand>            Temp-artifact lifecycle (GAP-295 control layer)
@@ -855,7 +776,6 @@ Content Subcommands:
   content snapshot [--check|--write] [--generator <id>]  Definition ↔ committed snapshot (GAP-406)
   content sync [--generator <id>] [--dry-run]  Generate into .revealui/content (default generator)
   content export --output <path>    Export canonical + generated files to directory
-  content pull [--generator <id>] [--tier oss|pro|all]  Pull rules from rules repo
 
 Hotfix Subcommands (prefer durable root-cause fixes; register only as debt):
   hotfix check | list | store | audit [root] | sweep

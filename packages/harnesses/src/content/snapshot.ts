@@ -15,7 +15,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildManifest } from './definitions/index.js';
-import { getGenerator, listGenerators } from './generators/index.js';
+import { generateContent, listGenerators } from './generators/index.js';
 import type { Manifest } from './schemas/manifest.js';
 
 function generateForSnapshot(
@@ -23,13 +23,7 @@ function generateForSnapshot(
   manifest: Manifest,
   projectRoot: string,
 ): { relativePath: string; content: string }[] {
-  const generator = getGenerator(generatorId);
-  if (!generator) {
-    throw new Error(
-      `Unknown generator "${generatorId}". Available: ${listGenerators().join(', ')}`,
-    );
-  }
-  return generator.generateAll(manifest, { projectRoot });
+  return generateContent(generatorId, manifest, { projectRoot });
 }
 
 export const CONTENT_SNAPSHOT_VERSION = 1 as const;
@@ -62,10 +56,22 @@ export interface SnapshotCheckResult {
 
 /** Directory holding committed `*.json` snapshots (package root). */
 export function getContentSnapshotsDir(): string {
-  // src/content/snapshot.ts → packageRoot/content-snapshots
-  // dist/content/snapshot.js → packageRoot/content-snapshots
-  const here = dirname(fileURLToPath(import.meta.url));
-  return join(here, '..', '..', 'content-snapshots');
+  // Bundling moves this module into dist/chunk-*.js. Resolve the package owner,
+  // so source and installed CLI use the same snapshot directory.
+  let directory = dirname(fileURLToPath(import.meta.url));
+  while (true) {
+    try {
+      const metadata = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')) as {
+        name?: string;
+      };
+      if (metadata.name === '@revealui/harnesses') return join(directory, 'content-snapshots');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+    const parent = dirname(directory);
+    if (parent === directory) throw new Error('Cannot locate the harness package snapshot owner');
+    directory = parent;
+  }
 }
 
 export function snapshotPathFor(generatorId: string, snapshotsDir?: string): string {

@@ -5,7 +5,7 @@
  * Generators produce tool-specific output from canonical definitions.
  *
  * Generators registered today:
- * - `claude-code` (**default** via `DEFAULT_CONTENT_GENERATOR_ID`) — full
+ * - `revealui` (**default** via `DEFAULT_CONTENT_GENERATOR_ID`) — full
  *   rules/commands/agents/skills under the **project manager** tree
  *   `.revealui/content/` (GAP-406). Not a vendor-private `.claude/` fork.
  * - `opencode` — agents + commands under `.opencode/`
@@ -41,14 +41,13 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { buildManifest } from './definitions/index.js';
-import { getGenerator, listGenerators } from './generators/index.js';
-import type { DiffEntry, GeneratedFile } from './generators/types.js';
+import { generateContent } from './generators/index.js';
+import type { DiffEntry } from './generators/types.js';
 import type { ResolverContext } from './resolvers/types.js';
 import { type Manifest, ManifestSchema } from './schemas/manifest.js';
 
 export { buildManifest } from './definitions/index.js';
 export {
-  ClaudeCodeGenerator,
   CursorGenerator,
   DEFAULT_CONTENT_GENERATOR_ID,
   GROK_MANAGER_RULE_PATH,
@@ -56,11 +55,13 @@ export {
   GROK_SPAWN_MAP,
   GROK_SPAWN_MAP_PATH,
   GrokGenerator,
+  generateContent,
   getGenerator,
   grokCommandPath,
   grokRulePathForDefinitionId,
   listGenerators,
   MANAGER_CONTENT_OUTPUT,
+  ManagerContentGenerator,
   OpenCodeGenerator,
   registerGenerator,
   VSCodeGenerator,
@@ -167,21 +168,6 @@ export function validateManifest(manifest: unknown): ValidationResult {
     valid: false,
     errors: result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`),
   };
-}
-
-/** Generate content files for a specific generator. */
-export function generateContent(
-  generatorId: string,
-  manifest: Manifest,
-  ctx: ResolverContext,
-): GeneratedFile[] {
-  const generator = getGenerator(generatorId);
-  if (!generator) {
-    throw new Error(
-      `Unknown generator "${generatorId}". Available: ${listGenerators().join(', ')}`,
-    );
-  }
-  return generator.generateAll(manifest, ctx);
 }
 
 /** Compare generated content against existing files on disk. */

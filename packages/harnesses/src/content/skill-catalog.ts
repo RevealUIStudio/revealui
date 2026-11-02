@@ -1,17 +1,19 @@
 /**
  * GAP-293 Phase B — read-only skill catalog.
  *
- * Lists skills a Claude user already sees: package definitions, materialized
- * `.revealui/content/skills`, and an optional revskills tree. Never executes
+ * Lists package definitions and delivered native manager skills. Never executes
  * SKILL.md. RevDev consumes this list; it does not own a second pack.
  */
 
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { assertCodexPublicationComplete } from '../manager/codex.js';
+import { assertManagedDestination, contentRootRelative, loadManager } from '../manager/paths.js';
 import { buildManifest } from './definitions/index.js';
 import { MANAGER_CONTENT_OUTPUT } from './generators/types.js';
+import { skillBundleFiles } from './skill-bundles.js';
 
-export type SkillCatalogSource = 'content' | 'revskills' | 'definitions';
+export type SkillCatalogSource = 'content' | 'definitions';
 
 export interface SkillCatalogEntry {
   id: string;
@@ -23,7 +25,6 @@ export interface SkillCatalogEntry {
 
 export interface ListSkillCatalogOptions {
   projectRoot?: string;
-  revskillsRoot?: string;
   includeDefinitions?: boolean;
 }
 
@@ -87,7 +88,12 @@ function readSkillFile(filePath: string): string | null {
   }
 }
 
-function listSkillDir(skillsDir: string, source: SkillCatalogSource): SkillCatalogEntry[] {
+function listSkillDir(
+  skillsDir: string,
+  source: SkillCatalogSource,
+  projectRoot: string,
+): SkillCatalogEntry[] {
+  assertManagedDestination(projectRoot, relative(projectRoot, skillsDir));
   let names: string[];
   try {
     names = readdirSync(skillsDir, { withFileTypes: true })
@@ -101,7 +107,10 @@ function listSkillDir(skillsDir: string, source: SkillCatalogSource): SkillCatal
   const out: SkillCatalogEntry[] = [];
   for (const id of names) {
     const path = join(skillsDir, id, 'SKILL.md');
+    assertManagedDestination(projectRoot, relative(projectRoot, path));
     const text = readSkillFile(path);
+    if (text !== null && !lstatSync(path).isFile())
+      throw new Error(`Invalid native skill file: ${id}`);
     if (text === null) continue;
     const fields = skimSkillFrontmatter(text);
     out.push({
@@ -116,10 +125,24 @@ function listSkillDir(skillsDir: string, source: SkillCatalogSource): SkillCatal
 }
 
 /**
- * Union catalog. Disk content wins over revskills over definitions for the
+ * Native catalog. Disk content wins over definitions for the
  * same id so a materialized project tree is what RevDev reports first.
  */
 export function listSkillCatalog(options: ListSkillCatalogOptions = {}): SkillCatalogEntry[] {
+  if ('revskillsRoot' in options)
+    throw new Error(
+      'RevSkills source is build-time only; materialize pinned manager skill bundles',
+    );
+  const contentRoot = options.projectRoot
+    ? contentRootRelative(loadManager(options.projectRoot))
+    : MANAGER_CONTENT_OUTPUT;
+  if (options.projectRoot) {
+    const config = loadManager(options.projectRoot);
+    if (config.publication) throw new Error('Manager publication incomplete; catalog unavailable');
+    if (config.adapters.some((adapter) => adapter.id === 'codex'))
+      assertCodexPublicationComplete(options.projectRoot);
+    skillBundleFiles(options.projectRoot);
+  }
   const includeDefinitions = options.includeDefinitions !== false;
   const byId = new Map<string, SkillCatalogEntry>();
 
@@ -129,21 +152,15 @@ export function listSkillCatalog(options: ListSkillCatalogOptions = {}): SkillCa
         id: skill.id,
         name: skill.name,
         description: skill.description,
-        path: `${MANAGER_CONTENT_OUTPUT}/skills/${skill.id}/SKILL.md`,
+        path: `${contentRoot}/skills/${skill.id}/SKILL.md`,
         source: 'definitions',
       });
     }
   }
 
-  if (options.revskillsRoot) {
-    for (const entry of listSkillDir(join(options.revskillsRoot, 'skills'), 'revskills')) {
-      byId.set(entry.id, entry);
-    }
-  }
-
   if (options.projectRoot) {
-    const contentDir = join(options.projectRoot, MANAGER_CONTENT_OUTPUT, 'skills');
-    for (const entry of listSkillDir(contentDir, 'content')) {
+    const contentDir = join(options.projectRoot, contentRoot, 'skills');
+    for (const entry of listSkillDir(contentDir, 'content', options.projectRoot)) {
       byId.set(entry.id, entry);
     }
   }

@@ -11,6 +11,7 @@ import type {
 } from '@revealui/knowledge-graph/memory';
 import type { KgSearchResult } from '@revealui/knowledge-graph/search';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ManagerSchema, writeManager } from '../manager/index.js';
 import { isSafeMcpServerName } from '../protocol/config-normalizer.js';
 import {
   formatDurableMemoryWarn,
@@ -329,6 +330,7 @@ Authorization = "Bearer \${REVEALUI_MCP_TOKEN}"
   it('writes Claude + Grok project files and never Cursor/OpenCode or HOME', () => {
     const root = mkdtempSync(join(tmpdir(), 'kg-mcp-mat-'));
     dirs.push(root);
+    writeManager(root, ManagerSchema.parse({ adapters: [{ id: 'claude-code' }, { id: 'grok' }] }));
     const written = materializeStudioLocalKgMcp(root);
     expect(written.claudeSettings).toBe(CLAUDE_SETTINGS_REL);
     expect(written.grokAdapter).toBe(GROK_ADAPTER_MCP_REL);

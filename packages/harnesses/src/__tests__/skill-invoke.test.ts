@@ -38,8 +38,11 @@ description: fixture
 }
 
 describe('skill invoke (GAP-293 Phase C)', () => {
-  it('resolves aliases to native workflow ids', () => {
-    expect(resolveNativeWorkflowSkillId('doctor')).toBe('revealui-doctor');
+  it('accepts only canonical native workflow ids', () => {
+    expect(resolveNativeWorkflowSkillId('doctor')).toBeNull();
+    expect(resolveNativeWorkflowSkillId('recover')).toBeNull();
+    expect(resolveNativeWorkflowSkillId('checkpoint')).toBeNull();
+    expect(resolveNativeWorkflowSkillId('revealui-doctor')).toBe('revealui-doctor');
     expect(resolveNativeWorkflowSkillId('revealui-checkpoint')).toBe('revealui-checkpoint');
     expect(resolveNativeWorkflowSkillId('lint')).toBeNull();
   });
@@ -54,7 +57,7 @@ describe('skill invoke (GAP-293 Phase C)', () => {
     const dir = mkdtempSync(join(tmpdir(), 'skill-inv-'));
     mkdirSync(dir, { recursive: true });
     const catalog = [entry('revealui-doctor', dir)];
-    const result = buildSkillInvokeRequest('doctor', catalog);
+    const result = buildSkillInvokeRequest('revealui-doctor', catalog);
     expect('error' in result).toBe(false);
     if ('error' in result) return;
     expect(result.model).toBe(PHASE_C_INFERENCE_SNAP);
@@ -73,17 +76,17 @@ describe('skill invoke (GAP-293 Phase C)', () => {
       `---
 name: revealui-doctor
 description: fixture
-allowed-tools: Bash, Read, Glob, Grep
+allowed-tools: Read, Glob, Grep
 ---
 # body
 `,
     );
-    const result = buildSkillInvokeRequest('doctor', [
+    const result = buildSkillInvokeRequest('revealui-doctor', [
       { id: 'revealui-doctor', name: 'Doc', description: 'd', path, source: 'revskills' },
     ]);
     expect('error' in result).toBe(false);
     if ('error' in result) return;
-    expect(result.allowedTools).toEqual(['Bash', 'Read', 'Glob', 'Grep']);
+    expect(result.allowedTools).toEqual(['Read', 'Glob', 'Grep']);
     expect(result.user).toContain('Use the provided tools');
     const body = skillInvokeCompletionBody(
       [
@@ -94,12 +97,16 @@ allowed-tools: Bash, Read, Glob, Grep
     );
     expect(body.max_tokens).toBe(SKILL_INVOKE_MAX_COMPLETION_TOKENS);
     expect(body.tool_choice).toBe('auto');
-    expect(body.tools?.map((t) => t.function.name)).toEqual(['Bash', 'Read', 'Glob', 'Grep']);
+    expect(body.tools?.map((t) => t.function.name)).toEqual(['Read', 'Glob', 'Grep']);
   });
 
   it('extracts OpenAI tool_calls and drops unknown tool names from the allowlist parser', () => {
-    expect(mapNativeToolsToCodingInclude(['Read', 'Bash'])).toEqual(['file_read', 'shell_exec']);
-    expect(parseNativeWorkflowTools(['Read', 'Write', 'Bash', 'Read'])).toEqual(['Read', 'Bash']);
+    expect(mapNativeToolsToCodingInclude(['Read', 'Glob'])).toEqual(['file_read', 'file_glob']);
+    expect(parseNativeWorkflowTools(['Read', 'Read'])).toEqual(['Read']);
+    expect(() => parseNativeWorkflowTools(['Read', 'Write'])).toThrow(
+      'Unsupported native workflow tool',
+    );
+    expect(() => parseNativeWorkflowTools(['Bash'])).toThrow('Unsupported native workflow tool');
     expect(nativeWorkflowToolDefinitions(['Read']).length).toBe(1);
     expect(
       extractSkillInvokeToolCalls({
@@ -161,7 +168,7 @@ describe('skill suitability contract', () => {
   it('refuses execution without assessment before loading a model or tools', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'skill-unassessed-'));
     const result = await runNativeSkillInvoke({
-      skillId: 'doctor',
+      skillId: 'revealui-doctor',
       catalog: [entry('revealui-doctor', dir)],
       projectRoot: dir,
     });
@@ -175,7 +182,7 @@ describe('skill suitability contract', () => {
     (assessment) => {
       const dir = mkdtempSync(join(tmpdir(), 'skill-malformed-'));
       expect(
-        buildSkillInvokeRequest('doctor', [entry('revealui-doctor', dir)], assessment),
+        buildSkillInvokeRequest('revealui-doctor', [entry('revealui-doctor', dir)], assessment),
       ).toHaveProperty('error');
     },
   );
@@ -183,7 +190,7 @@ describe('skill suitability contract', () => {
   it('rejects missing destination inputs, unapproved tools, and changed skill content', () => {
     const dir = mkdtempSync(join(tmpdir(), 'skill-assessment-'));
     const skill = entry('revealui-doctor', dir);
-    const prepared = buildSkillInvokeRequest('doctor', [skill]);
+    const prepared = buildSkillInvokeRequest('revealui-doctor', [skill]);
     if ('error' in prepared) throw new Error(prepared.error);
     expect(prepared.suitability).toBe('unverified');
     const assessment = {
@@ -195,35 +202,35 @@ describe('skill suitability contract', () => {
       limitations: [],
       authorizedTools: [],
     };
-    expect(buildSkillInvokeRequest('doctor', [skill], assessment)).toHaveProperty(
+    expect(buildSkillInvokeRequest('revealui-doctor', [skill], assessment)).toHaveProperty(
       'suitability',
       'assessed',
     );
     expect(
-      buildSkillInvokeRequest('doctor', [skill], { ...assessment, outputDestination: '' }),
+      buildSkillInvokeRequest('revealui-doctor', [skill], { ...assessment, outputDestination: '' }),
     ).toHaveProperty('error');
     expect(
-      buildSkillInvokeRequest('doctor', [skill], { ...assessment, inputsVerified: false }),
+      buildSkillInvokeRequest('revealui-doctor', [skill], { ...assessment, inputsVerified: false }),
     ).toHaveProperty('error');
     expect(
-      buildSkillInvokeRequest('doctor', [skill], { ...assessment, verdict: 'unsuitable' }),
+      buildSkillInvokeRequest('revealui-doctor', [skill], { ...assessment, verdict: 'unsuitable' }),
     ).toHaveProperty('error');
     expect(
-      buildSkillInvokeRequest('doctor', [skill], { ...assessment, verdict: 'partial' }),
+      buildSkillInvokeRequest('revealui-doctor', [skill], { ...assessment, verdict: 'partial' }),
     ).toHaveProperty('error');
     expect(
-      buildSkillInvokeRequest('doctor', [skill], {
+      buildSkillInvokeRequest('revealui-doctor', [skill], {
         ...assessment,
         verdict: 'partial',
         limitations: ['Referenced resources need separate review'],
       }),
     ).toHaveProperty('suitability', 'assessed');
-    writeFileSync(skill.path, '---\nname: doctor\nallowed-tools: Bash\n---\nChanged instructions');
-    expect(buildSkillInvokeRequest('doctor', [skill], assessment)).toHaveProperty('error');
-    const changed = buildSkillInvokeRequest('doctor', [skill]);
+    writeFileSync(skill.path, '---\nname: doctor\nallowed-tools: Read\n---\nChanged instructions');
+    expect(buildSkillInvokeRequest('revealui-doctor', [skill], assessment)).toHaveProperty('error');
+    const changed = buildSkillInvokeRequest('revealui-doctor', [skill]);
     if ('error' in changed) throw new Error(changed.error);
     expect(
-      buildSkillInvokeRequest('doctor', [skill], {
+      buildSkillInvokeRequest('revealui-doctor', [skill], {
         ...assessment,
         skillSha256: changed.skillSha256,
       }),

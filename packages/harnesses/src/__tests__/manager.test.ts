@@ -1,9 +1,14 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { MANAGER_MATERIALIZE_GENERATORS, writeManagerAdapterContent } from '../content/index.js';
+import {
+  buildManifest,
+  MANAGER_MATERIALIZE_GENERATORS,
+  writeManagerAdapterContent,
+} from '../content/index.js';
 import {
   checkManager,
   loadManager,
@@ -32,15 +37,25 @@ describe('project manager (.revealui)', () => {
     const cfg = ManagerSchema.parse({});
     expect(cfg.version).toBe(1);
     expect(cfg.contentRoot).toBe('content');
-    expect(cfg.adapters.some((a) => a.id === 'claude-code' && a.rank === 'equal')).toBe(true);
+    expect(cfg.adapters.some((a) => a.id === 'codex' && a.rank === 'equal')).toBe(true);
     expect(cfg.adapters.some((a) => a.id === 'revdev' && a.projectTree === null)).toBe(true);
-    expect(cfg.adapters.some((a) => a.id === 'grok' && a.projectTree === '.grok')).toBe(true);
+    expect(cfg.adapters.some((a) => a.id === 'grok')).toBe(false);
     expect(cfg.adapters.every((a) => a.rank === 'equal')).toBe(true);
   });
 
   it('materialize writes manager.json and equal adapter stubs', () => {
     const root = tempProject();
-    const result = materializeManager(root);
+    const result = materializeManager(root, {
+      config: ManagerSchema.parse({
+        adapters: [
+          { id: 'claude-code' },
+          { id: 'cursor' },
+          { id: 'opencode' },
+          { id: 'grok' },
+          { id: 'revdev' },
+        ],
+      }),
+    });
     expect(result.managerPath).toContain('.revealui/manager.json');
     const cfg = loadManager(root);
     expect(cfg.version).toBe(1);
@@ -74,7 +89,19 @@ describe('project manager (.revealui)', () => {
 
   it('materialize emits Grok peer SessionStart/SessionEnd control-layer hooks', () => {
     const root = tempProject();
-    materializeManager(root);
+    materializeManager(root, {
+      config: ManagerSchema.parse({
+        ...loadManager(root),
+        adapters: [
+          { id: 'claude-code' },
+          { id: 'cursor' },
+          { id: 'opencode' },
+          { id: 'grok' },
+          { id: 'codex' },
+          { id: 'revdev' },
+        ],
+      }),
+    });
     const grokMd = readFileSync(join(root, '.revealui/adapters/grok.md'), 'utf-8');
     expect(grokMd).toContain('session-start.json');
     expect(grokMd).toContain('revealui-harnesses hotfix check');
@@ -150,23 +177,83 @@ describe('project manager (.revealui)', () => {
     expect(grokMd).toContain('token-budget.json');
   });
 
+  it('materialization records harness rule ownership and preserves profile entries', () => {
+    const root = tempProject();
+    materializeManager(root, {
+      config: ManagerSchema.parse({
+        ...loadManager(root),
+        adapters: [
+          { id: 'claude-code' },
+          { id: 'cursor' },
+          { id: 'opencode' },
+          { id: 'grok' },
+          { id: 'codex' },
+          { id: 'revdev' },
+        ],
+      }),
+    });
+    const profileEntry = {
+      source: 'profiles/revealfleet/claude/rules/git.md',
+      sha256: 'a'.repeat(64),
+    };
+    const ledgerPath = join(root, '.claude/.revcon-manifest.json');
+    writeFileSync(
+      ledgerPath,
+      JSON.stringify({
+        mode: 'copy',
+        editor: 'claude',
+        profiles: ['revealfleet'],
+        files: { 'rules/git.md': profileEntry, 'rules/biome.md': profileEntry },
+      }),
+    );
+    writeManagerAdapterContent(root);
+    const ledger = JSON.parse(readFileSync(ledgerPath, 'utf8'));
+    expect(ledger.files['rules/git.md']).toEqual(profileEntry);
+    expect(ledger.files['rules/biome.md'].source).toBe('harnesses:rules/biome.md');
+    const first = readFileSync(ledgerPath, 'utf8');
+    writeManagerAdapterContent(root);
+    expect(readFileSync(ledgerPath, 'utf8')).toBe(first);
+    writeFileSync(ledgerPath, '{invalid');
+    const body = readFileSync(join(root, '.claude/rules/biome.md'), 'utf8');
+    expect(() => writeManagerAdapterContent(root)).toThrow();
+    expect(readFileSync(join(root, '.claude/rules/biome.md'), 'utf8')).toBe(body);
+  });
+
   it('writeManagerAdapterContent emits manager content + cursor hooks + opencode surfaces', () => {
     const root = tempProject();
-    materializeManager(root);
+    materializeManager(root, {
+      config: ManagerSchema.parse({
+        ...loadManager(root),
+        adapters: [
+          { id: 'claude-code' },
+          { id: 'cursor' },
+          { id: 'opencode' },
+          { id: 'grok' },
+          { id: 'codex' },
+          { id: 'revdev' },
+        ],
+      }),
+    });
     const written = writeManagerAdapterContent(root);
-    expect(MANAGER_MATERIALIZE_GENERATORS).toEqual(['claude-code', 'cursor', 'opencode', 'grok']);
-    expect(written.byGenerator['claude-code']).toBeGreaterThan(0);
+    expect(MANAGER_MATERIALIZE_GENERATORS).toEqual(['revealui', 'cursor', 'opencode', 'grok']);
+    expect(written.byGenerator.revealui).toBeGreaterThan(0);
     expect(written.byGenerator.cursor).toBe(1);
     expect(written.byGenerator.opencode).toBeGreaterThan(0);
     expect(written.byGenerator.grok).toBeGreaterThan(0);
     const generatorTotal =
-      written.byGenerator['claude-code'] +
+      written.byGenerator.revealui +
       written.byGenerator.cursor +
       written.byGenerator.opencode +
       written.byGenerator.grok;
     // GAP-421 phase 2: definition rules also mirrored under .claude/rules/
     expect(written.claudeRuleMirrors.length).toBeGreaterThan(0);
-    expect(written.total).toBe(generatorTotal + written.claudeRuleMirrors.length);
+    expect(written.total).toBe(
+      generatorTotal +
+        written.claudeRuleMirrors.length +
+        written.codexPaths.length +
+        written.setupPaths.length +
+        1,
+    );
 
     const hooks = JSON.parse(readFileSync(join(root, '.cursor/hooks.json'), 'utf-8')) as {
       version: number;
@@ -212,7 +299,19 @@ describe('project manager (.revealui)', () => {
 
   it('checkManager fails when .claude/rules dual drifts from content (GAP-421 phase 2)', () => {
     const root = tempProject();
-    materializeManager(root);
+    materializeManager(root, {
+      config: ManagerSchema.parse({
+        ...loadManager(root),
+        adapters: [
+          { id: 'claude-code' },
+          { id: 'cursor' },
+          { id: 'opencode' },
+          { id: 'grok' },
+          { id: 'codex' },
+          { id: 'revdev' },
+        ],
+      }),
+    });
     writeManagerAdapterContent(root);
     expect(checkManager(root).ok).toBe(true);
 
@@ -225,7 +324,19 @@ describe('project manager (.revealui)', () => {
 
   it('checkManager fails when .grok/rules dual drifts from content (Grok load path)', () => {
     const root = tempProject();
-    materializeManager(root);
+    materializeManager(root, {
+      config: ManagerSchema.parse({
+        ...loadManager(root),
+        adapters: [
+          { id: 'claude-code' },
+          { id: 'cursor' },
+          { id: 'opencode' },
+          { id: 'grok' },
+          { id: 'codex' },
+          { id: 'revdev' },
+        ],
+      }),
+    });
     writeManagerAdapterContent(root);
     expect(checkManager(root).ok).toBe(true);
 
@@ -258,7 +369,19 @@ describe('project manager (.revealui)', () => {
       mcp: { configPath: 'mcp.json' },
       contentPackage: '@revealui/harnesses',
     });
-    materializeManager(root);
+    materializeManager(root, {
+      config: ManagerSchema.parse({
+        ...loadManager(root),
+        adapters: [
+          { id: 'claude-code' },
+          { id: 'cursor' },
+          { id: 'opencode' },
+          { id: 'grok' },
+          { id: 'codex' },
+          { id: 'revdev' },
+        ],
+      }),
+    });
     const cfg = loadManager(root);
     expect(cfg.name).toBe('RevealUI monorepo');
     expect(cfg.tracker.note).toContain('private .jv');
@@ -274,21 +397,33 @@ describe('project manager (.revealui)', () => {
     expect(managerOnly.ok).toBe(false);
     expect(managerOnly.errors.some((e) => e.includes('content'))).toBe(true);
 
-    materializeManager(root);
+    materializeManager(root, {
+      config: ManagerSchema.parse({
+        ...loadManager(root),
+        adapters: [
+          { id: 'claude-code' },
+          { id: 'cursor' },
+          { id: 'opencode' },
+          { id: 'grok' },
+          { id: 'codex' },
+          { id: 'revdev' },
+        ],
+      }),
+    });
     writeManagerAdapterContent(root);
     const after = checkManager(root);
     expect(after.ok).toBe(true);
   });
 
-  it('checkManager warns when the RevDev consume-content stub is missing', () => {
+  it('checkManager fails when a registered RevDev consume-content stub is missing', () => {
     const root = tempProject();
     materializeManager(root, {
-      adapters: ['claude-code', 'cursor', 'opencode', 'grok'],
+      config: ManagerSchema.parse({ adapters: [{ id: 'codex' }, { id: 'revdev' }] }),
+      adapters: ['codex'],
     });
-    writeManagerAdapterContent(root);
     const checked = checkManager(root);
-    expect(checked.ok).toBe(true);
-    expect(checked.warnings.some((w) => w.includes('revdev.md'))).toBe(true);
+    expect(checked.ok).toBe(false);
+    expect(checked.errors.some((w) => w.includes('revdev.md'))).toBe(true);
   });
 
   it('check fails when content tree is missing after manager.json exists', () => {
@@ -303,10 +438,200 @@ describe('project manager (.revealui)', () => {
 
   it('writeManager is a no-op when content is already identical', () => {
     const root = tempProject();
-    writeManager(root, { version: 1, name: 'same', contentRoot: 'content' });
+    writeManager(root, ManagerSchema.parse({ version: 1, name: 'same', contentRoot: 'content' }));
     const before = readFileSync(join(root, '.revealui/manager.json'), 'utf-8');
-    writeManager(root, { version: 1, name: 'same', contentRoot: 'content' });
+    writeManager(root, ManagerSchema.parse({ version: 1, name: 'same', contentRoot: 'content' }));
     const after = readFileSync(join(root, '.revealui/manager.json'), 'utf-8');
     expect(after).toBe(before);
+  });
+  it('keeps project rules canonical in the configured content root and regenerates vendor pointers', () => {
+    const root = tempProject();
+    const config = ManagerSchema.parse({
+      contentRoot: 'shared/policy',
+      adapters: [{ id: 'claude-code', projectTree: '.claude' }],
+    });
+    writeManager(root, config);
+    const rules = join(root, '.revealui/shared/policy/rules');
+    mkdirSync(rules, { recursive: true });
+    const canonical = join(rules, 'project-owned-review.md');
+    const body = 'Reviewed project policy.\n';
+    writeFileSync(canonical, body);
+    materializeManager(root, { config, adapters: ['claude-code'] });
+    writeManagerAdapterContent(root);
+    const vendor = join(root, '.claude/rules/project-owned-review.md');
+    expect(readFileSync(vendor, 'utf8')).toContain(
+      '.revealui/shared/policy/rules/project-owned-review.md',
+    );
+    expect(readFileSync(vendor, 'utf8')).not.toContain(body.trim());
+    const ledger = JSON.parse(readFileSync(join(root, '.claude/.revcon-manifest.json'), 'utf8'));
+    expect(ledger.files['rules/project-owned-review.md'].source).toBe(
+      '.revealui/shared/policy/rules/project-owned-review.md',
+    );
+    expect(checkManager(root).ok).toBe(true);
+    writeFileSync(vendor, 'vendor policy fork');
+    expect(
+      checkManager(root).errors.some((error) =>
+        error.includes('stale generated .claude/rules/project-owned-review.md'),
+      ),
+    ).toBe(true);
+    expect(() => writeManagerAdapterContent(root)).toThrow('ownership conflict');
+    expect(readFileSync(canonical, 'utf8')).toBe(body);
+  });
+
+  it('preserves colliding project policy across Claude, Grok and Codex with existing ownership profiles', () => {
+    const root = tempProject();
+    const config = ManagerSchema.parse({ contentRoot: 'shared/policy' });
+    writeManager(root, config);
+    const canonical = join(root, '.revealui/shared/policy/rules/code-over-docs.md');
+    const body = '# Reviewed owner policy\nKeep {{literal}} bytes';
+    mkdirSync(dirname(canonical), { recursive: true });
+    writeFileSync(canonical, body);
+    mkdirSync(join(root, '.claude'), { recursive: true });
+    writeFileSync(
+      join(root, '.claude/.revcon-manifest.json'),
+      JSON.stringify({
+        mode: 'copy',
+        editor: 'claude',
+        profiles: ['preserved-owner'],
+        files: {
+          'rules/code-over-docs.md': {
+            source: 'profiles/owner/rules/code-over-docs.md',
+            sha256: '0'.repeat(64),
+          },
+          'agents/unrelated.md': {
+            source: 'profiles/owner/agents/unrelated.md',
+            sha256: 'a'.repeat(64),
+          },
+        },
+      }),
+    );
+    materializeManager(root, {
+      config: ManagerSchema.parse({
+        ...loadManager(root),
+        adapters: [
+          { id: 'claude-code' },
+          { id: 'cursor' },
+          { id: 'opencode' },
+          { id: 'grok' },
+          { id: 'codex' },
+          { id: 'revdev' },
+        ],
+      }),
+    });
+    writeManagerAdapterContent(root);
+    expect(readFileSync(canonical, 'utf8')).toBe(body);
+    expect(readFileSync(join(root, '.claude/rules/code-over-docs.md'), 'utf8')).toContain(
+      '.revealui/shared/policy/rules/code-over-docs.md',
+    );
+    expect(readFileSync(join(root, '.grok/rules/code-over-docs.md'), 'utf8')).toBe(body);
+    expect(readFileSync(join(root, '.revealui/adapters/codex.md'), 'utf8')).toContain(
+      '.revealui/shared/policy/rules/code-over-docs.md',
+    );
+    const ledger = JSON.parse(readFileSync(join(root, '.claude/.revcon-manifest.json'), 'utf8'));
+    expect(ledger.profiles).toEqual(['preserved-owner']);
+    expect(ledger.files['agents/unrelated.md'].source).toBe('profiles/owner/agents/unrelated.md');
+    expect(ledger.files['rules/code-over-docs.md'].source).toBe(
+      '.revealui/shared/policy/rules/code-over-docs.md',
+    );
+    expect(checkManager(root).errors).toEqual([]);
+    writeManagerAdapterContent(root);
+    expect(readFileSync(canonical, 'utf8')).toBe(body);
+    expect(checkManager(root).ok).toBe(true);
+  });
+
+  it('regenerates recorded package rules and preserves a subsequent canonical edit', () => {
+    const root = tempProject();
+    const config = ManagerSchema.parse({
+      adapters: [{ id: 'claude-code', projectTree: '.claude' }],
+    });
+    materializeManager(root, { config, adapters: ['claude-code'] });
+    writeManagerAdapterContent(root);
+    const manifest = buildManifest();
+    const updated = {
+      ...manifest,
+      rules: manifest.rules.map((rule) =>
+        rule.id === 'code-over-docs' ? { ...rule, content: 'New package definition.\n' } : rule,
+      ),
+    };
+    writeManagerAdapterContent(root, { manifest: updated });
+    const canonical = join(root, '.revealui/content/rules/code-over-docs.md');
+    expect(readFileSync(canonical, 'utf8')).toBe('New package definition.\n');
+    const ledger = JSON.parse(readFileSync(join(root, '.claude/.revcon-manifest.json'), 'utf8'));
+    expect(ledger.files['rules/code-over-docs.md'].source).toBe(
+      'harnesses:rules/code-over-docs.md',
+    );
+    expect(ledger.files['rules/code-over-docs.md'].sha256).toBe(
+      createHash('sha256').update('New package definition.\n').digest('hex'),
+    );
+    const body = 'Reviewed canonical edit without a final newline';
+    writeFileSync(canonical, body);
+    expect(() => writeManagerAdapterContent(root, { manifest: updated })).toThrow(
+      'ownership conflict',
+    );
+    expect(readFileSync(canonical, 'utf8')).toBe(body);
+  });
+
+  it('keeps repeated Codex-only delivery stable without creating a Claude tree', () => {
+    const root = tempProject();
+    const config = ManagerSchema.parse({ adapters: [{ id: 'codex', projectTree: null }] });
+    writeManager(root, config);
+    const canonical = join(root, '.revealui/content/rules/git.md');
+    mkdirSync(dirname(canonical), { recursive: true });
+    writeFileSync(canonical, 'Reviewed project Git policy.\n');
+    materializeManager(root, { config, adapters: ['codex'] });
+    writeManagerAdapterContent(root);
+    const pointer = readFileSync(join(root, '.revealui/adapters/codex.md'), 'utf8');
+    expect(pointer).toContain('.revealui/content/rules/git.md');
+    expect(checkManager(root).errors).toEqual([]);
+    materializeManager(root, { adapters: ['codex'] });
+    writeManagerAdapterContent(root);
+    expect(readFileSync(join(root, '.revealui/adapters/codex.md'), 'utf8')).toBe(pointer);
+    expect(() => readFileSync(join(root, '.claude/.revcon-manifest.json'))).toThrow();
+    expect(checkManager(root).ok).toBe(true);
+  });
+
+  it('rejects malformed ownership before generating any rule or skill delivery', () => {
+    const root = tempProject();
+    writeManager(root);
+    mkdirSync(join(root, '.claude'), { recursive: true });
+    writeManager(root, ManagerSchema.parse({ adapters: [{ id: 'claude-code' }] }));
+    writeFileSync(join(root, '.claude/.revcon-manifest.json'), '{"files":false}');
+    expect(() => writeManagerAdapterContent(root)).toThrow();
+    expect(() => readFileSync(join(root, '.revealui/content/rules/code-over-docs.md'))).toThrow();
+    expect(() => readFileSync(join(root, '.revealui/adapters/codex-files.json'))).toThrow();
+  });
+
+  it('rejects vendor-only project policies without importing them into canonical content', () => {
+    const root = tempProject();
+    const config = ManagerSchema.parse({
+      adapters: [{ id: 'claude-code', projectTree: '.claude' }],
+    });
+    materializeManager(root, { config, adapters: ['claude-code'] });
+    writeManagerAdapterContent(root);
+    writeFileSync(join(root, '.claude/rules/vendor-only-review.md'), 'unreviewed vendor rule');
+    expect(
+      checkManager(root).errors.some((error) =>
+        error.includes('missing canonical .revealui/content/rules/vendor-only-review.md'),
+      ),
+    ).toBe(true);
+    expect(() =>
+      readFileSync(join(root, '.revealui/content/rules/vendor-only-review.md')),
+    ).toThrow();
+  });
+
+  it('refuses a canonical project rule symlink before generating vendor adapters', () => {
+    const root = tempProject();
+    const config = ManagerSchema.parse({
+      adapters: [{ id: 'claude-code', projectTree: '.claude' }],
+    });
+    writeManager(root, config);
+    const rules = join(root, '.revealui/content/rules');
+    mkdirSync(rules, { recursive: true });
+    const source = join(root, 'review-source.md');
+    writeFileSync(source, 'fixture policy');
+    symlinkSync(source, join(rules, 'project-owned-review.md'));
+    expect(() => writeManagerAdapterContent(root)).toThrow();
+    expect(() => readFileSync(join(root, '.claude/rules/project-owned-review.md'))).toThrow();
+    expect(readFileSync(source, 'utf8')).toBe('fixture policy');
   });
 });

@@ -5,8 +5,7 @@
  * existing coding suite filtered to SKILL.md allowed-tools (no write/git).
  */
 
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import type { SkillCatalogEntry } from './skill-catalog.js';
 import {
   buildSkillInvokeRequest,
@@ -21,7 +20,6 @@ export interface RunNativeSkillInvokeOptions {
   skillId: string;
   catalog: SkillCatalogEntry[];
   projectRoot: string;
-  revskillsRoot?: string;
   assessment?: SkillSuitabilityAssessment;
   validateOutput?: (text: string) => { valid: boolean; detail: string };
 }
@@ -41,18 +39,6 @@ export interface RunNativeSkillInvokeResult {
   toolsSucceeded: number;
   validationDetail?: string;
   error?: string;
-}
-
-function adapterHomePaths(revskillsRoot?: string): string[] {
-  const home = homedir();
-  const paths = [
-    join(home, '.claude'),
-    join(home, '.grok'),
-    join(home, '.cursor'),
-    join(home, 'revealfleet'),
-  ];
-  if (revskillsRoot && revskillsRoot.length > 0) paths.push(revskillsRoot);
-  return paths;
 }
 
 export async function runNativeSkillInvoke(
@@ -146,7 +132,7 @@ async function runPreparedSkillInvoke(
     include.length > 0
       ? createCodingTools({
           projectRoot: options.projectRoot,
-          allowedPaths: adapterHomePaths(options.revskillsRoot),
+          allowedPaths: [dirname(resolve(prepared.path))],
           include,
         })
       : [];
@@ -155,7 +141,6 @@ async function runPreparedSkillInvoke(
     file_read: 'Read',
     file_grep: 'Grep',
     file_glob: 'Glob',
-    shell_exec: 'Bash',
   };
   const tools = rawTools.map((tool) => ({
     ...tool,

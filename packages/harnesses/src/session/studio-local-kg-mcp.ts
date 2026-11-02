@@ -9,8 +9,11 @@
  * `.grok/config.toml` is a generated load path (BEGIN/END markers).
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { writeManagerAdapterContent } from '../content/write-manager-adapters.js';
+import type { ManagerSetupPlan } from '../manager/materialize.js';
+import { assertManagedDestination, loadManager } from '../manager/paths.js';
 import type { McpServerConfig } from '../protocol/adapter.js';
 
 export const STUDIO_LOCAL_KG_MCP_SERVER_NAME = 'knowledge-graph';
@@ -109,6 +112,7 @@ export function mergeClaudeSettingsKgMcp(existing: string | null): string | null
   }
   const obj = asRecord(parsed);
   if (!obj) return null;
+  if (obj.mcpServers !== undefined && !asRecord(obj.mcpServers)) return null;
 
   const servers = asRecord(obj.mcpServers) ?? {};
   servers[STUDIO_LOCAL_KG_MCP_SERVER_NAME] = {
@@ -186,43 +190,47 @@ export interface MaterializeStudioLocalKgMcpOptions {
  * Grok: write `.revealui/adapters/grok/mcp.toml` (SSOT), then emit the
  * generated block into project `.grok/config.toml` (load path).
  */
+export function planStudioLocalKgMcp(
+  projectRoot: string,
+  options: MaterializeStudioLocalKgMcpOptions,
+): ManagerSetupPlan {
+  const plan: ManagerSetupPlan = { files: [], merges: {} };
+  if (options.claude) {
+    assertManagedDestination(projectRoot, CLAUDE_SETTINGS_REL);
+    const before = readFileOrNull(join(projectRoot, CLAUDE_SETTINGS_REL));
+    const content = mergeClaudeSettingsKgMcp(before);
+    if (content === null)
+      throw new Error('Claude MCP settings are malformed; owner content was left intact');
+    plan.files.push({ relativePath: CLAUDE_SETTINGS_REL, content });
+    plan.merges[CLAUDE_SETTINGS_REL] = before;
+  }
+  if (options.grok) {
+    assertManagedDestination(projectRoot, GROK_MCP_TOML_REL);
+    const before = readFileOrNull(join(projectRoot, GROK_MCP_TOML_REL));
+    plan.files.push(
+      { relativePath: GROK_ADAPTER_MCP_REL, content: `${studioLocalKgGrokTomlBlock()}\n` },
+      { relativePath: GROK_MCP_TOML_REL, content: mergeGrokTomlKgMcp(before) },
+    );
+    plan.merges[GROK_MCP_TOML_REL] = before;
+  }
+  return plan;
+}
+
 export function materializeStudioLocalKgMcp(
   projectRoot: string,
   options: MaterializeStudioLocalKgMcpOptions = {},
 ): MaterializeStudioLocalKgMcpResult {
-  const writeClaude = options.claude !== false;
-  const writeGrok = options.grok !== false;
-  const result: {
-    claudeSettings?: string;
-    grokToml?: string;
-    grokAdapter?: string;
-  } = {};
-
-  if (writeClaude) {
-    const rel = CLAUDE_SETTINGS_REL;
-    const abs = join(projectRoot, rel);
-    const next = mergeClaudeSettingsKgMcp(readFileOrNull(abs));
-    if (next !== null) {
-      mkdirSync(dirname(abs), { recursive: true });
-      writeFileSync(abs, next, 'utf-8');
-      result.claudeSettings = rel;
-    }
-  }
-
-  if (writeGrok) {
-    const ssotRel = GROK_ADAPTER_MCP_REL;
-    const ssotAbs = join(projectRoot, ssotRel);
-    mkdirSync(dirname(ssotAbs), { recursive: true });
-    writeFileSync(ssotAbs, `${studioLocalKgGrokTomlBlock()}\n`, 'utf-8');
-    result.grokAdapter = ssotRel;
-
-    const loadRel = GROK_MCP_TOML_REL;
-    const loadAbs = join(projectRoot, loadRel);
-    const next = mergeGrokTomlKgMcp(readFileOrNull(loadAbs));
-    mkdirSync(dirname(loadAbs), { recursive: true });
-    writeFileSync(loadAbs, next, 'utf-8');
-    result.grokToml = loadRel;
-  }
-
-  return result;
+  const selected = new Set(loadManager(projectRoot).adapters.map((adapter) => adapter.id));
+  const adapters = [
+    ...(options.claude !== false && selected.has('claude-code') ? ['claude-code'] : []),
+    ...(options.grok !== false && selected.has('grok') ? ['grok'] : []),
+  ];
+  if (!adapters.length) return {};
+  writeManagerAdapterContent(projectRoot, { generatorIds: [], setupAdapters: adapters });
+  return {
+    ...(adapters.includes('claude-code') ? { claudeSettings: CLAUDE_SETTINGS_REL } : {}),
+    ...(adapters.includes('grok')
+      ? { grokToml: GROK_MCP_TOML_REL, grokAdapter: GROK_ADAPTER_MCP_REL }
+      : {}),
+  };
 }

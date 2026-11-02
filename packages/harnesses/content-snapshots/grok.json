@@ -104,11 +104,11 @@
     },
     {
       "relativePath": ".grok/skills/rule-agent-dispatch/SKILL.md",
-      "sha256": "ea8dbaed3f3f1099758a26ebdab3b71a6cc2d1c6e7548e1adae41967bc23e37f"
+      "sha256": "29b19dd3bc2dda017d60c5a176da6170b5b9df516b9141b5de129853820c0c3e"
     },
     {
       "relativePath": ".grok/skills/rule-biome/SKILL.md",
-      "sha256": "aed69630cdb6d31d7c7c34ea9b7b00e877c710175cc0e93d86d1cbd9dacc9524"
+      "sha256": "5304567af72fcecf4ea9986588423650142f4939a4f8a40bb31786cd45d38b0d"
     },
     {
       "relativePath": ".grok/skills/rule-code-analysis-policy/SKILL.md",

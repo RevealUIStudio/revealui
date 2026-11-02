@@ -13,6 +13,7 @@ import type {
   MemoryQuery,
 } from '@revealui/knowledge-graph/memory';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ManagerSchema, writeManager } from '../manager/index.js';
 import { isSafeMcpServerName } from '../protocol/config-normalizer.js';
 import {
   formatDurableMemoryWarn,
@@ -84,6 +85,7 @@ describe('studio-local pair attaches to one knowledge-graph MCP', () => {
   it('materialize does not add a second knowledge-graph server', () => {
     const root = mkdtempSync(join(tmpdir(), 'kg-pair-'));
     dirs.push(root);
+    writeManager(root, ManagerSchema.parse({ adapters: [{ id: 'claude-code' }, { id: 'grok' }] }));
     materializeStudioLocalKgMcp(root);
     materializeStudioLocalKgMcp(root);
 

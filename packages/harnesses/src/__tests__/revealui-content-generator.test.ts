@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ClaudeCodeGenerator } from '../content/generators/claude-code.js';
+import { ManagerContentGenerator } from '../content/generators/revealui.js';
 import {
   buildManifest,
   DEFAULT_CONTENT_GENERATOR_ID,
@@ -12,16 +12,16 @@ import type { Agent, Command, Rule, Skill } from '../content/schemas/index.js';
 
 const ctx = { projectRoot: '/test' };
 
-describe('ClaudeCodeGenerator', () => {
+describe('ManagerContentGenerator', () => {
   it('is the default content sync generator and lands under the manager tree', () => {
-    expect(DEFAULT_CONTENT_GENERATOR_ID).toBe('claude-code');
+    expect(DEFAULT_CONTENT_GENERATOR_ID).toBe('revealui');
     expect(MANAGER_CONTENT_OUTPUT).toBe('.revealui/content');
     expect(listGenerators()).toContain(DEFAULT_CONTENT_GENERATOR_ID);
-    expect(getGenerator(DEFAULT_CONTENT_GENERATOR_ID)).toBeInstanceOf(ClaudeCodeGenerator);
+    expect(getGenerator(DEFAULT_CONTENT_GENERATOR_ID)).toBeInstanceOf(ManagerContentGenerator);
   });
 
   it('declares its output directory under the project manager', () => {
-    const generator = new ClaudeCodeGenerator();
+    const generator = new ManagerContentGenerator();
     expect(generator.id).toBe(DEFAULT_CONTENT_GENERATOR_ID);
     expect(generator.outputDir).toBe(MANAGER_CONTENT_OUTPUT);
   });
@@ -38,7 +38,7 @@ describe('ClaudeCodeGenerator', () => {
         tags: ['coordination'],
         content: '# Tracker First\n\nOpen docs/TRACKER.md first.\n',
       };
-      const files = new ClaudeCodeGenerator().generateRule(rule, ctx);
+      const files = new ManagerContentGenerator().generateRule(rule, ctx);
       expect(files).toHaveLength(1);
       expect(files[0]?.relativePath).toBe('.revealui/content/rules/tracker-first.md');
       expect(files[0]?.content).toContain('Open docs/TRACKER.md first');
@@ -55,7 +55,7 @@ describe('ClaudeCodeGenerator', () => {
         disableModelInvocation: false,
         content: 'Run lint, typecheck, and tests.',
       };
-      const [file] = new ClaudeCodeGenerator().generateCommand(cmd, ctx);
+      const [file] = new ManagerContentGenerator().generateCommand(cmd, ctx);
       expect(file?.relativePath).toBe('.revealui/content/commands/gate.md');
       expect(file?.content).toContain('description: Run the quality gate');
       expect(file?.content).toContain('Run lint, typecheck, and tests.');
@@ -73,7 +73,7 @@ describe('ClaudeCodeGenerator', () => {
         tools: ['Read', 'Grep'],
         content: 'You review code for quality.',
       };
-      const [file] = new ClaudeCodeGenerator().generateAgent(agent, ctx);
+      const [file] = new ManagerContentGenerator().generateAgent(agent, ctx);
       expect(file?.relativePath).toBe('.revealui/content/agents/reviewer.md');
       expect(file?.content).toContain('name: Reviewer');
       expect(file?.content).toContain('tools: Read, Grep');
@@ -94,7 +94,7 @@ describe('ClaudeCodeGenerator', () => {
         references: {},
         content: 'Write tests first.',
       };
-      const [file] = new ClaudeCodeGenerator().generateSkill(skill, ctx);
+      const [file] = new ManagerContentGenerator().generateSkill(skill, ctx);
       expect(file?.relativePath).toBe('.revealui/content/skills/tdd/SKILL.md');
       expect(file?.content).toContain('name: TDD');
       expect(file?.content).toContain('Write tests first.');
@@ -123,7 +123,7 @@ describe('ClaudeCodeGenerator', () => {
           tools: [],
           content: 'body',
         };
-        const [file] = new ClaudeCodeGenerator().generateAgent(agent, ctx);
+        const [file] = new ManagerContentGenerator().generateAgent(agent, ctx);
         expect(file?.content).toContain(`description: ${quoted}`);
       });
     }

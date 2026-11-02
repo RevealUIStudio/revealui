@@ -46,32 +46,14 @@ description: Materialized override
     expect(hit?.description).toBe('Materialized override');
   });
 
-  it('reads a revskills tree and does not require definitions', () => {
-    const root = mkdtempSync(join(tmpdir(), 'revskills-cat-'));
-    const skillDir = join(root, 'skills/example-skill');
-    mkdirSync(skillDir, { recursive: true });
-    writeFileSync(
-      join(skillDir, 'SKILL.md'),
-      `---
-name: Example
-description: From revskills
----
-body
-`,
-    );
-    const list = listSkillCatalog({
-      revskillsRoot: root,
-      includeDefinitions: false,
-    });
-    expect(list).toEqual([
-      {
-        id: 'example-skill',
-        name: 'Example',
-        description: 'From revskills',
-        path: join(skillDir, 'SKILL.md'),
-        source: 'revskills',
-      },
-    ]);
+  it('rejects runtime source checkout fallback', () => {
+    expect(() =>
+      listSkillCatalog({
+        // @ts-expect-error Removed runtime source path must fail explicitly for older callers.
+        revskillsRoot: '/missing/source',
+        includeDefinitions: false,
+      }),
+    ).toThrow('build-time only');
   });
 
   it('skips directories without SKILL.md', () => {

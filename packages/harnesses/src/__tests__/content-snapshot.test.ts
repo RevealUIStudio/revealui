@@ -96,14 +96,15 @@ describe('content snapshot (definition ↔ generator lock, GAP-406)', () => {
     }
   });
 
-  it('snapshot file count tracks manifest for claude-code rules+cmds+agents+skills', () => {
+  it('snapshot file count includes native rules, commands, agents, skills and resources', () => {
     const manifest = buildManifest();
     const snap = buildContentSnapshot(DEFAULT_CONTENT_GENERATOR_ID, { manifest });
     const expected =
       manifest.rules.length +
       manifest.commands.length +
       manifest.agents.length +
-      manifest.skills.length;
+      manifest.skills.length +
+      manifest.skills.reduce((total, skill) => total + Object.keys(skill.references).length, 0);
     expect(snap.files.length).toBe(expected);
   });
 });

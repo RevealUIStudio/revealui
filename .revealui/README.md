@@ -42,7 +42,7 @@ pnpm exec revealui-harnesses manager materialize
 pnpm exec revealui-harnesses manager check
 
 # Generate content only (into .revealui/content)
-pnpm exec revealui-harnesses content sync --generator claude-code
+pnpm exec revealui-harnesses content sync --generator revealui
 ```
 
 ## What adapters must do

@@ -86,10 +86,9 @@ adapters**. Shared policy is not owned by any vendor home.
 | `~/.grok` | Grok vendor cache (auth/sessions/UI). Hooks are deployed by RevKit `rfg`, not hand-copied. |
 
 ```bash
-# Write manager.json + equal adapter content (manager tree + Cursor/OpenCode surfaces)
+# Write manager.json, native content, and the selected adapter surfaces
 pnpm exec revealui-harnesses manager materialize
-# writes: .revealui/manager.json + .revealui/content/* + .cursor/hooks.json
-#          + .opencode/{agents,commands}/* + equal adapter stubs
+# writes: .revealui/manager.json + native content + selected adapter delivery
 
 # Verify manager present and valid
 pnpm exec revealui-harnesses manager check
@@ -97,7 +96,7 @@ pnpm exec revealui-harnesses manager check
 # Content only — default generator is the manager tree (not a vendor fork)
 pnpm exec revealui-harnesses content sync
 # equivalent:
-pnpm exec revealui-harnesses content sync --generator claude-code
+pnpm exec revealui-harnesses content sync --generator revealui
 
 # Definition ↔ committed generator snapshot (CI lock, GAP-406)
 pnpm --filter @revealui/harnesses content:snapshot:check
@@ -108,13 +107,45 @@ pnpm exec revealui-harnesses content diff --check
 ```
 
 `content sync` without `--generator` uses `DEFAULT_CONTENT_GENERATOR_ID`
-(`claude-code`). That generator emits into **`.revealui/content/`** (the manager
+(`revealui`). That generator emits into **`.revealui/content/`** (the manager
 tree). Vendor trees stay adapters; do not full-copy hardlines into `~/.claude`
 or `~/.grok`.
 
 Committed SHA-256 locks live in `content-snapshots/<generatorId>.json`. Unit
 tests and the local CI gate fail when definitions change without refreshing
 those files in the same PR.
+
+New manager configurations select `revealui-agent`, `revdev`, and `codex`.
+Persisted `adapters` selections are authoritative; optional vendor adapters must
+be explicitly selected. Shared content ownership lives in `generatedFiles` in
+`.revealui/manager.json`. Matching unowned files are preserved rather than adopted.
+An interrupted publication remains explicitly incomplete and can resume only the
+same source/configuration plan. Retired owned resources are retained and reported
+for their disposal owner.
+
+The native generator ID is `revealui`; the former native generator name is no
+longer registered. Explicit vendor adapter IDs are separate from generator IDs.
+`content sync` uses the same ownership checks and publication as the manager.
+Setup pointers, managed instruction blocks, and selected MCP configuration are
+preflighted with content before publication. The shared pending record spans
+adapter delivery; readiness stays unavailable until the entire plan completes.
+The former direct `content pull` writer is retired and refuses before network or
+filesystem effects. Deliver reviewed package definitions through the manager.
+
+Portable workflow delivery uses `skillBundles` entries for `revealui-doctor`,
+`revealui-recover`, and `revealui-checkpoint`. Each entry pins `repository` to
+`revskills`, a full Git `revision`, and the SHA-256 of every file in the canonical
+skill tree, including `SKILL.md` and supporting resources. Materialization accepts
+`--revskills <source>` as an explicit build input and verifies the revision,
+committed closure, working files, and hashes. It delivers those exact bytes to
+the configured content root and selected `.agents/skills` surface. Catalog and
+manager checks use the delivered files and need no source checkout or vendor home.
+Runtime `skills` commands reject `--revskills`.
+
+Delivery and dry-run preparation do not establish native execution custody,
+checkpoint persistence, private session discovery, or runtime activation. The
+coding-tool filesystem boundary and maintained checkpoint owner require their
+separate acceptance before those capabilities can be claimed.
 
 ## CLI
 
@@ -141,7 +172,7 @@ revealui-harnesses content sync
 ```typescript
 import { WorkboardManager, deriveSessionId } from '@revealui/harnesses/workboard'
 
-const manager = new WorkboardManager('/path/to/repo/.claude/workboard.md')
+const manager = new WorkboardManager('/path/to/repo/.revealui/workboard.md')
 const state = await manager.read()
 
 // Register session
@@ -194,7 +225,7 @@ pnpm --filter @revealui/harnesses build
 
 ## Related Documentation
 
-- [Coordination Rules](../../.claude/rules/coordination.md)  -  Multi-instance protocol
+- [Coordination Rules](../../.revealui/content/rules/coordination.md)  -  Multi-instance protocol
 - [Architecture Guide](../../docs/ARCHITECTURE.md)  -  System architecture
 - [RevCon](https://github.com/RevealUIStudio/revcon)  -  Editor config sync across agents (separate fleet repo)
 
@@ -205,7 +236,7 @@ FSL-1.1-MIT (Fair Source — converts to MIT after 2 years). See [LICENSE](../..
 
 ### Assess a native workflow before execution
 
-`skills invoke doctor --dry-run --project <dir>` reads the actual skill and returns
+`skills invoke revealui-doctor --dry-run --project <dir>` reads the actual skill and returns
 its path, body SHA-256, declared tools, and an unverified preparation. It does not
 run a model or tools. Read the skill and any referenced resources; verify the
 required inputs, requested result, destination, effects, and acceptance criteria.
@@ -214,11 +245,13 @@ Descriptions help discovery; they do not establish suitability.
 Supply `--assessment <json-file>` for execution. The assessment contains
 `skillSha256`, `desiredResult`, `outputDestination`, `inputsVerified`, `verdict`
 (`suitable`, `partial`, or `unsuitable`), `limitations`, and `authorizedTools`
-(`Read`, `Grep`, `Glob`, `Bash` as applicable). Execution rejects missing,
+(`Read`, `Grep`, `Glob` as applicable). Shell and unsupported tool declarations
+are rejected. Execution rejects missing,
 malformed, unsuitable, stale assessments, partial assessments without limitations,
 and declared tools absent from the authorized list. The SHA binds the skill body;
 referenced resources still require caller review. Authorization remains bounded
-by the existing tool guard and owner policies.
+by owner policies. Actual native execution remains unaccepted until the coding
+tool filesystem and per-invocation custody boundary is repaired and verified.
 
 Results distinguish `executionStatus`, completed and successful tool counts,
 `suitability`, and `outputValidation`. `ran` means execution started; it is not

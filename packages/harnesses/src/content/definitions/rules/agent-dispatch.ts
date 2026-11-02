@@ -4,14 +4,16 @@ export const agentDispatchRule: Rule = {
   id: 'agent-dispatch',
   tier: 'pro',
   name: 'Agent Profile Dispatch',
-  description: 'When to spawn specialized agent profiles from .claude/agents/',
+  description: 'When to dispatch specialized profiles from the native manager content root',
   scope: 'project',
   preambleTier: 4,
   tags: ['agents', 'coordination'],
   content: `# Agent Profile Dispatch
 
-Profiles live in \`.claude/agents/\`. Spawn them via the Agent tool when a task is
-too large or specialized for the current session.
+Profiles live in \`{{CONTENT_ROOT}}/agents/\`. Read the applicable profile and
+use the supported dispatch capability exposed by the current runtime when work
+requires a specialist. If dispatch is unavailable, report that capability gap;
+do not infer a tool name or load profiles from another adapter home.
 
 ## Profiles
 
