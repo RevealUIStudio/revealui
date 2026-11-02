@@ -1,5 +1,57 @@
 import { z } from 'zod';
 
+export const MANAGER_MAX_FILE_BYTES = 2 * 1024 * 1024;
+export const MANAGER_MAX_CANONICAL_BYTES = 8 * 1024 * 1024;
+export const MANAGER_MAX_PLAN_BYTES = 32 * 1024 * 1024;
+export const MANAGER_MAX_ENTRIES = 4096;
+
+/** Bound plain review data before Zod clones it, including direct API callers. */
+function boundedReview(value: unknown): unknown {
+  let bytes = 0;
+  let nodes = 0;
+  function visit(item: unknown, depth: number): void {
+    if (++nodes > 100000 || depth > 16) throw new Error('Manager review exceeds structural limit');
+    if (typeof item === 'string') {
+      if (Buffer.byteLength(item) > MANAGER_MAX_FILE_BYTES)
+        throw new Error('Manager review exceeds file byte limit');
+      bytes += Buffer.byteLength(JSON.stringify(item));
+    } else if (item !== null && typeof item === 'object') {
+      if (
+        !Array.isArray(item) &&
+        Object.getPrototypeOf(item) !== Object.prototype &&
+        Object.getPrototypeOf(item) !== null
+      )
+        throw new Error('Manager review requires plain data');
+      bytes += 2;
+      let entries = 0;
+      for (const key in item) {
+        if (!Object.hasOwn(item, key)) continue;
+        if (++entries > MANAGER_MAX_ENTRIES) throw new Error('Manager review exceeds entry limit');
+        if (entries > 1) bytes++;
+        const descriptor = Object.getOwnPropertyDescriptor(item, key);
+        if (!(descriptor && Object.hasOwn(descriptor, 'value')))
+          throw new Error('Manager review requires plain data');
+        if (!Array.isArray(item)) {
+          visit(key, depth + 1);
+          bytes++;
+        }
+        visit(descriptor.value, depth + 1);
+      }
+      if (Array.isArray(item) && item.length !== entries)
+        throw new Error('Manager review requires dense arrays');
+    } else if (
+      item === null ||
+      typeof item === 'boolean' ||
+      (typeof item === 'number' && Number.isFinite(item))
+    ) {
+      bytes += JSON.stringify(item).length;
+    } else throw new Error('Manager review requires JSON data');
+    if (bytes > MANAGER_MAX_PLAN_BYTES) throw new Error('Manager review exceeds total byte limit');
+  }
+  visit(value, 0);
+  return value;
+}
+
 /** Portable paths are confined to their owning project directory. */
 export const RelativeManagerPathSchema = z
   .string()
@@ -36,9 +88,28 @@ export const SkillBundleSchema = z.object({
 });
 export type SkillBundle = z.infer<typeof SkillBundleSchema>;
 
+const DirectoryIdentitySchema = z
+  .object({
+    device: z.string().min(1),
+    inode: z.string().min(1),
+    owner: z.string().min(1),
+  })
+  .strict();
+
+export const TransitionProvenanceSchema = z
+  .object({
+    reviewedSha256: hex(64),
+    sourceSha256: hex(64),
+    managerBeforeSha256: hex(64),
+    projectRoot: z.string().min(1),
+    rootIdentity: DirectoryIdentitySchema,
+  })
+  .strict();
+
 export const DeliveryIntentSchema = z.object({
   planSha256: hex(64),
   previous: z.record(RelativeManagerPathSchema, hex(64).nullable()),
+  transition: TransitionProvenanceSchema.optional(),
 });
 export type DeliveryIntent = z.infer<typeof DeliveryIntentSchema>;
 
@@ -116,6 +187,61 @@ export const ManagerSchema = z.object({
 });
 
 export type ManagerConfig = z.infer<typeof ManagerSchema>;
+
+/** Initial native transition has no vendor or secondary adapter writer. */
+export const ManagerTransitionRequestSchema = z
+  .object({
+    adapters: z
+      .array(z.enum(['revealui-agent', 'revdev']))
+      .min(1)
+      .max(2)
+      .refine((values) => new Set(values).size === values.length, 'Duplicate native adapter'),
+    claimPaths: z
+      .array(RelativeManagerPathSchema)
+      .max(4096)
+      .refine((values) => new Set(values).size === values.length, 'Duplicate ownership claim'),
+  })
+  .strict();
+export type ManagerTransitionRequest = z.infer<typeof ManagerTransitionRequestSchema>;
+
+const TransitionTextSchema = z.object({ sha256: hex(64), text: z.string() }).strict();
+export const ManagerTransitionPlanSchema = z.preprocess(
+  boundedReview,
+  z
+    .object({
+      version: z.literal(1),
+      projectRoot: z.string().min(1),
+      rootIdentity: DirectoryIdentitySchema,
+      request: ManagerTransitionRequestSchema,
+      managerBefore: TransitionTextSchema,
+      managerAfter: TransitionTextSchema,
+      sourceSha256: hex(64),
+      publicationSha256: hex(64),
+      inputs: z.array(
+        z
+          .object({
+            relativePath: RelativeManagerPathSchema,
+            sha256: hex(64),
+            text: z.string(),
+          })
+          .strict(),
+      ),
+      files: z.array(
+        z
+          .object({
+            relativePath: RelativeManagerPathSchema,
+            source: z.string().min(1),
+            before: TransitionTextSchema.nullable(),
+            after: TransitionTextSchema,
+          })
+          .strict(),
+      ),
+      unclaimedPaths: z.array(RelativeManagerPathSchema),
+      retainedOwnedPaths: z.array(RelativeManagerPathSchema),
+    })
+    .strict(),
+);
+export type ManagerTransitionPlan = z.infer<typeof ManagerTransitionPlanSchema>;
 
 export const MANAGER_DIR = '.revealui';
 export const MANAGER_FILE = 'manager.json';

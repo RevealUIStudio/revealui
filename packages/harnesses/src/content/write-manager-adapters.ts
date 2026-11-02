@@ -30,7 +30,11 @@ import {
   loadClaudeOwnership,
   loadManager,
 } from '../manager/paths.js';
-import { prepareManagedPublication, withManagerLock } from '../manager/publication.js';
+import {
+  type PublicationAdmission,
+  prepareManagedPublication,
+  withManagerLock,
+} from '../manager/publication.js';
 import { type ManagerConfig, ManagerSchema } from '../manager/schema.js';
 import { buildManifest } from './definitions/index.js';
 import { generateContent, resolveProjectContent } from './generators/index.js';
@@ -112,21 +116,37 @@ export interface WriteManagerAdapterContentResult {
   setupPaths: string[];
 }
 
+export interface ManagerAdapterContentOptions {
+  generatorIds?: readonly string[];
+  manifest?: Manifest;
+  revskillsRoot?: string;
+  setupAdapters?: readonly string[];
+  config?: ManagerConfig;
+  /** Read-only source selection; publication still requires ownership or reviewed admission. */
+  packageRuleIds?: readonly string[];
+}
+
+export interface ManagerAdapterContentPlan {
+  config: ManagerConfig;
+  manifest: Manifest;
+  files: GeneratedFile[];
+  bundleFiles: GeneratedFile[];
+  merges: Record<string, string | null>;
+  generatedFiles: ManagerConfig['generatedFiles'];
+  sourceConfig: Omit<ManagerConfig, 'generatedFiles' | 'publication'>;
+  sourceSha256: string;
+  result: WriteManagerAdapterContentResult;
+}
+
 /**
  * Generate + write files for each manager-materialize generator under projectRoot.
  * Also mirrors definition-backed rule bodies into `.claude/rules/` so Claude Code
  * cannot drift from definitions (ADR 2026-07-25 phase 2).
  */
-function writeManagerAdapterContentLocked(
+export function planManagerAdapterContent(
   projectRoot: string,
-  options?: {
-    generatorIds?: readonly string[];
-    manifest?: Manifest;
-    revskillsRoot?: string;
-    setupAdapters?: readonly string[];
-    config?: ManagerConfig;
-  },
-): WriteManagerAdapterContentResult {
+  options?: ManagerAdapterContentOptions,
+): ManagerAdapterContentPlan {
   const current = loadManager(projectRoot);
   const config = ManagerSchema.parse({
     ...(options?.config ?? current),
@@ -145,7 +165,8 @@ function writeManagerAdapterContentLocked(
     }
   }
   const packageManifest = options?.manifest ?? buildManifest();
-  const resolved = resolveProjectContent(packageManifest, { projectRoot, managerConfig: config });
+  const context = { projectRoot, managerConfig: config, packageRuleIds: options?.packageRuleIds };
+  const resolved = resolveProjectContent(packageManifest, context);
   const manifest = resolved.manifest;
   const definitionIds = new Set(
     manifest.rules.filter((rule) => !resolved.projectRuleIds.has(rule.id)).map((rule) => rule.id),
@@ -167,7 +188,7 @@ function writeManagerAdapterContentLocked(
   let total = setup.files.length;
 
   for (const id of generatorIds) {
-    const files = generateContent(id, packageManifest, { projectRoot, managerConfig: config });
+    const files = generateContent(id, packageManifest, context);
     for (const file of files) {
       // Project canonical files are sources. Their generated package-name
       // counterparts supply other adapters, never write back over the source.
@@ -257,11 +278,50 @@ function writeManagerAdapterContentLocked(
     };
   }
   const { generatedFiles: oldFiles, publication, ...sourceConfig } = config;
+  // Claimed/generated destinations have their own previous/wanted checks. Every
+  // preserved canonical source remains stable across review and interrupted retry.
+  const destinations = new Set(planned.map((file) => file.relativePath));
+  const canonicalInputs = canonicalRuleFiles(projectRoot, contentRootRelative(config))
+    .filter((file) => !destinations.has(file.relativePath))
+    .map((file) => [file.relativePath, createHash('sha256').update(file.content).digest('hex')]);
+  // buildManifest timestamps each read; bind definitions, not the inspection time.
+  const manifestSource = {
+    version: packageManifest.version,
+    rules: packageManifest.rules,
+    commands: packageManifest.commands,
+    agents: packageManifest.agents,
+    skills: packageManifest.skills,
+    preambles: packageManifest.preambles,
+  };
+  const sourceSha256 = createHash('sha256')
+    .update(JSON.stringify([manifestSource, sourceConfig, canonicalInputs]))
+    .digest('hex');
+  return {
+    config: { ...sourceConfig, generatedFiles: oldFiles, ...(publication ? { publication } : {}) },
+    manifest,
+    files: planned,
+    bundleFiles,
+    merges: setup.merges,
+    generatedFiles,
+    sourceConfig,
+    sourceSha256,
+    result: { byGenerator, total, paths, claudeRuleMirrors, codexPaths: [], setupPaths },
+  };
+}
+
+function publishManagerAdapterContentPlan(
+  projectRoot: string,
+  plan: ManagerAdapterContentPlan,
+  admission?: PublicationAdmission,
+): WriteManagerAdapterContentResult {
+  const { config, manifest, bundleFiles, generatedFiles, sourceConfig } = plan;
   const publish = prepareManagedPublication(
     projectRoot,
-    planned,
-    Object.fromEntries(Object.entries(oldFiles).map(([path, entry]) => [path, entry.sha256])),
-    publication,
+    plan.files,
+    Object.fromEntries(
+      Object.entries(config.generatedFiles).map(([path, entry]) => [path, entry.sha256]),
+    ),
+    config.publication,
     JSON.stringify(sourceConfig),
     (_files, pending) => {
       writeManager(projectRoot, {
@@ -270,29 +330,41 @@ function writeManagerAdapterContentLocked(
         ...(pending ? { publication: pending } : {}),
       });
     },
-    setup.merges,
+    plan.merges,
+    { sourceSha256: plan.sourceSha256, admission },
   );
   const codexPlan =
-    generatorIds.includes(DEFAULT_CONTENT_GENERATOR_ID) && registered.has('codex')
+    Object.hasOwn(plan.result.byGenerator, DEFAULT_CONTENT_GENERATOR_ID) &&
+    config.adapters.some((adapter) => adapter.id === 'codex')
       ? prepareCodexSkills(projectRoot, manifest, bundleFiles, config)
       : undefined;
   const codexPaths = codexPlan?.paths ?? [];
   publish(codexPlan?.publish);
-  paths.push(...codexPaths);
-  total += codexPaths.length;
-  return { byGenerator, total, paths, claudeRuleMirrors, codexPaths, setupPaths };
+  return {
+    ...plan.result,
+    paths: [...plan.result.paths, ...codexPaths],
+    total: plan.result.total + codexPaths.length,
+    codexPaths,
+  };
 }
 
 /** Serialize cooperating materialization writers through the native manager owner. */
 export function writeManagerAdapterContent(
   projectRoot: string,
-  options?: {
-    generatorIds?: readonly string[];
-    manifest?: Manifest;
-    revskillsRoot?: string;
-    setupAdapters?: readonly string[];
-    config?: ManagerConfig;
-  },
+  options?: ManagerAdapterContentOptions,
 ): WriteManagerAdapterContentResult {
-  return withManagerLock(projectRoot, () => writeManagerAdapterContentLocked(projectRoot, options));
+  return withManagerLock(projectRoot, () =>
+    publishManagerAdapterContentPlan(projectRoot, planManagerAdapterContent(projectRoot, options)),
+  );
+}
+
+/** Internal transition controller entry; intentionally absent from public content exports. */
+export function publishReviewedManagerTransition(
+  projectRoot: string,
+  plan: ManagerAdapterContentPlan,
+  admission: PublicationAdmission,
+): WriteManagerAdapterContentResult {
+  return withManagerLock(projectRoot, () =>
+    publishManagerAdapterContentPlan(projectRoot, plan, admission),
+  );
 }

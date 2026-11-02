@@ -14,7 +14,15 @@ import { dirname, join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { listSkillCatalog, writeManagerAdapterContent } from '../content/index.js';
 import { skillFileHash } from '../content/skill-bundles.js';
-import { checkManager, loadManager, ManagerSchema, writeManager } from '../manager/index.js';
+import {
+  applyManagerTransition,
+  checkManager,
+  loadManager,
+  ManagerSchema,
+  managerTransitionSha256,
+  planManagerTransition,
+  writeManager,
+} from '../manager/index.js';
 
 const roots: string[] = [];
 function temporary() {
@@ -96,6 +104,38 @@ it('delivers canonical bytes and resources; catalog/check/rematerialize survive 
     );
   }
   expect(JSON.stringify(loadManager(relocated))).not.toContain(source);
+});
+
+it('transitions native selections with preserved bundle pins and retired adapter files after source removal', () => {
+  const { source, project, config, files } = fixture();
+  writeManagerAdapterContent(project, { revskillsRoot: source });
+  rmSync(source, { recursive: true });
+  const retiredPath = '.revealui/adapters/codex.md';
+  const retired = readFileSync(join(project, retiredPath), 'utf8');
+  const plan = planManagerTransition(project, {
+    adapters: ['revealui-agent', 'revdev'],
+    claimPaths: [],
+  });
+  expect(plan.retainedOwnedPaths).toContain(retiredPath);
+  const resource = join(
+    project,
+    '.revealui/policy/generated/skills/revealui-recover/scripts/inventory.js',
+  );
+  const before = readFileSync(join(project, '.revealui/manager.json'), 'utf8');
+  writeFileSync(resource, 'Changed pinned resource');
+  expect(() => applyManagerTransition(project, plan, managerTransitionSha256(plan))).toThrow();
+  expect(readFileSync(join(project, '.revealui/manager.json'), 'utf8')).toBe(before);
+  writeFileSync(resource, files['scripts/inventory.js']);
+  applyManagerTransition(project, plan, managerTransitionSha256(plan));
+  expect(loadManager(project).skillBundles).toEqual(config.skillBundles);
+  expect(loadManager(project).contentRoot).toBe(config.contentRoot);
+  expect(readFileSync(join(project, retiredPath), 'utf8')).toBe(retired);
+  writeManagerAdapterContent(project);
+  expect(checkManager(project).errors).toEqual([]);
+  expect(
+    listSkillCatalog({ projectRoot: project }).find((skill) => skill.id === 'revealui-recover')
+      ?.source,
+  ).toBe('content');
 });
 
 it.each(['revision', 'hash', 'extra', 'link', 'missing'])(

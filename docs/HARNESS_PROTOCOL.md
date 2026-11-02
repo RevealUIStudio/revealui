@@ -42,6 +42,48 @@ This doc describes what's in the package today. Items in the [Roadmap](#roadmap)
 
 ---
 
+## Native project ownership
+
+`.revealui/manager.json` selects adapters and records generated-file ownership.
+`revealui-harnesses manager materialize` uses the shared publication lock and
+atomic writer. Existing unowned files are never adopted because their bytes match
+generated output. Project canonical rules remain sources until an explicit,
+reviewed transfer selects their package definitions.
+
+For an existing manager, `manager transition plan --adapters revealui-agent,revdev`
+prints the complete JSON review plan to stdout and its SHA-256 digest to stderr.
+Use `--project <directory>` to name the project and repeat `--claim <relative-path>`
+for each existing unowned destination whose transfer has been reviewed. This
+native transition supports only `revealui-agent` and `revdev`. It preserves
+project metadata, unclaimed canonical rules, and retired owned files. A plan with
+unclaimed output collisions exits with status 2 and cannot be applied.
+
+Review the before/after configuration, canonical inputs, output contents and
+ownership claims. Save the plan as a review artifact and separately retain the
+reviewed digest. Apply with `manager transition apply --project <directory>
+--plan <review-file> --reviewed-sha <digest>`. Apply recomputes the whole plan under
+the existing lock and rejects changed source definitions, file bytes, project,
+configuration, partial plans or modified owned files. Both operations support
+`--revskills <source-directory>` for declared, pinned workflow bundles. The source
+directory is a build input and is never saved as a runtime fallback.
+
+If publication is interrupted, the manager retains the reviewed transition in
+its pending intent. Run ordinary `manager materialize` with the same source
+definitions to resume; `manager check` and catalog discovery remain unavailable
+until completion. Changed project sources, unexpected output edits and relocation
+of a pending transition are rejected. A completed manager remains portable.
+Native RevCon ownership must be reconciled through its owner before a transition;
+this command neither reads vendor ownership stores nor rewrites their policy.
+
+These guarantees coordinate cooperating writers within an owned project. They
+do not establish custody against hostile changes to the enclosing filesystem.
+Reviews also bind the project directory's device, inode and owner; replacing a
+directory at the same path invalidates approval. The existing lock file may be
+created by preview, but policy, configuration and ownership stay unchanged.
+Inputs are limited to 2 MiB per UTF-8 file, 4,096 entries per collection and
+8 MiB of canonical sources or output text; the complete review artifact is
+limited to 32 MiB. Oversized inputs are rejected before publication.
+
 ## Adapter interface
 
 [`ProtocolAdapter`](../packages/harnesses/src/protocol/adapter.ts) is the contract every tool-specific integration implements. [`RevealUIAgentAdapter`](../packages/harnesses/src/adapters/revealui-agent-adapter.ts) (via the legacy [`HarnessAdapter`](../packages/harnesses/src/types/adapter.ts) interface), `CursorAdapter`, and `OpenCodeAdapter` are written and capability-profiled, but no in-package orchestrator constructs them today (the coordinator that did was removed — see the version note above); they are reachable only via direct import. The richer `ProtocolAdapter` interface is the target shape for adapters that need full protocol participation (capability declaration, normalized events, config generation, optional workboard access).

@@ -45,8 +45,17 @@ import {
 } from './content/index.js';
 import { defaultHookRunOptions, isImplementedHookSource, runHookCommand } from './hooks/index.js';
 import { runHotfixCli } from './hotfix/cli.js';
-import { checkManager, MANAGER_DIR, materializeManager } from './manager/index.js';
+import {
+  applyManagerTransition,
+  checkManager,
+  loadManagerTransitionPlan,
+  MANAGER_DIR,
+  managerTransitionSha256,
+  materializeManager,
+  planManagerTransition,
+} from './manager/index.js';
 import { withManagerLock } from './manager/publication.js';
+import { ManagerTransitionRequestSchema } from './manager/schema.js';
 import { InferenceService } from './server/inference-service.js';
 import { runSessionCli } from './session/cli.js';
 import { resolveSessionAdapter } from './session/resolve-adapter.js';
@@ -58,6 +67,61 @@ const DEFAULT_SOCKET = join(DATA_DIR, 'harness.sock');
 const DEFAULT_PROJECT = process.cwd();
 
 const [, , command, ...args] = process.argv;
+
+function handleManagerTransition(argv: string[]): void {
+  const [action, ...flags] = argv;
+  if (action !== 'plan' && action !== 'apply')
+    throw new Error('Usage: manager transition <plan|apply> [--project <dir>]');
+  const allowed = new Set(
+    action === 'plan'
+      ? ['--project', '--revskills', '--adapters', '--claim']
+      : ['--project', '--revskills', '--plan', '--reviewed-sha'],
+  );
+  const values = new Map<string, string>();
+  const claimPaths: string[] = [];
+  for (let index = 0; index < flags.length; index += 2) {
+    const flag = flags[index];
+    const value = flags[index + 1];
+    if (!(flag && allowed.has(flag))) throw new Error(`Unknown transition option: ${flag}`);
+    if (!value || value.startsWith('--')) throw new Error(`${flag} requires a value`);
+    if (flag === '--claim') claimPaths.push(value);
+    else {
+      if (values.has(flag)) throw new Error(`Duplicate transition option: ${flag}`);
+      values.set(flag, value);
+    }
+  }
+  const projectRoot = values.get('--project') ?? DEFAULT_PROJECT;
+  const options = { revskillsRoot: values.get('--revskills') };
+  if (action === 'plan') {
+    const adapters = values.get('--adapters');
+    if (!adapters) throw new Error('--adapters requires an explicit native selection');
+    const request = ManagerTransitionRequestSchema.parse({
+      adapters: adapters.split(','),
+      claimPaths,
+    });
+    const plan = planManagerTransition(projectRoot, request, options);
+    process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
+    process.stderr.write(`Review SHA-256: ${managerTransitionSha256(plan)}\n`);
+    if (plan.unclaimedPaths.length > 0) {
+      process.stderr.write(`Unclaimed destinations: ${plan.unclaimedPaths.join(', ')}\n`);
+      process.exitCode = 2;
+    }
+    return;
+  }
+  const path = values.get('--plan');
+  const reviewedSha256 = values.get('--reviewed-sha');
+  if (!(path && reviewedSha256))
+    throw new Error(
+      'Apply requires --plan <file> and a separately reviewed --reviewed-sha <digest>',
+    );
+  const result = applyManagerTransition(
+    projectRoot,
+    loadManagerTransitionPlan(path),
+    reviewedSha256,
+    options,
+  );
+  process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+}
 
 async function rpcCall(method: string, params: unknown = {}): Promise<unknown> {
   return new Promise((resolve, reject) => {
@@ -582,6 +646,10 @@ async function main() {
 
   if (command === 'manager') {
     const [subcommand] = args;
+    if (subcommand === 'transition') {
+      handleManagerTransition(args.slice(1));
+      return;
+    }
     const projectIdx = args.indexOf('--project');
     const projectRoot =
       projectIdx >= 0 ? (args[projectIdx + 1] ?? DEFAULT_PROJECT) : DEFAULT_PROJECT;
@@ -629,7 +697,7 @@ async function main() {
     }
 
     process.stderr.write(`Unknown manager subcommand: ${subcommand ?? '(none)'}\n`);
-    process.stderr.write(`Available: materialize, check\n`);
+    process.stderr.write(`Available: materialize, check, transition\n`);
     process.exit(1);
   }
 
@@ -762,6 +830,10 @@ Commands:
   content <subcommand>              Manage canonical content definitions
   manager materialize [--project p] [--revskills source] Write native content + selected adapters + pinned skill bundles
   manager check [--project p]       Verify project manager present and valid
+  manager transition plan --adapters revealui-agent,revdev [--claim path] [--project p]
+                                   Preview exact native ownership changes; JSON stdout, review digest stderr
+  manager transition apply --plan file --reviewed-sha digest [--project p]
+                                   Apply the complete reviewed transition through manager publication
   hotfix <subcommand>               Durable-debt registry (long-term fixes only; GAP-405)
   tmpscript <subcommand>            Temp-artifact lifecycle (GAP-295 control layer)
   inference status                  Local AI profile (tier, mem, engines)

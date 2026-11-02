@@ -1,13 +1,54 @@
-import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  opendirSync,
+  openSync,
+  readFileSync,
+  readSync,
+  realpathSync,
+} from 'node:fs';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import {
   MANAGER_DIR,
   MANAGER_FILE,
+  MANAGER_MAX_CANONICAL_BYTES,
+  MANAGER_MAX_ENTRIES,
+  MANAGER_MAX_FILE_BYTES,
   type ManagerConfig,
   ManagerSchema,
   RelativeManagerPathSchema,
 } from './schema.js';
+
+/** A bounded UTF-8 read; size growth cannot cause an unbounded readFile allocation. */
+export function readManagerTextFile(path: string, maxBytes = MANAGER_MAX_FILE_BYTES): string {
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const info = fstatSync(fd);
+    if (!info.isFile()) throw new Error(`Manager input must be a regular file: ${path}`);
+    if (info.nlink !== 1 || info.uid !== process.getuid?.())
+      throw new Error(`Manager input has uncertain file custody: ${path}`);
+    if (info.size > maxBytes) throw new Error(`Manager input exceeds file byte limit: ${path}`);
+    const chunks: Buffer[] = [];
+    const buffer = Buffer.alloc(Math.min(65536, maxBytes + 1));
+    let total = 0;
+    for (;;) {
+      const count = readSync(fd, buffer, 0, Math.min(buffer.length, maxBytes - total + 1), null);
+      if (count === 0) break;
+      total += count;
+      if (total > maxBytes) throw new Error(`Manager input exceeds file byte limit: ${path}`);
+      chunks.push(Buffer.from(buffer.subarray(0, count)));
+    }
+    const bytes = Buffer.concat(chunks, total);
+    const text = bytes.toString('utf8');
+    if (!Buffer.from(text).equals(bytes)) throw new Error(`Manager input must be UTF-8: ${path}`);
+    return text;
+  } finally {
+    closeSync(fd);
+  }
+}
 
 const ClaudeOwnershipSchema = z.object({
   mode: z.literal('copy'),
@@ -62,11 +103,22 @@ export function canonicalRuleFiles(
     if (realpathSync(directory) !== directory || !lstatSync(directory).isDirectory()) {
       throw new Error(`canonical rules directory cannot be an alias: ${relative}`);
     }
-    entries = readdirSync(directory);
+    entries = [];
+    const handle = opendirSync(directory);
+    try {
+      for (let entry = handle.readSync(); entry; entry = handle.readSync()) {
+        if (entries.length >= MANAGER_MAX_ENTRIES)
+          throw new Error('Canonical rules exceed entry limit');
+        entries.push(entry.name);
+      }
+    } finally {
+      handle.closeSync();
+    }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw error;
   }
+  let total = 0;
   return entries
     .sort()
     .filter((name) => name.endsWith('.md') && !name.startsWith('00-'))
@@ -77,7 +129,11 @@ export function canonicalRuleFiles(
       if (!lstatSync(absolute).isFile() || realpathSync(absolute) !== absolute) {
         throw new Error(`canonical project rule cannot be an alias: ${relativePath}`);
       }
-      return { id: name.slice(0, -3), relativePath, content: readFileSync(absolute, 'utf8') };
+      const content = readManagerTextFile(absolute);
+      total += Buffer.byteLength(content);
+      if (total > MANAGER_MAX_CANONICAL_BYTES)
+        throw new Error('Canonical rules exceed total byte limit');
+      return { id: name.slice(0, -3), relativePath, content };
     });
 }
 
@@ -85,12 +141,35 @@ export function managerPath(projectRoot: string): string {
   return join(projectRoot, MANAGER_DIR, MANAGER_FILE);
 }
 
+/** Bind a review to the actual directory, including replacement at the same path. */
+export function managerRootIdentity(projectRoot: string) {
+  assertManagedDestination(projectRoot, MANAGER_DIR);
+  const info = lstatSync(resolve(projectRoot), { bigint: true });
+  if (!info.isDirectory()) throw new Error('Manager project root must be a directory');
+  return { device: info.dev.toString(), inode: info.ino.toString(), owner: info.uid.toString() };
+}
+
+/** Native ownership reconciliation belongs to RevCon; do not parse its ledger here. */
+export function assertNoForeignNativeOwnership(projectRoot: string): void {
+  const path = '.revealui/.revcon-manifest.json';
+  assertManagedDestination(projectRoot, path);
+  try {
+    lstatSync(join(projectRoot, path));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw error;
+  }
+  throw new Error(
+    'Native RevCon ownership requires reconciliation through its owner before transition',
+  );
+}
+
 /** Missing configuration uses schema defaults; malformed configuration never does. */
 export function loadManager(projectRoot: string): ManagerConfig {
   assertManagedDestination(projectRoot, `${MANAGER_DIR}/${MANAGER_FILE}`);
   let text: string;
   try {
-    text = readFileSync(managerPath(projectRoot), 'utf8');
+    text = readManagerTextFile(managerPath(projectRoot));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return ManagerSchema.parse({});
     throw error;

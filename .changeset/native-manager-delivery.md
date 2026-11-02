@@ -15,3 +15,9 @@ fallback. Workflow invocation accepts canonical skill IDs only. Native workflow 
 Unowned edits, interrupted publication, and missing resources remain explicit;
 retired resources are retained for their disposal owner. This adds source delivery
 and preparation, without accepting private recovery or native execution.
+
+Add explicit native ownership transition previews and digest-bound application
+through the same publication owner. Preserve project canonical rules and metadata,
+reject stale or partial reviews, and retain reviewed source provenance during
+ordinary interrupted-publication recovery. This initially supports native
+RevealUI Agent and RevDev selections; RevCon-owned trees require reconciliation.

@@ -26,4 +26,12 @@ export {
   MANAGER_FILE,
   type ManagerConfig,
   ManagerSchema,
+  type ManagerTransitionPlan,
+  type ManagerTransitionRequest,
 } from './schema.js';
+export {
+  applyManagerTransition,
+  loadManagerTransitionPlan,
+  managerTransitionSha256,
+  planManagerTransition,
+} from './transition.js';

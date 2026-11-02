@@ -71,13 +71,17 @@ function readFileOrNull(filePath: string): string | null {
  * then write race (CodeQL js/file-system-race). Manager files are small.
  */
 export function writeManager(projectRoot: string, config?: ManagerConfig): string {
-  const parsed = ManagerSchema.parse(config ?? {});
   const path = managerPath(projectRoot);
-  const next = `${JSON.stringify(parsed, null, 2)}\n`;
+  const next = managerConfigText(config);
   assertManagedDestination(projectRoot, `${MANAGER_DIR}/${MANAGER_FILE}`);
   mkdirSync(dirname(path), { recursive: true });
   atomicWriteSync(path, next);
   return path;
+}
+
+/** One serialization contract for preview, durable intent and final manager state. */
+export function managerConfigText(config?: ManagerConfig): string {
+  return `${JSON.stringify(ManagerSchema.parse(config ?? {}), null, 2)}\n`;
 }
 
 /**
@@ -286,8 +290,9 @@ When cwd is this project:
 5. Local inference stays on snaps / Ollama via the daemon. No Anthropic SDK.
 
 Do not create \`~/.revdev/rules/\` hardline copies. Do not emit a parallel
-generator that duplicates \`{{CONTENT_ROOT}}/\`. Skills index RPC and
-AgentRuntime cockpit loops are later GAP-293 phases.
+generator that duplicates \`{{CONTENT_ROOT}}/\`. Use the manager's delivered skill
+catalog. Confirm invocation support with the installed runtime before starting
+a workflow.
 
 See \`.revealui/README.md\` and \`.jv/docs/gap-specs/GAP-293-revdev-harness-parity-design.md\`.
 `,

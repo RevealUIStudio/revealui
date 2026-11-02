@@ -44,6 +44,11 @@ export function resolveProjectContent(
     canonicalRuleFiles(ctx.projectRoot, contentRootRelative(config)).map((file) => [file.id, file]),
   );
   const ownership = config.generatedFiles;
+  const packageRules = new Set(ctx.packageRuleIds ?? []);
+  for (const id of packageRules) {
+    if (!(canonical.has(id) && parsed.rules.some((rule) => rule.id === id)))
+      throw new Error(`Package rule transition requires an existing canonical definition: ${id}`);
+  }
   const projectRuleIds = new Set<string>();
   const rules = parsed.rules.map((rule) => {
     const file = canonical.get(rule.id);
@@ -61,7 +66,7 @@ export function resolveProjectContent(
       );
     }
     const packageOwned = owner !== undefined;
-    if (packageOwned) return rule;
+    if (packageOwned || packageRules.has(rule.id)) return rule;
     projectRuleIds.add(rule.id);
     return { ...rule, content: file.content };
   });
