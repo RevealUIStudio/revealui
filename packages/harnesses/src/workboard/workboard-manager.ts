@@ -244,32 +244,36 @@ function serializeWorkboard(state: WorkboardState): string {
 // ---------------------------------------------------------------------------
 
 /**
- * WorkboardManager  -  reads, parses, and writes .claude/workboard.md (v2).
+ * WorkboardManager reads, parses, and writes the native .revealui workboard.
  *
  * Supports both v1 (Sessions/Recent) and v2 (Agents/Tasks/Blocked/Done/Log)
  * formats for backward compatibility. Always serializes to v2.
  *
- * All mutating methods use file locking (O_EXCL) to prevent race conditions.
+ * Mutating methods retain a kernel file lock through durable atomic replacement.
  * Writes are atomic (tmp file + rename).
  */
 export class WorkboardManager {
   private readonly lockPath: string;
+  private readonly workboardPath: string;
 
-  constructor(private readonly workboardPath: string) {
+  constructor(workboardPath: string) {
     const resolved = resolve(workboardPath);
     if (!resolved.endsWith('.md')) {
       throw new Error('Invalid workboard path: must be a .md file');
     }
+    this.workboardPath = resolved;
     this.lockPath = lockPathFor(resolved);
   }
 
   // ---- Read/Write ----
 
-  read(): WorkboardState {
+  read(options?: { required?: boolean }): WorkboardState {
     try {
       return parseWorkboard(readFileSync(this.workboardPath, 'utf8'));
-    } catch {
-      return emptyState();
+    } catch (error) {
+      if (!options?.required && (error as NodeJS.ErrnoException).code === 'ENOENT')
+        return emptyState();
+      throw error;
     }
   }
 
@@ -279,11 +283,13 @@ export class WorkboardManager {
     });
   }
 
-  async readAsync(): Promise<WorkboardState> {
+  async readAsync(options?: { required?: boolean }): Promise<WorkboardState> {
     try {
       return parseWorkboard(await readFile(this.workboardPath, 'utf8'));
-    } catch {
-      return emptyState();
+    } catch (error) {
+      if (!options?.required && (error as NodeJS.ErrnoException).code === 'ENOENT')
+        return emptyState();
+      throw error;
     }
   }
 
@@ -520,11 +526,7 @@ export class WorkboardManager {
   // ---- Internal ----
 
   private readUnlocked(): WorkboardState {
-    try {
-      return parseWorkboard(readFileSync(this.workboardPath, 'utf8'));
-    } catch {
-      return emptyState();
-    }
+    return this.read();
   }
 
   private writeUnlocked(state: WorkboardState): void {

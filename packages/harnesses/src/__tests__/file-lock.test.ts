@@ -1,7 +1,9 @@
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import childProcess from 'node:child_process';
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   acquireLock,
   atomicWriteSync,
@@ -11,167 +13,146 @@ import {
   withLockAsync,
 } from '../workboard/file-lock.js';
 
-function tmpLock(): string {
-  return join(tmpdir(), `file-lock-test-${Date.now()}-${Math.random().toString(36).slice(2)}.lock`);
-}
+let root: string;
+let lockPath: string;
+beforeEach(() => {
+  root = fs.mkdtempSync(join(tmpdir(), 'revealui-file-lock-'));
+  lockPath = join(root, 'state.lock');
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  syncBuiltinESMExports();
+  fs.rmSync(root, { recursive: true, force: true });
+});
 
-describe('acquireLock / releaseLock', () => {
-  let lockPath: string;
-
-  beforeEach(() => {
-    lockPath = tmpLock();
-  });
-
-  afterEach(() => {
+describe('descriptor ownership', () => {
+  it('timeout does not release the original acquisition', () => {
+    const handle = acquireLock(lockPath)!;
     try {
-      unlinkSync(lockPath);
-    } catch {}
+      expect(acquireLock(lockPath, 30)).toBeNull();
+      expect(childProcess.spawnSync('/usr/bin/flock', ['-n', lockPath, '/bin/true']).status).toBe(
+        1,
+      );
+    } finally {
+      releaseLock(handle);
+    }
+    expect(withLock(lockPath, () => 42)).toBe(42);
   });
 
-  it('acquires a lock and writes PID', () => {
-    expect(acquireLock(lockPath)).toBe(true);
-    const content = readFileSync(lockPath, 'utf8');
-    expect(Number.parseInt(content, 10)).toBe(process.pid);
-    releaseLock(lockPath);
+  it('rejects path-shaped handles without releasing the holder', () => {
+    const handle = acquireLock(lockPath)!;
+    try {
+      expect(() => releaseLock({ path: lockPath })).toThrow('Unknown');
+      expect(acquireLock(lockPath, 0)).toBeNull();
+    } finally {
+      releaseLock(handle);
+    }
   });
 
-  it('cannot acquire a lock already held by this process', () => {
-    expect(acquireLock(lockPath)).toBe(true);
-    // Second acquire with a very short timeout should fail (same PID = alive)
-    expect(acquireLock(lockPath, 100)).toBe(false);
-    releaseLock(lockPath);
+  it('fails closed on helper errors and closes the failed acquisition', () => {
+    const helper = vi.spyOn(childProcess, 'spawnSync').mockImplementationOnce(() => {
+      throw new Error('helper failed');
+    });
+    syncBuiltinESMExports();
+    expect(() => acquireLock(lockPath)).toThrow('helper failed');
+    helper.mockRestore();
+    syncBuiltinESMExports();
+    expect(withLock(lockPath, () => 'recovered')).toBe('recovered');
   });
 
-  it('release removes the lock file', () => {
-    acquireLock(lockPath);
-    releaseLock(lockPath);
-    expect(existsSync(lockPath)).toBe(false);
+  it('rejects writable-by-others lock parents', () => {
+    fs.chmodSync(root, 0o777);
+    expect(() => acquireLock(lockPath)).toThrow('non-writable-by-others');
+    expect(fs.existsSync(lockPath)).toBe(false);
   });
 
-  it('release swallows ENOENT when lock already removed', () => {
-    // Should not throw
-    releaseLock(lockPath);
-  });
-
-  it('steals lock from dead holder', () => {
-    // Write a lock file with a PID that does not exist (99999999)
-    writeFileSync(lockPath, '99999999', 'utf8');
-    expect(acquireLock(lockPath, 500)).toBe(true);
-    const content = readFileSync(lockPath, 'utf8');
-    expect(Number.parseInt(content, 10)).toBe(process.pid);
-    releaseLock(lockPath);
-  });
-
-  it('times out when lock is held by a live process', () => {
-    acquireLock(lockPath);
-    const start = Date.now();
-    expect(acquireLock(lockPath, 200)).toBe(false);
-    expect(Date.now() - start).toBeGreaterThanOrEqual(150); // actually waited
-    releaseLock(lockPath);
+  it('rejects lock symlinks without changing their targets', () => {
+    const target = join(root, 'evidence');
+    fs.writeFileSync(target, 'preserve');
+    fs.symlinkSync(target, lockPath);
+    expect(() => acquireLock(lockPath)).toThrow();
+    expect(fs.readFileSync(target, 'utf8')).toBe('preserve');
   });
 });
 
-describe('withLock', () => {
-  let lockPath: string;
-
-  beforeEach(() => {
-    lockPath = tmpLock();
-  });
-
-  afterEach(() => {
-    try {
-      unlinkSync(lockPath);
-    } catch {}
-  });
-
-  it('executes fn and releases lock', () => {
-    const result = withLock(lockPath, () => 42);
-    expect(result).toBe(42);
-    expect(existsSync(lockPath)).toBe(false);
-  });
-
-  it('releases lock even if fn throws', () => {
+describe('callback lifetime', () => {
+  it('returns the result and releases after a synchronous throw', () => {
+    expect(withLock(lockPath, () => 42)).toBe(42);
     expect(() =>
       withLock(lockPath, () => {
         throw new Error('boom');
       }),
     ).toThrow('boom');
-    expect(existsSync(lockPath)).toBe(false);
+    expect(withLock(lockPath, () => 'next')).toBe('next');
   });
 
-  it('throws on timeout', () => {
-    acquireLock(lockPath); // hold the lock
-    expect(() => withLock(lockPath, () => {}, 100)).toThrow('Failed to acquire lock');
-    releaseLock(lockPath);
-  });
-});
-
-describe('withLockAsync', () => {
-  let lockPath: string;
-
-  beforeEach(() => {
-    lockPath = tmpLock();
-  });
-
-  afterEach(() => {
+  it('does not enter the callback on timeout', () => {
+    const handle = acquireLock(lockPath)!;
+    const callback = vi.fn();
     try {
-      unlinkSync(lockPath);
-    } catch {}
+      expect(() => withLock(lockPath, callback, 10)).toThrow('Failed to acquire');
+    } finally {
+      releaseLock(handle);
+    }
+    expect(callback).not.toHaveBeenCalled();
   });
 
-  it('executes async fn and releases lock', async () => {
-    const result = await withLockAsync(lockPath, async () => 'hello');
-    expect(result).toBe('hello');
-    expect(existsSync(lockPath)).toBe(false);
-  });
-
-  it('releases lock even if async fn rejects', async () => {
+  it('releases after an asynchronous rejection', async () => {
     await expect(
       withLockAsync(lockPath, async () => {
         throw new Error('async boom');
       }),
     ).rejects.toThrow('async boom');
-    expect(existsSync(lockPath)).toBe(false);
+    await expect(withLockAsync(lockPath, async () => 'next')).resolves.toBe('next');
   });
 });
 
-describe('atomicWriteSync', () => {
-  let filePath: string;
-
-  beforeEach(() => {
-    filePath = join(tmpdir(), `atomic-write-test-${Date.now()}.txt`);
+describe('durable atomic replacement', () => {
+  it('replaces complete content with a private file and no leftover temporary', () => {
+    const path = join(root, 'state.json');
+    fs.writeFileSync(path, 'old');
+    atomicWriteSync(path, 'new');
+    expect(fs.readFileSync(path, 'utf8')).toBe('new');
+    expect(fs.statSync(path).mode & 0o777).toBe(0o600);
+    expect(fs.readdirSync(root)).toEqual(['state.json']);
   });
 
-  afterEach(() => {
-    try {
-      unlinkSync(filePath);
-    } catch {}
+  it('preserves the old target when the file flush fails before rename', () => {
+    const path = join(root, 'state.json');
+    fs.writeFileSync(path, 'old');
+    vi.spyOn(fs, 'fsyncSync').mockImplementationOnce(() => {
+      throw new Error('flush failed');
+    });
+    syncBuiltinESMExports();
+    expect(() => atomicWriteSync(path, 'new')).toThrow('flush failed');
+    expect(fs.readFileSync(path, 'utf8')).toBe('old');
+    expect(fs.readdirSync(root)).toEqual(['state.json']);
   });
 
-  it('writes content atomically', () => {
-    atomicWriteSync(filePath, 'hello world');
-    expect(readFileSync(filePath, 'utf8')).toBe('hello world');
+  it('reports an uncertain commit when the directory flush fails after rename', () => {
+    const path = join(root, 'state.json');
+    fs.writeFileSync(path, 'old');
+    const flush = fs.fsyncSync;
+    vi.spyOn(fs, 'fsyncSync')
+      .mockImplementationOnce(flush)
+      .mockImplementationOnce(() => {
+        throw new Error('directory flush failed');
+      });
+    syncBuiltinESMExports();
+    expect(() => atomicWriteSync(path, 'new')).toThrow('directory flush failed');
+    expect(fs.readFileSync(path, 'utf8')).toBe('new');
   });
 
-  it('overwrites existing content', () => {
-    writeFileSync(filePath, 'old content');
-    atomicWriteSync(filePath, 'new content');
-    expect(readFileSync(filePath, 'utf8')).toBe('new content');
-  });
-
-  it('leaves no tmp file behind', () => {
-    atomicWriteSync(filePath, 'data');
-    const tmpPath = `${filePath}.tmp.${process.pid}`;
-    expect(existsSync(tmpPath)).toBe(false);
+  it('preserves foreign inode aliases', () => {
+    const path = join(root, 'state.json');
+    const evidence = join(root, 'evidence');
+    fs.writeFileSync(evidence, 'preserve');
+    fs.linkSync(evidence, path);
+    expect(() => atomicWriteSync(path, 'new')).toThrow('target custody');
+    expect(fs.readFileSync(evidence, 'utf8')).toBe('preserve');
   });
 });
 
-describe('lockPathFor', () => {
-  it('converts .md to .lock', () => {
-    expect(lockPathFor('/tmp/workboard.md')).toBe('/tmp/workboard.lock');
-  });
-
-  it('only replaces trailing .md', () => {
-    expect(lockPathFor('/tmp/my.md.file.md')).toBe('/tmp/my.md.file.lock');
-  });
+it('replaces only a trailing workboard extension', () => {
+  expect(lockPathFor('/tmp/my.md.file.md')).toBe('/tmp/my.md.file.lock');
 });

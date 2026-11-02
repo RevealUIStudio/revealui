@@ -42,7 +42,8 @@ function usage(): string {
   revealui-harnesses tmpscript confirm  <id|path>
   revealui-harnesses tmpscript list | check | sweep | store
 
-confirm runs --validate (if set; must exit 0) then deletes the file.
+confirm records observed absence only. Recorded --validate commands are never run.
+Occupied or uncertain paths are retained until the artifact owner can establish custody.
 check is warn-only (session-boundary hooks). Store: ${controlManifestPath()}
 `;
 }
@@ -71,7 +72,7 @@ export function runTmpscriptCli(argv: string[]): number {
         });
         process.stdout.write(`tmpscript: registered ${e.id} (${e.path})\n`);
         process.stdout.write(
-          `tmpscript: after it has served its purpose run: revealui-harnesses tmpscript confirm ${e.id}\n`,
+          'tmpscript: path recorded; artifact custody and deletion authority are unavailable\n',
         );
         process.stdout.write(`tmpscript: store: ${controlManifestPath()}\n`);
         return 0;
@@ -82,7 +83,9 @@ export function runTmpscriptCli(argv: string[]): number {
           return 1;
         }
         const e = confirmTmpscript(target);
-        process.stdout.write(`tmpscript: ${e.id} confirmed + cleaned\n`);
+        process.stdout.write(
+          `tmpscript: ${e.id} observed absent; no deletion or validation performed\n`,
+        );
         if (e.path) process.stdout.write(`  path: ${e.path}\n`);
         return 0;
       }
@@ -112,9 +115,9 @@ export function runTmpscriptCli(argv: string[]): number {
       case 'sweep': {
         const r = sweepTmpscript();
         process.stdout.write(
-          `tmpscript: sweep done — ${r.removedFiles} file(s) removed, ${r.prunedEntries} old entr(ies) pruned, ${r.remaining} tracked\n`,
+          `tmpscript: ${r.closedEntries} absence record(s), ${r.retainedEntries} retained with custody unavailable, ${r.remaining} tracked; no deletion performed\n`,
         );
-        return 0;
+        return r.retainedEntries > 0 ? 1 : 0;
       }
       case 'store': {
         process.stdout.write(`${controlManifestPath()}\n`);

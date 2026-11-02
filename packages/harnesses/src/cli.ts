@@ -46,7 +46,7 @@ import {
 } from './content/index.js';
 import { defaultHookRunOptions, isImplementedHookSource, runHookCommand } from './hooks/index.js';
 import { runHotfixCli } from './hotfix/cli.js';
-import { checkManager, materializeManager } from './manager/index.js';
+import { checkManager, MANAGER_DIR, materializeManager } from './manager/index.js';
 import { InferenceService } from './server/inference-service.js';
 import { runSessionCli } from './session/cli.js';
 import { resolveSessionAdapter } from './session/resolve-adapter.js';
@@ -771,17 +771,19 @@ async function main() {
 
     case 'coordinate': {
       // dump current workboard to stdout
-      const projectRoot = args[args.indexOf('--project') + 1] ?? DEFAULT_PROJECT;
-      const workboardPath = join(projectRoot, '.claude', 'workboard.md');
+      const projectIdx = args.indexOf('--project');
+      const projectRoot =
+        projectIdx >= 0 ? (args[projectIdx + 1] ?? DEFAULT_PROJECT) : DEFAULT_PROJECT;
+      const workboardPath = join(projectRoot, MANAGER_DIR, 'workboard.md');
       const manager = new WorkboardManager(workboardPath);
-      const state = manager.read();
+      const state = manager.read({ required: true });
       process.stdout.write(`Agents (${state.agents.length}):\n`);
       for (const a of state.agents) {
         const stale = Date.now() - new Date(a.updated).getTime() > 4 * 60 * 60 * 1000;
         process.stdout.write(`  ${a.id} [${a.env}] — ${a.task}${stale ? ' (STALE)' : ''}\n`);
         if (a.files) process.stdout.write(`    files: ${a.files}\n`);
       }
-      if (state.agents.length === 0) process.stdout.write('  (no active agents)\n');
+      if (state.agents.length === 0) process.stdout.write('  (no agents recorded)\n');
       break;
     }
 

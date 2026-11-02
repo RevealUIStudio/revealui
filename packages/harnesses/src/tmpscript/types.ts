@@ -1,9 +1,8 @@
 /**
  * Temp-artifact lifecycle registry (RevealUI control layer).
  *
- * One-shot helpers (installers, verifiers, repro scripts) must be registered,
- * validated, and cleaned — not left orphaned in $HOME or repo roots.
- * GAP-295 control-layer conversion of the Claude Studio adapter.
+ * Path records preserve provenance. They confer no artifact custody, command
+ * execution, deletion, or expiry authority.
  */
 
 export type TmpscriptStatus = 'pending' | 'confirmed';
@@ -19,6 +18,11 @@ export interface TmpscriptEntry {
   confirmed: string | null;
   /** Set when sweep auto-closed an expired pending entry. */
   sweptAsExpired?: boolean;
+  absenceReceipt?: {
+    observedAbsentAt: string;
+    deletionPerformed: false;
+    validationPerformed: false;
+  };
 }
 
 export interface TmpscriptManifest {
@@ -37,20 +41,15 @@ export interface RegisterTmpscriptInput {
 
 export interface TmpscriptStoreOptions {
   controlPath?: string;
-  legacyPath?: string;
-  migrate?: boolean;
 }
 
-export interface ConfirmTmpscriptOptions extends TmpscriptStoreOptions {
-  /** Injected for tests; default runs validate via shell execSync. */
-  runValidate?: (cmd: string) => void;
-  /** Injected for tests; default fs.unlinkSync. */
-  unlinkPath?: (filePath: string) => void;
-  pathExists?: (filePath: string) => boolean;
-}
+export type ConfirmTmpscriptOptions = TmpscriptStoreOptions;
 
 export interface SweepTmpscriptResult {
   removedFiles: number;
   prunedEntries: number;
   remaining: number;
+  closedEntries: number;
+  retainedEntries: number;
+  retained: string[];
 }

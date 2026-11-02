@@ -1,4 +1,5 @@
-import { unlinkSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -63,28 +64,78 @@ const V1_FIXTURE = `# Workboard
 
 describe('WorkboardManager', () => {
   let workboardPath: string;
+  let fixtureRoot: string;
   let manager: WorkboardManager;
 
   beforeEach(() => {
-    workboardPath = join(
-      tmpdir(),
-      `workboard-test-${Date.now()}-${Math.random().toString(36).slice(2)}.md`,
-    );
+    fixtureRoot = mkdtempSync(join(tmpdir(), 'revealui-workboard-'));
+    workboardPath = join(fixtureRoot, 'workboard.md');
     writeFileSync(workboardPath, V2_FIXTURE, 'utf8');
     manager = new WorkboardManager(workboardPath);
   });
 
   afterEach(() => {
-    try {
-      unlinkSync(workboardPath);
-    } catch {}
-    try {
-      unlinkSync(`${workboardPath}.lock`);
-    } catch {}
+    rmSync(fixtureRoot, { recursive: true, force: true });
   });
 
   it('rejects non-.md paths', () => {
     expect(() => new WorkboardManager('/tmp/workboard.txt')).toThrow('must be a .md file');
+  });
+
+  it('reports a missing required workboard instead of empty coordination', async () => {
+    const missing = new WorkboardManager(join(fixtureRoot, 'missing.md'));
+    expect(() => missing.read({ required: true })).toThrow();
+    await expect(missing.readAsync({ required: true })).rejects.toThrow();
+  });
+
+  it.each([false, true])(
+    'keeps the locked target fixed across cwd changes (async=%s)',
+    (asyncWrite) => {
+      const other = join(fixtureRoot, 'other');
+      mkdirSync(other);
+      writeFileSync(join(other, 'workboard.md'), 'preserve other target');
+      const source = new URL('../workboard/workboard-manager.ts', import.meta.url).href;
+      const loader = new URL('../../../../node_modules/tsx/dist/loader.mjs', import.meta.url).href;
+      const result = spawnSync(
+        process.execPath,
+        [
+          '--import',
+          loader,
+          '--input-type=module',
+          '-e',
+          `
+      const { WorkboardManager } = await import(process.argv[1]);
+      const manager = new WorkboardManager('workboard.md');
+      const state = manager.read();
+      state.preamble = ['# fixed target'];
+      if (process.argv[3] === 'true') {
+        const pending = manager.writeAsync(state);
+        process.chdir(process.argv[2]);
+        await pending;
+      } else {
+        process.chdir(process.argv[2]);
+        manager.write(state);
+      }
+    `,
+          source,
+          other,
+          String(asyncWrite),
+        ],
+        { cwd: fixtureRoot, encoding: 'utf8', timeout: 5000 },
+      );
+      expect(result.error).toBeUndefined();
+      expect(result.status, result.stderr).toBe(0);
+      expect(readFileSync(workboardPath, 'utf8')).toContain('# fixed target');
+      expect(readFileSync(join(other, 'workboard.md'), 'utf8')).toBe('preserve other target');
+    },
+  );
+
+  it('preserves unreadable state instead of initializing over it', async () => {
+    rmSync(workboardPath);
+    mkdirSync(workboardPath);
+    expect(() => manager.read()).toThrow();
+    await expect(manager.readAsync()).rejects.toThrow();
+    expect(() => manager.addLogEntry('fixture', 'must not write')).toThrow();
   });
 
   // ---- Parsing ----

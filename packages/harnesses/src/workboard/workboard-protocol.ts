@@ -1,7 +1,7 @@
 /**
  * WorkboardProtocol  -  types for the multi-agent coordination workboard (v2).
  *
- * The workboard (.claude/workboard.md) is the shared coordination primitive
+ * The workboard (.revealui/workboard.md) is the shared coordination primitive
  * that lets multiple AI coding agents work safely in parallel.
  *
  * v2 adds a task board with claiming protocol:

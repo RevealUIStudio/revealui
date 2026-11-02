@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync } from 'node:fs';
+import { lstatSync, mkdirSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 /** Same data root as harness daemon sock / hotfix store. */
 export function revealuiDataDir(): string {
@@ -16,17 +16,28 @@ export function controlManifestPath(): string {
   return join(controlTmpscriptDir(), 'manifest.json');
 }
 
-/**
- * Legacy Studio-adapter store (pre-cutover). Read for one-time migration only;
- * never write here after cutover.
- */
-export function legacyClaudeManifestPath(): string {
-  return join(homedir(), '.claude', 'tmp-scripts', 'manifest.json');
+/** Validate existing ancestors without creating directories or consulting another store. */
+export function assertControlTmpscriptParent(manifestPath: string): string {
+  const dir = dirname(resolve(manifestPath));
+  let existing = dir;
+  while (true) {
+    try {
+      if (!lstatSync(existing).isDirectory() || realpathSync(existing) !== existing) {
+        throw new Error('tmpscript: native parent is redirected or unavailable');
+      }
+      break;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      const parent = dirname(existing);
+      if (parent === existing) throw error;
+      existing = parent;
+    }
+  }
+  return dir;
 }
 
-export function ensureControlTmpscriptDir(): void {
-  const dir = controlTmpscriptDir();
-  if (!existsSync(dir)) {
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
-  }
+export function ensureControlTmpscriptDir(manifestPath = controlManifestPath()): void {
+  const dir = assertControlTmpscriptParent(manifestPath);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  if (realpathSync(dir) !== dir) throw new Error('tmpscript: native parent changed');
 }

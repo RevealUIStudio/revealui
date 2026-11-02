@@ -16,7 +16,7 @@ AI harness coordination for RevealUI  -  enables multiple AI coding tools to wor
 ## Features
 
 - **Multi-Harness Coordination**: Cursor, OpenCode, and RevealUI agent adapters with conflict detection; Claude Code / VS Code via hooks and content generators
-- **Workboard Protocol**: Shared `.claude/workboard.md` for session tracking and file reservations
+- **Workboard Protocol**: Native `.revealui/workboard.md` for recorded sessions and file reservations
 - **Auto-Detection**: Discovers installed harnesses via PATH and running processes
 - **Config Sync**: Portable config backup to external drives (DevPod/LTS)
 - **Session Identity**: Detects parent environment (Zed, Cursor, terminal) via process chain
@@ -44,6 +44,34 @@ packages/harnesses/src/
 ├── workboard/      # Multi-agent workboard primitives — incubating
 └── cli.ts          # CLI + RPC client (dispatches to the RevDev daemon's socket)
 ```
+
+## Native metadata and coordination
+
+`coordinate --project <path>` reads `<path>/.revealui/workboard.md`. Missing or
+unavailable native coordination returns an error. Recorded agents are advisory;
+their absence does not prove that a checkout has no active execution.
+
+Workboard and temp-registry writers use a retained kernel lock and durable atomic
+replacement. This Linux backend requires `/usr/bin/flock` and an owned parent
+directory that is not writable by other users. `acquireLock` returns an opaque
+handle or `null` on timeout; pass that exact handle to `releaseLock`. Lock files
+remain in place. Old PID lock records fail closed and require a maintained,
+reviewed cutover with verified quiescence before activation. Do not unlink or
+steal them. This contract coordinates metadata writers; it grants no artifact
+or checkout deletion rights.
+
+The native temp registry lives at `~/.local/share/revealui/tmp-scripts/manifest.json`.
+Reads never import another store or modify state. Invalid and unavailable state
+is an error. `updateManifest` serializes synchronous metadata transactions;
+`saveManifest` accepts a loaded object and rejects concurrent-update conflicts.
+
+External path registration records provenance only. `tmpscript confirm` records
+observed absence with an explicit receipt that no deletion or validation was
+performed. Recorded validation commands are never executed. `sweep` retains
+occupied or uncertain paths and their evidence, returns a nonzero status for
+those holds, and never deletes files or prunes records because of age. Managed
+artifact disposal still requires the artifact owner's custody API; path records
+cannot substitute for that authority.
 
 ## Project manager (`.revealui`)
 
