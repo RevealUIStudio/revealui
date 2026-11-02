@@ -20,10 +20,8 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { neon } from '@neondatabase/serverless';
-// Import config module (ESM)
-// Config uses proxy for lazy loading, so import is safe - validation only happens on property access
-// Direct ESM import - the Proxy ensures no validation occurs until properties are accessed
-import configModule from '@revealui/config';
+// Pure database configuration avoids loading unrelated application services.
+import { getDatabaseConfig } from '@revealui/config/database';
 import { getSSLConfig } from '@revealui/utils/database';
 import { logger } from '@revealui/utils/logger';
 import { drizzle as drizzleNeon } from 'drizzle-orm/neon-http';
@@ -303,9 +301,10 @@ function registerPoolCleanup() {
 
 /**
  * Gets or creates a global database client (single Neon-primary Postgres connection).
- * Uses config module if available, otherwise falls back to process.env for backward compatibility.
+ * Captures the shared database identity on first use. An explicit URL must match
+ * an existing singleton; use createClient() for a distinct database role.
  *
- * @param typeOrConnectionString - Database type ('rest') or connection string (legacy API).
+ * @param typeOrConnectionString - Database type ('rest') or explicit PostgreSQL connection string.
  * @returns Database client instance
  *
  * @example
@@ -314,54 +313,52 @@ function registerPoolCleanup() {
  *
  * const db = getClient('rest')
  * const db2 = getClient() // defaults to 'rest'
- * const db3 = getClient('postgresql://...') // legacy: connection string as 'rest'
+ * const db3 = getClient('postgresql://...') // bind or verify the singleton URL
  * ```
  */
-// Note: DatabaseType | string union is intentional for backward compatibility (allows both type strings and connection strings)
 export function getClient(typeOrConnectionString?: DatabaseType | string): Database {
-  // Legacy API: If first argument is a string and not 'rest', treat as connection string
-  if (typeOrConnectionString && typeof typeOrConnectionString === 'string') {
-    if (typeOrConnectionString === 'rest') {
-      // New API: Type specified
-      return getClientByType();
-    } else if (
+  if (typeOrConnectionString === undefined || typeOrConnectionString === 'rest') {
+    return getClientByType();
+  }
+  if (
+    typeof typeOrConnectionString !== 'string' ||
+    !(
       typeOrConnectionString.startsWith('postgresql://') ||
       typeOrConnectionString.startsWith('postgres://')
-    ) {
-      // Legacy API: Connection string provided, use as REST client
-      if (!restClient) {
-        restClient = createClient({ connectionString: typeOrConnectionString }, restSchema);
-      }
-      return restClient;
-    }
+    )
+  ) {
+    throw new Error(
+      'Invalid database selector. Use rest or an explicit PostgreSQL connection URL.',
+    );
   }
-
-  // Default to 'rest' for backward compatibility
+  let endpoint: URL;
+  try {
+    endpoint = new URL(typeOrConnectionString);
+  } catch {
+    throw new Error(
+      'Invalid database selector. Use rest or an explicit PostgreSQL connection URL.',
+    );
+  }
+  if (!endpoint.hostname) {
+    throw new Error('Invalid database selector. A PostgreSQL connection URL must name its host.');
+  }
+  if (!restClient) {
+    restClient = createClient({ connectionString: typeOrConnectionString }, restSchema);
+  } else if (ownedClients.get(restClient)?.config.connectionString !== typeOrConnectionString) {
+    throw new Error(
+      'Database client already targets a different connection. Use createClient() for a separate database role.',
+    );
+  }
+  // Preserve the owner's active transaction lease for explicit and default access alike.
   return getClientByType();
 }
 
 /**
- * Internal function to get (or lazily create) the single 'rest' client.
- */
-/**
- * Resolve the database connection string EXACTLY the way `getClient()` will:
- * `@revealui/config` (lazy, process-global) first, then the `POSTGRES_URL` /
- * `DATABASE_URL` fallback (`||` also catches empty strings). The `env`
- * parameter covers only the env-var fallback — the config module always reads
- * the real process env, matching runtime behavior.
+ * Resolve only database configuration through its shared owner. Unrelated
+ * application validation and cached process-global config must not redirect it.
  */
 function resolveDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  let url: string | undefined;
-  try {
-    const configUrl = configModule.database?.url;
-    if (typeof configUrl === 'string') {
-      url = configUrl;
-    }
-  } catch {
-    // Config validation failed or module unavailable - will use env fallback
-    url = undefined;
-  }
-  return url || env.POSTGRES_URL || env.DATABASE_URL || undefined;
+  return getDatabaseConfig(env).url || undefined;
 }
 
 /**
@@ -383,7 +380,7 @@ function getClientByType(): Database {
     if (!url || typeof url !== 'string') {
       throw new Error(
         'Database connection string not provided for REST database. ' +
-          'Either use @revealui/config, or set POSTGRES_URL (or DATABASE_URL) environment variable.',
+          'Set POSTGRES_URL or DATABASE_URL; when both are set their values must match.',
       );
     }
 

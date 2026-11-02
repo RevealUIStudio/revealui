@@ -1,3 +1,4 @@
+import { getDatabaseConfig } from '@revealui/config/database';
 import { defineConfig } from 'drizzle-kit';
 
 /**
@@ -11,7 +12,7 @@ import { defineConfig } from 'drizzle-kit';
  */
 
 // Use DATABASE_URL for Neon (REST database)
-const dbUrl = process.env.POSTGRES_URL ?? '';
+const dbUrl = getDatabaseConfig(process.env).url;
 
 if (!dbUrl) {
   throw new Error('POSTGRES_URL must be set for Neon database');

@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from 'dotenv';
+import { getDatabaseConfig } from './modules/database.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -188,9 +189,9 @@ export function mergeEnvVars(
 export function normalizeDatabaseUrl(env: Record<string, string>): Record<string, string> {
   const normalized = { ...env };
 
-  // If POSTGRES_URL is not set but DATABASE_URL is, use DATABASE_URL
-  if (!normalized.POSTGRES_URL && normalized.DATABASE_URL) {
-    normalized.POSTGRES_URL = normalized.DATABASE_URL;
+  const { url } = getDatabaseConfig(env);
+  if (url) {
+    normalized.POSTGRES_URL = url;
   }
 
   return normalized;

@@ -5,7 +5,7 @@
  */
 
 import { z } from 'zod/v4';
-import { detectEnvironment } from './loader.js';
+import { detectEnvironment, normalizeDatabaseUrl } from './loader.js';
 import { type EnvConfig, envSchema, validateEnvironment } from './schema.js';
 
 // =============================================================================
@@ -43,12 +43,20 @@ export function validateEnvVars(env: Record<string, string>): ValidationResult {
   }
 
   // Handle DATABASE_URL → POSTGRES_URL fallback with warning
-  let normalizedEnv = env;
+  let normalizedEnv: Record<string, string>;
+  try {
+    normalizedEnv = normalizeDatabaseUrl(env);
+  } catch (error) {
+    return {
+      success: false,
+      errors: [{ type: 'invalid', variable: 'POSTGRES_URL', message: (error as Error).message }],
+      warnings,
+    };
+  }
   if (!env.POSTGRES_URL && env.DATABASE_URL) {
     warnings.push(
       'DATABASE_URL found without POSTGRES_URL  -  consider renaming to POSTGRES_URL (DATABASE_URL is used as fallback)',
     );
-    normalizedEnv = { ...env, POSTGRES_URL: env.DATABASE_URL };
   }
 
   // Try to parse with Zod schema

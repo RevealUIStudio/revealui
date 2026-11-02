@@ -4,6 +4,7 @@
  * Configured for high performance and reliability
  */
 
+import { getDatabaseConfig } from '@revealui/config/database';
 import { getSSLConfig } from '@revealui/utils/database';
 import { logger } from '@revealui/utils/logger';
 import { Pool, type PoolClient, type PoolConfig } from 'pg';
@@ -17,8 +18,8 @@ interface PoolClientWithPID extends PoolClient {
  * Get SSL configuration based on environment
  */
 function getPoolSSLConfig(): PoolConfig['ssl'] {
-  // If DATABASE_URL is available, use it to determine SSL config
-  const databaseUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  // Use the same resolved identity for transport security and connection routing.
+  const databaseUrl = getDatabaseConfig(process.env).url;
   if (databaseUrl) {
     return getSSLConfig(databaseUrl);
   }
@@ -45,7 +46,7 @@ function assertProductionConfig(): void {
 }
 
 /**
- * Connection identity: a URL (DATABASE_URL, then POSTGRES_URL) wins when
+ * Connection identity: the shared configuration owner's URL wins when
  * present; discrete DATABASE_* vars are the fallback. The two forms must not
  * be mixed in one config object: pg gives explicitly-set fields precedence
  * over connectionString parts, so a `host: 'localhost'` default alongside a
@@ -57,7 +58,7 @@ function assertProductionConfig(): void {
 export function getConnectionIdentity(
   env: NodeJS.ProcessEnv = process.env,
 ): Pick<PoolConfig, 'connectionString' | 'host' | 'port' | 'database' | 'user' | 'password'> {
-  const url = env.DATABASE_URL || env.POSTGRES_URL;
+  const url = getDatabaseConfig(env).url;
   if (url) {
     return { connectionString: url };
   }
@@ -71,11 +72,6 @@ export function getConnectionIdentity(
 }
 
 const poolConfig: PoolConfig = {
-  ...getConnectionIdentity(),
-
-  // SSL configuration (auto-detected from connection string if available)
-  ssl: getPoolSSLConfig(),
-
   // ===========================================================================
   // CONNECTION POOL SETTINGS
   // ===========================================================================
@@ -130,7 +126,11 @@ let _pool: Pool | null = null;
 export function getPool(): Pool {
   if (!_pool) {
     assertProductionConfig();
-    _pool = new Pool(poolConfig);
+    _pool = new Pool({
+      ...poolConfig,
+      ...getConnectionIdentity(),
+      ssl: getPoolSSLConfig(),
+    });
     _pool.on('error', onPoolError);
     _pool.on('connect', onPoolConnect);
     _pool.on('acquire', onPoolAcquire);

@@ -49,6 +49,23 @@ import config from '@revealui/config'
 console.log(config.database.url)
 ```
 
+### Database identity
+
+`POSTGRES_URL` and `DATABASE_URL` are aliases for one application database.
+Set either variable, or give both exactly the same value. Conflicting values
+fail before a connection is created; neither credential is included in the error.
+Use explicit client configuration for separate database roles or direct versus
+pooled endpoints.
+
+Database-only consumers can use the pure subpath without loading application
+environment files or validating unrelated services:
+
+```typescript
+import { getDatabaseConfig } from '@revealui/config/database'
+
+const { connectionString } = getDatabaseConfig(process.env)
+```
+
 ### RevealUI Shared Configuration
 
 The `./revealui` subpath provides shared framework config for apps in the monorepo:

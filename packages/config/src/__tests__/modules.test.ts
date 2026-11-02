@@ -200,6 +200,24 @@ describe('config modules', () => {
   });
 
   describe('getDatabaseConfig', () => {
+    it('rejects conflicting aliases without disclosing either credential', () => {
+      const env = makeEnv({
+        POSTGRES_URL: 'postgresql://user:secret-one@first.example/db',
+        DATABASE_URL: 'postgresql://user:secret-two@second.example/db',
+      });
+      expect(() => getDatabaseConfig(env)).toThrow('POSTGRES_URL and DATABASE_URL conflict');
+      try {
+        getDatabaseConfig(env);
+      } catch (error) {
+        expect(String(error)).not.toContain('secret-');
+        expect(String(error)).not.toContain('.example');
+      }
+    });
+
+    it('accepts identical aliases', () => {
+      const url = 'postgresql://user@localhost/db';
+      expect(getDatabaseConfig(makeEnv({ POSTGRES_URL: url, DATABASE_URL: url })).url).toBe(url);
+    });
     it('uses POSTGRES_URL as primary', () => {
       const config = getDatabaseConfig(makeEnv({ POSTGRES_URL: 'postgresql://pg:5432/db' }));
       expect(config.url).toBe('postgresql://pg:5432/db');

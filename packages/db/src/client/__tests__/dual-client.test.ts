@@ -8,11 +8,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getClient, getRestClient, resetClient } from '../index.js';
 
-// Mock the config module to prevent it from providing database URLs
-vi.mock('@revealui/config', () => ({
-  default: {},
-}));
-
 // Mock the database clients
 vi.mock('@neondatabase/serverless', () => ({
   neon: vi.fn(() => ({})),

@@ -36,12 +36,6 @@ vi.mock('@neondatabase/serverless', () => ({
   neon: vi.fn(() => vi.fn()),
 }));
 
-vi.mock('@revealui/config', () => ({
-  default: {
-    database: { url: undefined },
-  },
-}));
-
 vi.mock('@revealui/utils/database', () => ({
   getSSLConfig: vi.fn(() => false),
 }));
@@ -288,6 +282,7 @@ describe('withTransaction', () => {
       );
       await withTransaction(db, async (tx) => {
         expect(getClient()).toBe(tx);
+        expect(getClient('postgresql://user:pass@localhost/test')).toBe(tx);
         expect(getRestPool()).toBe(pool);
         expect(getTransactionConnection(pool!)).toBe(mockConnection);
       });

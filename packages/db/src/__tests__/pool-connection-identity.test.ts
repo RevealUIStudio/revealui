@@ -25,12 +25,19 @@ describe('getConnectionIdentity', () => {
     expect(identity).toEqual({ connectionString: NEON_URL });
   });
 
-  it('prefers DATABASE_URL over POSTGRES_URL', () => {
-    const identity = getConnectionIdentity({
-      DATABASE_URL: NEON_URL,
-      POSTGRES_URL: 'postgresql://other@other-host:5432/other',
+  it('rejects conflicting aliases before creating a connection', () => {
+    expect(() =>
+      getConnectionIdentity({
+        DATABASE_URL: NEON_URL,
+        POSTGRES_URL: 'postgresql://other@other-host:5432/other',
+      }),
+    ).toThrow('POSTGRES_URL and DATABASE_URL conflict');
+  });
+
+  it('accepts identical aliases', () => {
+    expect(getConnectionIdentity({ DATABASE_URL: NEON_URL, POSTGRES_URL: NEON_URL })).toEqual({
+      connectionString: NEON_URL,
     });
-    expect(identity.connectionString).toBe(NEON_URL);
   });
 
   it('never mixes discrete host fields into URL mode, even when both are set', () => {

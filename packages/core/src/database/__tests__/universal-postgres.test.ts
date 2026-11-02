@@ -19,6 +19,7 @@ const mockClient = {
 const mockPool = {
   connect: vi.fn().mockResolvedValue(mockClient),
   end: vi.fn(),
+  on: vi.fn(),
 };
 
 vi.mock('pg', () => ({
@@ -33,16 +34,25 @@ vi.mock('pg', () => ({
     }
     connect = mockPool.connect;
     end = mockPool.end;
+    on = mockPool.on;
   },
 }));
 
 // --- Mock PGlite ---
 
 const mockPGliteQuery = vi.fn();
+const mockPGliteClose = vi.fn();
+const mockPGliteConstructor = vi.fn();
+const mockPGliteReady = vi.fn();
 
 vi.mock('@electric-sql/pglite', () => ({
   PGlite: class MockPGlite {
+    constructor(dataDir?: string) {
+      mockPGliteConstructor(dataDir);
+    }
     query = mockPGliteQuery;
+    close = mockPGliteClose;
+    waitReady = mockPGliteReady();
   },
 }));
 
@@ -73,7 +83,6 @@ vi.mock('../ssl-config', () => ({
 }));
 
 import {
-  clearGlobalPGlite,
   type SharedPostgresTransactionContext,
   universalPostgresAdapter,
 } from '../universal-postgres.js';
@@ -118,10 +127,13 @@ describe('universalPostgresAdapter', () => {
     mockClient.query.mockReset();
     mockClient.release.mockReset();
     mockPool.connect.mockReset().mockResolvedValue(mockClient);
+    mockPool.end.mockReset().mockResolvedValue(undefined);
     mockPGliteQuery.mockReset();
+    mockPGliteClose.mockReset().mockResolvedValue(undefined);
+    mockPGliteConstructor.mockClear();
+    mockPGliteReady.mockReset().mockResolvedValue(undefined);
 
     // Clear PGlite global state
-    clearGlobalPGlite(true);
   });
 
   afterEach(() => {
@@ -133,7 +145,6 @@ describe('universalPostgresAdapter', () => {
         process.env[key] = val;
       }
     }
-    clearGlobalPGlite(true);
   });
 
   // ==========================================================================
@@ -232,6 +243,95 @@ describe('universalPostgresAdapter', () => {
   // ==========================================================================
 
   describe('provider detection', () => {
+    it('captures database configuration before lazy initialization', async () => {
+      const config = { connectionString: 'postgresql://localhost/original' };
+      const adapter = universalPostgresAdapter(config);
+      config.connectionString = 'postgresql://localhost/substituted';
+      mockClient.query.mockResolvedValue({ rows: [], rowCount: 0 });
+      await adapter.connect();
+      expect(
+        (mockPool as typeof mockPool & { _opts: { connectionString: string } })._opts
+          .connectionString,
+      ).toBe('postgresql://localhost/original');
+      await adapter.disconnect();
+    });
+
+    it('initializes a borrowed factory once across concurrent operations', async () => {
+      const poolFactory = vi.fn().mockResolvedValue(mockPool);
+      mockClient.query.mockResolvedValue({ rows: [], rowCount: 0 });
+      const adapter = universalPostgresAdapter({ poolFactory });
+      await Promise.all([adapter.connect(), adapter.query('SELECT 1')]);
+      expect(poolFactory).toHaveBeenCalledOnce();
+      await adapter.disconnect();
+      expect(mockPool.end).not.toHaveBeenCalled();
+    });
+
+    it('drains an admitted query before closing its owned pool', async () => {
+      mockClient.query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+      const adapter = universalPostgresAdapter({ connectionString: 'postgresql://localhost/db' });
+      await adapter.connect();
+      let finishQuery: (result: { rows: unknown[]; rowCount: number }) => void = () => {
+        throw new Error('query did not start');
+      };
+      mockClient.query.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishQuery = resolve;
+          }),
+      );
+      const query = adapter.query('SELECT 2');
+      await vi.waitFor(() => expect(mockClient.query).toHaveBeenCalledWith('SELECT 2', []));
+      const closing = adapter.disconnect();
+      expect(mockPool.end).not.toHaveBeenCalled();
+      finishQuery({ rows: [{ value: 2 }], rowCount: 1 });
+      await query;
+      await closing;
+      expect(mockPool.end).toHaveBeenCalledOnce();
+    });
+
+    it('retains an owned close failure and never reopens the adapter', async () => {
+      mockClient.query.mockResolvedValue({ rows: [], rowCount: 0 });
+      mockPool.end.mockRejectedValue(new Error('close failed'));
+      const adapter = universalPostgresAdapter({ connectionString: 'postgresql://localhost/db' });
+      await adapter.connect();
+      await expect(adapter.disconnect()).rejects.toThrow('close failed');
+      await expect(adapter.disconnect()).rejects.toThrow('close failed');
+      expect(mockPool.end).toHaveBeenCalledOnce();
+      await expect(adapter.connect()).rejects.toThrow('disconnected');
+    });
+
+    it.each([
+      'postgresql://electric:password@localhost/database',
+      'postgresql://user:password@localhost/electric',
+      'postgresql://user:password@localhost/database?application_name=electric',
+    ])('keeps remote URLs on PostgreSQL: %s', async (connectionString) => {
+      mockClient.query.mockResolvedValue({ rows: [], rowCount: 0 });
+      mockPGliteQuery.mockResolvedValue({ rows: [], rowCount: 0 });
+      const adapter = universalPostgresAdapter({ connectionString });
+      await adapter.connect();
+      expect(mockPool.connect).toHaveBeenCalledOnce();
+      expect(mockPGliteQuery).not.toHaveBeenCalled();
+      await adapter.disconnect();
+    });
+
+    it('closes an owned pool once and rejects use after disconnect', async () => {
+      mockClient.query.mockResolvedValue({ rows: [], rowCount: 0 });
+      const adapter = universalPostgresAdapter({ connectionString: 'postgresql://localhost/db' });
+      await adapter.connect();
+      await Promise.all([adapter.disconnect(), adapter.disconnect()]);
+      expect(mockPool.end).toHaveBeenCalledOnce();
+      await expect(adapter.query('SELECT 1')).rejects.toThrow('disconnected');
+    });
+
+    it('does not close a borrowed pool', async () => {
+      mockClient.query.mockResolvedValue({ rows: [], rowCount: 0 });
+      const adapter = universalPostgresAdapter({
+        pool: mockPool as unknown as import('pg').Pool,
+      });
+      await adapter.connect();
+      await adapter.disconnect();
+      expect(mockPool.end).not.toHaveBeenCalled();
+    });
     it('should detect Neon from connection string', async () => {
       const adapter = universalPostgresAdapter({
         connectionString:
@@ -272,8 +372,8 @@ describe('universalPostgresAdapter', () => {
       expect(mockPool.connect).toHaveBeenCalled();
     });
 
-    it('should detect Electric provider from config', async () => {
-      const adapter = universalPostgresAdapter({ provider: 'electric' });
+    it('requires explicit PGlite selection', async () => {
+      const adapter = universalPostgresAdapter({ provider: 'pglite' });
 
       mockPGliteQuery.mockResolvedValueOnce({ rows: [{ '?column?': 1 }], rowCount: 1 });
 
@@ -357,17 +457,18 @@ describe('universalPostgresAdapter', () => {
       expect(mockPool.connect).toHaveBeenCalled();
     });
 
-    it('should read SUPABASE_DATABASE_URI from environment', async () => {
-      process.env.SUPABASE_DATABASE_URI =
-        'postgresql://postgres:pass@db.abc.supabase.co:5432/postgres';
-
+    it('does not silently consult retired database environment aliases', async () => {
+      process.env.SUPABASE_DATABASE_URI = 'postgresql://user@legacy.example/database';
       const adapter = universalPostgresAdapter({});
+      await expect(adapter.connect()).rejects.toThrow('Database connection string not found');
+      expect(mockPool.connect).not.toHaveBeenCalled();
+    });
 
-      mockClient.query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
-
-      await adapter.connect();
-
-      expect(mockPool.connect).toHaveBeenCalled();
+    it('does not fall through from an absent explicit envVar to ambient aliases', async () => {
+      process.env.POSTGRES_URL = 'postgresql://localhost/unrelated';
+      const adapter = universalPostgresAdapter({ envVar: 'MISSING_EXPLICIT_DATABASE_URL' });
+      await expect(adapter.connect()).rejects.toThrow('explicit envVar');
+      expect(mockPool.connect).not.toHaveBeenCalled();
     });
 
     it('should use custom envVar when specified', async () => {
@@ -620,9 +721,7 @@ describe('universalPostgresAdapter', () => {
     it('should throw descriptive error when no connection string found', async () => {
       const adapter = universalPostgresAdapter({});
 
-      await expect(adapter.connect()).rejects.toThrow(
-        /DATABASE_URL.*POSTGRES_URL.*SUPABASE_DATABASE_URI/,
-      );
+      await expect(adapter.connect()).rejects.toThrow('Database connection string not found');
     });
   });
 
@@ -644,12 +743,12 @@ describe('universalPostgresAdapter', () => {
   });
 
   // ==========================================================================
-  // Electric / PGlite provider
+  // Explicit PGlite provider
   // ==========================================================================
 
-  describe('electric (PGlite) provider', () => {
+  describe('explicit PGlite provider', () => {
     it('should initialize PGlite without a connection string', async () => {
-      const adapter = universalPostgresAdapter({ provider: 'electric' });
+      const adapter = universalPostgresAdapter({ provider: 'pglite' });
 
       mockPGliteQuery.mockResolvedValue({ rows: [{ '?column?': 1 }], rowCount: 1 });
 
@@ -660,7 +759,7 @@ describe('universalPostgresAdapter', () => {
     });
 
     it('should execute queries through PGlite', async () => {
-      const adapter = universalPostgresAdapter({ provider: 'electric' });
+      const adapter = universalPostgresAdapter({ provider: 'pglite' });
 
       const rows = makeRows('pglite-1');
       mockPGliteQuery.mockResolvedValue({ rows, rowCount: 1 });
@@ -670,21 +769,15 @@ describe('universalPostgresAdapter', () => {
       expect(result.rows).toHaveLength(1);
     });
 
-    it('should reuse PGlite instance for the same worker', async () => {
-      process.env.VITEST_WORKER_ID = 'test-42';
-
-      const adapter1 = universalPostgresAdapter({ provider: 'electric' });
-      const adapter2 = universalPostgresAdapter({ provider: 'electric' });
-
+    it('initializes separate embedded instances for separate adapters', async () => {
       mockPGliteQuery.mockResolvedValue({ rows: [], rowCount: 0 });
-
-      await adapter1.connect();
-      await adapter2.connect();
-
-      // Both adapters should use the same PGlite instance for the worker
-      // PGlite constructor is called once per worker (first adapter creates it)
-      // The second adapter reuses the existing instance
-      expect(mockPGliteQuery).toHaveBeenCalledTimes(2); // Two SELECT 1 calls
+      const first = universalPostgresAdapter({ provider: 'pglite' });
+      const second = universalPostgresAdapter({ provider: 'pglite' });
+      await first.connect();
+      await second.connect();
+      expect(mockPGliteConstructor).toHaveBeenCalledTimes(2);
+      await Promise.all([first.disconnect(), second.disconnect()]);
+      expect(mockPGliteClose).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -692,14 +785,14 @@ describe('universalPostgresAdapter', () => {
   // Table creation (electric provider only)
   // ==========================================================================
 
-  describe('createTable (electric provider)', () => {
-    it('should have createTable defined for electric provider', () => {
-      const adapter = universalPostgresAdapter({ provider: 'electric' });
+  describe('createTable (PGlite provider)', () => {
+    it('should have createTable defined for PGlite provider', () => {
+      const adapter = universalPostgresAdapter({ provider: 'pglite' });
 
       expect(adapter.createTable).toBeDefined();
     });
 
-    it('should not have createTable for non-electric providers with connectionString', () => {
+    it('should not have createTable for remote providers with connectionString', () => {
       const adapter = universalPostgresAdapter({
         connectionString: 'postgresql://user:pass@localhost/testdb',
       });
@@ -708,7 +801,7 @@ describe('universalPostgresAdapter', () => {
     });
 
     it('should create table with basic fields', async () => {
-      const adapter = universalPostgresAdapter({ provider: 'electric' });
+      const adapter = universalPostgresAdapter({ provider: 'pglite' });
 
       mockPGliteQuery.mockResolvedValue({ rows: [], rowCount: 0 });
 
@@ -745,7 +838,7 @@ describe('universalPostgresAdapter', () => {
     });
 
     it('should include NOT NULL for required fields', async () => {
-      const adapter = universalPostgresAdapter({ provider: 'electric' });
+      const adapter = universalPostgresAdapter({ provider: 'pglite' });
 
       mockPGliteQuery.mockResolvedValue({ rows: [], rowCount: 0 });
 
@@ -772,7 +865,7 @@ describe('universalPostgresAdapter', () => {
     });
 
     it('should map field types to correct PostgreSQL types', async () => {
-      const adapter = universalPostgresAdapter({ provider: 'electric' });
+      const adapter = universalPostgresAdapter({ provider: 'pglite' });
 
       mockPGliteQuery.mockResolvedValue({ rows: [], rowCount: 0 });
 
@@ -804,7 +897,7 @@ describe('universalPostgresAdapter', () => {
     });
 
     it('should skip reserved columns (id, created_at, updated_at)', async () => {
-      const adapter = universalPostgresAdapter({ provider: 'electric' });
+      const adapter = universalPostgresAdapter({ provider: 'pglite' });
 
       mockPGliteQuery.mockResolvedValue({ rows: [], rowCount: 0 });
 
@@ -835,7 +928,7 @@ describe('universalPostgresAdapter', () => {
     });
 
     it('should not create the same table twice for the same worker', async () => {
-      const adapter = universalPostgresAdapter({ provider: 'electric' });
+      const adapter = universalPostgresAdapter({ provider: 'pglite' });
 
       mockPGliteQuery.mockResolvedValue({ rows: [], rowCount: 0 });
 
@@ -861,18 +954,18 @@ describe('universalPostgresAdapter', () => {
   });
 
   // ==========================================================================
-  // createGlobalTable (electric provider)
+  // createGlobalTable (PGlite provider)
   // ==========================================================================
 
-  describe('createGlobalTable (electric provider)', () => {
-    it('should have createGlobalTable defined for electric provider', () => {
-      const adapter = universalPostgresAdapter({ provider: 'electric' });
+  describe('createGlobalTable (PGlite provider)', () => {
+    it('should have createGlobalTable defined for PGlite provider', () => {
+      const adapter = universalPostgresAdapter({ provider: 'pglite' });
 
       expect(adapter.createGlobalTable).toBeDefined();
     });
 
     it('should prefix table name with global_', async () => {
-      const adapter = universalPostgresAdapter({ provider: 'electric' });
+      const adapter = universalPostgresAdapter({ provider: 'pglite' });
 
       mockPGliteQuery.mockResolvedValue({ rows: [], rowCount: 0 });
 
@@ -893,7 +986,7 @@ describe('universalPostgresAdapter', () => {
       expect(sql).toContain('"global_settings"');
     });
 
-    it('should not have createGlobalTable for non-electric providers', () => {
+    it('should not have createGlobalTable for remote providers', () => {
       const adapter = universalPostgresAdapter({
         connectionString: 'postgresql://user:pass@localhost/testdb',
       });
@@ -902,55 +995,111 @@ describe('universalPostgresAdapter', () => {
     });
   });
 
-  // ==========================================================================
-  // clearGlobalPGlite
-  // ==========================================================================
-
-  describe('clearGlobalPGlite', () => {
-    it('should clear current worker state', async () => {
-      process.env.VITEST_WORKER_ID = 'worker-99';
-
-      const adapter = universalPostgresAdapter({ provider: 'electric' });
-
-      mockPGliteQuery.mockResolvedValue({ rows: [], rowCount: 0 });
-
-      await adapter.init?.();
-
-      // Clear only current worker
-      clearGlobalPGlite(false);
-
-      // After clearing, a new adapter should create a new PGlite instance
-      const adapter2 = universalPostgresAdapter({ provider: 'electric' });
-
-      mockPGliteQuery.mockResolvedValue({ rows: [], rowCount: 0 });
-      await adapter2.init?.();
-
-      // Verify the new adapter can execute queries after clearing
-      const result = await adapter2.query('SELECT 1', []);
-      expect(result.rows).toBeDefined();
-      expect(result.rowCount).toBe(0);
+  describe('embedded resource ownership', () => {
+    it('closes a failed PGlite initialization exactly once', async () => {
+      mockPGliteReady.mockRejectedValueOnce(new Error('embedded startup failed'));
+      const adapter = universalPostgresAdapter({ provider: 'pglite' });
+      await expect(adapter.connect()).rejects.toThrow('embedded startup failed');
+      expect(mockPGliteClose).toHaveBeenCalledOnce();
+      await adapter.disconnect();
+      expect(mockPGliteClose).toHaveBeenCalledOnce();
     });
 
-    it('should clear all workers when clearAllWorkers is true', async () => {
-      process.env.VITEST_WORKER_ID = 'worker-A';
-      const adapterA = universalPostgresAdapter({ provider: 'electric' });
+    it('keeps cleanup ownership while an admitted factory initialization is pending', async () => {
+      let resolvePool: (pool: import('pg').Pool) => void = () => {
+        throw new Error('factory did not start');
+      };
+      const poolFactory = vi.fn(
+        () =>
+          new Promise<import('pg').Pool>((resolve) => {
+            resolvePool = resolve;
+          }),
+      );
+      const adapter = universalPostgresAdapter({ poolFactory });
+      const initialization = adapter.init?.();
+      await vi.waitFor(() => expect(poolFactory).toHaveBeenCalledOnce());
+      const closing = adapter.disconnect();
+      await expect(adapter.query('SELECT 1')).rejects.toThrow('disconnected');
+      resolvePool(mockPool as unknown as import('pg').Pool);
+      await initialization;
+      await closing;
+      expect(mockPool.end).not.toHaveBeenCalled();
+    });
+
+    it('queues collection DDL before initialization and observes it before reads', async () => {
       mockPGliteQuery.mockResolvedValue({ rows: [], rowCount: 0 });
-      await adapterA.init?.();
+      const adapter = universalPostgresAdapter({ provider: 'pglite' });
+      adapter.createTable?.('before_init', []);
+      await adapter.query('SELECT 2');
+      expect(mockPGliteQuery.mock.calls.map((call) => call[0])).toEqual([
+        expect.stringContaining('CREATE TABLE IF NOT EXISTS "before_init"'),
+        'SELECT 2',
+      ]);
+      await adapter.disconnect();
+    });
 
-      process.env.VITEST_WORKER_ID = 'worker-B';
-      const adapterB = universalPostgresAdapter({ provider: 'electric' });
-      await adapterB.init?.();
+    it('closes PGlite once and rejects operations after disconnect', async () => {
+      mockPGliteQuery.mockResolvedValue({ rows: [], rowCount: 0 });
+      const adapter = universalPostgresAdapter({ provider: 'pglite' });
+      await Promise.all([adapter.init?.(), adapter.connect()]);
+      expect(mockPGliteConstructor).toHaveBeenCalledOnce();
+      await Promise.all([adapter.disconnect(), adapter.disconnect()]);
+      expect(mockPGliteClose).toHaveBeenCalledOnce();
+      await expect(adapter.query('SELECT 1')).rejects.toThrow('disconnected');
+    });
 
-      // Clear all
-      clearGlobalPGlite(true);
+    it('allows explicit local storage without touching ambient production configuration', async () => {
+      process.env.POSTGRES_URL = 'postgresql://user@neon.example/production';
+      mockPGliteQuery.mockResolvedValue({ rows: [], rowCount: 0 });
+      const adapter = universalPostgresAdapter({
+        provider: 'pglite',
+        pgliteDataDir: '/synthetic/database',
+      });
+      await adapter.connect();
+      expect(mockPGliteConstructor).toHaveBeenCalledWith('/synthetic/database');
+      expect(mockPool.connect).not.toHaveBeenCalled();
+      await adapter.disconnect();
+    });
 
-      // After clearing all, new instances should be created and functional
-      const adapterC = universalPostgresAdapter({ provider: 'electric' });
-      await adapterC.init?.();
+    it('rejects ambiguous embedded and remote options before opening a resource', () => {
+      for (const options of [
+        { connectionString: 'postgresql://localhost/db' },
+        { envVar: 'POSTGRES_URL' },
+        { pool: mockPool as unknown as import('pg').Pool },
+        { poolFactory: async () => mockPool as unknown as import('pg').Pool },
+      ]) {
+        expect(() => universalPostgresAdapter({ provider: 'pglite', ...options })).toThrow(
+          'cannot be combined',
+        );
+      }
+      expect(mockPool.connect).not.toHaveBeenCalled();
+      expect(mockPGliteConstructor).not.toHaveBeenCalled();
+    });
 
-      const result = await adapterC.query('SELECT 1', []);
-      expect(result.rows).toBeDefined();
-      expect(result.rowCount).toBe(0);
+    it('rejects the retired electric selector rather than treating it as PostgreSQL', () => {
+      expect(() => universalPostgresAdapter({ provider: 'electric' as never })).toThrow(
+        'Unsupported database provider',
+      );
+    });
+
+    it('keeps separate embedded table queues even when an unrelated adapter has failed DDL', async () => {
+      const first = universalPostgresAdapter({ provider: 'pglite' });
+      const second = universalPostgresAdapter({ provider: 'pglite' });
+      mockPGliteQuery.mockImplementation(async (query: string) => {
+        if (query.includes('CREATE TABLE')) throw new Error('first schema failed');
+        return { rows: [], rowCount: 0 };
+      });
+      first.createTable?.('first', []);
+      await expect(first.query('SELECT 1')).rejects.toThrow('first schema failed');
+      expect(() => first.createTable?.('retry_after_failure', [])).toThrow('first schema failed');
+      expect(() => first.createGlobalTable?.('retry_global', [])).toThrow('first schema failed');
+      expect(
+        mockPGliteQuery.mock.calls.filter((call) => String(call[0]).includes('CREATE TABLE')),
+      ).toHaveLength(1);
+      await expect(second.query('SELECT 2')).resolves.toEqual({ rows: [], rowCount: 0 });
+      await expect(first.disconnect()).rejects.toThrow('first schema failed');
+      await second.disconnect();
+      expect(mockPGliteClose).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -960,7 +1109,7 @@ describe('universalPostgresAdapter', () => {
 
   describe('pending table creation synchronization', () => {
     it('should await pending table creations before executing a query', async () => {
-      const adapter = universalPostgresAdapter({ provider: 'electric' });
+      const adapter = universalPostgresAdapter({ provider: 'pglite' });
 
       const executionOrder: string[] = [];
 
@@ -988,7 +1137,7 @@ describe('universalPostgresAdapter', () => {
     });
 
     it('should propagate table creation errors on query', async () => {
-      const adapter = universalPostgresAdapter({ provider: 'electric' });
+      const adapter = universalPostgresAdapter({ provider: 'pglite' });
 
       // Init succeeds
       mockPGliteQuery.mockResolvedValueOnce({ rows: [], rowCount: 0 });
@@ -1005,7 +1154,7 @@ describe('universalPostgresAdapter', () => {
     });
 
     it('should clear pending creations after successful execution', async () => {
-      const adapter = universalPostgresAdapter({ provider: 'electric' });
+      const adapter = universalPostgresAdapter({ provider: 'pglite' });
 
       mockPGliteQuery.mockResolvedValue({ rows: [], rowCount: 0 });
 

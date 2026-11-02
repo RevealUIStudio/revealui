@@ -22,9 +22,9 @@ export async function setupTestDatabase(dbPath?: string): Promise<DatabaseAdapte
     return testDb;
   }
 
-  // Use PGlite (electric) as an in-memory/local Postgres-compatible adapter for tests
+  // Use PGlite as an in-memory/local Postgres-compatible adapter for tests
   // Provide a simple compatibility wrapper that converts '?' placeholders to $1, $2, ...
-  const base = universalPostgresAdapter({ provider: 'electric' });
+  const base = universalPostgresAdapter({ provider: 'pglite' });
 
   const compat: TestDatabaseAdapter & { close?: () => Promise<void> } = {
     async init() {

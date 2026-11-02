@@ -82,9 +82,9 @@ export async function setupTestDatabase(): Promise<TestDatabaseAdapter> {
       testDatabasePath = dbPath;
     }
 
-    // Use electric/pglite universal adapter for integration tests (local Postgres-compatible)
+    // Use the explicit PGlite universal adapter for integration tests (local Postgres-compatible)
     testDatabase = universalPostgresAdapter({
-      provider: 'electric',
+      provider: 'pglite',
     }) as unknown as TestDatabaseAdapter;
 
     await testDatabase.connect();
@@ -92,9 +92,7 @@ export async function setupTestDatabase(): Promise<TestDatabaseAdapter> {
     // Store cleanup path reference for compatibility
     testDatabase.__testDbPath = dbPath;
 
-    process.stdout.write(
-      `[TEST DB] Created test database adapter (electric/pglite) at: ${dbPath} (PID: ${process.pid})\n`,
-    );
+    process.stdout.write(`[TEST DB] Created in-memory PGlite adapter (PID: ${process.pid})\n`);
 
     return testDatabase;
   })();

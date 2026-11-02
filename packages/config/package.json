@@ -17,6 +17,11 @@
     "node": ">=24.13.0"
   },
   "exports": {
+    "./database": {
+      "types": "./dist/modules/database.d.ts",
+      "import": "./dist/modules/database.js",
+      "default": "./dist/modules/database.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",

@@ -43,10 +43,9 @@ const sharedConfig = getSharedCMSConfig();
 const dbAdapter =
   process.env.NODE_ENV === 'test'
     ? universalPostgresAdapter({
-        provider: 'electric',
+        provider: 'pglite',
       })
     : universalPostgresAdapter({
-        connectionString: process.env.POSTGRES_URL || process.env.DATABASE_URL,
         poolFactory: async () => {
           const { getRestPool } = await import('@revealui/db/client');
           return getRestPool();

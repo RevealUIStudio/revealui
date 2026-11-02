@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // ============================================================================
 
 const mockPoolInstance = {
+  constructed: vi.fn(),
   on: vi.fn(),
   connect: vi.fn(),
   end: vi.fn(),
@@ -23,6 +24,9 @@ const mockPoolInstance = {
 
 vi.mock('pg', () => {
   class MockPool {
+    constructor(options: unknown) {
+      mockPoolInstance.constructed(options);
+    }
     on = mockPoolInstance.on;
     connect = mockPoolInstance.connect;
     end = mockPoolInstance.end;
@@ -84,6 +88,29 @@ describe('pool module', () => {
   afterEach(() => {
     process.env = { ...originalEnv };
     vi.resetModules();
+  });
+
+  it('resolves identity at first use after environment loading', async () => {
+    setEnv({ DATABASE_URL: undefined, POSTGRES_URL: undefined });
+    const { getPool } = await import('../pool.js');
+    const url = 'postgresql://late-loaded.example/database';
+    process.env.POSTGRES_URL = url;
+    getPool();
+    expect(mockPoolInstance.constructed).toHaveBeenCalledWith(
+      expect.objectContaining({ connectionString: url }),
+    );
+    const options = mockPoolInstance.constructed.mock.calls[0]?.[0];
+    expect(options).not.toHaveProperty('host');
+    const { getSSLConfig } = await import('@revealui/utils/database');
+    expect(getSSLConfig).toHaveBeenCalledWith(url);
+  });
+
+  it('defers conflicting-alias rejection until first use and creates no pool', async () => {
+    setEnv({ DATABASE_URL: 'postgresql://first/db', POSTGRES_URL: 'postgresql://second/db' });
+    const { getPool, createPool } = await import('../pool.js');
+    expect(() => getPool()).toThrow('POSTGRES_URL and DATABASE_URL conflict');
+    expect(() => createPool()).toThrow('POSTGRES_URL and DATABASE_URL conflict');
+    expect(mockPoolInstance.constructed).not.toHaveBeenCalled();
   });
 
   describe('checkDatabaseHealth', () => {

@@ -26,7 +26,7 @@ Part of the [RevealUI monorepo](https://github.com/RevealUIStudio/revealui)  -  
 - **Observability**  -  Structured logging, process health monitoring, alert system, graceful shutdown
 - **Plugins**  -  Extensible plugin system (form builder, nested docs, redirects). Guide: [docs/PLUGINS.md](../../docs/PLUGINS.md)
 - **Feature Gating**  -  Tier-based licensing (free, pro, max, enterprise) with JWT license keys
-- **Database**  -  PostgreSQL adapters (NeonDB + PGlite for testing), connection pooling, SSL/TLS
+- **Database**  -  PostgreSQL adapters (NeonDB + explicit local PGlite), connection pooling, SSL/TLS
 - **Storage**  -  Pluggable storage interface (Cloudflare R2 sole non-mock backend; mock adapter for tests)
 
 ## Installation
@@ -188,6 +188,22 @@ if (isFeatureEnabled('ai')) {
 | `@revealui/core/utils/errors` | Error utilities |
 | `@revealui/core/utils/error-responses` | Error response helpers |
 | `@revealui/core/utils/request-context` | Request context |
+
+### Database ownership and local storage
+
+The server-side `universalPostgresAdapter` uses `provider: 'pglite'` for explicit
+embedded storage. Each adapter owns an isolated in-memory database by default;
+set `pgliteDataDir` for a persistent local store. Reuse the same adapter to share
+that store. `disconnect()` drains admitted work, closes owned storage once and
+rejects later operations; it never deletes persistent data. Supplied PostgreSQL
+`pool` or `poolFactory` resources remain owned by their caller and are not closed
+by the adapter. Embedded mode cannot be combined with PostgreSQL connection
+options and never consults ambient production URLs. ElectricSQL read replication
+is a separate service, not an embedded database selector.
+
+Collection DDL failures remain visible to later operations and shutdown. Close
+the failed adapter and construct a new one after correcting the schema; an
+adapter never silently retries failed DDL or reopens after disconnect.
 
 ## Development
 

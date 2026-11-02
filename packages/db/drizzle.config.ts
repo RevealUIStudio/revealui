@@ -1,8 +1,8 @@
+import { getDatabaseConfig } from '@revealui/config/database';
 import { defineConfig } from 'drizzle-kit';
 
-// Use process.env directly - drizzle-kit has issues with ESM imports in config files
-// POSTGRES_URL or DATABASE_URL should be set by the calling script
-const dbUrl = process.env.POSTGRES_URL ?? process.env.DATABASE_URL ?? '';
+// The pure database subpath avoids application config loading in migration tools.
+const dbUrl = getDatabaseConfig(process.env).url;
 
 // Only warn at configure time  -  generate works without a live connection.
 // Avoid console.* (banned by pre-commit hook); use process.stderr directly.
@@ -23,7 +23,7 @@ export default defineConfig({
   dialect: 'postgresql',
 
   // Connection configuration
-  // Uses config module if available, otherwise process.env
+  // Uses the same database identity as the application.
   dbCredentials: {
     url: dbUrl,
   },

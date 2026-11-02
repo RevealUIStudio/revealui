@@ -5,6 +5,7 @@
  */
 
 import { neon } from '@neondatabase/serverless';
+import { getDatabaseConfig } from '@revealui/config/database';
 import { drizzle } from 'drizzle-orm/neon-http';
 import * as schema from '../../schema/index.js';
 
@@ -12,7 +13,7 @@ import * as schema from '../../schema/index.js';
  * Get test database connection string from environment
  */
 export function getTestDatabaseUrl(): string {
-  const url = process.env.TEST_POSTGRES_URL || process.env.POSTGRES_URL || process.env.DATABASE_URL;
+  const url = process.env.TEST_POSTGRES_URL || getDatabaseConfig(process.env).url;
 
   if (!url) {
     throw new Error(

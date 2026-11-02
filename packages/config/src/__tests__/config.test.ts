@@ -257,6 +257,17 @@ describe('@revealui/config', () => {
       ).toBe(true);
     });
 
+    it('rejects conflicting aliases in the validation result', () => {
+      const result = validateEnvVars({
+        ...validEnv,
+        POSTGRES_URL: 'postgresql://user:secret-one@first.example/db',
+        DATABASE_URL: 'postgresql://user:secret-two@second.example/db',
+      });
+      expect(result.success).toBe(false);
+      expect(result.errors[0]?.message).toContain('POSTGRES_URL and DATABASE_URL conflict');
+      expect(JSON.stringify(result)).not.toContain('secret-');
+    });
+
     it('should include warnings for DATABASE_URL usage', () => {
       // Create env with DATABASE_URL but no POSTGRES_URL
       // Pass directly to validateEnvVars (not through loadEnvironment which normalizes)

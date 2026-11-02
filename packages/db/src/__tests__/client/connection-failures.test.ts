@@ -65,10 +65,6 @@ vi.mock('pg', () => {
   return { Pool: MockPool };
 });
 
-vi.mock('@revealui/config', () => ({
-  default: {},
-}));
-
 vi.mock('@neondatabase/serverless', () => ({
   neon: vi.fn(() => vi.fn()),
 }));
@@ -580,6 +576,7 @@ describe('database connection failures', () => {
       const { closeAllPools, resetClient, getClient } = await import('../../client/index.js');
 
       process.env.POSTGRES_URL = 'postgresql://test:test@neon.tech/testdb';
+      process.env.DATABASE_URL = process.env.POSTGRES_URL;
 
       // Initialize a rest client
       const client1 = getClient('rest');
@@ -669,7 +666,7 @@ describe('database connection failures', () => {
       expect(() => getClient('rest')).toThrow('Database connection string not provided');
     });
 
-    it('falls back to rest for the removed "vector" alias (throws with no connection string)', async () => {
+    it('rejects the removed vector selector instead of falling back to rest', async () => {
       Reflect.deleteProperty(process.env, 'POSTGRES_URL');
       Reflect.deleteProperty(process.env, 'DATABASE_URL');
 
@@ -677,10 +674,7 @@ describe('database connection failures', () => {
       const { getClient, resetClient } = await import('../../client/index.js');
       resetClient();
 
-      // 'vector' is no longer a recognized DatabaseType (removed in #1643); as an
-      // unrecognized string it falls through to the default 'rest' client, which
-      // throws when no connection string is set.
-      expect(() => getClient('vector')).toThrow('Database connection string not provided');
+      expect(() => getClient('vector')).toThrow('Invalid database selector');
     });
   });
 });

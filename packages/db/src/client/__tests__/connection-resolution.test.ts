@@ -8,21 +8,15 @@
  * never silently redirected to a different one.
  *
  * These tests pin that invariant at the client layer: a set POSTGRES_URL (or
- * DATABASE_URL) is resolved verbatim into the pg pool, and `@revealui/config`
- * only ever supplies a URL it derived from those same vars (getDatabaseConfig
- * never synthesizes a default database — proven in
- * packages/config/src/__tests__/modules.test.ts). Together they guarantee the
- * resolver honors an explicit URL over any config value in every environment.
+ * DATABASE_URL) is resolved verbatim through the shared database configuration
+ * owner. Conflicting aliases must fail before any connection is created.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { mockConfig, poolConstructor } = vi.hoisted(() => ({
-  mockConfig: { database: undefined as { url?: string } | undefined },
+const { poolConstructor } = vi.hoisted(() => ({
   poolConstructor: vi.fn(),
 }));
-
-vi.mock('@revealui/config', () => ({ default: mockConfig }));
 
 vi.mock('pg', () => ({
   Pool: class {
@@ -45,7 +39,7 @@ vi.mock('@neondatabase/serverless', () => ({
   neon: vi.fn(() => ({})),
 }));
 
-import { getClient, resetClient } from '../index.js';
+import { getClient, hasDatabaseConnectionEnv, resetClient } from '../index.js';
 
 const SMOKE_URL = 'postgresql://test:test@localhost:5432/smoke';
 
@@ -58,7 +52,6 @@ describe('getClient connection resolution', () => {
   beforeEach(() => {
     resetClient();
     poolConstructor.mockClear();
-    mockConfig.database = undefined;
     for (const key of ['POSTGRES_URL', 'DATABASE_URL'] as const) {
       Reflect.deleteProperty(process.env, key);
     }
@@ -89,18 +82,63 @@ describe('getClient connection resolution', () => {
     expect(connectionStringOfLastPool()).toBe(dbUrl);
   });
 
-  it('uses the config-supplied url, which is itself derived from POSTGRES_URL/DATABASE_URL', () => {
-    // getDatabaseConfig returns POSTGRES_URL || DATABASE_URL || '' and never
-    // synthesizes a default, so config.database.url can only ever equal the
-    // URL the environment set. A set POSTGRES_URL therefore cannot be
-    // overridden by a config value pointing at a different database.
+  it('accepts identical aliases', () => {
     const configuredUrl = 'postgresql://test:test@localhost:5432/smoke';
-    mockConfig.database = { url: configuredUrl };
+    process.env.DATABASE_URL = configuredUrl;
     process.env.POSTGRES_URL = configuredUrl;
 
     getClient();
 
     expect(connectionStringOfLastPool()).toBe(configuredUrl);
+  });
+
+  it.each([
+    'postgresql://test:test@localhost:5432/other-db',
+    'postgresql://test:test@other-branch.neon.tech/smoke',
+    'postgresql://test:test@pooled.example/smoke',
+  ])('rejects a conflicting database, branch or route: %s', (url) => {
+    process.env.POSTGRES_URL = SMOKE_URL;
+    process.env.DATABASE_URL = url;
+    expect(() => getClient()).toThrow('POSTGRES_URL and DATABASE_URL conflict');
+    expect(() => hasDatabaseConnectionEnv()).toThrow('POSTGRES_URL and DATABASE_URL conflict');
+    expect(poolConstructor).not.toHaveBeenCalled();
+  });
+
+  it('evaluates an explicit environment without consulting global cached configuration', () => {
+    process.env.POSTGRES_URL = SMOKE_URL;
+    expect(hasDatabaseConnectionEnv({})).toBe(false);
+    expect(hasDatabaseConnectionEnv({ DATABASE_URL: SMOKE_URL })).toBe(true);
+  });
+
+  it('rejects an explicit URL that differs from the captured singleton identity', () => {
+    process.env.POSTGRES_URL = SMOKE_URL;
+    const client = getClient();
+    expect(() => getClient('postgresql://user:private-secret@other.example/other')).toThrow(
+      'Database client already targets a different connection',
+    );
+    expect(getClient(SMOKE_URL)).toBe(client);
+    expect(poolConstructor).toHaveBeenCalledOnce();
+  });
+
+  it('captures the explicit singleton URL and rejects a later different request', () => {
+    const client = getClient(SMOKE_URL);
+    expect(getClient(SMOKE_URL)).toBe(client);
+    expect(() => getClient('postgresql://other.example/other')).toThrow(
+      'Database client already targets a different connection',
+    );
+    expect(poolConstructor).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    '',
+    'unknown',
+    'https://example.com/database',
+    'postgresql://',
+    'postgresql://bad host/db',
+  ])('rejects invalid selector %s', (selector) => {
+    process.env.POSTGRES_URL = SMOKE_URL;
+    expect(() => getClient(selector)).toThrow('Invalid database selector');
+    expect(poolConstructor).not.toHaveBeenCalled();
   });
 
   it('throws a named error when neither config nor env provides a url', () => {

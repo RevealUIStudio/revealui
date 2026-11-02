@@ -245,14 +245,14 @@ describe('config/loader', () => {
       expect(result.DATABASE_URL).toBe('postgres://localhost/mydb');
     });
 
-    it('does not overwrite existing POSTGRES_URL', async () => {
+    it('rejects conflicting aliases before normalization', async () => {
       const { normalizeDatabaseUrl } = await import('../loader.js');
-      const result = normalizeDatabaseUrl({
-        DATABASE_URL: 'postgres://fallback/db',
-        POSTGRES_URL: 'postgres://primary/db',
-      });
-
-      expect(result.POSTGRES_URL).toBe('postgres://primary/db');
+      expect(() =>
+        normalizeDatabaseUrl({
+          DATABASE_URL: 'postgres://fallback/db',
+          POSTGRES_URL: 'postgres://primary/db',
+        }),
+      ).toThrow('POSTGRES_URL and DATABASE_URL conflict');
     });
 
     it('passes through when neither URL is set', async () => {

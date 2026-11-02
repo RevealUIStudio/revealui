@@ -8,7 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '../../utils/integration-helpers.js';
 
 /**
- * The electric/PGlite adapter's `transaction(fn)` invokes `fn` with a
+ * The explicit PGlite adapter's `transaction(fn)` invokes `fn` with a
  * transactional `tx` exposing an async `query` that uses Postgres `$n`
  * placeholders — not the legacy better-sqlite3 sync `syncQuery(...)`/`?` API
  * these tests were originally written against.

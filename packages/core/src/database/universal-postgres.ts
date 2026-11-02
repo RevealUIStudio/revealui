@@ -6,12 +6,13 @@
  * - Supabase (https://supabase.com)
  * - Vercel Postgres (https://vercel.com/storage/postgres)
  *
- * Automatically detects the provider based on connection string or environment.
+ * Remote providers use PostgreSQL URLs. Embedded PGlite requires explicit selection.
  *
  * WARNING: This module uses Node.js-specific database drivers.
  * Do NOT import in client-side code or edge runtime.
  */
 
+import { getDatabaseConfig } from '@revealui/config/database';
 import type { Field } from '@revealui/contracts/admin';
 import { logger } from '../observability/logger.js';
 import type { DatabaseAdapter, DatabaseResult, QueryableDatabaseAdapter } from '../types/index.js';
@@ -35,13 +36,15 @@ export interface UniversalPostgresAdapterConfig {
   connectionString?: string;
   /**
    * Environment variable name for connection string
-   * Defaults to checking: DATABASE_URL, POSTGRES_URL, SUPABASE_DATABASE_URI
+   * An explicit envVar is authoritative. Otherwise use the shared POSTGRES_URL/DATABASE_URL contract.
    */
   envVar?: string;
   /**
    * Force a specific provider (optional, auto-detected if not provided)
    */
-  provider?: 'neon' | 'supabase' | 'electric';
+  provider?: 'neon' | 'supabase' | 'pglite';
+  /** Explicit local PGlite storage; omit for an isolated in-memory instance. Never deleted on close. */
+  pgliteDataDir?: string;
   /**
    * Shared pg Pool instance. When provided, the adapter uses this pool
    * instead of creating its own. This eliminates dual-pool issues where
@@ -63,111 +66,137 @@ export interface UniversalPostgresAdapterConfig {
 }
 
 /**
- * Worker-isolated PGlite instances for parallel test execution
- * Each Vitest worker thread gets its own isolated database instance
- * Key: worker ID (from VITEST_WORKER_ID env var)
- * Value: PGlite instance for that worker
- */
-const workerPGliteInstances = new Map<
-  string,
-  InstanceType<typeof import('@electric-sql/pglite').PGlite>
->();
-
-/**
- * Worker-isolated table creation promises
- * Each worker tracks its own pending table creations
- */
-const workerPendingTableCreations = new Map<string, Promise<void>[]>();
-
-/**
- * Worker-isolated table tracking
- * Each worker tracks which tables it has created
- */
-const workerCreatedTables = new Map<string, Set<string>>();
-
-/**
- * Get the current worker ID for test isolation
- * In tests: Uses VITEST_WORKER_ID to isolate per worker thread
- * In production: Uses 'main' for single shared instance
- */
-function getWorkerID(): string {
-  return process.env.VITEST_WORKER_ID || 'main';
-}
-
-/**
- * Get or create worker-specific PGlite instance
- */
-function getWorkerPGliteInstance(): InstanceType<
-  typeof import('@electric-sql/pglite').PGlite
-> | null {
-  const workerID = getWorkerID();
-  return workerPGliteInstances.get(workerID) || null;
-}
-
-/**
- * Set worker-specific PGlite instance
- */
-function setWorkerPGliteInstance(
-  instance: InstanceType<typeof import('@electric-sql/pglite').PGlite>,
-): void {
-  const workerID = getWorkerID();
-  workerPGliteInstances.set(workerID, instance);
-}
-
-/**
- * Get worker-specific pending table creations
- */
-function getWorkerPendingTableCreations(): Promise<void>[] {
-  const workerID = getWorkerID();
-  if (!workerPendingTableCreations.has(workerID)) {
-    workerPendingTableCreations.set(workerID, []);
-  }
-  // biome-ignore lint/style/noNonNullAssertion: guaranteed by has-check + set above
-  return workerPendingTableCreations.get(workerID)!;
-}
-
-/**
- * Get worker-specific created tables set
- */
-function getWorkerCreatedTables(): Set<string> {
-  const workerID = getWorkerID();
-  if (!workerCreatedTables.has(workerID)) {
-    workerCreatedTables.set(workerID, new Set<string>());
-  }
-  // biome-ignore lint/style/noNonNullAssertion: guaranteed by has-check + set above
-  return workerCreatedTables.get(workerID)!;
-}
-
-/**
  * Detects the PostgreSQL provider from connection string
  */
-function detectProvider(connectionString: string): 'neon' | 'supabase' | 'electric' | 'generic' {
-  const url = connectionString.toLowerCase();
-
-  if (url.includes('.neon.tech') || url.includes('neon.tech')) {
-    return 'neon';
+function detectProvider(connectionString: string): 'neon' | 'supabase' | 'generic' {
+  let url: URL;
+  try {
+    url = new URL(connectionString);
+  } catch {
+    throw new Error('Invalid PostgreSQL connection URL');
   }
-
-  if (url.includes('.supabase.co') || url.includes('supabase')) {
-    return 'supabase';
+  if (!(['postgres:', 'postgresql:'].includes(url.protocol) && url.hostname)) {
+    throw new Error('Invalid PostgreSQL connection URL');
   }
-
-  if (url.includes('electric')) {
-    return 'electric';
-  }
-
+  const host = url.hostname.toLowerCase();
+  if (host === 'neon.tech' || host.endsWith('.neon.tech')) return 'neon';
+  if (host === 'supabase.co' || host.endsWith('.supabase.co')) return 'supabase';
   return 'generic';
 }
 
 /**
- * Creates a universal PostgreSQL adapter that works with Neon, Supabase, and Electric Postgres
+ * Creates an owned PostgreSQL/PGlite adapter, or borrows an explicitly supplied PostgreSQL pool.
  */
 export function universalPostgresAdapter(
-  config: UniversalPostgresAdapterConfig = {},
+  configuration: UniversalPostgresAdapterConfig = {},
 ): DatabaseAdapter {
+  const config = { ...configuration };
   let queryFn: (queryString: string, values: unknown[]) => Promise<DatabaseResult>;
   let transactionFn: <T>(fn: (tx: QueryableDatabaseAdapter) => Promise<T>) => Promise<T>;
-  let provider: 'neon' | 'supabase' | 'electric' | 'generic' = 'generic';
+  if (config.provider !== undefined && !['neon', 'supabase', 'pglite'].includes(config.provider)) {
+    throw new Error('Unsupported database provider; embedded storage requires explicit pglite');
+  }
+  if (
+    config.provider === 'pglite' &&
+    (config.connectionString !== undefined ||
+      config.envVar !== undefined ||
+      config.pool ||
+      config.poolFactory)
+  ) {
+    throw new Error('PGlite cannot be combined with PostgreSQL connection options');
+  }
+  if (
+    config.pgliteDataDir !== undefined &&
+    (config.provider !== 'pglite' ||
+      typeof config.pgliteDataDir !== 'string' ||
+      !config.pgliteDataDir.trim())
+  ) {
+    throw new Error('PGlite data directory requires explicit pglite storage');
+  }
+  let provider: 'neon' | 'supabase' | 'pglite' | 'generic' = 'generic';
+  let initialization: Promise<void> | undefined;
+  let closing: Promise<void> | undefined;
+  let disconnected = false;
+  let closeOwned: (() => Promise<void>) | undefined;
+  let ownedClose: Promise<void> | undefined;
+  const operations = new Set<Promise<unknown>>();
+  const pendingCreations = new Set<Promise<void>>();
+  const createdTables = new Set<string>();
+  const tableErrors: unknown[] = [];
+
+  function assertConnected(): void {
+    if (disconnected) throw new Error('Database adapter is disconnected');
+    if (tableErrors.length === 1) throw tableErrors[0];
+    if (tableErrors.length > 1)
+      throw new AggregateError(tableErrors, 'Database table creation failed');
+  }
+
+  function closeOwnedOnce(): Promise<void> {
+    if (!ownedClose) ownedClose = Promise.resolve().then(() => closeOwned?.());
+    return ownedClose;
+  }
+
+  function initializeOnce(): Promise<void> {
+    if (!initialization) {
+      initialization = Promise.resolve()
+        .then(initializeConnection)
+        .catch(async (error) => {
+          try {
+            await closeOwnedOnce();
+          } catch (cleanup) {
+            throw new AggregateError(
+              [error, cleanup],
+              'Database initialization and cleanup failed',
+            );
+          }
+          throw error;
+        });
+    }
+    return initialization;
+  }
+
+  function runOperation<T>(operation: () => Promise<T>): Promise<T> {
+    try {
+      assertConnected();
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    const result = initializeOnce().then(operation);
+    operations.add(result);
+    void result.then(
+      () => operations.delete(result),
+      () => operations.delete(result),
+    );
+    return result;
+  }
+
+  async function flushTables(): Promise<void> {
+    while (pendingCreations.size > 0) await Promise.all([...pendingCreations]);
+    if (tableErrors.length === 1) throw tableErrors[0];
+    if (tableErrors.length > 1)
+      throw new AggregateError(tableErrors, 'Database table creation failed');
+  }
+
+  function queueTable(tableName: string, sql: string): void {
+    const operation = runOperation(async () => {
+      await queryFn(sql, []);
+    });
+    const observed = operation.then(
+      () => {
+        pendingCreations.delete(observed);
+      },
+      (error) => {
+        createdTables.delete(tableName);
+        tableErrors.push(error);
+        pendingCreations.delete(observed);
+        logger.error(
+          'Database table creation failed',
+          error instanceof Error ? error : new Error(String(error)),
+        );
+      },
+    );
+    pendingCreations.add(observed);
+  }
 
   // Shared transaction builder for pg-library-backed providers (neon, supabase, generic).
   // Holds one pooled client across BEGIN/fn/COMMIT so every query inside `fn` sees the
@@ -261,340 +290,124 @@ export function universalPostgresAdapter(
       return;
     }
 
-    // Allow explicit electric provider without a connection string (PGlite local)
-    let connectionString: string | undefined;
-
-    if (config.provider === 'electric') {
-      provider = 'electric';
-    } else {
-      // Get connection string from config or environment
-      connectionString =
-        config.connectionString ||
-        process.env[config.envVar || 'DATABASE_URL'] ||
-        process.env.POSTGRES_URL ||
-        process.env.SUPABASE_DATABASE_URI ||
-        process.env.DATABASE_URL;
-
-      if (!connectionString) {
-        throw new Error(
-          'Database connection string not found. Set DATABASE_URL, POSTGRES_URL, or SUPABASE_DATABASE_URI environment variable.',
+    if (config.provider === 'pglite') {
+      provider = 'pglite';
+      const { PGlite } = await import('@electric-sql/pglite');
+      const db = new PGlite(config.pgliteDataDir);
+      closeOwned = () => db.close();
+      await db.waitReady;
+      queryFn = async (queryString, values) => {
+        const result = await db.query(queryString, values);
+        return {
+          rows: safeParseRevealDocuments(result.rows),
+          rowCount: result.affectedRows ?? result.rows.length,
+        };
+      };
+      transactionFn = (fn) =>
+        db.transaction(async (transaction) =>
+          fn({
+            query: async (queryString, values = []) => {
+              const result = await transaction.query(queryString, values);
+              return {
+                rows: safeParseRevealDocuments(result.rows),
+                rowCount: result.affectedRows ?? result.rows.length,
+              };
+            },
+          }),
         );
-      }
-
-      // Detect provider if not explicitly set
-      provider = config.provider || detectProvider(connectionString);
+      return;
     }
 
-    // Initialize provider-specific query function
-    // Note: connectionString is guaranteed defined for non-electric providers (throws at line 81 if undefined)
-    switch (provider) {
-      case 'neon': {
-        // Use pg library for Neon (more compatible with parameterized queries)
-        // Neon serverless has limitations with $1, $2 style parameters
-        // Using pg ensures full PostgreSQL compatibility
-        // biome-ignore lint/style/noNonNullAssertion: non-electric providers throw above if connectionString is missing
-        const neonConnectionString = connectionString!;
-        const { Pool: NeonPool } = await import('pg');
-        const neonPool = new NeonPool({
-          connectionString: neonConnectionString,
-          ssl: getSSLConfig(neonConnectionString),
-        });
-
-        queryFn = async (queryString: string, values: unknown[] = []) => {
-          try {
-            const client = await neonPool.connect();
-            try {
-              const result = await client.query(queryString, values);
-              return {
-                rows: safeParseRevealDocuments(result.rows),
-                rowCount: result.rowCount || 0,
-              };
-            } finally {
-              client.release();
-            }
-          } catch (error) {
-            logger.error(
-              'Neon database query error',
-              error instanceof Error ? error : new Error(String(error)),
-            );
-            throw error;
-          }
-        };
-        transactionFn = buildPgTransactionFn(neonPool, 'Neon');
-        break;
-      }
-
-      case 'supabase': {
-        // CRITICAL: For Supabase transaction pooling (port 6543), we use pg library
-        // Transaction pooling works fine with pg - no special configuration needed
-        // Reference: https://supabase.com/docs/guides/database/connecting-to-postgres
-        // biome-ignore lint/style/noNonNullAssertion: non-electric providers throw above if connectionString is missing
-        const supabaseConnectionString = connectionString!;
-        const isTransactionPooling = supabaseConnectionString.includes(':6543');
-
-        if (isTransactionPooling) {
-          // For transaction pooling: Use pg library with parameterized queries
-          // pg supports $1, $2 style parameters without prepared statements
-          const { Pool } = await import('pg');
-          const pool = new Pool({
-            connectionString: supabaseConnectionString,
-            ssl: getSSLConfig(supabaseConnectionString),
-          });
-
-          queryFn = async (queryString: string, values: unknown[] = []) => {
-            const client = await pool.connect();
-            try {
-              const result = await client.query(queryString, values);
-              return {
-                rows: safeParseRevealDocuments(result.rows),
-                rowCount: result.rowCount || 0,
-              };
-            } finally {
-              client.release();
-            }
-          };
-          transactionFn = buildPgTransactionFn(pool, 'Supabase (txn-pool)');
-        } else {
-          // Use pg library for session pooling or direct connections (port 5432)
-          const { Pool } = await import('pg');
-          const pool = new Pool({
-            connectionString: supabaseConnectionString,
-            ssl: getSSLConfig(supabaseConnectionString),
-          });
-
-          queryFn = async (queryString: string, values: unknown[] = []) => {
-            try {
-              const client = await pool.connect();
-              try {
-                const result = await client.query(queryString, values);
-                return {
-                  rows: safeParseRevealDocuments(result.rows),
-                  rowCount: result.rowCount || 0,
-                };
-              } finally {
-                client.release();
-              }
-            } catch (error) {
-              logger.error(
-                'Supabase database query error',
-                error instanceof Error ? error : new Error(String(error)),
-              );
-              throw error;
-            }
-          };
-          transactionFn = buildPgTransactionFn(pool, 'Supabase');
-        }
-        break;
-      }
-
-      case 'electric': {
-        // Use worker-isolated PGlite instance for parallel test execution
-        // Each Vitest worker gets its own database instance to prevent race conditions
-        let db = getWorkerPGliteInstance();
-        if (!db) {
-          const { PGlite } = await import('@electric-sql/pglite');
-          db = new PGlite();
-          setWorkerPGliteInstance(db);
-        }
-
-        queryFn = async (queryString: string, values: unknown[] = []) => {
-          const result = await db.query(queryString, values);
-          return {
-            rows: safeParseRevealDocuments(result.rows),
-            rowCount: (result as { rowCount?: number }).rowCount || 0,
-          };
-        };
-        // PGlite ships a native transaction(fn) with its own tx.query — wrap it
-        // so the callback sees a QueryableDatabaseAdapter.
-        transactionFn = async <T>(fn: (tx: QueryableDatabaseAdapter) => Promise<T>): Promise<T> => {
-          // biome-ignore lint/style/noNonNullAssertion: db is set above in the electric branch
-          return await db!.transaction(async (pgliteTx) => {
-            const tx: QueryableDatabaseAdapter = {
-              query: async (queryString: string, values: unknown[] = []) => {
-                const result = await pgliteTx.query(queryString, values);
-                return {
-                  rows: safeParseRevealDocuments(result.rows),
-                  rowCount: (result as { rowCount?: number }).rowCount || 0,
-                };
-              },
-            };
-            return await fn(tx);
-          });
-        };
-        break;
-      }
-
-      default: {
-        // Generic PostgreSQL using pg (node-postgres)
-        // biome-ignore lint/style/noNonNullAssertion: non-electric providers throw above if connectionString is missing
-        const genericConnectionString = connectionString!;
-        const { Pool } = await import('pg');
-        const pool = new Pool({
-          connectionString: genericConnectionString,
-          ssl: getSSLConfig(genericConnectionString),
-        });
-
-        queryFn = async (queryString: string, values: unknown[] = []) => {
-          try {
-            const client = await pool.connect();
-            try {
-              const result = await client.query(queryString, values);
-              return {
-                rows: safeParseRevealDocuments(result.rows),
-                rowCount: result.rowCount || 0,
-              };
-            } finally {
-              client.release();
-            }
-          } catch (error) {
-            logger.error(
-              'PostgreSQL query error',
-              error instanceof Error ? error : new Error(String(error)),
-            );
-            throw error;
-          }
-        };
-        transactionFn = buildPgTransactionFn(pool, 'PostgreSQL');
-        break;
-      }
+    const connectionString =
+      config.connectionString !== undefined
+        ? config.connectionString
+        : config.envVar !== undefined
+          ? process.env[config.envVar]
+          : getDatabaseConfig(process.env).url;
+    if (!connectionString?.trim()) {
+      throw new Error(
+        'Database connection string not found. Set POSTGRES_URL or DATABASE_URL, or the explicit envVar.',
+      );
     }
+    const detected = detectProvider(connectionString);
+    provider = config.provider ?? detected;
+    const { Pool } = await import('pg');
+    const pool = new Pool({ connectionString, ssl: getSSLConfig(connectionString) });
+    closeOwned = () => pool.end();
+    pool.on('error', (error: Error) => {
+      logger.error('Unexpected error on owned database pool client', error);
+    });
+    queryFn = async (queryString, values) => {
+      const client = await pool.connect();
+      try {
+        const result = await client.query(queryString, values);
+        return {
+          rows: safeParseRevealDocuments(result.rows),
+          rowCount: result.rowCount ?? 0,
+        };
+      } finally {
+        client.release();
+      }
+    };
+    transactionFn = buildPgTransactionFn(pool, provider);
   };
 
-  let initialized = false;
-
   return {
-    async init(): Promise<void> {
-      // Initialize connection for PGlite
-      if (!initialized) {
-        await initializeConnection();
-        initialized = true;
-      }
-    },
+    init: () => runOperation(() => Promise.resolve()),
 
-    async connect(): Promise<void> {
-      if (!initialized) {
-        await initializeConnection();
-        initialized = true;
-      }
-
-      // Wait for all pending table creation promises to complete
-      const pendingCreations = getWorkerPendingTableCreations();
-      if (pendingCreations.length > 0) {
-        try {
-          await Promise.all(pendingCreations);
-          // Clear promises after successful execution
-          pendingCreations.length = 0;
-        } catch (error) {
-          logger.error(
-            'Failed to create tables',
-            error instanceof Error ? error : new Error(String(error)),
-          );
-          throw error;
-        }
-      }
-
-      // Test connection
-      try {
+    connect: () =>
+      runOperation(async () => {
+        await flushTables();
         await queryFn('SELECT 1', []);
-      } catch (error) {
-        logger.error(
-          `Failed to connect to ${provider} database`,
-          error instanceof Error ? error : new Error(String(error)),
-        );
-        throw error;
-      }
-    },
+      }),
 
-    async disconnect(): Promise<void> {
-      // Connection pooling is handled by the provider libraries
-      // No explicit disconnect needed for most providers
-      if (provider === 'supabase' || provider === 'generic') {
-        // pg Pool cleanup would go here if needed
-        // Most providers handle connection cleanup automatically
-      }
-      await Promise.resolve();
-    },
-
-    async query(queryString: string, values: unknown[] = []): Promise<DatabaseResult> {
-      if (!initialized) {
-        await initializeConnection();
-        initialized = true;
-      }
-
-      // Wait for any pending table creations before executing queries
-      const pendingCreations = getWorkerPendingTableCreations();
-      if (pendingCreations.length > 0) {
-        logger.debug('[PGlite] Query intercepted: waiting for pending table creations', {
-          pendingCount: pendingCreations.length,
-        });
+    disconnect(): Promise<void> {
+      if (closing) return closing;
+      disconnected = true;
+      closing = (async () => {
+        await Promise.allSettled([...operations]);
+        const failures: unknown[] = [];
         try {
-          await Promise.all(pendingCreations);
-          logger.debug('[PGlite] All table creations completed', {
-            count: pendingCreations.length,
-          });
-          // Clear promises after successful execution
-          pendingCreations.length = 0;
+          await flushTables();
         } catch (error) {
-          logger.error(
-            '[PGlite] Table creation failed',
-            error instanceof Error ? error : new Error(String(error)),
-          );
-          logger.error(
-            'Failed to create tables before query',
-            error instanceof Error ? error : new Error(String(error)),
-          );
-          throw error;
+          failures.push(error);
         }
-      }
-
-      return queryFn(queryString, values);
-    },
-
-    async transaction<T>(fn: (tx: QueryableDatabaseAdapter) => Promise<T>): Promise<T> {
-      if (!initialized) {
-        await initializeConnection();
-        initialized = true;
-      }
-
-      // Flush pending table creations before opening a transaction so the
-      // schema is in place on the same connection we're about to hold.
-      const pendingCreations = getWorkerPendingTableCreations();
-      if (pendingCreations.length > 0) {
         try {
-          await Promise.all(pendingCreations);
-          pendingCreations.length = 0;
+          await closeOwnedOnce();
         } catch (error) {
-          logger.error(
-            'Failed to create tables before transaction',
-            error instanceof Error ? error : new Error(String(error)),
-          );
-          throw error;
+          failures.push(error);
         }
-      }
-
-      return transactionFn(fn);
+        if (failures.length === 1) throw failures[0];
+        if (failures.length > 1) throw new AggregateError(failures, 'Database shutdown failed');
+      })();
+      return closing;
     },
+
+    query: (queryString, values = []) =>
+      runOperation(async () => {
+        await flushTables();
+        return queryFn(queryString, values);
+      }),
+
+    transaction: (fn) =>
+      runOperation(async () => {
+        await flushTables();
+        return transactionFn(fn);
+      }),
 
     // Create table schema for PGlite provider
     // For other providers, tables should be created via migrations
     createTable:
-      config.provider === 'electric' ||
-      !(
-        config.connectionString ||
-        config.envVar ||
-        process.env.DATABASE_URL ||
-        process.env.POSTGRES_URL ||
-        process.env.SUPABASE_DATABASE_URI
-      )
+      config.provider === 'pglite'
         ? (tableName: string, fields: Field[]) => {
-            const createdTables = getWorkerCreatedTables();
+            assertConnected();
 
-            // Skip if table was already created in this worker
+            // Skip if table was already created in this adapter
             if (createdTables.has(tableName)) {
               return;
             }
 
-            // Mark as created to prevent duplicates in this worker
+            // Mark as created to prevent duplicates in this adapter
             createdTables.add(tableName);
 
             // Build CREATE TABLE SQL statement
@@ -646,71 +459,23 @@ export function universalPostgresAdapter(
 
             const createTableSQL = `CREATE TABLE IF NOT EXISTS "${tableName}" (${columns.join(', ')})`;
 
-            // Debug: log SQL
-            logger.debug('[PGlite] CREATE TABLE SQL', { tableName, sql: createTableSQL });
-
-            // Execute CREATE TABLE and store promise for awaiting before queries
-            // Don't catch errors here - let them propagate when the promise is awaited
-            const workerCreatedTables = getWorkerCreatedTables();
-            const createPromise = (async () => {
-              logger.debug('[PGlite] Worker executing CREATE TABLE', {
-                workerId: getWorkerID(),
-                tableName,
-              });
-              try {
-                const result = await queryFn(createTableSQL, []);
-                logger.debug('[PGlite] Worker successfully created table', {
-                  workerId: getWorkerID(),
-                  tableName,
-                  result,
-                });
-              } catch (error) {
-                // Remove from created set on failure so it can be retried
-                workerCreatedTables.delete(tableName);
-                logger.error(
-                  '[PGlite] Worker FAILED to create table',
-                  error instanceof Error ? error : new Error(String(error)),
-                  { workerId: getWorkerID(), tableName },
-                );
-                logger.error(
-                  `Failed to create table ${tableName}`,
-                  error instanceof Error ? error : new Error(String(error)),
-                  { sql: createTableSQL },
-                );
-                throw error;
-              }
-            })();
-
-            const pendingCreations = getWorkerPendingTableCreations();
-            logger.debug('[PGlite] Worker added promise to pending queue', {
-              workerId: getWorkerID(),
-              tableName,
-              totalPending: pendingCreations.length + 1,
-            });
-            pendingCreations.push(createPromise);
+            queueTable(tableName, createTableSQL);
           }
         : undefined,
 
     // Create global table schema for PGlite provider
     createGlobalTable:
-      config.provider === 'electric' ||
-      !(
-        config.connectionString ||
-        config.envVar ||
-        process.env.DATABASE_URL ||
-        process.env.POSTGRES_URL ||
-        process.env.SUPABASE_DATABASE_URI
-      )
+      config.provider === 'pglite'
         ? (globalSlug: string, fields: Field[]) => {
             const tableName = `global_${globalSlug}`;
-            const createdTables = getWorkerCreatedTables();
+            assertConnected();
 
-            // Skip if table was already created in this worker
+            // Skip if table was already created in this adapter
             if (createdTables.has(tableName)) {
               return;
             }
 
-            // Mark as created to prevent duplicates in this worker
+            // Mark as created to prevent duplicates in this adapter
             createdTables.add(tableName);
 
             // Build CREATE TABLE SQL statement for global
@@ -759,49 +524,10 @@ export function universalPostgresAdapter(
 
             const createTableSQL = `CREATE TABLE IF NOT EXISTS "${tableName}" (${columns.join(', ')})`;
 
-            // Execute CREATE TABLE and store promise for awaiting before queries
-            // Don't catch errors here - let them propagate when the promise is awaited
-            const workerCreatedTables = getWorkerCreatedTables();
-            const createPromise = (async () => {
-              try {
-                await queryFn(createTableSQL, []);
-              } catch (error) {
-                // Remove from created set on failure so it can be retried
-                workerCreatedTables.delete(tableName);
-                logger.error(
-                  `Failed to create global table ${tableName}`,
-                  error instanceof Error ? error : new Error(String(error)),
-                  { sql: createTableSQL },
-                );
-                throw error;
-              }
-            })();
-
-            const pendingCreations = getWorkerPendingTableCreations();
-            pendingCreations.push(createPromise);
+            queueTable(tableName, createTableSQL);
           }
         : undefined,
   };
-}
-
-/**
- * Clear all worker-specific PGlite instances and state (useful for test cleanup)
- * Only affects electric provider
- * Can optionally clear just the current worker or all workers
- */
-export function clearGlobalPGlite(clearAllWorkers = false): void {
-  if (clearAllWorkers) {
-    // Clear all workers (for global cleanup)
-    workerPGliteInstances.clear();
-    workerPendingTableCreations.clear();
-    workerCreatedTables.clear();
-  } else {
-    // Clear only current worker (for test isolation)
-    const workerID = getWorkerID();
-    workerPGliteInstances.delete(workerID);
-    workerPendingTableCreations.delete(workerID);
-    workerCreatedTables.delete(workerID);
-  }
 }
 
 // Export as default for convenience

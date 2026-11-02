@@ -30,6 +30,7 @@ import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getDatabaseConfig } from '@revealui/config/database';
 import pg from 'pg';
 
 interface JournalEntry {
@@ -73,7 +74,7 @@ function hashSql(tag: string): string {
 }
 
 async function main(): Promise<void> {
-  const url = process.env.POSTGRES_URL ?? process.env.DATABASE_URL;
+  const url = getDatabaseConfig(process.env).url;
   if (!url) {
     console.error('error: POSTGRES_URL or DATABASE_URL must be set');
     process.exit(2);
