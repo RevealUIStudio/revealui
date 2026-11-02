@@ -139,7 +139,7 @@ Then ask: **what would have prevented this?** If the answer is architectural (no
 | Import error | Package built? `pnpm --filter <pkg> build` |
 | Type error across packages | `pnpm typecheck:all`  -  check `workspace:*` versions |
 | Test passes alone, fails in gate | Concurrency pressure  -  see `$revealui-testing` |
-| Supabase error in unexpected path | Import boundary violation  -  see `$revealui-db` |
+| Retired database dependency in runtime | Check the owning database integration  -  see `$revealui-db` |
 | Biome error after edit | Run `npx biome check --write <file>` |
 | Agent tool denied / unexpected auth | Tool governance / permission path in `@revealui/ai` |
 | "Docs say X, runtime does Y" | Trust **code** (primary source); fix the doc after |
