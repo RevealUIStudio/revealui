@@ -14,6 +14,10 @@ How database migrations work in this monorepo, and the rules that prevent silent
 
 All migrations follow this sequence:
 
+`db:generate` first runs the package build, because Drizzle reads the emitted
+schema under `dist/schema/`. A failed build stops generation before migration
+SQL or journal files change. Generator arguments are forwarded to Drizzle.
+
 ```bash
 # 1. Edit the Drizzle schema
 #    packages/db/src/schema/*.ts

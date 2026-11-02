@@ -16,11 +16,11 @@
     },
     {
       "relativePath": ".revealui/content/agents/linter.md",
-      "sha256": "05c4ed2419edc0b6c9158b61fbf89883c39ad9d918944202bccf834cef91df1d"
+      "sha256": "0c963b40afe3f38525e51968a614116ad1ec7aaa6469bb93dd8da7ca496f6b23"
     },
     {
       "relativePath": ".revealui/content/agents/security-reviewer.md",
-      "sha256": "d381b193ce8243ab97fe94ee536b8be3327dc33ea566908c43e571012580e3aa"
+      "sha256": "24987921acf7cc5dd5086df63ac48ef3bac9d97af7c09b55490f6bbbc0df6235"
     },
     {
       "relativePath": ".revealui/content/agents/tester.md",
@@ -68,7 +68,7 @@
     },
     {
       "relativePath": ".revealui/content/rules/database.md",
-      "sha256": "861acd93c300dbc33edc5e309826989c86500ba594b4eade3fa92186d202b756"
+      "sha256": "9f144a82603ee31d6dfe96ca5712ca045aa2543683a22ddaacbdb2a289a1097e"
     },
     {
       "relativePath": ".revealui/content/rules/disposition-actions.md",
@@ -104,7 +104,7 @@
     },
     {
       "relativePath": ".revealui/content/rules/stream-safe-secrets.md",
-      "sha256": "a8dd8ee4f106df0590c05f7e68a21c056a8338fd035af290e20a04d161326f0c"
+      "sha256": "40b8c0f863f64d85f1b673ff6fd01f888c13c9e368cecce731b1ff398e34680d"
     },
     {
       "relativePath": ".revealui/content/rules/tailwind.md",
@@ -128,11 +128,11 @@
     },
     {
       "relativePath": ".revealui/content/skills/db-migrate/SKILL.md",
-      "sha256": "415ca913640e24181be20dc1b7867c4a61fbec617c15e54ca5b6887306fd560d"
+      "sha256": "82af05717a57fc132fa65ac5589d6bcccd405a5d7d4587c029f8c80b7ab60dc5"
     },
     {
       "relativePath": ".revealui/content/skills/preflight/SKILL.md",
-      "sha256": "14db3848cd2a89f04e56b1dab1a82197a3c030fe292cd6d6baa6fff1cf960b1b"
+      "sha256": "fa617551c34db4ae9f5920dedd61a3c56707765f3d41475ab320db50b8bc606b"
     },
     {
       "relativePath": ".revealui/content/skills/revealui-conventions/SKILL.md",
@@ -140,11 +140,11 @@
     },
     {
       "relativePath": ".revealui/content/skills/revealui-db/SKILL.md",
-      "sha256": "92c1cd8ee31e113395a17c19b95001d71235a385966f32c565e4d0abf21046b0"
+      "sha256": "92a8e2859b8a3bf6f86a25d005367d616de6a8390e2b89022fa30be0474a9bec"
     },
     {
       "relativePath": ".revealui/content/skills/revealui-debugging/SKILL.md",
-      "sha256": "e6cd0857fee361483c7d932880a855a579c8e9705152c92c64aa51e63ca94fd3"
+      "sha256": "688e2e53b663932df96ca669214181e28ccd4775a72ed47bdb65820ce2ebaf21"
     },
     {
       "relativePath": ".revealui/content/skills/revealui-review/SKILL.md",

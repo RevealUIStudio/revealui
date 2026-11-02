@@ -67,6 +67,23 @@ it('resolves required policy and agent reads through the configured native conte
   expect(dispatch).toContain('.revealui/policy/shared/agents/');
   expect(dispatch).not.toContain('.claude/');
   expect(existsSync(join(root, '.revealui/policy/shared/rules/unused-declarations.md'))).toBe(true);
+  const linter = readFileSync(join(root, '.revealui/policy/shared/agents/linter.md'), 'utf8');
+  expect(linter).toContain('`.revealui/policy/shared/rules/unused-declarations.md`');
+  const security = readFileSync(
+    join(root, '.revealui/policy/shared/agents/security-reviewer.md'),
+    'utf8',
+  );
+  expect(security).toContain('NeonDB');
+  expect(security).toContain('pgvector');
+  for (const profile of [linter, security]) expect(profile).not.toContain('.claude/');
+  const migration = readFileSync(
+    join(root, '.revealui/policy/shared/skills/db-migrate/SKILL.md'),
+    'utf8',
+  );
+  expect(migration).toContain('pnpm --filter @revealui/db db:migrate');
+  expect(migration).toContain('Drizzle ORM with pgvector on NeonDB');
+  expect(migration).not.toContain('Supabase client');
+  expect(migration).not.toContain('dual-database');
   expect(existsSync(join(root, '.claude'))).toBe(false);
 });
 

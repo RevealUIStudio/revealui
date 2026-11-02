@@ -344,7 +344,7 @@
     "clean": "rm -rf dist",
     "db:backfill-migrations": "tsx src/scripts/backfill-migrations.ts",
     "db:cleanup": "tsx src/scripts/cleanup-expired.ts",
-    "db:generate": "drizzle-kit generate",
+    "db:generate": "pnpm build && drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",

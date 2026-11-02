@@ -60,7 +60,6 @@ YouTube/OBS, agent transcripts, and \`pnpm\` argv echoes never show them.
 
 ## References
 
-- Plane A adapter: \`~/.claude/rules/secrets.md\`
 - CLI: \`revvault run\`, stream-safe get gate
 - Shell: revkit \`stream-safe\`, \`vault-private\`, \`with-secrets\`
 `,

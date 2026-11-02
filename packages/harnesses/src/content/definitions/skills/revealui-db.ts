@@ -15,7 +15,7 @@ export const revealuiDbSkill: Skill = {
 
 ## Primary Store: NeonDB (PostgreSQL)
 
-RevealUI uses **NeonDB as the primary store** via Drizzle ORM. The schema lives in \`packages/db/src/schema/\` (86 tables across accounts, users, sites, posts, agents, RAG, billing, jobs, webhooks, audit, etc.). Migrations apply via standard \`drizzle-kit migrate\`.
+RevealUI uses **NeonDB as the primary store** via Drizzle ORM. The schema lives in \`packages/db/src/schema/\`, organized by domain. Migrations apply via standard \`drizzle-kit migrate\`.
 
 Legacy \`@supabase/supabase-js\` code has been phased out from runtime — zero real \`from '@supabase/supabase-js'\` imports remain in \`packages/\` or \`apps/\`. **New features must not introduce a Supabase dependency.**
 

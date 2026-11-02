@@ -16,11 +16,11 @@
     },
     {
       "relativePath": ".opencode/agents/linter.md",
-      "sha256": "a010a690b016d807bba0408a84887c37cd0632c23d79b55b41c6a06705f2b34f"
+      "sha256": "8643a50bf11454577185dd74aa0eee3243168eb24419bd960e466cd7d1dee87a"
     },
     {
       "relativePath": ".opencode/agents/security-reviewer.md",
-      "sha256": "27b8070965ea218c309fddee8db196e2b1e663cbfcca0d8ad5a4b961c2f523c6"
+      "sha256": "7994fa0428bdc2d0dc45cd7e7d8fa47c6030dda582b3f207919befa78f572ae3"
     },
     {
       "relativePath": ".opencode/agents/tester.md",

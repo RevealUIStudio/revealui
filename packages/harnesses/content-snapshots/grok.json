@@ -16,11 +16,11 @@
     },
     {
       "relativePath": ".grok/agents/linter.md",
-      "sha256": "329fbab5b45bb8e9ffa1d9d112f4d9ed2a1417ad74664f5f1a1bcdf684de3a8a"
+      "sha256": "28bcec34c4bc157ca8c857f19bf930af3c949a619fb556c96a564ec58a474405"
     },
     {
       "relativePath": ".grok/agents/security-reviewer.md",
-      "sha256": "33a2ebfaeb1740286522e5b542830b7d95dde26270f886d6d356a2169334b075"
+      "sha256": "16327c043be4c2008300999ec56bebd5aa9cdd0411b80ec9850b7f40bcc9c327"
     },
     {
       "relativePath": ".grok/agents/tester.md",
@@ -88,7 +88,7 @@
     },
     {
       "relativePath": ".grok/rules/stream-safe-secrets.md",
-      "sha256": "a8dd8ee4f106df0590c05f7e68a21c056a8338fd035af290e20a04d161326f0c"
+      "sha256": "40b8c0f863f64d85f1b673ff6fd01f888c13c9e368cecce731b1ff398e34680d"
     },
     {
       "relativePath": ".grok/rules/token-economy.md",
@@ -116,7 +116,7 @@
     },
     {
       "relativePath": ".grok/skills/rule-database/SKILL.md",
-      "sha256": "602dbe8e3f44c074dd67bc967f03d44a962790fbe1b439154f075e4b8e0bda9a"
+      "sha256": "d96276ddb62d5474353a9bdff50b4372d010401fa068a4a4b5ba8e81ab54ea48"
     },
     {
       "relativePath": ".grok/skills/rule-parameterization/SKILL.md",

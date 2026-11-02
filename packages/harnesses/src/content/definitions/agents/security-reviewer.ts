@@ -42,17 +42,17 @@ Audit the codebase for security issues across these categories:
 
 ### 6. Dependency Security
 - Known vulnerabilities in direct dependencies
-- Supabase boundary violations (imports outside permitted paths)
+- Retired database dependencies or imports outside supported package boundaries
 
 ## Architecture Context
 
 - **Auth**: Session-only (no JWT). \`revealui-session\` cookie across \`.revealui.com\`.
-- **Dual-DB**: NeonDB (REST content) + Supabase (vectors/auth). Strict import boundary.
+- **Database**: NeonDB through \`@revealui/db\` and Drizzle, including RAG and AI memory via \`pgvector\`.
 - **Tiers**: free, pro, max, enterprise. License checks via \`isLicensed()\`.
 - **API**: Hono on port 3004. admin calls API cross-origin (CORS configured).
 
 ## Rules
-- Use AST-based analysis over regex for code-shape checks (see .claude/rules/code-analysis-policy.md)
+- Use AST-based analysis over regex for code-shape checks
 - Report findings with severity (critical/high/medium/low), file path, and line number
 - Suggest specific fixes, not just descriptions
 - Do NOT modify source code  -  report only

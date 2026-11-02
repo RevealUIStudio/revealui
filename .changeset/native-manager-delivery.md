@@ -1,5 +1,6 @@
 ---
 "@revealui/harnesses": minor
+"@revealui/db": patch
 ---
 
 Make native manager configuration authoritative, with explicit adapter selection,
@@ -23,3 +24,9 @@ ordinary interrupted-publication recovery. This initially supports native
 RevealUI Agent and RevDev selections; RevCon-owned trees require reconciliation.
 Reject unsupported manager fields through the shared configuration schema so
 ordinary retries cannot silently discard owner metadata added during interruption.
+
+Regenerate agent and migration guidance from native policy paths and the current
+Neon/pgvector schema owners. Remove stale vendor policy prerequisites, retired
+database-client routing and unsupported claims about runtime hook availability.
+Make the existing database migration-generation command build the current schema
+before Drizzle reads its emitted files, and stop generation on compiler failure.

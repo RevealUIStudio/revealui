@@ -26,7 +26,7 @@ These files are reference documentation for RevealUI's coding conventions, safet
 |------|--------|
 | `conventions.md` | TypeScript, ES Modules, git identity, parameterization |
 | `monorepo.md` | Workspace protocol, turborepo, package conventions, publishing |
-| `database-boundaries.md` | Dual-DB architecture, Supabase import boundary map |
+| `database-boundaries.md` | Database dependency and schema ownership reference |
 | `tailwind-v4.md` | v4 syntax gotchas, migration notes, shared config |
 | `testing.md` | Vitest, React Testing Library, Pro/OSS boundary, gate triage |
 | `biome.md` | Linting, formatting, suppression protocol |
