@@ -48,6 +48,7 @@ import { runHotfixCli } from './hotfix/cli.js';
 import {
   applyManagerTransition,
   checkManager,
+  exportManagerMcpSource,
   loadManagerTransitionPlan,
   MANAGER_DIR,
   managerTransitionSha256,
@@ -649,6 +650,20 @@ async function main() {
 
   if (command === 'manager') {
     const [subcommand] = args;
+    if (subcommand === 'mcp') {
+      const flags = args.slice(2);
+      if (
+        args[1] !== 'export' ||
+        !(
+          flags.length === 0 ||
+          (flags.length === 2 && flags[0] === '--project' && flags[1] && !flags[1].startsWith('--'))
+        )
+      )
+        throw new Error('Usage: manager mcp export [--project <dir>]');
+      const source = exportManagerMcpSource(flags[1] ?? DEFAULT_PROJECT);
+      process.stdout.write(`${JSON.stringify(source, null, 2)}\n`);
+      return;
+    }
     if (subcommand === 'transition') {
       handleManagerTransition(args.slice(1));
       return;
@@ -700,7 +715,7 @@ async function main() {
     }
 
     process.stderr.write(`Unknown manager subcommand: ${subcommand ?? '(none)'}\n`);
-    process.stderr.write(`Available: materialize, check, transition\n`);
+    process.stderr.write(`Available: materialize, check, transition, mcp export\n`);
     process.exit(1);
   }
 
@@ -833,6 +848,7 @@ Commands:
   content <subcommand>              Manage canonical content definitions
   manager materialize [--project p] [--revskills source] Write native content + selected adapters + pinned skill bundles
   manager check [--project p]       Verify project manager present and valid
+  manager mcp export [--project p] Export reviewed HTTP/OAuth MCP source data (does not connect)
   manager transition plan --adapters revealui-agent,revdev [--claim path] [--project p]
                                    Preview exact native ownership changes; JSON stdout, review digest stderr
   manager transition apply --plan file --reviewed-sha digest [--project p]

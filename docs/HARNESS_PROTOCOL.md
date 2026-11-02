@@ -21,6 +21,33 @@ This doc describes what's in the package today. Items in the [Roadmap](#roadmap)
 
 ## What ships today
 
+### Native MCP configuration review
+
+`revealui-harnesses manager mcp export --project <project-root>` reads the
+manager's `mcp.configPath`, which must point under `.revealui/`. It emits a
+data-only `mcp.json` source row containing the exact file bytes as base64 and
+their SHA-256 digest for the existing runtime policy review mechanism. It does
+not change vendor configuration, authenticate, connect, or activate a runtime.
+
+The supported source is an object with `mcpServers`, mapping safe server names
+to `{ "type": "http", "url": "https://…", "oauth": { "scopes": ["org:read"] } }`.
+There must be 1–16 servers and 1–16 unique scopes per server. Inspection scopes
+are limited to `org:read`, `project:read`, `team:read`, `event:read`, and
+`alerts:read`. URLs must be canonical HTTPS addresses without credentials,
+queries, or fragments. Unknown fields, duplicate JSON keys, raw headers,
+tokens, command launchers, unsafe names, and the runtime-owned `revealui`
+server name are rejected. The bounded file reader rejects aliases, hard links,
+foreign file custody and invalid UTF-8. Rejected contents are not echoed.
+
+This export covers reviewed remote OAuth configuration. Existing command-based
+MCP launchers remain owned by their current maintained adapters; this command
+does not silently convert or replace them. A successful export proves only
+configuration validity and byte identity. The consuming runtime must preserve
+the reviewed configuration through final tool discovery and refresh. OAuth
+consent, granted permissions, available tools and reconnect behavior require
+separate live verification. Requested read scopes alone do not establish the
+provider's actual authorization or billing behavior.
+
 | Surface | Status | Location |
 |---|---|---|
 | Protocol type foundation | ✓ | [packages/harnesses/src/protocol/](../packages/harnesses/src/protocol) |

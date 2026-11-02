@@ -20,6 +20,8 @@ export {
   writeManager,
   writeManagerPreserving,
 } from './materialize.js';
+export type { ManagerMcpConfig } from './mcp.js';
+export { exportManagerMcpSource, ManagerMcpConfigSchema, parseManagerMcpConfig } from './mcp.js';
 export {
   MANAGER_CONTENT_DIR,
   MANAGER_DIR,
