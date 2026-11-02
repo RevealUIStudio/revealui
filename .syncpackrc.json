@@ -2,7 +2,12 @@
   "$schema": "./node_modules/syncpack/schema.json",
   "versionGroups": [
     {
-      "label": "Pro packages are published externally — pin peer deps to exact versions, not workspace:*",
+      "label": "npm aliases resolve published targets, independent of their local import names",
+      "specifierTypes": ["alias"],
+      "policy": "sameRange"
+    },
+    {
+      "label": "Pro packages are published externally \u2014 pin peer deps to exact versions, not workspace:*",
       "dependencies": [
         "@revealui/ai",
         "@revealui/mcp",
@@ -42,6 +47,11 @@
     }
   ],
   "semverGroups": [
+    {
+      "label": "Pin published npm alias targets exactly",
+      "specifierTypes": ["alias"],
+      "range": ""
+    },
     {
       "label": "Workspace packages use workspace:* protocol",
       "packages": ["**"],

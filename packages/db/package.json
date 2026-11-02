@@ -10,7 +10,7 @@
     "drizzle-orm": "catalog:",
     "pg": "catalog:",
     "zod": "catalog:",
-    "@revealui/ts-strada": "workspace:*"
+    "@revealui/ts-strada": "npm:typescript@6.0.3"
   },
   "devDependencies": {
     "@electric-sql/pglite": "catalog:",

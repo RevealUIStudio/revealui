@@ -1060,8 +1060,8 @@ importers:
         specifier: workspace:*
         version: link:../contracts
       '@revealui/ts-strada':
-        specifier: workspace:*
-        version: link:../ts-strada
+        specifier: npm:typescript@6.0.3
+        version: typescript@6.0.3
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -1306,8 +1306,8 @@ importers:
         specifier: workspace:*
         version: link:../config
       '@revealui/ts-strada':
-        specifier: workspace:*
-        version: link:../ts-strada
+        specifier: npm:typescript@6.0.3
+        version: typescript@6.0.3
       '@revealui/utils':
         specifier: workspace:*
         version: link:../utils
@@ -1516,6 +1516,9 @@ importers:
       '@revealui/db':
         specifier: workspace:*
         version: link:../db
+      '@revealui/ts-strada':
+        specifier: npm:typescript@6.0.3
+        version: typescript@6.0.3
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -1542,9 +1545,6 @@ importers:
       '@revealui/ai':
         specifier: workspace:*
         version: link:../ai
-      '@revealui/ts-strada':
-        specifier: workspace:*
-        version: link:../ts-strada
 
   packages/mcp:
     dependencies:

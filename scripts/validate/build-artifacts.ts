@@ -17,6 +17,7 @@
 
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { collectPackageSources, validatePublicationDependencies } from './version-policy.js';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 
@@ -78,6 +79,13 @@ function validateBinPackages(): Result[] {
 
 function main(): void {
   console.log('Validating build artifacts...\n');
+
+  const dependencyFailures = validatePublicationDependencies(collectPackageSources());
+  if (dependencyFailures.length) {
+    for (const failure of dependencyFailures)
+      console.error(`[${failure.rule}] ${failure.file}: ${failure.detail}`);
+    process.exit(1);
+  }
 
   const results = [...validateDistPackages(), ...validateBinPackages()];
   const failures = results.filter((r) => !r.ok);

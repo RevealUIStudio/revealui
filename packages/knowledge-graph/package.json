@@ -1,7 +1,7 @@
 {
   "name": "@revealui/knowledge-graph",
   "version": "0.2.6",
-  "description": "Fleet knowledge graph — bi-temporal, content-addressed graph (ontology, deterministic IDs, deterministic ingestion, hybrid search) over Neon + pgvector. GAP-340.",
+  "description": "Fleet knowledge graph \u2014 bi-temporal, content-addressed graph (ontology, deterministic IDs, deterministic ingestion, hybrid search) over Neon + pgvector. GAP-340.",
   "keywords": [
     "knowledge-graph",
     "temporal",
@@ -76,11 +76,11 @@
     "@revealui/db": "workspace:*",
     "typescript": "catalog:",
     "yaml": "catalog:",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "@revealui/ts-strada": "npm:typescript@6.0.3"
   },
   "optionalDependencies": {
-    "@revealui/ai": "workspace:*",
-    "@revealui/ts-strada": "workspace:*"
+    "@revealui/ai": "workspace:*"
   },
   "devDependencies": {
     "@electric-sql/pglite": "catalog:",
