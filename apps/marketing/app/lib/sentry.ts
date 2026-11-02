@@ -1,39 +1,30 @@
-// Sentry client init for the marketing site (Vite + React).
-//
-// Mirrors the privacy commitments documented in apps/marketing/app/content/legal/privacy.ts §3
-// (Sentry as a subprocessor for error tracking) and §4 (no proactive session recording —
-// replaysSessionSampleRate stays 0; on-error replay is captured at 1.0 for crash diagnosis only).
-//
-// The init is a no-op when `VITE_SENTRY_DSN` is absent so the build runs cleanly in dev and
-// in production until the owner pastes the DSN into Vercel env. The corresponding CSP allowlist
-// for `connect-src` lives in apps/marketing/vercel.json.
+// Error reporting only. Replay, profiling, logs and browser tracing stay off.
+// Optional analytics consent is owned by ConsentGatedTelemetry and analytics.ts.
 
-import { resolveSentryEnvironment } from '@revealui/core/sentry-environment';
+import {
+  resolveSentryEnvironment,
+  resolveSentryUsageOptions,
+} from '@revealui/core/sentry-environment';
 import * as Sentry from '@sentry/react';
+import { isHipaaComplianceProfile } from './compliance';
 
 export function initSentry(): void {
   const dsn = import.meta.env.VITE_SENTRY_DSN;
-  if (!dsn) {
-    // No DSN configured. Sentry stays dormant; the SDK is shipped so events can flow
-    // the moment a DSN is added to the Vercel env, without redeploying any code.
+  if (!dsn || isHipaaComplianceProfile()) {
+    // Vite embeds the DSN at build time; configuration changes require a rebuild.
     return;
   }
 
-  const analyticsConsent =
-    typeof document !== 'undefined' && document.cookie.includes('"analytics":true');
-
+  const environment = resolveSentryEnvironment({
+    SENTRY_ENVIRONMENT: import.meta.env.VITE_SENTRY_ENVIRONMENT,
+    NODE_ENV: import.meta.env.PROD ? 'production' : 'development',
+    REVEALUI_API_URL: import.meta.env.VITE_API_URL,
+    NEXT_PUBLIC_SERVER_URL: import.meta.env.VITE_ADMIN_URL,
+  });
   Sentry.init({
     dsn,
-    environment: resolveSentryEnvironment({
-      SENTRY_ENVIRONMENT: import.meta.env.VITE_SENTRY_ENVIRONMENT,
-      NODE_ENV: import.meta.env.PROD ? 'production' : 'development',
-      REVEALUI_API_URL: import.meta.env.VITE_API_URL,
-      NEXT_PUBLIC_SERVER_URL: import.meta.env.VITE_ADMIN_URL,
-    }),
-    // Tracing and replay are analytics-class. Stay at 0 until cookie consent.
-    tracesSampleRate: analyticsConsent && import.meta.env.PROD ? 0.1 : 0,
-    replaysSessionSampleRate: 0,
-    replaysOnErrorSampleRate: analyticsConsent ? 1.0 : 0,
+    environment,
+    ...resolveSentryUsageOptions({ environment, productionBuild: import.meta.env.PROD }),
     // Common low-value noise we never want to page on.
     ignoreErrors: [
       // String substring matches — Sentry treats strings as substring includes.
@@ -78,7 +69,7 @@ export function initSentry(): void {
  * land in Sentry without crashing the page if the SDK is dormant.
  */
 export function captureRenderError(error: Error, info: { componentStack?: string | null }): void {
-  if (!import.meta.env.VITE_SENTRY_DSN) {
+  if (!import.meta.env.VITE_SENTRY_DSN || isHipaaComplianceProfile()) {
     return;
   }
   Sentry.withScope((scope) => {

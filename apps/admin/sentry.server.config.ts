@@ -18,15 +18,7 @@ if (shouldInitSentryFromEnv(process.env)) {
     integrations: [
       // HTTP integration for tracking API calls
       Sentry.httpIntegration(),
-      // Node profiling moved out of @sentry/nextjs in v10. Re-enable by
-      // installing @sentry/profiling-node and importing nodeProfilingIntegration
-      // from there. Disabled for now — profiling is opt-in optimization, not a
-      // baseline requirement.
     ],
-
-    // profilesSampleRate stays defined for when nodeProfilingIntegration is
-    // re-introduced; currently inert because no profiling integration is loaded.
-    profilesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 0,
 
     // Additional server context
     initialScope: {

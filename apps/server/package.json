@@ -21,7 +21,7 @@
     "@revealui/secrets": "workspace:*",
     "@revealui/security": "workspace:*",
     "@revealui/utils": "workspace:*",
-    "@sentry/node": "^10.63.0",
+    "@sentry/node": "catalog:",
     "drizzle-orm": "catalog:",
     "hono": "4.13.8",
     "jose": "catalog:",

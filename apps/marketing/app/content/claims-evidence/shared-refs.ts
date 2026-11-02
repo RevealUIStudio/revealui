@@ -638,3 +638,14 @@ export const PAID_SUPPORT_POLICY_RENDERED_TEST: EvidenceRef = {
   ref: 'apps/marketing/app/routes/__tests__/legal-catalog-copy.test.tsx',
   note: 'rendered support, SLA, and terms pages disclose prospective targets, solo coverage, and preservation of earlier agreements',
 };
+
+export const SENTRY_USAGE_POLICY: EvidenceRef = {
+  kind: 'code',
+  ref: 'packages/core/src/sentry-environment.ts',
+  note: 'Shared usage policy disables replay and browser traces while preserving error sampling.',
+};
+export const SENTRY_BROWSER_USAGE_TEST: EvidenceRef = {
+  kind: 'test',
+  ref: 'apps/marketing/app/__tests__/sentry.test.ts#retains errors without enabling optional browser products',
+  note: 'Checks the application SDK options and retained error events with replay and browser tracing disabled.',
+};

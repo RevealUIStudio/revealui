@@ -13,7 +13,7 @@
     "@revealui/editor": "workspace:*",
     "@revealui/presentation": "workspace:*",
     "@revealui/router": "workspace:*",
-    "@sentry/react": "^10.63.0",
+    "@sentry/react": "catalog:",
     "@vercel/speed-insights": "^2.0.0",
     "react": "catalog:",
     "react-dom": "catalog:",

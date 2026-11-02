@@ -8,6 +8,9 @@ catalog:
   '@electric-sql/pglite': ^0.5.4
   '@neondatabase/serverless': ^1.1.0
   '@next/bundle-analyzer': 16.4.4
+  '@sentry/nextjs': 10.78.0
+  '@sentry/node': 10.78.0
+  '@sentry/react': 10.78.0
   '@playwright/test': ^1.61.1
   '@simplewebauthn/browser': ^13.3.0
   '@tailwindcss/postcss': ^4.3.2

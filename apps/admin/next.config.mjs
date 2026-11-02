@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
-import sentryModule from '@sentry/nextjs'
+import { withSentryConfig } from '@sentry/nextjs/config'
 
 // RevealUI Next.js integration
 // Import directly from the withRevealUI subpath, not '@revealui/core/nextjs'.
@@ -303,20 +303,15 @@ let config = withRevealUI(nextConfig, {
   apiRoute: '/api',
 })
 
-// Apply Sentry wrapper if DSN is configured and Sentry is installed
+// A configured SDK must compose successfully; silent demotion hides broken reporting.
 if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
-  try {
-    if (sentryModule?.withSentryConfig) {
-      config = sentryModule.withSentryConfig(config, {
-        silent: true,
-        widenClientFileUpload: true,
-        hideSourceMaps: true,
-        disableLogger: true,
-      })
-    }
-  } catch {
-    // Sentry not installed or not available - config will work without it
-  }
+  config = withSentryConfig(config, {
+    silent: true,
+    telemetry: false,
+    // Keep the SDK default source-map scope; do not broaden webpack uploads.
+    widenClientFileUpload: false,
+    bundleSizeOptimizations: { excludeDebugStatements: true },
+  })
 }
 
 export default config

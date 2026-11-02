@@ -38,7 +38,7 @@ export const COOKIES_SECTIONS: readonly LegalSection[] = [
     listItems: [
       'Vercel Speed Insights: first-party performance timings (Core Web Vitals). Loaded only after analytics consent, and never in a HIPAA configuration.',
       'Product analytics: Studio-hosted Umami pageviews and UTM parameters (page URL, referrer, campaign tags). No advertising cookies and no user id. Sent only after analytics consent, and never when Do Not Track is set.',
-      'Sentry error tracking: crash diagnostics. Session replay and performance tracing load only after analytics consent. A HIPAA configuration keeps Sentry replay and tracing off.',
+      'Sentry error tracking: crash diagnostics. Session replay and browser performance tracing are disabled. A HIPAA configuration disables third-party browser error tracking.',
     ],
     paragraphs: [
       'We do not use advertising cookies, marketing pixels, or cross-site profiling. The Marketing category exists in the banner so a future tool cannot ship without an explicit accept.',
