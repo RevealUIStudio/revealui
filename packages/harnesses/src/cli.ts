@@ -55,7 +55,7 @@ import {
   planManagerTransition,
 } from './manager/index.js';
 import { withManagerLock } from './manager/publication.js';
-import { ManagerTransitionRequestSchema } from './manager/schema.js';
+import { MANAGER_MAX_PLAN_BYTES, ManagerTransitionRequestSchema } from './manager/schema.js';
 import { InferenceService } from './server/inference-service.js';
 import { runSessionCli } from './session/cli.js';
 import { resolveSessionAdapter } from './session/resolve-adapter.js';
@@ -100,7 +100,10 @@ function handleManagerTransition(argv: string[]): void {
       claimPaths,
     });
     const plan = planManagerTransition(projectRoot, request, options);
-    process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
+    const serialized = `${JSON.stringify(plan, null, 2)}\n`;
+    if (Buffer.byteLength(serialized) > MANAGER_MAX_PLAN_BYTES)
+      throw new Error('Serialized manager review exceeds total byte limit');
+    process.stdout.write(serialized);
     process.stderr.write(`Review SHA-256: ${managerTransitionSha256(plan)}\n`);
     if (plan.unclaimedPaths.length > 0) {
       process.stderr.write(`Unclaimed destinations: ${plan.unclaimedPaths.join(', ')}\n`);

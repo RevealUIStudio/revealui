@@ -45,16 +45,6 @@ function snapshot(root: string, path: string): { sha256: string; text: string } 
   }
 }
 
-/** Validation must not silently discard an owner's unsupported configuration fields. */
-function rejectDiscardedFields(before: unknown, parsed: unknown, path = 'manager'): void {
-  if (before === null || typeof before !== 'object') return;
-  for (const [key, value] of Object.entries(before)) {
-    if (parsed === null || typeof parsed !== 'object' || !Object.hasOwn(parsed, key))
-      throw new Error(`Unsupported configuration field must be reconciled: ${path}.${key}`);
-    rejectDiscardedFields(value, Reflect.get(parsed, key), `${path}.${key}`);
-  }
-}
-
 interface TransitionBuildOptions {
   /** Test/distribution source input, never persisted as a checkout path. */
   manifest?: Manifest;
@@ -72,7 +62,6 @@ function planTransitionLocked(
   if (!managerBefore) throw new Error('Ownership transition requires an existing manager.json');
   const raw: unknown = JSON.parse(managerBefore.text);
   const current = ManagerSchema.parse(raw);
-  rejectDiscardedFields(raw, current);
   if (current.publication)
     throw new Error('Complete the pending manager publication before a transition');
   if (current.contentPackage !== '@revealui/harnesses')

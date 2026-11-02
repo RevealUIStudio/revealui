@@ -21,3 +21,5 @@ through the same publication owner. Preserve project canonical rules and metadat
 reject stale or partial reviews, and retain reviewed source provenance during
 ordinary interrupted-publication recovery. This initially supports native
 RevealUI Agent and RevDev selections; RevCon-owned trees require reconciliation.
+Reject unsupported manager fields through the shared configuration schema so
+ordinary retries cannot silently discard owner metadata added during interruption.

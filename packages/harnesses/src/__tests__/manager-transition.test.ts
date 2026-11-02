@@ -354,6 +354,34 @@ it('bounds review-file bytes before JSON parsing', () => {
   expect(() => loadManagerTransitionPlan(path)).toThrow('file byte limit');
 });
 
+it.each(['root', 'tracker', 'adapter', 'mcp', 'owner', 'intent'])(
+  'preserves unsupported %s metadata on an interrupted retry',
+  (location) => {
+    const root = project();
+    interrupted(root, 'middle');
+    const path = join(root, '.revealui/manager.json');
+    const raw = JSON.parse(fs.readFileSync(path, 'utf8'));
+    const target =
+      location === 'tracker'
+        ? raw.tracker
+        : location === 'adapter'
+          ? raw.adapters[0]
+          : location === 'mcp'
+            ? raw.mcp
+            : location === 'owner'
+              ? raw.generatedFiles[pointer]
+              : location === 'intent'
+                ? raw.publication
+                : raw;
+    target.ownerMetadata = 'Must not be discarded';
+    fs.writeFileSync(path, JSON.stringify(raw));
+    const before = tree(root);
+    expect(() => materializeManager(root)).toThrow('Unrecognized key');
+    expect(tree(root)).toEqual(before);
+    expect(checkManager(root).ok).toBe(false);
+  },
+);
+
 it.each(['source-file', 'source-total', 'source-count', 'plan-count', 'plan-total'])(
   'bounds %s without creating a publication',
   (caseName) => {

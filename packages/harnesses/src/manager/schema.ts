@@ -74,7 +74,7 @@ const hex = (length: number) =>
     );
 
 /** Pinned canonical Agent Skills artifacts. Source checkout paths are never persisted. */
-export const SkillBundleSchema = z.object({
+export const SkillBundleSchema = z.strictObject({
   id: z.enum(['revealui-doctor', 'revealui-recover', 'revealui-checkpoint']),
   repository: z.literal('revskills'),
   revision: hex(40),
@@ -106,7 +106,7 @@ export const TransitionProvenanceSchema = z
   })
   .strict();
 
-export const DeliveryIntentSchema = z.object({
+export const DeliveryIntentSchema = z.strictObject({
   planSha256: hex(64),
   previous: z.record(RelativeManagerPathSchema, hex(64).nullable()),
   transition: TransitionProvenanceSchema.optional(),
@@ -119,7 +119,7 @@ export type DeliveryIntent = z.infer<typeof DeliveryIntentSchema>;
  * Equal vendor authority: Claude, Grok, Cursor, OpenCode, VSCode, RevDev all
  * *reference* this tree; none is the policy SSOT (GAP-406 / GAP-293).
  */
-export const ManagerSchema = z.object({
+export const ManagerSchema = z.strictObject({
   version: z.literal(1).default(1),
   /** Human-readable project name */
   name: z.string().min(1).default('RevealUI project'),
@@ -127,7 +127,7 @@ export const ManagerSchema = z.object({
   contentRoot: RelativeManagerPathSchema.default('content'),
   /** Day-to-day free surfaces (fleet uses .jv TRACKER; products may override) */
   tracker: z
-    .object({
+    .strictObject({
       path: RelativeManagerPathSchema.default('docs/TRACKER.md'),
       note: z.string().optional(),
     })
@@ -135,7 +135,7 @@ export const ManagerSchema = z.object({
   /** Adapters that may materialize thin stubs pointing here */
   adapters: z
     .array(
-      z.object({
+      z.strictObject({
         id: z.enum([
           'claude-code',
           'codex',
@@ -158,7 +158,7 @@ export const ManagerSchema = z.object({
       { id: 'codex', projectTree: null, rank: 'equal' },
     ]),
   mcp: z
-    .object({
+    .strictObject({
       /** Path to mcp config with env-var token refs only (never secrets) */
       configPath: RelativeManagerPathSchema.default('mcp.json'),
     })
@@ -167,7 +167,7 @@ export const ManagerSchema = z.object({
   generatedFiles: z
     .record(
       RelativeManagerPathSchema,
-      z.object({
+      z.strictObject({
         source: z.string().min(1),
         sha256: z.string().length(64),
       }),

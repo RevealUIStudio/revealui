@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,8 +9,10 @@ import {
   checkManager,
   ManagerSchema,
   managerTransitionSha256,
+  planManagerTransition,
   writeManager,
 } from '../manager/index.js';
+import { MANAGER_MAX_FILE_BYTES, MANAGER_MAX_PLAN_BYTES } from '../manager/schema.js';
 
 async function transitionCli(root: string, args: string[]) {
   const loader = new URL('../../../../node_modules/tsx/dist/loader.mjs', import.meta.url).href;
@@ -36,6 +38,51 @@ async function transitionCli(root: string, args: string[]) {
     child.once('close', (code) => done({ code, stdout, stderr }));
   });
 }
+
+it('rejects a compact-valid but oversized UTF-8 preview without a partial artifact or digest', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'revealui-transition-serialized-bound-'));
+  try {
+    writeManager(root, ManagerSchema.parse({ adapters: [{ id: 'revdev' }] }));
+    mkdirSync(join(root, '.revealui/content/rules'), { recursive: true });
+    const claims = [
+      '.revealui/content/rules/biome.md',
+      '.revealui/content/rules/agent-dispatch.md',
+    ];
+    for (const path of claims) writeFileSync(join(root, path), '');
+    // Multibyte text makes character count insufficient as an artifact byte bound.
+    writeFileSync(join(root, '.revealui/content/rules/project-custom.md'), '界'.repeat(600000));
+    const request = { adapters: ['revdev'] as const, claimPaths: claims };
+    const baseline = planManagerTransition(root, { ...request, adapters: [...request.adapters] });
+    // Each NUL occurs in both before and canonical-input text, escaping to 12 bytes.
+    const count = Math.floor(
+      (MANAGER_MAX_PLAN_BYTES - 128 - Buffer.byteLength(JSON.stringify(baseline))) / 12,
+    );
+    const firstCount = Math.min(count, MANAGER_MAX_FILE_BYTES);
+    const first = claims[0];
+    const second = claims[1];
+    if (!(first && second)) throw new Error('Missing fixture claim');
+    writeFileSync(join(root, first), '\0'.repeat(firstCount));
+    writeFileSync(join(root, second), '\0'.repeat(count - firstCount));
+    const plan = planManagerTransition(root, { ...request, adapters: [...request.adapters] });
+    expect(Buffer.byteLength(JSON.stringify(plan))).toBeLessThanOrEqual(MANAGER_MAX_PLAN_BYTES);
+    const pretty = `${JSON.stringify(plan, null, 2)}\n`;
+    expect(pretty.length).toBeLessThan(MANAGER_MAX_PLAN_BYTES);
+    expect(Buffer.byteLength(pretty)).toBeGreaterThan(MANAGER_MAX_PLAN_BYTES);
+    const config = readFileSync(join(root, '.revealui/manager.json'), 'utf8');
+    const result = await transitionCli(root, [
+      'plan',
+      '--adapters',
+      'revdev',
+      ...claims.flatMap((path) => ['--claim', path]),
+    ]);
+    expect(result).toMatchObject({ code: 1, stdout: '' });
+    expect(result.stderr).toContain('Serialized manager review exceeds total byte limit');
+    expect(result.stderr).not.toContain('Review SHA-256');
+    expect(readFileSync(join(root, '.revealui/manager.json'), 'utf8')).toBe(config);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 30000);
 
 it('exposes native review and apply with a separate digest through the real CLI', async () => {
   const root = mkdtempSync(join(tmpdir(), 'revealui-transition-cli-'));
