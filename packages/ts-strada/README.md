@@ -13,19 +13,21 @@ wrapper, including optional and peer dependencies.
 |---------|---------|
 | `tsc` typecheck / declaration emit | catalog `typescript` (currently **6.0.3**) |
 | `createSourceFile` / AST walk | **this package** (`typescript@6.0.3`) |
-| Next.js build typecheck (`apps/admin`) | same classic `typescript` (needs `lib/typescript.js`) |
+| Next.js build typecheck (`apps/admin`) | project-local `typescript` CLI; Next.js 16.3.8 and 16.4.4 enable that backend by default |
 
 ## Why this package exists
 
-TypeScript **7 (Corsa)** drops the classic Compiler API path
-(`typescript/lib/typescript.js`). Next.js still requires that path for
-`next build` typecheck. Dual-installing 6 + 7 also splits peer-dep type
-graphs (for example `lexical@…_typescript@6` vs `…@7`), which fails
-assignability across packages.
+TypeScript **7 (Corsa)** does not provide the classic Compiler API as a drop-in
+replacement. This wrapper exists for callers of that API, not as a prerequisite
+for Next.js. Next.js has a [TypeScript CLI backend](https://github.com/vercel/next.js/pull/95639)
+that supports TypeScript 7. The installed 16.3.8 and published 16.4.4 packages
+default `experimental.useTypeScriptCli` to `true`; their retained classic API
+implementation does not imply that the normal build requires it.
 
-Until Next (and peer-dep consumers) support Corsa, the monorepo catalog
-stays on Strada 6. This package is the **single import** for Compiler API
-work. A compiler catalog upgrade and an API migration have separate acceptance
+The monorepo catalog currently pins TypeScript 6.0.3. A Corsa upgrade must verify
+the actual Next build and peer dependency type compatibility. This package is
+the **single import** for current classic Compiler API work. A compiler catalog
+upgrade and an API migration have separate acceptance
 criteria. [TypeScript 7.1 Beta introduces a new compiler API](https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/);
 moving these callers requires a port and tests for equivalent parsing, traversal
 and extraction results. A dependency version change alone does not perform that

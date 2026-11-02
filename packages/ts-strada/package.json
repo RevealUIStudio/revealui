@@ -2,7 +2,7 @@
   "name": "@revealui/ts-strada",
   "version": "0.1.0",
   "private": true,
-  "description": "Strada TypeScript Compiler API (typescript@6.x) for AST tooling. Monorepo catalog stays on 6.x while Next.js requires classic typescript/lib/typescript.js; dual 6+7 splits peer type graphs (e.g. lexical). Import this package for createSourceFile/forEachChild; do not import typescript for Compiler API work.",
+  "description": "Private TypeScript 6 Compiler API wrapper for existing AST tooling. Next.js supports the TypeScript CLI; upgrading the compiler catalog and porting these callers to the new TypeScript 7.1 API require separate validation. Import this package for classic createSourceFile/forEachChild operations.",
   "license": "MIT",
   "type": "commonjs",
   "main": "./index.js",
