@@ -29,6 +29,13 @@ vi.mock('@revealui/scripts/errors.js', () => ({
 vi.mock('@revealui/scripts/exec.js', () => ({
   execCommand: vi.fn(async (command: string, args: string[]) => {
     state.calls.push([command, ...args]);
+    if (command === 'git') {
+      return {
+        success: true,
+        exitCode: 0,
+        stdout: args[0] === 'symbolic-ref' ? 'fixture-branch' : 'a'.repeat(40),
+      };
+    }
     return {
       success: !(
         state.failure ||

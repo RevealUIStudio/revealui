@@ -13,7 +13,7 @@
  *   pnpm gate --skip=security   -  skip security audit
  *   pnpm gate --no-build        -  skip build in phase 3
  *   pnpm gate --no-test         -  skip tests in phase 3 (pre-push: CI runs tests)
- *   pnpm gate --changed         -  scope to packages changed vs origin/<branch> (pre-push fast path)
+ *   pnpm gate --changed         -  scope to unpushed work, or the complete new branch from origin/test
  *   pnpm gate --types           -  include full type-system validation (gate:types) in phase 2
  *
  * Phases:
@@ -72,22 +72,52 @@ interface CheckDef {
 
 /**
  * Resolve the git comparison base for --changed mode.
- * Prefers origin/<branch> (compares unpushed work only), falls back to HEAD~1.
+ * Existing branches compare against their remote commit. A first publication
+ * compares the complete branch against its merge base with the maintained test
+ * integration branch. Missing or ambiguous history cannot narrow validation.
+ * Return an immutable commit ID so all phases use the same comparison.
  */
-async function resolveChangeBase(): Promise<string> {
-  const branch = await execCommand('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
-    capture: true,
-    stdio: admittedStdio(true),
-  });
-  if (branch.success && branch.stdout?.trim()) {
-    const upstream = `origin/${branch.stdout.trim()}`;
-    const check = await execCommand('git', ['rev-parse', '--verify', upstream], {
+export async function resolveChangeBase(projectRoot: string): Promise<string> {
+  const git = (args: string[]) =>
+    execCommand('git', args, {
+      cwd: projectRoot,
       capture: true,
       stdio: admittedStdio(true),
     });
-    if (check.success) return upstream;
+  const denied = () => new Error('Changed-only gate requires an unambiguous Git comparison base.');
+  const commitId = (value: string | undefined): string => {
+    const sha = value?.trim() ?? '';
+    if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha)) throw denied();
+    return sha;
+  };
+  const branch = await git(['symbolic-ref', '--quiet', '--short', 'HEAD']);
+  if (!(branch.success && branch.stdout?.trim())) throw denied();
+  const remote = await git([
+    'rev-parse',
+    '--verify',
+    '--quiet',
+    `refs/remotes/origin/${branch.stdout.trim()}^{commit}`,
+  ]);
+  if (remote.success) {
+    const sha = commitId(remote.stdout);
+    if (!(await git(['merge-base', '--is-ancestor', sha, 'HEAD'])).success) throw denied();
+    return sha;
   }
-  return 'HEAD~1';
+  // Only a missing ref permits the first-publication path; a Git execution
+  // failure, timeout or signal is not evidence that the branch is unpublished.
+  if (remote.exitCode !== 1 || remote.timedOut || remote.signal || remote.stderr?.trim()) {
+    throw denied();
+  }
+  const integration = await git([
+    'rev-parse',
+    '--verify',
+    '--quiet',
+    'refs/remotes/origin/test^{commit}',
+  ]);
+  if (!integration.success) throw denied();
+  const base = await git(['merge-base', '--all', 'HEAD', commitId(integration.stdout)]);
+  if (!base.success) throw denied();
+  return commitId(base.stdout);
 }
 
 interface CheckResult {
@@ -302,7 +332,7 @@ export function printSummary(results: CheckResult[], totalMs: number): void {
 // =============================================================================
 
 export async function gate(): Promise<void> {
-  await getProjectRoot(import.meta.url);
+  const projectRoot = await getProjectRoot(import.meta.url);
 
   // Skip env validation during gate builds  -  same as CI.
   // Build sets NODE_ENV=production but real env vars aren't available locally.
@@ -325,7 +355,7 @@ export async function gate(): Promise<void> {
     logger.info('Test step disabled (CI will run tests)');
   }
   // Resolve the comparison base once for all phases
-  const changeBase = changed ? await resolveChangeBase() : 'HEAD~1';
+  const changeBase = changed ? await resolveChangeBase(projectRoot) : 'HEAD~1';
   if (changed) {
     logger.info(`Changed-only mode: scoping to packages changed since ${changeBase}`);
   }
