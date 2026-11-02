@@ -23,7 +23,6 @@ vi.mock('@sentry/node', () => ({
 import { logger } from '@revealui/core/observability/logger';
 import {
   classifyCronJobOutcome,
-  missingRequiredCronJobs,
   DEFAULT_DISPATCH_MONITOR_SLUG,
   DEFAULT_WORKER_HEARTBEAT_MS,
   DEFAULT_WORKER_MONITOR_SLUG,
@@ -32,6 +31,7 @@ import {
   jobMonitorConfig,
   jobMonitorSlug,
   MONITORED_JOB_NAMES,
+  missingRequiredCronJobs,
   resolveDispatchMonitorSlug,
   resolveWorkerHeartbeatMs,
   resolveWorkerMonitorSlug,

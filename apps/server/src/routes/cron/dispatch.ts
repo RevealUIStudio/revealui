@@ -23,8 +23,8 @@ import {
   vercelCronSecretMatches,
 } from '../../lib/cron-auth.js';
 import {
-  classifyCronJobOutcome,
   type CronJobOutcome,
+  classifyCronJobOutcome,
   dispatchMonitorConfig,
   jobMonitorConfig,
   jobMonitorSlug,

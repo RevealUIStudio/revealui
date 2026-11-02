@@ -376,7 +376,7 @@ describe('dispatch outcome reporting through the installed Sentry SDK', () => {
     expect(
       body.results.find((job: { name: string }) => job.name === 'drain-unreconciled'),
     ).toMatchObject({ outcome: 'error' });
-    if (!(response instanceof Error) && !(response instanceof Response)) {
+    if (!(response instanceof Error || response instanceof Response)) {
       expect(
         body.results.find((job: { name: string }) => job.name === 'drain-unreconciled'),
       ).toMatchObject({ status: response.status, body: response.body });
