@@ -20,7 +20,8 @@
 
 import { readFile, stat } from 'node:fs/promises';
 import { basename, relative } from 'node:path';
-import * as ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 import type {
   ArgumentMetadata,
   ASTAnalysisResult,
@@ -46,52 +47,48 @@ export class ScriptScanner {
   /**
    * Scan a single TypeScript script file and extract metadata
    */
-  async scanScript(filePath: string): Promise<ScriptMetadata | null> {
-    try {
-      // Read file content
-      const content = await readFile(filePath, 'utf-8');
-      const stats = await stat(filePath);
-
-      // Parse TypeScript AST
-      const astResult = this.analyzeAST(content, filePath);
-
-      // Check if this is a CLI script (extends BaseCLI or EnhancedCLI)
-      if (
-        !(
-          astResult.baseClass &&
-          (astResult.baseClass.includes('BaseCLI') || astResult.baseClass.includes('EnhancedCLI'))
-        )
-      ) {
-        return null; // Not a CLI script
-      }
-
-      // Extract metadata from AST
-      const metadata = this.extractMetadata(astResult, filePath, stats.mtime, content);
-
-      // Enhance with additional analysis if requested
-      if (this.options.extractPerformance) {
-        metadata.performance = this.extractPerformance(astResult, content);
-      }
-
-      if (this.options.assessRisk) {
-        metadata.risk = this.assessRisk(astResult, content);
-      }
-
-      return metadata;
-    } catch (error) {
-      console.warn(
-        `Failed to scan script ${filePath}:`,
-        error instanceof Error ? error.message : String(error),
-      );
-      return null;
+  async scanScript(filePath: string, api?: API): Promise<ScriptMetadata | null> {
+    if (api === undefined) {
+      using ownedApi = new API();
+      return await this.scanScript(filePath, ownedApi);
     }
+    const content = await readFile(filePath, 'utf-8');
+    const stats = await stat(filePath);
+
+    // Parse TypeScript AST
+    const astResult = this.analyzeAST(content, filePath, api);
+
+    // Check if this is a CLI script (extends BaseCLI or EnhancedCLI)
+    if (
+      !(
+        astResult.baseClass &&
+        (astResult.baseClass.includes('BaseCLI') || astResult.baseClass.includes('EnhancedCLI'))
+      )
+    ) {
+      return null; // Not a CLI script
+    }
+
+    // Extract metadata from AST
+    const metadata = this.extractMetadata(astResult, filePath, stats.mtime, content);
+
+    // Enhance with additional analysis if requested
+    if (this.options.extractPerformance) {
+      metadata.performance = this.extractPerformance(astResult, content);
+    }
+
+    if (this.options.assessRisk) {
+      metadata.risk = this.assessRisk(astResult, content);
+    }
+
+    return metadata;
   }
 
   /**
    * Analyze TypeScript AST to extract structural information
    */
-  private analyzeAST(content: string, filePath: string): ASTAnalysisResult {
-    const sourceFile = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true);
+  private analyzeAST(content: string, filePath: string, api: API): ASTAnalysisResult {
+    using sourceFileLease = api.createSourceFile(filePath, content);
+    const sourceFile = sourceFileLease.sourceFile;
 
     const result: ASTAnalysisResult = {
       properties: [],
@@ -193,7 +190,7 @@ export class ScriptScanner {
         }
       }
 
-      ts.forEachChild(node, visit);
+      node.forEachChild(visit);
     };
 
     visit(sourceFile);

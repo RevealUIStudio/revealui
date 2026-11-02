@@ -166,6 +166,11 @@ pnpm test
 pnpm build
 ```
 
+The optional `@revealui/contracts/generated/zod-schemas` and
+`@revealui/contracts/generated/contracts` entrypoints require `@revealui/db`
+and `drizzle-zod`. The root and hand-written entity entrypoints do not require
+those optional peers.
+
 ## When to Use This
 
 - You need shared Zod schemas and TypeScript types used across API, CMS, and client

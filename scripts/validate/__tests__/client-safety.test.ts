@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { API } from 'typescript/sync';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   barrelReachesNodeBuiltin,
@@ -12,7 +13,9 @@ import {
 
 /** Convenience: parse + collapse refs to `kind:specifier` tokens. */
 function refs(code: string, file = 'sample.tsx'): string[] {
-  return runtimeModuleRefs(parseSource(file, code)).map((r) => `${r.kind}:${r.specifier}`);
+  using api = new API();
+  using sourceLease = parseSource(api, file, code);
+  return runtimeModuleRefs(sourceLease.sourceFile).map((r) => `${r.kind}:${r.specifier}`);
 }
 
 describe('runtimeModuleRefs — value vs type-only imports', () => {
@@ -85,7 +88,11 @@ describe('runtimeModuleRefs — dynamic imports', () => {
 });
 
 describe('hasUseClientDirective', () => {
-  const has = (code: string): boolean => hasUseClientDirective(parseSource('c.tsx', code));
+  const has = (code: string): boolean => {
+    using api = new API();
+    using sourceLease = parseSource(api, 'c.tsx', code);
+    return hasUseClientDirective(sourceLease.sourceFile);
+  };
 
   it('detects a leading double-quoted directive', () => {
     expect(has('"use client";\nimport { x } from "y";')).toBe(true);

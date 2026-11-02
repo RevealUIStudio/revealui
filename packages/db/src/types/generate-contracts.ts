@@ -42,18 +42,8 @@ export function generateContracts(): void {
   const discoveryResult = discoverTables();
   const { tables, errors: discoveryErrors } = discoveryResult;
 
-  // Log discovery errors (warnings)
-  if (discoveryErrors.length > 0) {
-    for (const error of discoveryErrors) {
-      const location = error.position
-        ? `${error.file}:${error.position.line}:${error.position.column}`
-        : error.file;
-      logger.warn(`⚠️  ${location}: ${error.message}${error.context ? ` (${error.context})` : ''}`);
-    }
-  }
-
-  // Validate tables
-  const validation = validateTables(tables);
+  // Refuse incomplete discovery before generating or writing any output.
+  const validation = validateTables(tables, discoveryErrors);
   if (!validation.valid) {
     throw new Error(
       `Table validation failed:\n${validation.errors.map((e) => `  - ${e}`).join('\n')}`,

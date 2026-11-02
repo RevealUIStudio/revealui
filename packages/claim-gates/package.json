@@ -23,8 +23,7 @@
   ],
   "dependencies": {
     "@revealui/contracts": "workspace:*",
-    "typescript": "catalog:",
-    "@revealui/ts-strada": "npm:typescript@6.0.3"
+    "typescript": "catalog:"
   },
   "devDependencies": {
     "@revealui/dev": "workspace:*",

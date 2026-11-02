@@ -52,8 +52,7 @@
     "vercel": "^52.2.1",
     "vercel-mcp": "^0.0.7",
     "vitest": "catalog:",
-    "zod": "catalog:",
-    "@revealui/ts-strada": "workspace:*"
+    "zod": "catalog:"
   },
   "engines": {
     "node": ">=24.13.0"
@@ -105,7 +104,6 @@
       "yauzl": ">=3.2.1",
       "esbuild": "0.28.1",
       "vite": "8.0.16",
-      "typescript": "6.0.3",
       "body-parser": ">=2.2.1",
       "ip-address": ">=10.7.1",
       "postcss": "8.5.25",
@@ -259,7 +257,7 @@
     "validate:incubate-posture": "tsx scripts/validate/incubate-posture.ts",
     "validate:engines-posture": "tsx scripts/validate/engines-posture.ts",
     "validate:structure": "tsx scripts/validate/structure.ts",
-    "validate:content-freshness": "pnpm turbo run build --filter=@revealui/harnesses... && node packages/harnesses/dist/cli.js content diff --generator claude-code --check --project .",
+    "validate:content-freshness": "pnpm turbo run build --filter=@revealui/harnesses... && node packages/harnesses/dist/cli.js content diff --generator revealui --check --project .",
     "validate:catalog": "tsx scripts/validate/catalog-changeset.ts --warn",
     "validate:claims": "tsx scripts/validate/claim-drift.ts",
     "validate:claims-evidence": "tsx scripts/validate/claims-evidence.ts",

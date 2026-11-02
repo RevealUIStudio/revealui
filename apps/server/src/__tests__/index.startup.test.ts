@@ -25,7 +25,8 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 import { describe, expect, it } from 'vitest';
 
 const indexSource = readFileSync(resolve(__dirname, '..', 'index.ts'), 'utf-8');
@@ -114,11 +115,13 @@ describe('apps/server/src/index.ts — post-Phase-2 invariants', () => {
   });
 
   it('exports the symbols worker.ts imports', () => {
+    using api = new API();
     expect(
       indexSource,
       'index.ts must export default app for api/index.js (Vercel) AND worker.ts',
     ).toContain('export default app;');
-    const parsed = ts.createSourceFile('index.ts', indexSource, ts.ScriptTarget.Latest, true);
+    using parsedLease = api.createSourceFile('index.ts', indexSource);
+    const parsed = parsedLease.sourceFile;
     const exportsTerminal = parsed.statements.some(
       (statement) =>
         ts.isExportDeclaration(statement) &&

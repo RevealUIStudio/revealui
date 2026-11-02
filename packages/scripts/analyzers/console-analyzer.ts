@@ -19,7 +19,8 @@
 
 import { readFile, readFileSync } from 'node:fs';
 import { relative } from 'node:path';
-import * as ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 
 export interface ConsoleUsage {
   file: string;
@@ -42,6 +43,12 @@ export interface ConsoleAnalysisResult {
 }
 
 export type AnalysisMode = 'ast' | 'regex' | 'auto';
+
+function usesAST(filePath: string, mode: AnalysisMode): boolean {
+  if (mode !== 'auto') return mode === 'ast';
+  const ext = filePath.split('.').pop()?.toLowerCase();
+  return ext === 'ts' || ext === 'tsx';
+}
 
 const CONSOLE_METHODS = new Set(['log', 'error', 'warn', 'debug', 'info', 'trace']);
 
@@ -279,7 +286,7 @@ function findConsoleCallsInNode(
     }
   }
 
-  ts.forEachChild(node, (child) => {
+  node.forEachChild((child) => {
     findConsoleCallsInNode(child, context, usages, filePath, category, workspaceRoot);
   });
 }
@@ -303,40 +310,39 @@ function findConsoleCallsInNode(
  * @see {@link analyzeFileRegex} for faster regex-based analysis
  * @see {@link analyzeFile} for automatic mode selection
  */
-export function analyzeFileAST(filePath: string, workspaceRoot: string): ConsoleUsage[] {
+export function analyzeFileAST(filePath: string, workspaceRoot: string, api?: API): ConsoleUsage[] {
+  if (api === undefined) {
+    using ownedApi = new API();
+    return analyzeFileAST(filePath, workspaceRoot, ownedApi);
+  }
   const usages: ConsoleUsage[] = [];
   const category = categorizeFile(filePath, workspaceRoot);
 
+  let content: string;
   try {
-    const content = readFileSync(filePath, 'utf-8');
-
-    const ext = filePath.split('.').pop()?.toLowerCase();
-    const scriptKind =
-      ext === 'tsx' || ext === 'jsx'
-        ? ts.ScriptKind.TSX
-        : ext === 'ts' || ext === 'js'
-          ? ts.ScriptKind.TS
-          : ts.ScriptKind.Unknown;
-
-    const sourceFile = ts.createSourceFile(
-      filePath,
-      content,
-      ts.ScriptTarget.Latest,
-      true,
-      scriptKind,
-    );
-
-    // Cache lines array once to avoid repeated split() calls (performance optimization)
-    const context: ConsoleASTContext = {
-      sourceFile,
-      lines: content.split('\n'),
-    };
-
-    findConsoleCallsInNode(sourceFile, context, usages, filePath, category, workspaceRoot);
-  } catch (_error) {
-    // Skip files that can't be parsed (silently continue for library usage)
-    // Calling code can handle logging if needed
+    content = readFileSync(filePath, 'utf-8');
+  } catch {
+    return usages;
   }
+
+  const ext = filePath.split('.').pop()?.toLowerCase();
+  const scriptKind =
+    ext === 'tsx' || ext === 'jsx'
+      ? ts.ScriptKind.TSX
+      : ext === 'ts' || ext === 'js'
+        ? ts.ScriptKind.TS
+        : ts.ScriptKind.Unknown;
+
+  using sourceFileLease = api.createSourceFile(filePath, content, { scriptKind: scriptKind });
+  const sourceFile = sourceFileLease.sourceFile;
+
+  // Cache lines array once to avoid repeated split() calls (performance optimization)
+  const context: ConsoleASTContext = {
+    sourceFile,
+    lines: content.split('\n'),
+  };
+
+  findConsoleCallsInNode(sourceFile, context, usages, filePath, category, workspaceRoot);
 
   return usages;
 }
@@ -428,22 +434,11 @@ export async function analyzeFile(
   filePath: string,
   workspaceRoot: string,
   mode: AnalysisMode = 'auto',
+  api?: API,
 ): Promise<ConsoleUsage[]> {
-  if (mode === 'ast') {
-    return analyzeFileAST(filePath, workspaceRoot);
-  }
-
-  if (mode === 'regex') {
-    return analyzeFileRegex(filePath, workspaceRoot);
-  }
-
-  // Auto mode: use AST for TypeScript, regex for JavaScript
-  const ext = filePath.split('.').pop()?.toLowerCase();
-  if (ext === 'ts' || ext === 'tsx') {
-    return analyzeFileAST(filePath, workspaceRoot);
-  }
-
-  return analyzeFileRegex(filePath, workspaceRoot);
+  return usesAST(filePath, mode)
+    ? analyzeFileAST(filePath, workspaceRoot, api)
+    : analyzeFileRegex(filePath, workspaceRoot);
 }
 
 /**
@@ -474,10 +469,11 @@ export async function analyzeFiles(
   workspaceRoot: string,
   mode: AnalysisMode = 'auto',
 ): Promise<ConsoleAnalysisResult> {
+  using api = filePaths.some((file) => usesAST(file, mode)) ? new API() : undefined;
   const allUsages: ConsoleUsage[] = [];
 
   for (const file of filePaths) {
-    const usages = await analyzeFile(file, workspaceRoot, mode);
+    const usages = await analyzeFile(file, workspaceRoot, mode, api);
     allUsages.push(...usages);
   }
 

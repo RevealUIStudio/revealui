@@ -115,7 +115,7 @@ function pageSeed(input: {
 }
 
 const HOME_LICENSE_SENTENCE =
-  '26 of the 33 packages are MIT, forever. The 5 Pro packages are Fair Source (FSL-1.1-MIT) and convert to MIT two years after each release. The remaining 2 workspace packages are internal tooling with no public license.';
+  '25 of the 32 packages are MIT, forever. The 5 Pro packages are Fair Source (FSL-1.1-MIT) and convert to MIT two years after each release. The remaining 2 workspace packages are internal tooling with no public license.';
 
 const ABOUT_LICENSE_SENTENCE =
   'The core runtime is MIT-licensed. The 5 Pro packages (ai, engines, harnesses, mcp, and services) are Fair Source (FSL-1.1-MIT): source-visible, commercially usable except as a competing developer platform, and each release converts to MIT two years after it ships.';

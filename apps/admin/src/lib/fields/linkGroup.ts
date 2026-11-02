@@ -3,12 +3,12 @@ import { deepMerge } from '@revealui/core';
 import type { LinkAppearances } from './link';
 import { link } from './link';
 
-type LinkGroupType = (options?: {
+interface LinkGroupOptions {
   appearances?: LinkAppearances[] | false;
   overrides?: Partial<ArrayField>;
-}) => Field;
+}
 
-export const linkGroup: LinkGroupType = ({ appearances, overrides = {} } = {}) => {
+export const linkGroup = ({ appearances, overrides = {} }: LinkGroupOptions = {}): Field => {
   const generatedLinkGroup: Field = {
     name: 'links',
     type: 'array',

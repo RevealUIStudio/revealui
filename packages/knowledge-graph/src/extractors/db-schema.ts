@@ -8,7 +8,8 @@
  */
 
 import { join } from 'node:path';
-import ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 import type { EdgeInput, NodeInput } from '../types.js';
 import { isDir, packageKey, readTextFile, scanEpisode, tableKey, walkFiles } from './shared.js';
 import type { Extractor, ExtractorContext, ScanProduct } from './types.js';
@@ -33,7 +34,7 @@ function findPgTableNames(source: ts.SourceFile): string[] {
         names.push(firstArg.text);
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(source);
   return names;
@@ -42,6 +43,7 @@ function findPgTableNames(source: ts.SourceFile): string[] {
 export const dbSchemaExtractor: Extractor = {
   name: 'db-schema',
   async extract(ctx: ExtractorContext): Promise<ScanProduct[]> {
+    using api = new API();
     const schemaDir = join(ctx.repoRoot, SCHEMA_DIR);
     if (!isDir(schemaDir)) return [];
 
@@ -61,12 +63,8 @@ export const dbSchemaExtractor: Extractor = {
       const text = readTextFile(join(ctx.repoRoot, rel));
       if (text === null) continue;
 
-      let source: ts.SourceFile;
-      try {
-        source = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true);
-      } catch {
-        continue;
-      }
+      using sourceLease = api.createSourceFile(join(ctx.repoRoot, rel), text);
+      const source = sourceLease.sourceFile;
 
       for (const tableName of findPgTableNames(source)) {
         const tableNode: NodeInput = {

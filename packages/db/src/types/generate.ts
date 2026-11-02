@@ -38,17 +38,8 @@ const generateDatabaseType = () => {
   const discoveryResult = discoverTables();
   const { tables, errors: discoveryErrors } = discoveryResult;
 
-  // Log discovery errors (warnings)
-  if (discoveryErrors.length > 0) {
-    for (const error of discoveryErrors) {
-      const location = error.position
-        ? `${error.file}:${error.position.line}:${error.position.column}`
-        : error.file;
-      logger.warn(`⚠️  ${location}: ${error.message}${error.context ? ` (${error.context})` : ''}`);
-    }
-  }
-
-  const validation = validateTables(tables);
+  // Refuse incomplete discovery before generating or writing any output.
+  const validation = validateTables(tables, discoveryErrors);
 
   if (!validation.valid) {
     throw new Error(
@@ -207,14 +198,9 @@ export type TableRelationships<T extends keyof Database['public']['Tables']> =
   const extractedRelationships = extractionResult.relationships;
   const extractionErrors = extractionResult.errors;
 
-  // Log extraction errors (warnings for missing relations, errors for critical issues)
-  if (extractionErrors.length > 0) {
-    for (const error of extractionErrors) {
-      const location = error.position
-        ? `${error.file}:${error.position.line}:${error.position.column}`
-        : error.file;
-      logger.warn(`⚠️  ${location}: ${error.message}${error.context ? ` (${error.context})` : ''}`);
-    }
+  const relationshipDiscovery = validateTables(tables, extractionErrors);
+  if (!relationshipDiscovery.valid) {
+    throw new Error(`Relationship discovery failed:\n${relationshipDiscovery.errors.join('\n')}`);
   }
 
   const relationshipsMap = new Map<string, ExtractedRelationship[]>();
@@ -312,25 +298,20 @@ ${relationshipsStr},
   return header;
 };
 
-// Generate and write the file
-try {
-  // Ensure directory exists
-  mkdirSync(dirname(outputPath), { recursive: true });
-
-  // Generate content
+/** Generate the complete database type artifact after validating discovery. */
+export function generateDatabaseTypes(): void {
   const content = generateDatabaseType();
-
-  // Write file
+  mkdirSync(dirname(outputPath), { recursive: true });
   writeFileSync(outputPath, content, 'utf-8');
-
-  if (VERBOSE_LOGGING) {
+  if (VERBOSE_LOGGING)
     logger.info(`✅ Generated Database type: ${outputPath.replace(rootDir, '.')}`);
-    logger.info('   - All tables included');
-    logger.info('   - Row, Insert, Update types generated');
-    logger.info('   - Relationships included');
-    logger.info('   - legacy public.Tables index (Neon SSOT)');
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  try {
+    generateDatabaseTypes();
+  } catch (error) {
+    logger.error('❌ Error generating Database type:', error instanceof Error ? error : undefined);
+    process.exit(1);
   }
-} catch (error) {
-  logger.error('❌ Error generating Database type:', error instanceof Error ? error : undefined);
-  process.exit(1);
 }

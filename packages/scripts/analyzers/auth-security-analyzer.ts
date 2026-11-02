@@ -12,7 +12,8 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
-import * as ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 
 export type AuthSecurityIssueKind =
   | 'hardcoded-jwt-secret'
@@ -237,7 +238,7 @@ function analyzeSourceFile(sourceFile: ts.SourceFile, repoRoot: string): AuthSec
       issues.push(createIssue('weak-password-requirement', sourceFile, node, repoRoot));
     }
 
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
 
   visit(sourceFile);
@@ -245,6 +246,7 @@ function analyzeSourceFile(sourceFile: ts.SourceFile, repoRoot: string): AuthSec
 }
 
 export function findAuthSecurityIssues(projectRoot: string): AuthSecurityIssue[] {
+  using api = new API();
   const files = [
     ...collectSourceFiles(join(projectRoot, 'packages')),
     ...collectSourceFiles(join(projectRoot, 'apps')),
@@ -254,7 +256,8 @@ export function findAuthSecurityIssues(projectRoot: string): AuthSecurityIssue[]
 
   for (const file of files) {
     const content = readFileSync(file, 'utf8');
-    const sourceFile = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true);
+    using sourceFileLease = api.createSourceFile(file, content);
+    const sourceFile = sourceFileLease.sourceFile;
     issues.push(...analyzeSourceFile(sourceFile, projectRoot));
   }
 

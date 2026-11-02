@@ -36,7 +36,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 
 function out(line: string): void {
   process.stdout.write(`${line}\n`);
@@ -193,8 +194,17 @@ export interface AsNeverValuesHit {
  * a large or shadowed-name file. See scripts/validate/__tests__/as-never-values.test.ts
  * for the exact set of variants this does and does not catch.
  */
-export function findAsNeverValuesCalls(sourceText: string, fileName: string): AsNeverValuesHit[] {
-  const sourceFile = ts.createSourceFile(fileName, sourceText, ts.ScriptTarget.Latest, true);
+export function findAsNeverValuesCalls(
+  sourceText: string,
+  fileName: string,
+  api?: API,
+): AsNeverValuesHit[] {
+  if (api === undefined) {
+    using ownedApi = new API();
+    return findAsNeverValuesCalls(sourceText, fileName, ownedApi);
+  }
+  using sourceFileLease = api.createSourceFile(fileName, sourceText);
+  const sourceFile = sourceFileLease.sourceFile;
   const hits: AsNeverValuesHit[] = [];
 
   // Best-effort, whole-file, name-based index of `const`/`let` declarations
@@ -206,7 +216,7 @@ export function findAsNeverValuesCalls(sourceText: string, fileName: string): As
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
       declarationsByName.set(node.name.text, node.initializer);
     }
-    ts.forEachChild(node, indexDeclarations);
+    node.forEachChild(indexDeclarations);
   }
   indexDeclarations(sourceFile);
 
@@ -224,7 +234,7 @@ export function findAsNeverValuesCalls(sourceText: string, fileName: string): As
       return unwrapped.type.kind === ts.SyntaxKind.NeverKeyword;
     }
     // Angle-bracket cast syntax: `<never>expr`.
-    if (ts.isTypeAssertionExpression(unwrapped)) {
+    if (ts.isTypeAssertion(unwrapped)) {
       return unwrapped.type.kind === ts.SyntaxKind.NeverKeyword;
     }
     return false;
@@ -265,7 +275,7 @@ export function findAsNeverValuesCalls(sourceText: string, fileName: string): As
       const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
       hits.push({ line: line + 1 });
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
 
   visit(sourceFile);
@@ -279,6 +289,7 @@ export function findAsNeverValuesCalls(sourceText: string, fileName: string): As
 const Sep = '='.repeat(72);
 
 function main(): void {
+  using api = new API();
   out(Sep);
   out('`as never` on drizzle .values() — CI validator');
   out(Sep);
@@ -301,7 +312,7 @@ function main(): void {
   for (const file of files) {
     if (includesAnyPathSegment(file.rel, EXCLUDED_PATH_SEGMENTS)) continue;
     const content = readFileSync(file.abs, 'utf8');
-    for (const hit of findAsNeverValuesCalls(content, file.abs)) {
+    for (const hit of findAsNeverValuesCalls(content, file.abs, api)) {
       if (isAllowlisted(allow, file.rel, hit.line)) continue;
       violations.push(
         `  ${file.rel}:${hit.line}  \`as never\` on a .values() call — this is the exact ` +

@@ -19,7 +19,7 @@ Agentic business runtime. People, content, offers, payments, and agents  -  pre-
 **Phase 5  -  Agent-First Infrastructure** (post-Phase 4). Active tracks live in the internal coordination hub's master plan; the in-repo `docs/MASTER_PLAN.md` is a retired pointer stub (public roadmap: `docs/ROADMAP.md`).
 
 ## Stack
-- React 19, Next.js 16 (admin), Vite (docs / marketing), Hono (server), Node 24, TypeScript 6
+- React 19, Next.js 16 (admin), Vite (docs / marketing), Hono (server), Node 24, TypeScript 7.1 Beta
 - pnpm 10, Turborepo, Biome 2, Vitest 4
 - Drizzle ORM (NeonDB), Tailwind CSS v4
 - Cloudflare R2 (S3-compatible object storage; Vercel Blob was retired)
@@ -78,7 +78,7 @@ feature/* ──PR──▶ test ──PR──▶ main
 > via npm rather than via workspace links — same brand surface, decoupled
 > repo + deploy cadence.
 
-### OSS Packages (MIT) — 26
+### OSS Packages (MIT) — 25
 | Package | Purpose |
 |---------|---------|
 | @revealui/core | admin engine, REST API, auth, rich text, admin UI, plugins |
@@ -106,7 +106,6 @@ feature/* ──PR──▶ test ──PR──▶ main
 | @revealui/tokens | Design tokens — canonical CSS variables, typed TS export, brand canon (zero internal deps) |
 | @revealui/claim-gates | Fleet claim honesty engines (`validate:claims`) |
 | @revealui/editor | Visual edit-session runtime and dashboard canvas |
-| @revealui/ts-strada | TypeScript compiler API wrapper for AST tooling |
 
 ### Pro Packages (Fair Source  -  FSL-1.1-MIT, converts to MIT after 2 years) — 5
 | Package | Purpose |

@@ -5,18 +5,24 @@
  * This is separate from test-utils.ts which is for database integration tests.
  */
 
-import * as ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
+import { onTestFinished } from 'vitest';
 
 /**
  * Creates an in-memory TypeScript source file for testing
  */
 export function createTestSourceFile(content: string, fileName = 'test.ts'): ts.SourceFile {
-  return ts.createSourceFile(
-    fileName,
-    content,
-    ts.ScriptTarget.Latest,
-    true, // setParentNodes - needed for traversal
-  );
+  const resources = new DisposableStack();
+  try {
+    const api = resources.use(new API());
+    const lease = resources.use(api.createSourceFile(fileName, content));
+    onTestFinished(() => resources.dispose());
+    return lease.sourceFile;
+  } catch (error) {
+    resources.dispose();
+    throw error;
+  }
 }
 
 /**
@@ -41,10 +47,10 @@ export function findFirstCallExpression(
       }
     }
 
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
 
-  ts.forEachChild(sourceFile, visit);
+  sourceFile.forEachChild(visit);
   return result;
 }
 
@@ -67,10 +73,10 @@ export function findAllCallExpressions(
       }
     }
 
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
 
-  ts.forEachChild(sourceFile, visit);
+  sourceFile.forEachChild(visit);
   return results;
 }
 
@@ -96,10 +102,10 @@ export function findFirstVariableDeclaration(
       }
     }
 
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
 
-  ts.forEachChild(sourceFile, visit);
+  sourceFile.forEachChild(visit);
   return result;
 }
 
@@ -130,9 +136,9 @@ export function findFirstPropertyAssignment(
       }
     }
 
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
 
-  ts.forEachChild(sourceFile, visit);
+  sourceFile.forEachChild(visit);
   return result;
 }

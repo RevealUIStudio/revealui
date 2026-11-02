@@ -31,7 +31,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -217,16 +218,11 @@ function extractClassNameLiteralParts(valueNode: ts.Node): string | null {
   return null;
 }
 
-function auditFile(filePath: string): Finding[] {
+function auditFile(filePath: string, api: API): Finding[] {
   const findings: Finding[] = [];
   const content = readFileSync(filePath, 'utf-8');
-  const source = ts.createSourceFile(
-    filePath,
-    content,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TSX,
-  );
+  using sourceLease = api.createSourceFile(filePath, content, { scriptKind: ts.ScriptKind.TSX });
+  const source = sourceLease.sourceFile;
   const relPath = relative(workspaceRoot, filePath);
 
   function visit(node: ts.Node): void {
@@ -250,7 +246,7 @@ function auditFile(filePath: string): Finding[] {
         }
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
 
   visit(source);
@@ -258,6 +254,7 @@ function auditFile(filePath: string): Finding[] {
 }
 
 function main(): void {
+  using api = new API();
   const args = new Set(process.argv.slice(2));
   const asJson = args.has('--json');
   const appsOnly = args.has('--apps-only');
@@ -270,7 +267,7 @@ function main(): void {
 
   const allFindings: Finding[] = [];
   for (const file of files) {
-    allFindings.push(...auditFile(file));
+    allFindings.push(...auditFile(file, api));
   }
 
   if (asJson) {

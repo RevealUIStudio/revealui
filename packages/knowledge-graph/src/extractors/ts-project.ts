@@ -14,7 +14,8 @@
  */
 
 import { dirname, join, relative } from 'node:path';
-import ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 import type { EdgeInput, NodeInput } from '../types.js';
 import {
   dependencyKey,
@@ -82,16 +83,36 @@ function isTestFile(rel: string): boolean {
   return rel.split('/').includes('__tests__');
 }
 
-function hasExportModifier(node: ts.Node): boolean {
-  if (!ts.canHaveModifiers(node)) return false;
-  const modifiers = ts.getModifiers(node);
+function hasExportModifier(node: ts.Statement): boolean {
+  if (
+    !(
+      ts.isFunctionDeclaration(node) ||
+      ts.isClassDeclaration(node) ||
+      ts.isInterfaceDeclaration(node) ||
+      ts.isTypeAliasDeclaration(node) ||
+      ts.isEnumDeclaration(node) ||
+      ts.isVariableStatement(node)
+    )
+  )
+    return false;
+  const modifiers = node.modifiers;
   if (!modifiers) return false;
   return modifiers.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
 }
 
-function hasDefaultModifier(node: ts.Node): boolean {
-  if (!ts.canHaveModifiers(node)) return false;
-  const modifiers = ts.getModifiers(node);
+function hasDefaultModifier(node: ts.Statement): boolean {
+  if (
+    !(
+      ts.isFunctionDeclaration(node) ||
+      ts.isClassDeclaration(node) ||
+      ts.isInterfaceDeclaration(node) ||
+      ts.isTypeAliasDeclaration(node) ||
+      ts.isEnumDeclaration(node) ||
+      ts.isVariableStatement(node)
+    )
+  )
+    return false;
+  const modifiers = node.modifiers;
   if (!modifiers) return false;
   return modifiers.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
 }
@@ -184,6 +205,7 @@ function baseDependencyName(specifier: string): string {
 export const tsProjectExtractor: Extractor = {
   name: 'ts-project',
   async extract(ctx: ExtractorContext): Promise<ScanProduct[]> {
+    using api = new API();
     const packages = discoverPackages(ctx.repoRoot);
     const nodes = new Map<string, NodeInput>();
     const edges: EdgeInput[] = [];
@@ -200,12 +222,8 @@ export const tsProjectExtractor: Extractor = {
         const text = readTextFile(join(ctx.repoRoot, rel));
         if (text === null) continue;
 
-        let source: ts.SourceFile;
-        try {
-          source = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true);
-        } catch {
-          continue;
-        }
+        using sourceLease = api.createSourceFile(join(ctx.repoRoot, rel), text);
+        const source = sourceLease.sourceFile;
 
         const fileNode: NodeInput = {
           kind: 'file',

@@ -43,18 +43,8 @@ export function generateZodSchemas(): void {
   const discoveryResult = discoverTables();
   const { tables, errors: discoveryErrors } = discoveryResult;
 
-  // Log discovery errors (warnings)
-  if (discoveryErrors.length > 0) {
-    for (const error of discoveryErrors) {
-      const location = error.position
-        ? `${error.file}:${error.position.line}:${error.position.column}`
-        : error.file;
-      logger.warn(`⚠️  ${location}: ${error.message}${error.context ? ` (${error.context})` : ''}`);
-    }
-  }
-
-  // Validate tables
-  const validation = validateTables(tables);
+  // Refuse incomplete discovery before generating or writing any output.
+  const validation = validateTables(tables, discoveryErrors);
   if (!validation.valid) {
     throw new Error(
       `Table validation failed:\n${validation.errors.map((e) => `  - ${e}`).join('\n')}`,
@@ -73,7 +63,7 @@ export function generateZodSchemas(): void {
  * for entity contracts in @revealui/contracts/entities.
  */
 
-import { createInsertSchema, createSelectSchema } from 'drizzle-zod'
+import { type BuildSchema, createInsertSchema, createSelectSchema } from 'drizzle-zod'
 import type { z } from 'zod'
 import * as tables from '@revealui/db/schema'
 
@@ -91,13 +81,13 @@ import * as tables from '@revealui/db/schema'
  * Zod schema for selecting ${table.variableName} rows from database
  * Generated from Drizzle table definition: tables.${table.variableName}
  */
-export const ${pascalName}SelectSchema = createSelectSchema(tables.${table.variableName})
+export const ${pascalName}SelectSchema: BuildSchema<'select', typeof tables.${table.variableName}['_']['columns'], undefined, undefined> = createSelectSchema(tables.${table.variableName})
 
 /**
  * Zod schema for inserting ${table.variableName} rows to database
  * Generated from Drizzle table definition: tables.${table.variableName}
  */
-export const ${pascalName}InsertSchema = createInsertSchema(tables.${table.variableName})
+export const ${pascalName}InsertSchema: BuildSchema<'insert', typeof tables.${table.variableName}['_']['columns'], undefined, undefined> = createInsertSchema(tables.${table.variableName})
 
 /**
  * TypeScript type for ${table.variableName} row (Select)

@@ -14,13 +14,17 @@ export const appearanceOptions: Record<LinkAppearances, { label: string; value: 
   },
 };
 
-type LinkType = (options?: {
+interface LinkOptions {
   appearances?: LinkAppearances[] | false;
   disableLabel?: boolean;
   overrides?: Record<string, unknown>;
-}) => Field;
+}
 
-export const link: LinkType = ({ appearances, disableLabel = false, overrides = {} } = {}) => {
+export const link = ({
+  appearances,
+  disableLabel = false,
+  overrides = {},
+}: LinkOptions = {}): Field => {
   const linkResult: Field = {
     name: 'link',
     type: 'group',

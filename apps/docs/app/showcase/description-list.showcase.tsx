@@ -18,7 +18,7 @@ const story: ShowcaseStory = {
       <DescriptionTerm>Framework</DescriptionTerm>
       <DescriptionDetails>React 19</DescriptionDetails>
       <DescriptionTerm>Language</DescriptionTerm>
-      <DescriptionDetails>TypeScript 6</DescriptionDetails>
+      <DescriptionDetails>TypeScript 7.1 Beta</DescriptionDetails>
       <DescriptionTerm>Package Manager</DescriptionTerm>
       <DescriptionDetails>pnpm 10</DescriptionDetails>
     </DescriptionList>

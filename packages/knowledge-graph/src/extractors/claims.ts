@@ -17,7 +17,8 @@
 
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 import type { NodeKind } from '../ontology/index.js';
 import type { EdgeInput, NodeInput } from '../types.js';
 import { claimKey, fileKey, readTextFile, scanEpisode, toPosix } from './shared.js';
@@ -99,7 +100,7 @@ function collectEvidenceConsts(source: ts.SourceFile): Map<string, ParsedEvidenc
       while (
         ts.isAsExpression(init) ||
         ts.isSatisfiesExpression(init) ||
-        ts.isTypeAssertionExpression(init)
+        ts.isTypeAssertion(init)
       ) {
         init = init.expression;
       }
@@ -108,7 +109,7 @@ function collectEvidenceConsts(source: ts.SourceFile): Map<string, ParsedEvidenc
         if (parsed) out.set(node.name.text, parsed);
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(source);
   return out;
@@ -128,7 +129,7 @@ function findClaimsArray(source: ts.SourceFile): ts.ArrayLiteralExpression | nul
       while (
         ts.isAsExpression(init) ||
         ts.isSatisfiesExpression(init) ||
-        ts.isTypeAssertionExpression(init)
+        ts.isTypeAssertion(init)
       ) {
         init = init.expression;
       }
@@ -137,7 +138,7 @@ function findClaimsArray(source: ts.SourceFile): ts.ArrayLiteralExpression | nul
         return;
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(source);
   return found;
@@ -194,7 +195,9 @@ export function parseClaimsEvidenceSource(
   sourceText: string,
   fileName = CLAIMS_EVIDENCE_REL,
 ): ParsedClaim[] {
-  const source = ts.createSourceFile(fileName, sourceText, ts.ScriptTarget.Latest, true);
+  using api = new API();
+  using sourceLease = api.createSourceFile(fileName, sourceText);
+  const source = sourceLease.sourceFile;
   const consts = collectEvidenceConsts(source);
   const arr = findClaimsArray(source);
   if (!arr) return [];
@@ -287,12 +290,7 @@ export const claimsExtractor: Extractor = {
     const text = readTextFile(fullPath);
     if (text === null) return [];
 
-    let claims: ParsedClaim[];
-    try {
-      claims = parseClaimsEvidenceSource(text, CLAIMS_EVIDENCE_REL);
-    } catch {
-      return [];
-    }
+    const claims = parseClaimsEvidenceSource(text, CLAIMS_EVIDENCE_REL);
     if (claims.length === 0) return [];
 
     const nodes = new Map<string, NodeInput>();

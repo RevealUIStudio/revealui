@@ -23,9 +23,10 @@ import type {
   SecurityRuleId,
 } from '@revealui/contracts/security';
 import { RetNodeType, SECURITY_RULES } from '@revealui/contracts/security';
-import * as ts from '@revealui/ts-strada';
 // ret parser (runtime only, not in contracts)
 import * as retModule from 'ret';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 
 // ret exports a callable function via CJS default; cast through unknown for ESM compat
 const retParse = (retModule as unknown as { default: (p: string) => unknown }).default ?? retModule;
@@ -165,7 +166,7 @@ function findToctouPatterns(sourceFile: ts.SourceFile, repoRoot: string): CodePa
     const statCalls: { path: string; node: ts.Node }[] = [];
     const readCalls: { path: string; node: ts.Node }[] = [];
 
-    ts.forEachChild(block, function visit(node) {
+    block.forEachChild(function visit(node) {
       if (ts.isCallExpression(node)) {
         const name = getCallName(node);
         const pathArg = node.arguments[0];
@@ -178,7 +179,7 @@ function findToctouPatterns(sourceFile: ts.SourceFile, repoRoot: string): CodePa
           }
         }
       }
-      ts.forEachChild(node, visit);
+      node.forEachChild(visit);
     });
 
     for (const stat of statCalls) {
@@ -200,7 +201,7 @@ function findToctouPatterns(sourceFile: ts.SourceFile, repoRoot: string): CodePa
     ) {
       if (node.body) visitBlock(node.body);
     }
-    ts.forEachChild(node, walk);
+    node.forEachChild(walk);
   }
 
   walk(sourceFile);
@@ -460,7 +461,7 @@ function findRedosRegex(sourceFile: ts.SourceFile, repoRoot: string): CodePatter
       }
     }
 
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
 
   visit(sourceFile);
@@ -472,6 +473,7 @@ function findRedosRegex(sourceFile: ts.SourceFile, repoRoot: string): CodePatter
 // =============================================================================
 
 export function findCodePatternIssues(repoRoot: string): CodePatternIssue[] {
+  using api = new API();
   const issues: CodePatternIssue[] = [];
   const scanDirs = [join(repoRoot, 'apps'), join(repoRoot, 'packages'), join(repoRoot, 'scripts')];
 
@@ -486,14 +488,15 @@ export function findCodePatternIssues(repoRoot: string): CodePatternIssue[] {
 
   for (const filePath of files) {
     const content = readFileSync(filePath, 'utf8');
-    const sourceFile = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true);
+    using sourceFileLease = api.createSourceFile(filePath, content);
+    const sourceFile = sourceFileLease.sourceFile;
 
     // Check 1: execSync with string interpolation
     function visitExecSync(node: ts.Node): void {
       if (ts.isCallExpression(node) && isExecSyncWithStringArg(node)) {
         issues.push(createIssue('exec-sync-string', sourceFile, node, repoRoot));
       }
-      ts.forEachChild(node, visitExecSync);
+      node.forEachChild(visitExecSync);
     }
     visitExecSync(sourceFile);
 

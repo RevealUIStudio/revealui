@@ -6,7 +6,8 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import * as ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const TARGET_TYPES = ['CollectionConfig', 'GlobalConfig', 'Field', 'RevealCollectionConfig'];
@@ -54,21 +55,19 @@ describe('Type Usage Analysis (AST-based)', () => {
 
   describe('Import Statement Parsing', () => {
     it('should extract imported types from named imports', async () => {
+      using api = new API();
       const testFile = join(testDir, 'test.ts');
       const content = `import { CollectionConfig, GlobalConfig, Field } from '@revealui/core'`;
       await writeFile(testFile, content);
 
-      const sourceFile = ts.createSourceFile(
-        testFile,
-        content,
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TS,
-      );
+      using sourceFileLease = api.createSourceFile(testFile, content, {
+        scriptKind: ts.ScriptKind.TS,
+      });
+      const sourceFile = sourceFileLease.sourceFile;
 
       const importedTypes: string[] = [];
 
-      ts.forEachChild(sourceFile, (node) => {
+      sourceFile.forEachChild((node) => {
         if (ts.isImportDeclaration(node)) {
           const moduleSpecifier = node.moduleSpecifier;
           if (ts.isStringLiteral(moduleSpecifier)) {
@@ -94,21 +93,19 @@ describe('Type Usage Analysis (AST-based)', () => {
     });
 
     it('should handle type imports', async () => {
+      using api = new API();
       const testFile = join(testDir, 'test.ts');
       const content = `import type { CollectionConfig } from '@revealui/core'`;
       await writeFile(testFile, content);
 
-      const sourceFile = ts.createSourceFile(
-        testFile,
-        content,
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TS,
-      );
+      using sourceFileLease = api.createSourceFile(testFile, content, {
+        scriptKind: ts.ScriptKind.TS,
+      });
+      const sourceFile = sourceFileLease.sourceFile;
 
       const importedTypes: string[] = [];
 
-      ts.forEachChild(sourceFile, (node) => {
+      sourceFile.forEachChild((node) => {
         if (ts.isImportDeclaration(node)) {
           const moduleSpecifier = node.moduleSpecifier;
           if (ts.isStringLiteral(moduleSpecifier)) {
@@ -132,21 +129,19 @@ describe('Type Usage Analysis (AST-based)', () => {
     });
 
     it('should handle import aliases correctly', async () => {
+      using api = new API();
       const testFile = join(testDir, 'test.ts');
       const content = `import { CollectionConfig as RevealCollectionConfig } from '@revealui/core'`;
       await writeFile(testFile, content);
 
-      const sourceFile = ts.createSourceFile(
-        testFile,
-        content,
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TS,
-      );
+      using sourceFileLease = api.createSourceFile(testFile, content, {
+        scriptKind: ts.ScriptKind.TS,
+      });
+      const sourceFile = sourceFileLease.sourceFile;
 
       const importedTypes: string[] = [];
 
-      ts.forEachChild(sourceFile, (node) => {
+      sourceFile.forEachChild((node) => {
         if (ts.isImportDeclaration(node)) {
           const moduleSpecifier = node.moduleSpecifier;
           if (ts.isStringLiteral(moduleSpecifier)) {
@@ -173,18 +168,16 @@ describe('Type Usage Analysis (AST-based)', () => {
 
   describe('Type Annotation Detection', () => {
     it('should detect type annotations', async () => {
+      using api = new API();
       const testFile = join(testDir, 'test.ts');
       const content = `const config: CollectionConfig = {}
 function test(param: GlobalConfig): Field {}`;
       await writeFile(testFile, content);
 
-      const sourceFile = ts.createSourceFile(
-        testFile,
-        content,
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TS,
-      );
+      using sourceFileLease = api.createSourceFile(testFile, content, {
+        scriptKind: ts.ScriptKind.TS,
+      });
+      const sourceFile = sourceFileLease.sourceFile;
 
       const usages: string[] = [];
 
@@ -197,7 +190,7 @@ function test(param: GlobalConfig): Field {}`;
             }
           }
         }
-        ts.forEachChild(node, analyze);
+        node.forEachChild(analyze);
       }
 
       analyze(sourceFile);
@@ -211,18 +204,16 @@ function test(param: GlobalConfig): Field {}`;
 
   describe('Interface Extends Detection', () => {
     it('should detect interface extends', async () => {
+      using api = new API();
       const testFile = join(testDir, 'test.ts');
       const content = `interface MyConfig extends CollectionConfig {}
 interface OtherConfig extends GlobalConfig {}`;
       await writeFile(testFile, content);
 
-      const sourceFile = ts.createSourceFile(
-        testFile,
-        content,
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TS,
-      );
+      using sourceFileLease = api.createSourceFile(testFile, content, {
+        scriptKind: ts.ScriptKind.TS,
+      });
+      const sourceFile = sourceFileLease.sourceFile;
 
       const usages: string[] = [];
 
@@ -231,8 +222,8 @@ interface OtherConfig extends GlobalConfig {}`;
           for (const clause of node.heritageClauses) {
             if (clause.token === ts.SyntaxKind.ExtendsKeyword) {
               for (const type of clause.types) {
-                if (ts.isExpressionWithTypeArguments(type)) {
-                  const expr = type.expression;
+                if (ts.isTypeReferenceNode(type)) {
+                  const expr = type.typeName;
                   if (ts.isIdentifier(expr) || ts.isQualifiedName(expr)) {
                     if (isTargetType(expr)) {
                       const typeName = ts.isIdentifier(expr) ? expr.text : expr.right.text;
@@ -244,7 +235,7 @@ interface OtherConfig extends GlobalConfig {}`;
             }
           }
         }
-        ts.forEachChild(node, analyze);
+        node.forEachChild(analyze);
       }
 
       analyze(sourceFile);
@@ -257,18 +248,16 @@ interface OtherConfig extends GlobalConfig {}`;
 
   describe('Generic Type Parameter Detection', () => {
     it('should detect generic type parameters', async () => {
+      using api = new API();
       const testFile = join(testDir, 'test.ts');
       const content = `const config: Array<CollectionConfig> = []
 const map: Map<string, GlobalConfig> = new Map()`;
       await writeFile(testFile, content);
 
-      const sourceFile = ts.createSourceFile(
-        testFile,
-        content,
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TS,
-      );
+      using sourceFileLease = api.createSourceFile(testFile, content, {
+        scriptKind: ts.ScriptKind.TS,
+      });
+      const sourceFile = sourceFileLease.sourceFile;
 
       const usages: string[] = [];
 
@@ -285,7 +274,7 @@ const map: Map<string, GlobalConfig> = new Map()`;
             }
           }
         }
-        ts.forEachChild(node, analyze);
+        node.forEachChild(analyze);
       }
 
       analyze(sourceFile);
@@ -296,17 +285,15 @@ const map: Map<string, GlobalConfig> = new Map()`;
     });
 
     it('should detect nested generic types', async () => {
+      using api = new API();
       const testFile = join(testDir, 'test.ts');
       const content = `const config: Array<Map<string, CollectionConfig>> = []`;
       await writeFile(testFile, content);
 
-      const sourceFile = ts.createSourceFile(
-        testFile,
-        content,
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TS,
-      );
+      using sourceFileLease = api.createSourceFile(testFile, content, {
+        scriptKind: ts.ScriptKind.TS,
+      });
+      const sourceFile = sourceFileLease.sourceFile;
 
       const usages: string[] = [];
 
@@ -320,14 +307,10 @@ const map: Map<string, GlobalConfig> = new Map()`;
                   usages.push(typeName);
                 }
               }
-              // Recursively check nested generics
-              if (typeArg.typeArguments) {
-                analyze(typeArg);
-              }
             }
           }
         }
-        ts.forEachChild(node, analyze);
+        node.forEachChild(analyze);
       }
 
       analyze(sourceFile);
@@ -340,6 +323,7 @@ const map: Map<string, GlobalConfig> = new Map()`;
 
   describe('Type Usage Context', () => {
     it('should distinguish between different usage contexts', async () => {
+      using api = new API();
       const testFile = join(testDir, 'test.ts');
       const content = `import { CollectionConfig } from '@revealui/core'
 
@@ -348,19 +332,16 @@ const config: CollectionConfig = {}
 const arr: Array<CollectionConfig> = []`;
       await writeFile(testFile, content);
 
-      const sourceFile = ts.createSourceFile(
-        testFile,
-        content,
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TS,
-      );
+      using sourceFileLease = api.createSourceFile(testFile, content, {
+        scriptKind: ts.ScriptKind.TS,
+      });
+      const sourceFile = sourceFileLease.sourceFile;
 
       const contexts: Array<'import' | 'type-annotation' | 'interface-extends' | 'generic-param'> =
         [];
 
       // Check imports
-      ts.forEachChild(sourceFile, (node) => {
+      sourceFile.forEachChild((node) => {
         if (ts.isImportDeclaration(node)) {
           contexts.push('import');
         }
@@ -370,7 +351,7 @@ const arr: Array<CollectionConfig> = []`;
       function analyze(node: ts.Node) {
         // Type annotation
         if (ts.isTypeReferenceNode(node) && node.parent) {
-          if (ts.isVariableDeclaration(node.parent) || ts.isParameter(node.parent)) {
+          if (ts.isVariableDeclaration(node.parent) || ts.isParameterDeclaration(node.parent)) {
             if (isTargetType(node.typeName)) {
               contexts.push('type-annotation');
             }
@@ -395,7 +376,7 @@ const arr: Array<CollectionConfig> = []`;
           }
         }
 
-        ts.forEachChild(node, analyze);
+        node.forEachChild(analyze);
       }
 
       analyze(sourceFile);

@@ -56,7 +56,7 @@ RevealUI is a framework, not a stack. The five primitives (people, content, offe
 | **Biome 2** | Lint + format | Single Rust tool replaces ESLint + Prettier. |
 | **Vitest 4** | Test runner | Native ESM, PGlite-backed DB tests. |
 | **Playwright** | E2E tests | Cross-browser, runs against staging deploys. |
-| **TypeScript 6** | Type system | Strict mode everywhere; no `any`; explicit return types on exported functions. |
+| **TypeScript 7.1 Beta** | Type system | Strict mode everywhere; no `any`; explicit return types on exported functions. |
 
 ## Inference
 
@@ -81,9 +81,9 @@ The runtime is provider-agnostic by contract and ships with no default AI vendor
 
 ## License posture
 
-- **26 of 33 packages MIT-licensed** (forever).
-- **5 of 33 packages Fair Source (FSL-1.1-MIT)** — source-visible, non-compete; convert to MIT 2 years after each release.
-- **2 of 33 packages internal** (`@revealui/scripts`, `@revealui/apify-actor-governed-run`) — unlicensed, unpublished.
+- **25 of 32 packages MIT-licensed** (forever).
+- **5 of 32 packages Fair Source (FSL-1.1-MIT)** — source-visible, non-compete; convert to MIT 2 years after each release.
+- **2 of 32 packages internal** (`@revealui/scripts`, `@revealui/apify-actor-governed-run`) — unlicensed, unpublished.
 
 See [FAIR_SOURCE.md](../FAIR_SOURCE.md) for the licensing rationale.
 

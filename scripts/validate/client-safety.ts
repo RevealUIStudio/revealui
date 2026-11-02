@@ -49,7 +49,8 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, extname, join, relative, resolve } from 'node:path';
-import ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API, type RetainedSourceFile } from 'typescript/sync';
 
 // =============================================================================
 // Configuration
@@ -185,14 +186,9 @@ function scriptKindFor(file: string): ts.ScriptKind {
   return ts.ScriptKind.TS;
 }
 
-export function parseSource(file: string, content: string): ts.SourceFile {
-  return ts.createSourceFile(
-    file,
-    content,
-    ts.ScriptTarget.Latest,
-    /* setParentNodes */ true,
-    scriptKindFor(file),
-  );
+/** The caller owns the API and disposes this source lease after analysis. */
+export function parseSource(api: API, file: string, content: string): RetainedSourceFile {
+  return api.createSourceFile(file, content, { scriptKind: scriptKindFor(file) });
 }
 
 /** True when an import clause carries no runtime binding (fully type-only). */
@@ -223,7 +219,7 @@ function isExportClauseTypeOnly(decl: ts.ExportDeclaration): boolean {
 /** Leading `'use client'` directive in the prologue. */
 export function hasUseClientDirective(sourceFile: ts.SourceFile): boolean {
   for (const stmt of sourceFile.statements) {
-    if (ts.isExpressionStatement(stmt) && ts.isStringLiteralLike(stmt.expression)) {
+    if (ts.isExpressionStatement(stmt) && ts.isStringLiteralLikeNode(stmt.expression)) {
       if (stmt.expression.text === 'use client') return true;
       continue; // still inside the directive prologue
     }
@@ -264,9 +260,9 @@ export function runtimeModuleRefs(sourceFile: ts.SourceFile): ModuleRef[] {
         refs.push({ specifier: arg.text, line: lineOf(arg.getStart(sourceFile)), kind: 'dynamic' });
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
-  ts.forEachChild(sourceFile, visit);
+  sourceFile.forEachChild(visit);
 
   return refs;
 }
@@ -339,6 +335,7 @@ function isAllowlisted(allowlist: Map<string, Set<RuleId>>, rel: string, rule: R
 function checkClientReachable(
   allowlist: Map<string, Set<RuleId>>,
   serverOnly: ReadonlySet<string>,
+  api: API,
 ): ClientSafetyIssue[] {
   const issues: ClientSafetyIssue[] = [];
 
@@ -357,7 +354,8 @@ function checkClientReachable(
       // directive can be 'use client'. Avoids parsing the whole tree.
       if (!(underRoot || content.includes('use client'))) continue;
 
-      const sourceFile = parseSource(file.abs, content);
+      using sourceLease = parseSource(api, file.abs, content);
+      const sourceFile = sourceLease.sourceFile;
       const inScope = underRoot || hasUseClientDirective(sourceFile);
       if (!inScope) continue;
 
@@ -432,7 +430,7 @@ function resolveRelativeImport(fromFileAbs: string, specifier: string): string |
   return null;
 }
 
-function checkClientSafeEntries(serverOnly: ReadonlySet<string>): ClientSafetyIssue[] {
+function checkClientSafeEntries(serverOnly: ReadonlySet<string>, api: API): ClientSafetyIssue[] {
   const issues: ClientSafetyIssue[] = [];
 
   for (const { specifier, entry } of CLIENT_SAFE_ENTRIES) {
@@ -461,7 +459,8 @@ function checkClientSafeEntries(serverOnly: ReadonlySet<string>): ClientSafetyIs
       } catch {
         continue;
       }
-      const sourceFile = parseSource(current, content);
+      using sourceLease = parseSource(api, current, content);
+      const sourceFile = sourceLease.sourceFile;
 
       for (const ref of runtimeModuleRefs(sourceFile)) {
         // Dynamic import() is code-split into a separate chunk: it neither pulls
@@ -559,7 +558,11 @@ function packageStaticallyUsesNode(pkgDir: string): boolean {
 }
 
 /** True if the package `.` barrel reaches a STATIC `node:` import in its within-package closure. */
-export function barrelReachesNodeBuiltin(entryAbs: string, pkgDirAbs: string): boolean {
+export function barrelReachesNodeBuiltin(entryAbs: string, pkgDirAbs: string, api?: API): boolean {
+  if (api === undefined) {
+    using ownedApi = new API();
+    return barrelReachesNodeBuiltin(entryAbs, pkgDirAbs, ownedApi);
+  }
   const containingRoot = toPosix(pkgDirAbs);
   const visited = new Set<string>([entryAbs]);
   const queue: string[] = [entryAbs];
@@ -571,7 +574,8 @@ export function barrelReachesNodeBuiltin(entryAbs: string, pkgDirAbs: string): b
     } catch {
       continue;
     }
-    for (const ref of runtimeModuleRefs(parseSource(current, content))) {
+    using sourceLease = parseSource(api, current, content);
+    for (const ref of runtimeModuleRefs(sourceLease.sourceFile)) {
       if (ref.kind === 'dynamic') continue; // lazy import() is code-split — bundle-safe
       if (isNodeBuiltinSpecifier(ref.specifier)) return true;
       if (ref.specifier.startsWith('.')) {
@@ -594,6 +598,7 @@ export function barrelReachesNodeBuiltin(entryAbs: string, pkgDirAbs: string): b
  * gate run.
  */
 export function deriveServerOnlySpecifiers(): Set<string> {
+  using api = new API();
   const set = new Set<string>(EXPLICIT_SERVER_ONLY);
   const packagesDir = join(ROOT, 'packages');
   let entries: import('node:fs').Dirent[];
@@ -608,7 +613,7 @@ export function deriveServerOnlySpecifiers(): Set<string> {
     if (!packageStaticallyUsesNode(pkgDir)) continue; // pre-filter: no node: anywhere -> safe
     const barrel = packageBarrelSource(pkgDir);
     if (!barrel) continue;
-    if (barrelReachesNodeBuiltin(barrel.entryAbs, pkgDir)) {
+    if (barrelReachesNodeBuiltin(barrel.entryAbs, pkgDir, api)) {
       set.add(barrel.specifier);
     }
   }
@@ -622,8 +627,12 @@ export function deriveServerOnlySpecifiers(): Set<string> {
 export function findClientSafetyIssues(
   serverOnly: ReadonlySet<string> = deriveServerOnlySpecifiers(),
 ): ClientSafetyIssue[] {
+  using api = new API();
   const allowlist = loadAllowlist();
-  return [...checkClientReachable(allowlist, serverOnly), ...checkClientSafeEntries(serverOnly)];
+  return [
+    ...checkClientReachable(allowlist, serverOnly, api),
+    ...checkClientSafeEntries(serverOnly, api),
+  ];
 }
 
 function run(): void {

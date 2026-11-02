@@ -33,7 +33,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 
 function out(line: string): void {
   process.stdout.write(`${line}\n`);
@@ -186,8 +187,17 @@ export interface InsertAuditLogHit {
  * in `.auditLog`. Syntactic only (no type-checker), the same trade-off
  * as-never-values.ts accepts.
  */
-export function findInsertAuditLogCalls(sourceText: string, fileName: string): InsertAuditLogHit[] {
-  const sourceFile = ts.createSourceFile(fileName, sourceText, ts.ScriptTarget.Latest, true);
+export function findInsertAuditLogCalls(
+  sourceText: string,
+  fileName: string,
+  api?: API,
+): InsertAuditLogHit[] {
+  if (api === undefined) {
+    using ownedApi = new API();
+    return findInsertAuditLogCalls(sourceText, fileName, ownedApi);
+  }
+  using sourceFileLease = api.createSourceFile(fileName, sourceText);
+  const sourceFile = sourceFileLease.sourceFile;
   const hits: InsertAuditLogHit[] = [];
 
   function isAuditLogArg(arg: ts.Expression): boolean {
@@ -207,7 +217,7 @@ export function findInsertAuditLogCalls(sourceText: string, fileName: string): I
       const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
       hits.push({ line: line + 1 });
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
 
   visit(sourceFile);
@@ -221,6 +231,7 @@ export function findInsertAuditLogCalls(sourceText: string, fileName: string): I
 const Sep = '='.repeat(72);
 
 function main(): void {
+  using api = new API();
   out(Sep);
   out('`audit_log` ONE DOOR — CI validator (GAP-355 Stage 2)');
   out(Sep);
@@ -245,7 +256,7 @@ function main(): void {
     if (ALLOWED_DOOR_FILES.has(file.rel)) continue;
     if (includesAnyPathSegment(file.rel, EXCLUDED_PATH_SEGMENTS)) continue;
     const content = readFileSync(file.abs, 'utf8');
-    for (const hit of findInsertAuditLogCalls(content, file.abs)) {
+    for (const hit of findInsertAuditLogCalls(content, file.abs, api)) {
       if (isAllowlisted(allow, file.rel, hit.line)) continue;
       violations.push(
         `  ${file.rel}:${hit.line}  insert(auditLog) outside the single door. Route this ` +

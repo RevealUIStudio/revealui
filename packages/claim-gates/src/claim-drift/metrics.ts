@@ -5,7 +5,8 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 import { scanState } from './state.js';
 
 // ---------------------------------------------------------------------------
@@ -376,14 +377,18 @@ export function countWorkspaces(): number {
  * Uses the TypeScript compiler API (no authored regex) so comments and
  * string literals never inflate the total. Path-injectable for tests.
  */
-export function countCallIdentifier(fileName: string, content: string, identifier: string): number {
-  const sourceFile = ts.createSourceFile(
-    fileName,
-    content,
-    ts.ScriptTarget.Latest,
-    /* setParentNodes */ true,
-    ts.ScriptKind.TS,
-  );
+export function countCallIdentifier(
+  fileName: string,
+  content: string,
+  identifier: string,
+  api?: API,
+): number {
+  if (api === undefined) {
+    using ownedApi = new API();
+    return countCallIdentifier(fileName, content, identifier, ownedApi);
+  }
+  using sourceFileLease = api.createSourceFile(fileName, content, { scriptKind: ts.ScriptKind.TS });
+  const sourceFile = sourceFileLease.sourceFile;
   let count = 0;
   const visit = (node: ts.Node): void => {
     if (
@@ -393,9 +398,9 @@ export function countCallIdentifier(fileName: string, content: string, identifie
     ) {
       count++;
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
-  ts.forEachChild(sourceFile, visit);
+  sourceFile.forEachChild(visit);
   return count;
 }
 
@@ -412,6 +417,7 @@ export function countPgTableCalls(fileName: string, content: string): number {
  * of `identifier`. Shared by table and CHECK collectors.
  */
 export function countSchemaCallIdentifier(identifier: string, schemaDir?: string): number {
+  using api = new API();
   const resolved = schemaDir ?? path.join(scanState.Root, 'packages/db/src/schema');
   if (!fs.existsSync(resolved)) return 0;
   const isIgnored = ignoredPathPredicateFor(resolved);
@@ -435,7 +441,7 @@ export function countSchemaCallIdentifier(identifier: string, schemaDir?: string
         } catch {
           continue;
         }
-        total += countCallIdentifier(full, content, identifier);
+        total += countCallIdentifier(full, content, identifier, api);
       }
     }
   }

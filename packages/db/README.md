@@ -21,6 +21,12 @@ Database schemas and Drizzle ORM integration for RevealUI.
 - **Migrations**: Database migration management with Drizzle Kit
 - **Type-safe**: Full TypeScript support with inferred types
 
+AST discovery and generation use the pinned TypeScript 7.1 Beta compiler API.
+Install its native platform dependency normally; AST operations cannot run when
+that binary is omitted. Parsing helpers return disposable source leases owned
+by the caller's API. Generators reject incomplete or empty discovery before
+writing artifacts.
+
 ## Installation
 
 ```bash

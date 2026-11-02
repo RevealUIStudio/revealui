@@ -10,8 +10,9 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as ts from '@revealui/ts-strada';
 import { logger } from '@revealui/utils/logger';
+import * as ts from 'typescript/ast';
+import { API, type RetainedSourceFile } from 'typescript/sync';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -51,16 +52,12 @@ export interface DiscoveryResult {
 
 /**
  * Parses a TypeScript source file using TypeScript Compiler API
+ * The caller owns the API and must dispose the returned source lease.
  * @internal Exported for testing purposes
  */
-export function parseSourceFile(filePath: string): ts.SourceFile {
+export function parseSourceFile(api: API, filePath: string): RetainedSourceFile {
   const content = readFileSync(filePath, 'utf-8');
-  return ts.createSourceFile(
-    filePath,
-    content,
-    ts.ScriptTarget.Latest,
-    true, // setParentNodes - needed for traversal
-  );
+  return api.createSourceFile(filePath, content);
 }
 
 /**
@@ -81,7 +78,7 @@ export function extractTableNameFromCall(
   if (!firstArg) return null;
 
   // Check if first argument is a string literal
-  if (ts.isStringLiteral(firstArg) || ts.isStringLiteralLike(firstArg)) {
+  if (ts.isStringLiteral(firstArg) || ts.isStringLiteralLikeNode(firstArg)) {
     return firstArg.text;
   }
 
@@ -169,11 +166,11 @@ export function findTableExports(
     }
 
     // Continue traversing
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
 
   // Start traversal from root
-  ts.forEachChild(sourceFile, visit);
+  sourceFile.forEachChild(visit);
 
   return tables;
 }
@@ -213,12 +210,20 @@ export function createParseError(
  * Discovers all pgTable exports from a single file using AST
  * @internal Exported for testing purposes
  */
-export function discoverTablesInFile(filePath: string): {
+export function discoverTablesInFile(
+  filePath: string,
+  api?: API,
+): {
   tables: DiscoveredTable[];
   errors: ParseError[];
 } {
+  if (api === undefined) {
+    using ownedApi = new API();
+    return discoverTablesInFile(filePath, ownedApi);
+  }
   try {
-    const sourceFile = parseSourceFile(filePath);
+    using sourceLease = parseSourceFile(api, filePath);
+    const sourceFile = sourceLease.sourceFile;
     const tables: DiscoveredTable[] = [];
     const errors: ParseError[] = [];
 
@@ -248,6 +253,7 @@ export function discoverTablesInFile(filePath: string): {
  * Returns structured result with tables and errors.
  */
 export function discoverTables(): DiscoveryResult {
+  using api = new API();
   // Always resolve to src/schema, regardless of whether running from src or dist
   // __dirname could be either packages/db/src/types or packages/db/dist/types
   const packageRoot = join(__dirname, '../..');
@@ -270,7 +276,7 @@ export function discoverTables(): DiscoveryResult {
   // Discover tables in each file
   for (const file of files) {
     try {
-      const result = discoverTablesInFile(file);
+      const result = discoverTablesInFile(file, api);
       tables.push(...result.tables);
       errors.push(...result.errors);
     } catch (error) {
@@ -290,11 +296,20 @@ export function discoverTables(): DiscoveryResult {
 /**
  * Validates discovered tables
  */
-export function validateTables(tables: DiscoveredTable[]): {
+export function validateTables(
+  tables: DiscoveredTable[],
+  discoveryErrors: readonly ParseError[] = [],
+): {
   valid: boolean;
   errors: string[];
 } {
-  const errors: string[] = [];
+  const errors = discoveryErrors.map((error) => {
+    const location = error.position
+      ? `${error.file}:${error.position.line}:${error.position.column}`
+      : error.file;
+    return `${location}: ${error.message}${error.context ? ` (${error.context})` : ''}`;
+  });
+  if (tables.length === 0) errors.push('No database tables discovered');
   const variableNames = new Set<string>();
   const tableNames = new Set<string>();
 
@@ -327,7 +342,7 @@ export function validateTables(tables: DiscoveredTable[]): {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const result = discoverTables();
   const { tables, errors } = result;
-  const validation = validateTables(tables);
+  const validation = validateTables(tables, errors);
 
   if (VERBOSE_LOGGING) {
     logger.info(`\n📊 Discovered ${tables.length} tables:\n`);

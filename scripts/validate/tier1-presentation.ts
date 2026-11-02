@@ -20,7 +20,8 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 
 function out(line: string): void {
   process.stdout.write(`${line}\n`);
@@ -154,9 +155,14 @@ export function isAllowlisted(pathRel: string, tag: string, entries: AllowEntry[
   return entries.some((e) => e.path === pathRel && e.tag === tag && e.reason.trim().length > 0);
 }
 
-export function scanFile(absPath: string, repoRoot: string): Hit[] {
+export function scanFile(absPath: string, repoRoot: string, api?: API): Hit[] {
+  if (api === undefined) {
+    using ownedApi = new API();
+    return scanFile(absPath, repoRoot, ownedApi);
+  }
   const text = readFileSync(absPath, 'utf8');
-  const sf = ts.createSourceFile(absPath, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  using sfLease = api.createSourceFile(absPath, text, { scriptKind: ts.ScriptKind.TSX });
+  const sf = sfLease.sourceFile;
   const hits: Hit[] = [];
   const pathRel = relative(repoRoot, absPath).replaceAll('\\', '/');
 
@@ -171,7 +177,7 @@ export function scanFile(absPath: string, repoRoot: string): Hit[] {
         }
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(sf);
   return hits;
@@ -191,13 +197,14 @@ export function partitionHits(
 }
 
 function collectHits(opts: CliOptions): { files: string[]; hits: Hit[] } {
+  using api = new API();
   const files: string[] = [];
   for (const root of opts.scanRoots) {
     walk(resolve(opts.repoRoot, root), files);
   }
   const hits: Hit[] = [];
   for (const f of files) {
-    hits.push(...scanFile(f, opts.repoRoot));
+    hits.push(...scanFile(f, opts.repoRoot, api));
   }
   return { files, hits };
 }

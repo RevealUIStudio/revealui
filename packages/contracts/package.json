@@ -179,10 +179,14 @@
   "module": "./dist/index.js",
   "peerDependencies": {
     "drizzle-zod": "^0.8.3",
-    "typescript": ">=6.0.0"
+    "typescript": ">=6.0.0 || 7.1.0-beta",
+    "@revealui/db": "workspace:*"
   },
   "peerDependenciesMeta": {
     "drizzle-zod": {
+      "optional": true
+    },
+    "@revealui/db": {
       "optional": true
     }
   },

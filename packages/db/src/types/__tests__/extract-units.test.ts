@@ -5,7 +5,7 @@
  * For integration tests that use actual schema files, see extract-relationships.test.ts
  */
 
-import * as ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
 import { describe, expect, it } from 'vitest';
 import type { DiscoveredTable } from '../discover.js';
 import {
@@ -107,7 +107,7 @@ describe('createParseError', () => {
     );
 
     expect(error).toBeDefined();
-    expect(error.file).toBe('test.ts');
+    expect(error.file).toBe(sourceFile.fileName);
     expect(error.message).toBe('Test error');
     expect(error.context).toBe('Test context');
     expect(error.position).toBeDefined();
@@ -122,7 +122,7 @@ describe('createParseError', () => {
     const error = createParseError(sourceFile, null, 'Test error');
 
     expect(error).toBeDefined();
-    expect(error.file).toBe('test.ts');
+    expect(error.file).toBe(sourceFile.fileName);
     expect(error.message).toBe('Test error');
     expect(error.position).toBeUndefined();
     expect(error.node).toBeUndefined();

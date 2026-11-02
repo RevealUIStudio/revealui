@@ -10,7 +10,7 @@
     "drizzle-orm": "catalog:",
     "pg": "catalog:",
     "zod": "catalog:",
-    "@revealui/ts-strada": "npm:typescript@6.0.3"
+    "typescript": "catalog:"
   },
   "devDependencies": {
     "@electric-sql/pglite": "catalog:",
@@ -19,7 +19,6 @@
     "drizzle-kit": "^0.31.10",
     "drizzle-zod": "^0.8.3",
     "tsx": "catalog:",
-    "typescript": "catalog:",
     "vitest": "catalog:"
   },
   "engines": {

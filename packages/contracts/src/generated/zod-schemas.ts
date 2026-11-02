@@ -9,7 +9,7 @@
  * for entity contracts in @revealui/contracts/entities.
  */
 
-import { createInsertSchema, createSelectSchema } from 'drizzle-zod'
+import { type BuildSchema, createInsertSchema, createSelectSchema } from 'drizzle-zod'
 import type { z } from 'zod'
 import * as tables from '@revealui/db/schema'
 
@@ -21,13 +21,13 @@ import * as tables from '@revealui/db/schema'
  * Zod schema for selecting accountEntitlements rows from database
  * Generated from Drizzle table definition: tables.accountEntitlements
  */
-export const AccountEntitlementsSelectSchema = createSelectSchema(tables.accountEntitlements)
+export const AccountEntitlementsSelectSchema: BuildSchema<'select', typeof tables.accountEntitlements['_']['columns'], undefined, undefined> = createSelectSchema(tables.accountEntitlements)
 
 /**
  * Zod schema for inserting accountEntitlements rows to database
  * Generated from Drizzle table definition: tables.accountEntitlements
  */
-export const AccountEntitlementsInsertSchema = createInsertSchema(tables.accountEntitlements)
+export const AccountEntitlementsInsertSchema: BuildSchema<'insert', typeof tables.accountEntitlements['_']['columns'], undefined, undefined> = createInsertSchema(tables.accountEntitlements)
 
 /**
  * TypeScript type for accountEntitlements row (Select)
@@ -47,13 +47,13 @@ export type AccountEntitlementsInsert = z.infer<typeof AccountEntitlementsInsert
  * Zod schema for selecting accountMarginDaily rows from database
  * Generated from Drizzle table definition: tables.accountMarginDaily
  */
-export const AccountMarginDailySelectSchema = createSelectSchema(tables.accountMarginDaily)
+export const AccountMarginDailySelectSchema: BuildSchema<'select', typeof tables.accountMarginDaily['_']['columns'], undefined, undefined> = createSelectSchema(tables.accountMarginDaily)
 
 /**
  * Zod schema for inserting accountMarginDaily rows to database
  * Generated from Drizzle table definition: tables.accountMarginDaily
  */
-export const AccountMarginDailyInsertSchema = createInsertSchema(tables.accountMarginDaily)
+export const AccountMarginDailyInsertSchema: BuildSchema<'insert', typeof tables.accountMarginDaily['_']['columns'], undefined, undefined> = createInsertSchema(tables.accountMarginDaily)
 
 /**
  * TypeScript type for accountMarginDaily row (Select)
@@ -73,13 +73,13 @@ export type AccountMarginDailyInsert = z.infer<typeof AccountMarginDailyInsertSc
  * Zod schema for selecting accountMemberships rows from database
  * Generated from Drizzle table definition: tables.accountMemberships
  */
-export const AccountMembershipsSelectSchema = createSelectSchema(tables.accountMemberships)
+export const AccountMembershipsSelectSchema: BuildSchema<'select', typeof tables.accountMemberships['_']['columns'], undefined, undefined> = createSelectSchema(tables.accountMemberships)
 
 /**
  * Zod schema for inserting accountMemberships rows to database
  * Generated from Drizzle table definition: tables.accountMemberships
  */
-export const AccountMembershipsInsertSchema = createInsertSchema(tables.accountMemberships)
+export const AccountMembershipsInsertSchema: BuildSchema<'insert', typeof tables.accountMemberships['_']['columns'], undefined, undefined> = createInsertSchema(tables.accountMemberships)
 
 /**
  * TypeScript type for accountMemberships row (Select)
@@ -99,13 +99,13 @@ export type AccountMembershipsInsert = z.infer<typeof AccountMembershipsInsertSc
  * Zod schema for selecting accounts rows from database
  * Generated from Drizzle table definition: tables.accounts
  */
-export const AccountsSelectSchema = createSelectSchema(tables.accounts)
+export const AccountsSelectSchema: BuildSchema<'select', typeof tables.accounts['_']['columns'], undefined, undefined> = createSelectSchema(tables.accounts)
 
 /**
  * Zod schema for inserting accounts rows to database
  * Generated from Drizzle table definition: tables.accounts
  */
-export const AccountsInsertSchema = createInsertSchema(tables.accounts)
+export const AccountsInsertSchema: BuildSchema<'insert', typeof tables.accounts['_']['columns'], undefined, undefined> = createInsertSchema(tables.accounts)
 
 /**
  * TypeScript type for accounts row (Select)
@@ -125,13 +125,13 @@ export type AccountsInsert = z.infer<typeof AccountsInsertSchema>
  * Zod schema for selecting accountSsoProviders rows from database
  * Generated from Drizzle table definition: tables.accountSsoProviders
  */
-export const AccountSsoProvidersSelectSchema = createSelectSchema(tables.accountSsoProviders)
+export const AccountSsoProvidersSelectSchema: BuildSchema<'select', typeof tables.accountSsoProviders['_']['columns'], undefined, undefined> = createSelectSchema(tables.accountSsoProviders)
 
 /**
  * Zod schema for inserting accountSsoProviders rows to database
  * Generated from Drizzle table definition: tables.accountSsoProviders
  */
-export const AccountSsoProvidersInsertSchema = createInsertSchema(tables.accountSsoProviders)
+export const AccountSsoProvidersInsertSchema: BuildSchema<'insert', typeof tables.accountSsoProviders['_']['columns'], undefined, undefined> = createInsertSchema(tables.accountSsoProviders)
 
 /**
  * TypeScript type for accountSsoProviders row (Select)
@@ -151,13 +151,13 @@ export type AccountSsoProvidersInsert = z.infer<typeof AccountSsoProvidersInsert
  * Zod schema for selecting accountSubscriptions rows from database
  * Generated from Drizzle table definition: tables.accountSubscriptions
  */
-export const AccountSubscriptionsSelectSchema = createSelectSchema(tables.accountSubscriptions)
+export const AccountSubscriptionsSelectSchema: BuildSchema<'select', typeof tables.accountSubscriptions['_']['columns'], undefined, undefined> = createSelectSchema(tables.accountSubscriptions)
 
 /**
  * Zod schema for inserting accountSubscriptions rows to database
  * Generated from Drizzle table definition: tables.accountSubscriptions
  */
-export const AccountSubscriptionsInsertSchema = createInsertSchema(tables.accountSubscriptions)
+export const AccountSubscriptionsInsertSchema: BuildSchema<'insert', typeof tables.accountSubscriptions['_']['columns'], undefined, undefined> = createInsertSchema(tables.accountSubscriptions)
 
 /**
  * TypeScript type for accountSubscriptions row (Select)
@@ -177,13 +177,13 @@ export type AccountSubscriptionsInsert = z.infer<typeof AccountSubscriptionsInse
  * Zod schema for selecting admissionWaitlist rows from database
  * Generated from Drizzle table definition: tables.admissionWaitlist
  */
-export const AdmissionWaitlistSelectSchema = createSelectSchema(tables.admissionWaitlist)
+export const AdmissionWaitlistSelectSchema: BuildSchema<'select', typeof tables.admissionWaitlist['_']['columns'], undefined, undefined> = createSelectSchema(tables.admissionWaitlist)
 
 /**
  * Zod schema for inserting admissionWaitlist rows to database
  * Generated from Drizzle table definition: tables.admissionWaitlist
  */
-export const AdmissionWaitlistInsertSchema = createInsertSchema(tables.admissionWaitlist)
+export const AdmissionWaitlistInsertSchema: BuildSchema<'insert', typeof tables.admissionWaitlist['_']['columns'], undefined, undefined> = createInsertSchema(tables.admissionWaitlist)
 
 /**
  * TypeScript type for admissionWaitlist row (Select)
@@ -203,13 +203,13 @@ export type AdmissionWaitlistInsert = z.infer<typeof AdmissionWaitlistInsertSche
  * Zod schema for selecting agentActions rows from database
  * Generated from Drizzle table definition: tables.agentActions
  */
-export const AgentActionsSelectSchema = createSelectSchema(tables.agentActions)
+export const AgentActionsSelectSchema: BuildSchema<'select', typeof tables.agentActions['_']['columns'], undefined, undefined> = createSelectSchema(tables.agentActions)
 
 /**
  * Zod schema for inserting agentActions rows to database
  * Generated from Drizzle table definition: tables.agentActions
  */
-export const AgentActionsInsertSchema = createInsertSchema(tables.agentActions)
+export const AgentActionsInsertSchema: BuildSchema<'insert', typeof tables.agentActions['_']['columns'], undefined, undefined> = createInsertSchema(tables.agentActions)
 
 /**
  * TypeScript type for agentActions row (Select)
@@ -229,13 +229,13 @@ export type AgentActionsInsert = z.infer<typeof AgentActionsInsertSchema>
  * Zod schema for selecting agentContexts rows from database
  * Generated from Drizzle table definition: tables.agentContexts
  */
-export const AgentContextsSelectSchema = createSelectSchema(tables.agentContexts)
+export const AgentContextsSelectSchema: BuildSchema<'select', typeof tables.agentContexts['_']['columns'], undefined, undefined> = createSelectSchema(tables.agentContexts)
 
 /**
  * Zod schema for inserting agentContexts rows to database
  * Generated from Drizzle table definition: tables.agentContexts
  */
-export const AgentContextsInsertSchema = createInsertSchema(tables.agentContexts)
+export const AgentContextsInsertSchema: BuildSchema<'insert', typeof tables.agentContexts['_']['columns'], undefined, undefined> = createInsertSchema(tables.agentContexts)
 
 /**
  * TypeScript type for agentContexts row (Select)
@@ -255,13 +255,13 @@ export type AgentContextsInsert = z.infer<typeof AgentContextsInsertSchema>
  * Zod schema for selecting agentCreditBalance rows from database
  * Generated from Drizzle table definition: tables.agentCreditBalance
  */
-export const AgentCreditBalanceSelectSchema = createSelectSchema(tables.agentCreditBalance)
+export const AgentCreditBalanceSelectSchema: BuildSchema<'select', typeof tables.agentCreditBalance['_']['columns'], undefined, undefined> = createSelectSchema(tables.agentCreditBalance)
 
 /**
  * Zod schema for inserting agentCreditBalance rows to database
  * Generated from Drizzle table definition: tables.agentCreditBalance
  */
-export const AgentCreditBalanceInsertSchema = createInsertSchema(tables.agentCreditBalance)
+export const AgentCreditBalanceInsertSchema: BuildSchema<'insert', typeof tables.agentCreditBalance['_']['columns'], undefined, undefined> = createInsertSchema(tables.agentCreditBalance)
 
 /**
  * TypeScript type for agentCreditBalance row (Select)
@@ -281,13 +281,13 @@ export type AgentCreditBalanceInsert = z.infer<typeof AgentCreditBalanceInsertSc
  * Zod schema for selecting agentCreditEvents rows from database
  * Generated from Drizzle table definition: tables.agentCreditEvents
  */
-export const AgentCreditEventsSelectSchema = createSelectSchema(tables.agentCreditEvents)
+export const AgentCreditEventsSelectSchema: BuildSchema<'select', typeof tables.agentCreditEvents['_']['columns'], undefined, undefined> = createSelectSchema(tables.agentCreditEvents)
 
 /**
  * Zod schema for inserting agentCreditEvents rows to database
  * Generated from Drizzle table definition: tables.agentCreditEvents
  */
-export const AgentCreditEventsInsertSchema = createInsertSchema(tables.agentCreditEvents)
+export const AgentCreditEventsInsertSchema: BuildSchema<'insert', typeof tables.agentCreditEvents['_']['columns'], undefined, undefined> = createInsertSchema(tables.agentCreditEvents)
 
 /**
  * TypeScript type for agentCreditEvents row (Select)
@@ -307,13 +307,13 @@ export type AgentCreditEventsInsert = z.infer<typeof AgentCreditEventsInsertSche
  * Zod schema for selecting agentMemories rows from database
  * Generated from Drizzle table definition: tables.agentMemories
  */
-export const AgentMemoriesSelectSchema = createSelectSchema(tables.agentMemories)
+export const AgentMemoriesSelectSchema: BuildSchema<'select', typeof tables.agentMemories['_']['columns'], undefined, undefined> = createSelectSchema(tables.agentMemories)
 
 /**
  * Zod schema for inserting agentMemories rows to database
  * Generated from Drizzle table definition: tables.agentMemories
  */
-export const AgentMemoriesInsertSchema = createInsertSchema(tables.agentMemories)
+export const AgentMemoriesInsertSchema: BuildSchema<'insert', typeof tables.agentMemories['_']['columns'], undefined, undefined> = createInsertSchema(tables.agentMemories)
 
 /**
  * TypeScript type for agentMemories row (Select)
@@ -333,13 +333,13 @@ export type AgentMemoriesInsert = z.infer<typeof AgentMemoriesInsertSchema>
  * Zod schema for selecting agentReviews rows from database
  * Generated from Drizzle table definition: tables.agentReviews
  */
-export const AgentReviewsSelectSchema = createSelectSchema(tables.agentReviews)
+export const AgentReviewsSelectSchema: BuildSchema<'select', typeof tables.agentReviews['_']['columns'], undefined, undefined> = createSelectSchema(tables.agentReviews)
 
 /**
  * Zod schema for inserting agentReviews rows to database
  * Generated from Drizzle table definition: tables.agentReviews
  */
-export const AgentReviewsInsertSchema = createInsertSchema(tables.agentReviews)
+export const AgentReviewsInsertSchema: BuildSchema<'insert', typeof tables.agentReviews['_']['columns'], undefined, undefined> = createInsertSchema(tables.agentReviews)
 
 /**
  * TypeScript type for agentReviews row (Select)
@@ -359,13 +359,13 @@ export type AgentReviewsInsert = z.infer<typeof AgentReviewsInsertSchema>
  * Zod schema for selecting agentSkills rows from database
  * Generated from Drizzle table definition: tables.agentSkills
  */
-export const AgentSkillsSelectSchema = createSelectSchema(tables.agentSkills)
+export const AgentSkillsSelectSchema: BuildSchema<'select', typeof tables.agentSkills['_']['columns'], undefined, undefined> = createSelectSchema(tables.agentSkills)
 
 /**
  * Zod schema for inserting agentSkills rows to database
  * Generated from Drizzle table definition: tables.agentSkills
  */
-export const AgentSkillsInsertSchema = createInsertSchema(tables.agentSkills)
+export const AgentSkillsInsertSchema: BuildSchema<'insert', typeof tables.agentSkills['_']['columns'], undefined, undefined> = createInsertSchema(tables.agentSkills)
 
 /**
  * TypeScript type for agentSkills row (Select)
@@ -385,13 +385,13 @@ export type AgentSkillsInsert = z.infer<typeof AgentSkillsInsertSchema>
  * Zod schema for selecting agentTaskUsage rows from database
  * Generated from Drizzle table definition: tables.agentTaskUsage
  */
-export const AgentTaskUsageSelectSchema = createSelectSchema(tables.agentTaskUsage)
+export const AgentTaskUsageSelectSchema: BuildSchema<'select', typeof tables.agentTaskUsage['_']['columns'], undefined, undefined> = createSelectSchema(tables.agentTaskUsage)
 
 /**
  * Zod schema for inserting agentTaskUsage rows to database
  * Generated from Drizzle table definition: tables.agentTaskUsage
  */
-export const AgentTaskUsageInsertSchema = createInsertSchema(tables.agentTaskUsage)
+export const AgentTaskUsageInsertSchema: BuildSchema<'insert', typeof tables.agentTaskUsage['_']['columns'], undefined, undefined> = createInsertSchema(tables.agentTaskUsage)
 
 /**
  * TypeScript type for agentTaskUsage row (Select)
@@ -411,13 +411,13 @@ export type AgentTaskUsageInsert = z.infer<typeof AgentTaskUsageInsertSchema>
  * Zod schema for selecting aiMemorySessions rows from database
  * Generated from Drizzle table definition: tables.aiMemorySessions
  */
-export const AiMemorySessionsSelectSchema = createSelectSchema(tables.aiMemorySessions)
+export const AiMemorySessionsSelectSchema: BuildSchema<'select', typeof tables.aiMemorySessions['_']['columns'], undefined, undefined> = createSelectSchema(tables.aiMemorySessions)
 
 /**
  * Zod schema for inserting aiMemorySessions rows to database
  * Generated from Drizzle table definition: tables.aiMemorySessions
  */
-export const AiMemorySessionsInsertSchema = createInsertSchema(tables.aiMemorySessions)
+export const AiMemorySessionsInsertSchema: BuildSchema<'insert', typeof tables.aiMemorySessions['_']['columns'], undefined, undefined> = createInsertSchema(tables.aiMemorySessions)
 
 /**
  * TypeScript type for aiMemorySessions row (Select)
@@ -437,13 +437,13 @@ export type AiMemorySessionsInsert = z.infer<typeof AiMemorySessionsInsertSchema
  * Zod schema for selecting appLogs rows from database
  * Generated from Drizzle table definition: tables.appLogs
  */
-export const AppLogsSelectSchema = createSelectSchema(tables.appLogs)
+export const AppLogsSelectSchema: BuildSchema<'select', typeof tables.appLogs['_']['columns'], undefined, undefined> = createSelectSchema(tables.appLogs)
 
 /**
  * Zod schema for inserting appLogs rows to database
  * Generated from Drizzle table definition: tables.appLogs
  */
-export const AppLogsInsertSchema = createInsertSchema(tables.appLogs)
+export const AppLogsInsertSchema: BuildSchema<'insert', typeof tables.appLogs['_']['columns'], undefined, undefined> = createInsertSchema(tables.appLogs)
 
 /**
  * TypeScript type for appLogs row (Select)
@@ -463,13 +463,13 @@ export type AppLogsInsert = z.infer<typeof AppLogsInsertSchema>
  * Zod schema for selecting auditAnchors rows from database
  * Generated from Drizzle table definition: tables.auditAnchors
  */
-export const AuditAnchorsSelectSchema = createSelectSchema(tables.auditAnchors)
+export const AuditAnchorsSelectSchema: BuildSchema<'select', typeof tables.auditAnchors['_']['columns'], undefined, undefined> = createSelectSchema(tables.auditAnchors)
 
 /**
  * Zod schema for inserting auditAnchors rows to database
  * Generated from Drizzle table definition: tables.auditAnchors
  */
-export const AuditAnchorsInsertSchema = createInsertSchema(tables.auditAnchors)
+export const AuditAnchorsInsertSchema: BuildSchema<'insert', typeof tables.auditAnchors['_']['columns'], undefined, undefined> = createInsertSchema(tables.auditAnchors)
 
 /**
  * TypeScript type for auditAnchors row (Select)
@@ -489,13 +489,13 @@ export type AuditAnchorsInsert = z.infer<typeof AuditAnchorsInsertSchema>
  * Zod schema for selecting auditLog rows from database
  * Generated from Drizzle table definition: tables.auditLog
  */
-export const AuditLogSelectSchema = createSelectSchema(tables.auditLog)
+export const AuditLogSelectSchema: BuildSchema<'select', typeof tables.auditLog['_']['columns'], undefined, undefined> = createSelectSchema(tables.auditLog)
 
 /**
  * Zod schema for inserting auditLog rows to database
  * Generated from Drizzle table definition: tables.auditLog
  */
-export const AuditLogInsertSchema = createInsertSchema(tables.auditLog)
+export const AuditLogInsertSchema: BuildSchema<'insert', typeof tables.auditLog['_']['columns'], undefined, undefined> = createInsertSchema(tables.auditLog)
 
 /**
  * TypeScript type for auditLog row (Select)
@@ -515,13 +515,13 @@ export type AuditLogInsert = z.infer<typeof AuditLogInsertSchema>
  * Zod schema for selecting billingCatalog rows from database
  * Generated from Drizzle table definition: tables.billingCatalog
  */
-export const BillingCatalogSelectSchema = createSelectSchema(tables.billingCatalog)
+export const BillingCatalogSelectSchema: BuildSchema<'select', typeof tables.billingCatalog['_']['columns'], undefined, undefined> = createSelectSchema(tables.billingCatalog)
 
 /**
  * Zod schema for inserting billingCatalog rows to database
  * Generated from Drizzle table definition: tables.billingCatalog
  */
-export const BillingCatalogInsertSchema = createInsertSchema(tables.billingCatalog)
+export const BillingCatalogInsertSchema: BuildSchema<'insert', typeof tables.billingCatalog['_']['columns'], undefined, undefined> = createInsertSchema(tables.billingCatalog)
 
 /**
  * TypeScript type for billingCatalog row (Select)
@@ -541,13 +541,13 @@ export type BillingCatalogInsert = z.infer<typeof BillingCatalogInsertSchema>
  * Zod schema for selecting boardColumns rows from database
  * Generated from Drizzle table definition: tables.boardColumns
  */
-export const BoardColumnsSelectSchema = createSelectSchema(tables.boardColumns)
+export const BoardColumnsSelectSchema: BuildSchema<'select', typeof tables.boardColumns['_']['columns'], undefined, undefined> = createSelectSchema(tables.boardColumns)
 
 /**
  * Zod schema for inserting boardColumns rows to database
  * Generated from Drizzle table definition: tables.boardColumns
  */
-export const BoardColumnsInsertSchema = createInsertSchema(tables.boardColumns)
+export const BoardColumnsInsertSchema: BuildSchema<'insert', typeof tables.boardColumns['_']['columns'], undefined, undefined> = createInsertSchema(tables.boardColumns)
 
 /**
  * TypeScript type for boardColumns row (Select)
@@ -567,13 +567,13 @@ export type BoardColumnsInsert = z.infer<typeof BoardColumnsInsertSchema>
  * Zod schema for selecting boards rows from database
  * Generated from Drizzle table definition: tables.boards
  */
-export const BoardsSelectSchema = createSelectSchema(tables.boards)
+export const BoardsSelectSchema: BuildSchema<'select', typeof tables.boards['_']['columns'], undefined, undefined> = createSelectSchema(tables.boards)
 
 /**
  * Zod schema for inserting boards rows to database
  * Generated from Drizzle table definition: tables.boards
  */
-export const BoardsInsertSchema = createInsertSchema(tables.boards)
+export const BoardsInsertSchema: BuildSchema<'insert', typeof tables.boards['_']['columns'], undefined, undefined> = createInsertSchema(tables.boards)
 
 /**
  * TypeScript type for boards row (Select)
@@ -593,13 +593,13 @@ export type BoardsInsert = z.infer<typeof BoardsInsertSchema>
  * Zod schema for selecting budgetIncidents rows from database
  * Generated from Drizzle table definition: tables.budgetIncidents
  */
-export const BudgetIncidentsSelectSchema = createSelectSchema(tables.budgetIncidents)
+export const BudgetIncidentsSelectSchema: BuildSchema<'select', typeof tables.budgetIncidents['_']['columns'], undefined, undefined> = createSelectSchema(tables.budgetIncidents)
 
 /**
  * Zod schema for inserting budgetIncidents rows to database
  * Generated from Drizzle table definition: tables.budgetIncidents
  */
-export const BudgetIncidentsInsertSchema = createInsertSchema(tables.budgetIncidents)
+export const BudgetIncidentsInsertSchema: BuildSchema<'insert', typeof tables.budgetIncidents['_']['columns'], undefined, undefined> = createInsertSchema(tables.budgetIncidents)
 
 /**
  * TypeScript type for budgetIncidents row (Select)
@@ -619,13 +619,13 @@ export type BudgetIncidentsInsert = z.infer<typeof BudgetIncidentsInsertSchema>
  * Zod schema for selecting budgetLedgers rows from database
  * Generated from Drizzle table definition: tables.budgetLedgers
  */
-export const BudgetLedgersSelectSchema = createSelectSchema(tables.budgetLedgers)
+export const BudgetLedgersSelectSchema: BuildSchema<'select', typeof tables.budgetLedgers['_']['columns'], undefined, undefined> = createSelectSchema(tables.budgetLedgers)
 
 /**
  * Zod schema for inserting budgetLedgers rows to database
  * Generated from Drizzle table definition: tables.budgetLedgers
  */
-export const BudgetLedgersInsertSchema = createInsertSchema(tables.budgetLedgers)
+export const BudgetLedgersInsertSchema: BuildSchema<'insert', typeof tables.budgetLedgers['_']['columns'], undefined, undefined> = createInsertSchema(tables.budgetLedgers)
 
 /**
  * TypeScript type for budgetLedgers row (Select)
@@ -645,13 +645,13 @@ export type BudgetLedgersInsert = z.infer<typeof BudgetLedgersInsertSchema>
  * Zod schema for selecting budgetPolicies rows from database
  * Generated from Drizzle table definition: tables.budgetPolicies
  */
-export const BudgetPoliciesSelectSchema = createSelectSchema(tables.budgetPolicies)
+export const BudgetPoliciesSelectSchema: BuildSchema<'select', typeof tables.budgetPolicies['_']['columns'], undefined, undefined> = createSelectSchema(tables.budgetPolicies)
 
 /**
  * Zod schema for inserting budgetPolicies rows to database
  * Generated from Drizzle table definition: tables.budgetPolicies
  */
-export const BudgetPoliciesInsertSchema = createInsertSchema(tables.budgetPolicies)
+export const BudgetPoliciesInsertSchema: BuildSchema<'insert', typeof tables.budgetPolicies['_']['columns'], undefined, undefined> = createInsertSchema(tables.budgetPolicies)
 
 /**
  * TypeScript type for budgetPolicies row (Select)
@@ -671,13 +671,13 @@ export type BudgetPoliciesInsert = z.infer<typeof BudgetPoliciesInsertSchema>
  * Zod schema for selecting categories rows from database
  * Generated from Drizzle table definition: tables.categories
  */
-export const CategoriesSelectSchema = createSelectSchema(tables.categories)
+export const CategoriesSelectSchema: BuildSchema<'select', typeof tables.categories['_']['columns'], undefined, undefined> = createSelectSchema(tables.categories)
 
 /**
  * Zod schema for inserting categories rows to database
  * Generated from Drizzle table definition: tables.categories
  */
-export const CategoriesInsertSchema = createInsertSchema(tables.categories)
+export const CategoriesInsertSchema: BuildSchema<'insert', typeof tables.categories['_']['columns'], undefined, undefined> = createInsertSchema(tables.categories)
 
 /**
  * TypeScript type for categories row (Select)
@@ -697,13 +697,13 @@ export type CategoriesInsert = z.infer<typeof CategoriesInsertSchema>
  * Zod schema for selecting circuitBreakerState rows from database
  * Generated from Drizzle table definition: tables.circuitBreakerState
  */
-export const CircuitBreakerStateSelectSchema = createSelectSchema(tables.circuitBreakerState)
+export const CircuitBreakerStateSelectSchema: BuildSchema<'select', typeof tables.circuitBreakerState['_']['columns'], undefined, undefined> = createSelectSchema(tables.circuitBreakerState)
 
 /**
  * Zod schema for inserting circuitBreakerState rows to database
  * Generated from Drizzle table definition: tables.circuitBreakerState
  */
-export const CircuitBreakerStateInsertSchema = createInsertSchema(tables.circuitBreakerState)
+export const CircuitBreakerStateInsertSchema: BuildSchema<'insert', typeof tables.circuitBreakerState['_']['columns'], undefined, undefined> = createInsertSchema(tables.circuitBreakerState)
 
 /**
  * TypeScript type for circuitBreakerState row (Select)
@@ -723,13 +723,13 @@ export type CircuitBreakerStateInsert = z.infer<typeof CircuitBreakerStateInsert
  * Zod schema for selecting codeProvenance rows from database
  * Generated from Drizzle table definition: tables.codeProvenance
  */
-export const CodeProvenanceSelectSchema = createSelectSchema(tables.codeProvenance)
+export const CodeProvenanceSelectSchema: BuildSchema<'select', typeof tables.codeProvenance['_']['columns'], undefined, undefined> = createSelectSchema(tables.codeProvenance)
 
 /**
  * Zod schema for inserting codeProvenance rows to database
  * Generated from Drizzle table definition: tables.codeProvenance
  */
-export const CodeProvenanceInsertSchema = createInsertSchema(tables.codeProvenance)
+export const CodeProvenanceInsertSchema: BuildSchema<'insert', typeof tables.codeProvenance['_']['columns'], undefined, undefined> = createInsertSchema(tables.codeProvenance)
 
 /**
  * TypeScript type for codeProvenance row (Select)
@@ -749,13 +749,13 @@ export type CodeProvenanceInsert = z.infer<typeof CodeProvenanceInsertSchema>
  * Zod schema for selecting codeReviews rows from database
  * Generated from Drizzle table definition: tables.codeReviews
  */
-export const CodeReviewsSelectSchema = createSelectSchema(tables.codeReviews)
+export const CodeReviewsSelectSchema: BuildSchema<'select', typeof tables.codeReviews['_']['columns'], undefined, undefined> = createSelectSchema(tables.codeReviews)
 
 /**
  * Zod schema for inserting codeReviews rows to database
  * Generated from Drizzle table definition: tables.codeReviews
  */
-export const CodeReviewsInsertSchema = createInsertSchema(tables.codeReviews)
+export const CodeReviewsInsertSchema: BuildSchema<'insert', typeof tables.codeReviews['_']['columns'], undefined, undefined> = createInsertSchema(tables.codeReviews)
 
 /**
  * TypeScript type for codeReviews row (Select)
@@ -775,13 +775,13 @@ export type CodeReviewsInsert = z.infer<typeof CodeReviewsInsertSchema>
  * Zod schema for selecting collabEdits rows from database
  * Generated from Drizzle table definition: tables.collabEdits
  */
-export const CollabEditsSelectSchema = createSelectSchema(tables.collabEdits)
+export const CollabEditsSelectSchema: BuildSchema<'select', typeof tables.collabEdits['_']['columns'], undefined, undefined> = createSelectSchema(tables.collabEdits)
 
 /**
  * Zod schema for inserting collabEdits rows to database
  * Generated from Drizzle table definition: tables.collabEdits
  */
-export const CollabEditsInsertSchema = createInsertSchema(tables.collabEdits)
+export const CollabEditsInsertSchema: BuildSchema<'insert', typeof tables.collabEdits['_']['columns'], undefined, undefined> = createInsertSchema(tables.collabEdits)
 
 /**
  * TypeScript type for collabEdits row (Select)
@@ -801,13 +801,13 @@ export type CollabEditsInsert = z.infer<typeof CollabEditsInsertSchema>
  * Zod schema for selecting contents rows from database
  * Generated from Drizzle table definition: tables.contents
  */
-export const ContentsSelectSchema = createSelectSchema(tables.contents)
+export const ContentsSelectSchema: BuildSchema<'select', typeof tables.contents['_']['columns'], undefined, undefined> = createSelectSchema(tables.contents)
 
 /**
  * Zod schema for inserting contents rows to database
  * Generated from Drizzle table definition: tables.contents
  */
-export const ContentsInsertSchema = createInsertSchema(tables.contents)
+export const ContentsInsertSchema: BuildSchema<'insert', typeof tables.contents['_']['columns'], undefined, undefined> = createInsertSchema(tables.contents)
 
 /**
  * TypeScript type for contents row (Select)
@@ -827,13 +827,13 @@ export type ContentsInsert = z.infer<typeof ContentsInsertSchema>
  * Zod schema for selecting conversations rows from database
  * Generated from Drizzle table definition: tables.conversations
  */
-export const ConversationsSelectSchema = createSelectSchema(tables.conversations)
+export const ConversationsSelectSchema: BuildSchema<'select', typeof tables.conversations['_']['columns'], undefined, undefined> = createSelectSchema(tables.conversations)
 
 /**
  * Zod schema for inserting conversations rows to database
  * Generated from Drizzle table definition: tables.conversations
  */
-export const ConversationsInsertSchema = createInsertSchema(tables.conversations)
+export const ConversationsInsertSchema: BuildSchema<'insert', typeof tables.conversations['_']['columns'], undefined, undefined> = createInsertSchema(tables.conversations)
 
 /**
  * TypeScript type for conversations row (Select)
@@ -853,13 +853,13 @@ export type ConversationsInsert = z.infer<typeof ConversationsInsertSchema>
  * Zod schema for selecting coordinationAgents rows from database
  * Generated from Drizzle table definition: tables.coordinationAgents
  */
-export const CoordinationAgentsSelectSchema = createSelectSchema(tables.coordinationAgents)
+export const CoordinationAgentsSelectSchema: BuildSchema<'select', typeof tables.coordinationAgents['_']['columns'], undefined, undefined> = createSelectSchema(tables.coordinationAgents)
 
 /**
  * Zod schema for inserting coordinationAgents rows to database
  * Generated from Drizzle table definition: tables.coordinationAgents
  */
-export const CoordinationAgentsInsertSchema = createInsertSchema(tables.coordinationAgents)
+export const CoordinationAgentsInsertSchema: BuildSchema<'insert', typeof tables.coordinationAgents['_']['columns'], undefined, undefined> = createInsertSchema(tables.coordinationAgents)
 
 /**
  * TypeScript type for coordinationAgents row (Select)
@@ -879,13 +879,13 @@ export type CoordinationAgentsInsert = z.infer<typeof CoordinationAgentsInsertSc
  * Zod schema for selecting coordinationEvents rows from database
  * Generated from Drizzle table definition: tables.coordinationEvents
  */
-export const CoordinationEventsSelectSchema = createSelectSchema(tables.coordinationEvents)
+export const CoordinationEventsSelectSchema: BuildSchema<'select', typeof tables.coordinationEvents['_']['columns'], undefined, undefined> = createSelectSchema(tables.coordinationEvents)
 
 /**
  * Zod schema for inserting coordinationEvents rows to database
  * Generated from Drizzle table definition: tables.coordinationEvents
  */
-export const CoordinationEventsInsertSchema = createInsertSchema(tables.coordinationEvents)
+export const CoordinationEventsInsertSchema: BuildSchema<'insert', typeof tables.coordinationEvents['_']['columns'], undefined, undefined> = createInsertSchema(tables.coordinationEvents)
 
 /**
  * TypeScript type for coordinationEvents row (Select)
@@ -905,13 +905,13 @@ export type CoordinationEventsInsert = z.infer<typeof CoordinationEventsInsertSc
  * Zod schema for selecting coordinationFileClaims rows from database
  * Generated from Drizzle table definition: tables.coordinationFileClaims
  */
-export const CoordinationFileClaimsSelectSchema = createSelectSchema(tables.coordinationFileClaims)
+export const CoordinationFileClaimsSelectSchema: BuildSchema<'select', typeof tables.coordinationFileClaims['_']['columns'], undefined, undefined> = createSelectSchema(tables.coordinationFileClaims)
 
 /**
  * Zod schema for inserting coordinationFileClaims rows to database
  * Generated from Drizzle table definition: tables.coordinationFileClaims
  */
-export const CoordinationFileClaimsInsertSchema = createInsertSchema(tables.coordinationFileClaims)
+export const CoordinationFileClaimsInsertSchema: BuildSchema<'insert', typeof tables.coordinationFileClaims['_']['columns'], undefined, undefined> = createInsertSchema(tables.coordinationFileClaims)
 
 /**
  * TypeScript type for coordinationFileClaims row (Select)
@@ -931,13 +931,13 @@ export type CoordinationFileClaimsInsert = z.infer<typeof CoordinationFileClaims
  * Zod schema for selecting coordinationMail rows from database
  * Generated from Drizzle table definition: tables.coordinationMail
  */
-export const CoordinationMailSelectSchema = createSelectSchema(tables.coordinationMail)
+export const CoordinationMailSelectSchema: BuildSchema<'select', typeof tables.coordinationMail['_']['columns'], undefined, undefined> = createSelectSchema(tables.coordinationMail)
 
 /**
  * Zod schema for inserting coordinationMail rows to database
  * Generated from Drizzle table definition: tables.coordinationMail
  */
-export const CoordinationMailInsertSchema = createInsertSchema(tables.coordinationMail)
+export const CoordinationMailInsertSchema: BuildSchema<'insert', typeof tables.coordinationMail['_']['columns'], undefined, undefined> = createInsertSchema(tables.coordinationMail)
 
 /**
  * TypeScript type for coordinationMail row (Select)
@@ -957,13 +957,13 @@ export type CoordinationMailInsert = z.infer<typeof CoordinationMailInsertSchema
  * Zod schema for selecting coordinationQueueItems rows from database
  * Generated from Drizzle table definition: tables.coordinationQueueItems
  */
-export const CoordinationQueueItemsSelectSchema = createSelectSchema(tables.coordinationQueueItems)
+export const CoordinationQueueItemsSelectSchema: BuildSchema<'select', typeof tables.coordinationQueueItems['_']['columns'], undefined, undefined> = createSelectSchema(tables.coordinationQueueItems)
 
 /**
  * Zod schema for inserting coordinationQueueItems rows to database
  * Generated from Drizzle table definition: tables.coordinationQueueItems
  */
-export const CoordinationQueueItemsInsertSchema = createInsertSchema(tables.coordinationQueueItems)
+export const CoordinationQueueItemsInsertSchema: BuildSchema<'insert', typeof tables.coordinationQueueItems['_']['columns'], undefined, undefined> = createInsertSchema(tables.coordinationQueueItems)
 
 /**
  * TypeScript type for coordinationQueueItems row (Select)
@@ -983,13 +983,13 @@ export type CoordinationQueueItemsInsert = z.infer<typeof CoordinationQueueItems
  * Zod schema for selecting coordinationSessions rows from database
  * Generated from Drizzle table definition: tables.coordinationSessions
  */
-export const CoordinationSessionsSelectSchema = createSelectSchema(tables.coordinationSessions)
+export const CoordinationSessionsSelectSchema: BuildSchema<'select', typeof tables.coordinationSessions['_']['columns'], undefined, undefined> = createSelectSchema(tables.coordinationSessions)
 
 /**
  * Zod schema for inserting coordinationSessions rows to database
  * Generated from Drizzle table definition: tables.coordinationSessions
  */
-export const CoordinationSessionsInsertSchema = createInsertSchema(tables.coordinationSessions)
+export const CoordinationSessionsInsertSchema: BuildSchema<'insert', typeof tables.coordinationSessions['_']['columns'], undefined, undefined> = createInsertSchema(tables.coordinationSessions)
 
 /**
  * TypeScript type for coordinationSessions row (Select)
@@ -1009,13 +1009,13 @@ export type CoordinationSessionsInsert = z.infer<typeof CoordinationSessionsInse
  * Zod schema for selecting coordinationWorkItems rows from database
  * Generated from Drizzle table definition: tables.coordinationWorkItems
  */
-export const CoordinationWorkItemsSelectSchema = createSelectSchema(tables.coordinationWorkItems)
+export const CoordinationWorkItemsSelectSchema: BuildSchema<'select', typeof tables.coordinationWorkItems['_']['columns'], undefined, undefined> = createSelectSchema(tables.coordinationWorkItems)
 
 /**
  * Zod schema for inserting coordinationWorkItems rows to database
  * Generated from Drizzle table definition: tables.coordinationWorkItems
  */
-export const CoordinationWorkItemsInsertSchema = createInsertSchema(tables.coordinationWorkItems)
+export const CoordinationWorkItemsInsertSchema: BuildSchema<'insert', typeof tables.coordinationWorkItems['_']['columns'], undefined, undefined> = createInsertSchema(tables.coordinationWorkItems)
 
 /**
  * TypeScript type for coordinationWorkItems row (Select)
@@ -1035,13 +1035,13 @@ export type CoordinationWorkItemsInsert = z.infer<typeof CoordinationWorkItemsIn
  * Zod schema for selecting crdtOperations rows from database
  * Generated from Drizzle table definition: tables.crdtOperations
  */
-export const CrdtOperationsSelectSchema = createSelectSchema(tables.crdtOperations)
+export const CrdtOperationsSelectSchema: BuildSchema<'select', typeof tables.crdtOperations['_']['columns'], undefined, undefined> = createSelectSchema(tables.crdtOperations)
 
 /**
  * Zod schema for inserting crdtOperations rows to database
  * Generated from Drizzle table definition: tables.crdtOperations
  */
-export const CrdtOperationsInsertSchema = createInsertSchema(tables.crdtOperations)
+export const CrdtOperationsInsertSchema: BuildSchema<'insert', typeof tables.crdtOperations['_']['columns'], undefined, undefined> = createInsertSchema(tables.crdtOperations)
 
 /**
  * TypeScript type for crdtOperations row (Select)
@@ -1061,13 +1061,13 @@ export type CrdtOperationsInsert = z.infer<typeof CrdtOperationsInsertSchema>
  * Zod schema for selecting editSessionDocs rows from database
  * Generated from Drizzle table definition: tables.editSessionDocs
  */
-export const EditSessionDocsSelectSchema = createSelectSchema(tables.editSessionDocs)
+export const EditSessionDocsSelectSchema: BuildSchema<'select', typeof tables.editSessionDocs['_']['columns'], undefined, undefined> = createSelectSchema(tables.editSessionDocs)
 
 /**
  * Zod schema for inserting editSessionDocs rows to database
  * Generated from Drizzle table definition: tables.editSessionDocs
  */
-export const EditSessionDocsInsertSchema = createInsertSchema(tables.editSessionDocs)
+export const EditSessionDocsInsertSchema: BuildSchema<'insert', typeof tables.editSessionDocs['_']['columns'], undefined, undefined> = createInsertSchema(tables.editSessionDocs)
 
 /**
  * TypeScript type for editSessionDocs row (Select)
@@ -1087,13 +1087,13 @@ export type EditSessionDocsInsert = z.infer<typeof EditSessionDocsInsertSchema>
  * Zod schema for selecting editSessionEvents rows from database
  * Generated from Drizzle table definition: tables.editSessionEvents
  */
-export const EditSessionEventsSelectSchema = createSelectSchema(tables.editSessionEvents)
+export const EditSessionEventsSelectSchema: BuildSchema<'select', typeof tables.editSessionEvents['_']['columns'], undefined, undefined> = createSelectSchema(tables.editSessionEvents)
 
 /**
  * Zod schema for inserting editSessionEvents rows to database
  * Generated from Drizzle table definition: tables.editSessionEvents
  */
-export const EditSessionEventsInsertSchema = createInsertSchema(tables.editSessionEvents)
+export const EditSessionEventsInsertSchema: BuildSchema<'insert', typeof tables.editSessionEvents['_']['columns'], undefined, undefined> = createInsertSchema(tables.editSessionEvents)
 
 /**
  * TypeScript type for editSessionEvents row (Select)
@@ -1113,13 +1113,13 @@ export type EditSessionEventsInsert = z.infer<typeof EditSessionEventsInsertSche
  * Zod schema for selecting editSessions rows from database
  * Generated from Drizzle table definition: tables.editSessions
  */
-export const EditSessionsSelectSchema = createSelectSchema(tables.editSessions)
+export const EditSessionsSelectSchema: BuildSchema<'select', typeof tables.editSessions['_']['columns'], undefined, undefined> = createSelectSchema(tables.editSessions)
 
 /**
  * Zod schema for inserting editSessions rows to database
  * Generated from Drizzle table definition: tables.editSessions
  */
-export const EditSessionsInsertSchema = createInsertSchema(tables.editSessions)
+export const EditSessionsInsertSchema: BuildSchema<'insert', typeof tables.editSessions['_']['columns'], undefined, undefined> = createInsertSchema(tables.editSessions)
 
 /**
  * TypeScript type for editSessions row (Select)
@@ -1139,13 +1139,13 @@ export type EditSessionsInsert = z.infer<typeof EditSessionsInsertSchema>
  * Zod schema for selecting errorEvents rows from database
  * Generated from Drizzle table definition: tables.errorEvents
  */
-export const ErrorEventsSelectSchema = createSelectSchema(tables.errorEvents)
+export const ErrorEventsSelectSchema: BuildSchema<'select', typeof tables.errorEvents['_']['columns'], undefined, undefined> = createSelectSchema(tables.errorEvents)
 
 /**
  * Zod schema for inserting errorEvents rows to database
  * Generated from Drizzle table definition: tables.errorEvents
  */
-export const ErrorEventsInsertSchema = createInsertSchema(tables.errorEvents)
+export const ErrorEventsInsertSchema: BuildSchema<'insert', typeof tables.errorEvents['_']['columns'], undefined, undefined> = createInsertSchema(tables.errorEvents)
 
 /**
  * TypeScript type for errorEvents row (Select)
@@ -1165,13 +1165,13 @@ export type ErrorEventsInsert = z.infer<typeof ErrorEventsInsertSchema>
  * Zod schema for selecting events rows from database
  * Generated from Drizzle table definition: tables.events
  */
-export const EventsSelectSchema = createSelectSchema(tables.events)
+export const EventsSelectSchema: BuildSchema<'select', typeof tables.events['_']['columns'], undefined, undefined> = createSelectSchema(tables.events)
 
 /**
  * Zod schema for inserting events rows to database
  * Generated from Drizzle table definition: tables.events
  */
-export const EventsInsertSchema = createInsertSchema(tables.events)
+export const EventsInsertSchema: BuildSchema<'insert', typeof tables.events['_']['columns'], undefined, undefined> = createInsertSchema(tables.events)
 
 /**
  * TypeScript type for events row (Select)
@@ -1191,13 +1191,13 @@ export type EventsInsert = z.infer<typeof EventsInsertSchema>
  * Zod schema for selecting failedAttempts rows from database
  * Generated from Drizzle table definition: tables.failedAttempts
  */
-export const FailedAttemptsSelectSchema = createSelectSchema(tables.failedAttempts)
+export const FailedAttemptsSelectSchema: BuildSchema<'select', typeof tables.failedAttempts['_']['columns'], undefined, undefined> = createSelectSchema(tables.failedAttempts)
 
 /**
  * Zod schema for inserting failedAttempts rows to database
  * Generated from Drizzle table definition: tables.failedAttempts
  */
-export const FailedAttemptsInsertSchema = createInsertSchema(tables.failedAttempts)
+export const FailedAttemptsInsertSchema: BuildSchema<'insert', typeof tables.failedAttempts['_']['columns'], undefined, undefined> = createInsertSchema(tables.failedAttempts)
 
 /**
  * TypeScript type for failedAttempts row (Select)
@@ -1217,13 +1217,13 @@ export type FailedAttemptsInsert = z.infer<typeof FailedAttemptsInsertSchema>
  * Zod schema for selecting gdprBreaches rows from database
  * Generated from Drizzle table definition: tables.gdprBreaches
  */
-export const GdprBreachesSelectSchema = createSelectSchema(tables.gdprBreaches)
+export const GdprBreachesSelectSchema: BuildSchema<'select', typeof tables.gdprBreaches['_']['columns'], undefined, undefined> = createSelectSchema(tables.gdprBreaches)
 
 /**
  * Zod schema for inserting gdprBreaches rows to database
  * Generated from Drizzle table definition: tables.gdprBreaches
  */
-export const GdprBreachesInsertSchema = createInsertSchema(tables.gdprBreaches)
+export const GdprBreachesInsertSchema: BuildSchema<'insert', typeof tables.gdprBreaches['_']['columns'], undefined, undefined> = createInsertSchema(tables.gdprBreaches)
 
 /**
  * TypeScript type for gdprBreaches row (Select)
@@ -1243,13 +1243,13 @@ export type GdprBreachesInsert = z.infer<typeof GdprBreachesInsertSchema>
  * Zod schema for selecting gdprConsents rows from database
  * Generated from Drizzle table definition: tables.gdprConsents
  */
-export const GdprConsentsSelectSchema = createSelectSchema(tables.gdprConsents)
+export const GdprConsentsSelectSchema: BuildSchema<'select', typeof tables.gdprConsents['_']['columns'], undefined, undefined> = createSelectSchema(tables.gdprConsents)
 
 /**
  * Zod schema for inserting gdprConsents rows to database
  * Generated from Drizzle table definition: tables.gdprConsents
  */
-export const GdprConsentsInsertSchema = createInsertSchema(tables.gdprConsents)
+export const GdprConsentsInsertSchema: BuildSchema<'insert', typeof tables.gdprConsents['_']['columns'], undefined, undefined> = createInsertSchema(tables.gdprConsents)
 
 /**
  * TypeScript type for gdprConsents row (Select)
@@ -1269,13 +1269,13 @@ export type GdprConsentsInsert = z.infer<typeof GdprConsentsInsertSchema>
  * Zod schema for selecting gdprDeletionRequests rows from database
  * Generated from Drizzle table definition: tables.gdprDeletionRequests
  */
-export const GdprDeletionRequestsSelectSchema = createSelectSchema(tables.gdprDeletionRequests)
+export const GdprDeletionRequestsSelectSchema: BuildSchema<'select', typeof tables.gdprDeletionRequests['_']['columns'], undefined, undefined> = createSelectSchema(tables.gdprDeletionRequests)
 
 /**
  * Zod schema for inserting gdprDeletionRequests rows to database
  * Generated from Drizzle table definition: tables.gdprDeletionRequests
  */
-export const GdprDeletionRequestsInsertSchema = createInsertSchema(tables.gdprDeletionRequests)
+export const GdprDeletionRequestsInsertSchema: BuildSchema<'insert', typeof tables.gdprDeletionRequests['_']['columns'], undefined, undefined> = createInsertSchema(tables.gdprDeletionRequests)
 
 /**
  * TypeScript type for gdprDeletionRequests row (Select)
@@ -1295,13 +1295,13 @@ export type GdprDeletionRequestsInsert = z.infer<typeof GdprDeletionRequestsInse
  * Zod schema for selecting globalFooter rows from database
  * Generated from Drizzle table definition: tables.globalFooter
  */
-export const GlobalFooterSelectSchema = createSelectSchema(tables.globalFooter)
+export const GlobalFooterSelectSchema: BuildSchema<'select', typeof tables.globalFooter['_']['columns'], undefined, undefined> = createSelectSchema(tables.globalFooter)
 
 /**
  * Zod schema for inserting globalFooter rows to database
  * Generated from Drizzle table definition: tables.globalFooter
  */
-export const GlobalFooterInsertSchema = createInsertSchema(tables.globalFooter)
+export const GlobalFooterInsertSchema: BuildSchema<'insert', typeof tables.globalFooter['_']['columns'], undefined, undefined> = createInsertSchema(tables.globalFooter)
 
 /**
  * TypeScript type for globalFooter row (Select)
@@ -1321,13 +1321,13 @@ export type GlobalFooterInsert = z.infer<typeof GlobalFooterInsertSchema>
  * Zod schema for selecting globalHeader rows from database
  * Generated from Drizzle table definition: tables.globalHeader
  */
-export const GlobalHeaderSelectSchema = createSelectSchema(tables.globalHeader)
+export const GlobalHeaderSelectSchema: BuildSchema<'select', typeof tables.globalHeader['_']['columns'], undefined, undefined> = createSelectSchema(tables.globalHeader)
 
 /**
  * Zod schema for inserting globalHeader rows to database
  * Generated from Drizzle table definition: tables.globalHeader
  */
-export const GlobalHeaderInsertSchema = createInsertSchema(tables.globalHeader)
+export const GlobalHeaderInsertSchema: BuildSchema<'insert', typeof tables.globalHeader['_']['columns'], undefined, undefined> = createInsertSchema(tables.globalHeader)
 
 /**
  * TypeScript type for globalHeader row (Select)
@@ -1347,13 +1347,13 @@ export type GlobalHeaderInsert = z.infer<typeof GlobalHeaderInsertSchema>
  * Zod schema for selecting globalSettings rows from database
  * Generated from Drizzle table definition: tables.globalSettings
  */
-export const GlobalSettingsSelectSchema = createSelectSchema(tables.globalSettings)
+export const GlobalSettingsSelectSchema: BuildSchema<'select', typeof tables.globalSettings['_']['columns'], undefined, undefined> = createSelectSchema(tables.globalSettings)
 
 /**
  * Zod schema for inserting globalSettings rows to database
  * Generated from Drizzle table definition: tables.globalSettings
  */
-export const GlobalSettingsInsertSchema = createInsertSchema(tables.globalSettings)
+export const GlobalSettingsInsertSchema: BuildSchema<'insert', typeof tables.globalSettings['_']['columns'], undefined, undefined> = createInsertSchema(tables.globalSettings)
 
 /**
  * TypeScript type for globalSettings row (Select)
@@ -1373,13 +1373,13 @@ export type GlobalSettingsInsert = z.infer<typeof GlobalSettingsInsertSchema>
  * Zod schema for selecting idempotencyKeys rows from database
  * Generated from Drizzle table definition: tables.idempotencyKeys
  */
-export const IdempotencyKeysSelectSchema = createSelectSchema(tables.idempotencyKeys)
+export const IdempotencyKeysSelectSchema: BuildSchema<'select', typeof tables.idempotencyKeys['_']['columns'], undefined, undefined> = createSelectSchema(tables.idempotencyKeys)
 
 /**
  * Zod schema for inserting idempotencyKeys rows to database
  * Generated from Drizzle table definition: tables.idempotencyKeys
  */
-export const IdempotencyKeysInsertSchema = createInsertSchema(tables.idempotencyKeys)
+export const IdempotencyKeysInsertSchema: BuildSchema<'insert', typeof tables.idempotencyKeys['_']['columns'], undefined, undefined> = createInsertSchema(tables.idempotencyKeys)
 
 /**
  * TypeScript type for idempotencyKeys row (Select)
@@ -1399,13 +1399,13 @@ export type IdempotencyKeysInsert = z.infer<typeof IdempotencyKeysInsertSchema>
  * Zod schema for selecting info rows from database
  * Generated from Drizzle table definition: tables.info
  */
-export const InfoSelectSchema = createSelectSchema(tables.info)
+export const InfoSelectSchema: BuildSchema<'select', typeof tables.info['_']['columns'], undefined, undefined> = createSelectSchema(tables.info)
 
 /**
  * Zod schema for inserting info rows to database
  * Generated from Drizzle table definition: tables.info
  */
-export const InfoInsertSchema = createInsertSchema(tables.info)
+export const InfoInsertSchema: BuildSchema<'insert', typeof tables.info['_']['columns'], undefined, undefined> = createInsertSchema(tables.info)
 
 /**
  * TypeScript type for info row (Select)
@@ -1425,13 +1425,13 @@ export type InfoInsert = z.infer<typeof InfoInsertSchema>
  * Zod schema for selecting jobs rows from database
  * Generated from Drizzle table definition: tables.jobs
  */
-export const JobsSelectSchema = createSelectSchema(tables.jobs)
+export const JobsSelectSchema: BuildSchema<'select', typeof tables.jobs['_']['columns'], undefined, undefined> = createSelectSchema(tables.jobs)
 
 /**
  * Zod schema for inserting jobs rows to database
  * Generated from Drizzle table definition: tables.jobs
  */
-export const JobsInsertSchema = createInsertSchema(tables.jobs)
+export const JobsInsertSchema: BuildSchema<'insert', typeof tables.jobs['_']['columns'], undefined, undefined> = createInsertSchema(tables.jobs)
 
 /**
  * TypeScript type for jobs row (Select)
@@ -1451,13 +1451,13 @@ export type JobsInsert = z.infer<typeof JobsInsertSchema>
  * Zod schema for selecting kgEdgeEpisodes rows from database
  * Generated from Drizzle table definition: tables.kgEdgeEpisodes
  */
-export const KgEdgeEpisodesSelectSchema = createSelectSchema(tables.kgEdgeEpisodes)
+export const KgEdgeEpisodesSelectSchema: BuildSchema<'select', typeof tables.kgEdgeEpisodes['_']['columns'], undefined, undefined> = createSelectSchema(tables.kgEdgeEpisodes)
 
 /**
  * Zod schema for inserting kgEdgeEpisodes rows to database
  * Generated from Drizzle table definition: tables.kgEdgeEpisodes
  */
-export const KgEdgeEpisodesInsertSchema = createInsertSchema(tables.kgEdgeEpisodes)
+export const KgEdgeEpisodesInsertSchema: BuildSchema<'insert', typeof tables.kgEdgeEpisodes['_']['columns'], undefined, undefined> = createInsertSchema(tables.kgEdgeEpisodes)
 
 /**
  * TypeScript type for kgEdgeEpisodes row (Select)
@@ -1477,13 +1477,13 @@ export type KgEdgeEpisodesInsert = z.infer<typeof KgEdgeEpisodesInsertSchema>
  * Zod schema for selecting kgEdges rows from database
  * Generated from Drizzle table definition: tables.kgEdges
  */
-export const KgEdgesSelectSchema = createSelectSchema(tables.kgEdges)
+export const KgEdgesSelectSchema: BuildSchema<'select', typeof tables.kgEdges['_']['columns'], undefined, undefined> = createSelectSchema(tables.kgEdges)
 
 /**
  * Zod schema for inserting kgEdges rows to database
  * Generated from Drizzle table definition: tables.kgEdges
  */
-export const KgEdgesInsertSchema = createInsertSchema(tables.kgEdges)
+export const KgEdgesInsertSchema: BuildSchema<'insert', typeof tables.kgEdges['_']['columns'], undefined, undefined> = createInsertSchema(tables.kgEdges)
 
 /**
  * TypeScript type for kgEdges row (Select)
@@ -1503,13 +1503,13 @@ export type KgEdgesInsert = z.infer<typeof KgEdgesInsertSchema>
  * Zod schema for selecting kgEpisodes rows from database
  * Generated from Drizzle table definition: tables.kgEpisodes
  */
-export const KgEpisodesSelectSchema = createSelectSchema(tables.kgEpisodes)
+export const KgEpisodesSelectSchema: BuildSchema<'select', typeof tables.kgEpisodes['_']['columns'], undefined, undefined> = createSelectSchema(tables.kgEpisodes)
 
 /**
  * Zod schema for inserting kgEpisodes rows to database
  * Generated from Drizzle table definition: tables.kgEpisodes
  */
-export const KgEpisodesInsertSchema = createInsertSchema(tables.kgEpisodes)
+export const KgEpisodesInsertSchema: BuildSchema<'insert', typeof tables.kgEpisodes['_']['columns'], undefined, undefined> = createInsertSchema(tables.kgEpisodes)
 
 /**
  * TypeScript type for kgEpisodes row (Select)
@@ -1529,13 +1529,13 @@ export type KgEpisodesInsert = z.infer<typeof KgEpisodesInsertSchema>
  * Zod schema for selecting kgNodeAliases rows from database
  * Generated from Drizzle table definition: tables.kgNodeAliases
  */
-export const KgNodeAliasesSelectSchema = createSelectSchema(tables.kgNodeAliases)
+export const KgNodeAliasesSelectSchema: BuildSchema<'select', typeof tables.kgNodeAliases['_']['columns'], undefined, undefined> = createSelectSchema(tables.kgNodeAliases)
 
 /**
  * Zod schema for inserting kgNodeAliases rows to database
  * Generated from Drizzle table definition: tables.kgNodeAliases
  */
-export const KgNodeAliasesInsertSchema = createInsertSchema(tables.kgNodeAliases)
+export const KgNodeAliasesInsertSchema: BuildSchema<'insert', typeof tables.kgNodeAliases['_']['columns'], undefined, undefined> = createInsertSchema(tables.kgNodeAliases)
 
 /**
  * TypeScript type for kgNodeAliases row (Select)
@@ -1555,13 +1555,13 @@ export type KgNodeAliasesInsert = z.infer<typeof KgNodeAliasesInsertSchema>
  * Zod schema for selecting kgNodes rows from database
  * Generated from Drizzle table definition: tables.kgNodes
  */
-export const KgNodesSelectSchema = createSelectSchema(tables.kgNodes)
+export const KgNodesSelectSchema: BuildSchema<'select', typeof tables.kgNodes['_']['columns'], undefined, undefined> = createSelectSchema(tables.kgNodes)
 
 /**
  * Zod schema for inserting kgNodes rows to database
  * Generated from Drizzle table definition: tables.kgNodes
  */
-export const KgNodesInsertSchema = createInsertSchema(tables.kgNodes)
+export const KgNodesInsertSchema: BuildSchema<'insert', typeof tables.kgNodes['_']['columns'], undefined, undefined> = createInsertSchema(tables.kgNodes)
 
 /**
  * TypeScript type for kgNodes row (Select)
@@ -1581,13 +1581,13 @@ export type KgNodesInsert = z.infer<typeof KgNodesInsertSchema>
  * Zod schema for selecting kgOutbox rows from database
  * Generated from Drizzle table definition: tables.kgOutbox
  */
-export const KgOutboxSelectSchema = createSelectSchema(tables.kgOutbox)
+export const KgOutboxSelectSchema: BuildSchema<'select', typeof tables.kgOutbox['_']['columns'], undefined, undefined> = createSelectSchema(tables.kgOutbox)
 
 /**
  * Zod schema for inserting kgOutbox rows to database
  * Generated from Drizzle table definition: tables.kgOutbox
  */
-export const KgOutboxInsertSchema = createInsertSchema(tables.kgOutbox)
+export const KgOutboxInsertSchema: BuildSchema<'insert', typeof tables.kgOutbox['_']['columns'], undefined, undefined> = createInsertSchema(tables.kgOutbox)
 
 /**
  * TypeScript type for kgOutbox row (Select)
@@ -1607,13 +1607,13 @@ export type KgOutboxInsert = z.infer<typeof KgOutboxInsertSchema>
  * Zod schema for selecting kitFulfillments rows from database
  * Generated from Drizzle table definition: tables.kitFulfillments
  */
-export const KitFulfillmentsSelectSchema = createSelectSchema(tables.kitFulfillments)
+export const KitFulfillmentsSelectSchema: BuildSchema<'select', typeof tables.kitFulfillments['_']['columns'], undefined, undefined> = createSelectSchema(tables.kitFulfillments)
 
 /**
  * Zod schema for inserting kitFulfillments rows to database
  * Generated from Drizzle table definition: tables.kitFulfillments
  */
-export const KitFulfillmentsInsertSchema = createInsertSchema(tables.kitFulfillments)
+export const KitFulfillmentsInsertSchema: BuildSchema<'insert', typeof tables.kitFulfillments['_']['columns'], undefined, undefined> = createInsertSchema(tables.kitFulfillments)
 
 /**
  * TypeScript type for kitFulfillments row (Select)
@@ -1633,13 +1633,13 @@ export type KitFulfillmentsInsert = z.infer<typeof KitFulfillmentsInsertSchema>
  * Zod schema for selecting licenseJtiRevocations rows from database
  * Generated from Drizzle table definition: tables.licenseJtiRevocations
  */
-export const LicenseJtiRevocationsSelectSchema = createSelectSchema(tables.licenseJtiRevocations)
+export const LicenseJtiRevocationsSelectSchema: BuildSchema<'select', typeof tables.licenseJtiRevocations['_']['columns'], undefined, undefined> = createSelectSchema(tables.licenseJtiRevocations)
 
 /**
  * Zod schema for inserting licenseJtiRevocations rows to database
  * Generated from Drizzle table definition: tables.licenseJtiRevocations
  */
-export const LicenseJtiRevocationsInsertSchema = createInsertSchema(tables.licenseJtiRevocations)
+export const LicenseJtiRevocationsInsertSchema: BuildSchema<'insert', typeof tables.licenseJtiRevocations['_']['columns'], undefined, undefined> = createInsertSchema(tables.licenseJtiRevocations)
 
 /**
  * TypeScript type for licenseJtiRevocations row (Select)
@@ -1659,13 +1659,13 @@ export type LicenseJtiRevocationsInsert = z.infer<typeof LicenseJtiRevocationsIn
  * Zod schema for selecting licenseOperations rows from database
  * Generated from Drizzle table definition: tables.licenseOperations
  */
-export const LicenseOperationsSelectSchema = createSelectSchema(tables.licenseOperations)
+export const LicenseOperationsSelectSchema: BuildSchema<'select', typeof tables.licenseOperations['_']['columns'], undefined, undefined> = createSelectSchema(tables.licenseOperations)
 
 /**
  * Zod schema for inserting licenseOperations rows to database
  * Generated from Drizzle table definition: tables.licenseOperations
  */
-export const LicenseOperationsInsertSchema = createInsertSchema(tables.licenseOperations)
+export const LicenseOperationsInsertSchema: BuildSchema<'insert', typeof tables.licenseOperations['_']['columns'], undefined, undefined> = createInsertSchema(tables.licenseOperations)
 
 /**
  * TypeScript type for licenseOperations row (Select)
@@ -1685,13 +1685,13 @@ export type LicenseOperationsInsert = z.infer<typeof LicenseOperationsInsertSche
  * Zod schema for selecting licenses rows from database
  * Generated from Drizzle table definition: tables.licenses
  */
-export const LicensesSelectSchema = createSelectSchema(tables.licenses)
+export const LicensesSelectSchema: BuildSchema<'select', typeof tables.licenses['_']['columns'], undefined, undefined> = createSelectSchema(tables.licenses)
 
 /**
  * Zod schema for inserting licenses rows to database
  * Generated from Drizzle table definition: tables.licenses
  */
-export const LicensesInsertSchema = createInsertSchema(tables.licenses)
+export const LicensesInsertSchema: BuildSchema<'insert', typeof tables.licenses['_']['columns'], undefined, undefined> = createInsertSchema(tables.licenses)
 
 /**
  * TypeScript type for licenses row (Select)
@@ -1711,13 +1711,13 @@ export type LicensesInsert = z.infer<typeof LicensesInsertSchema>
  * Zod schema for selecting lifecycleEmailsSent rows from database
  * Generated from Drizzle table definition: tables.lifecycleEmailsSent
  */
-export const LifecycleEmailsSentSelectSchema = createSelectSchema(tables.lifecycleEmailsSent)
+export const LifecycleEmailsSentSelectSchema: BuildSchema<'select', typeof tables.lifecycleEmailsSent['_']['columns'], undefined, undefined> = createSelectSchema(tables.lifecycleEmailsSent)
 
 /**
  * Zod schema for inserting lifecycleEmailsSent rows to database
  * Generated from Drizzle table definition: tables.lifecycleEmailsSent
  */
-export const LifecycleEmailsSentInsertSchema = createInsertSchema(tables.lifecycleEmailsSent)
+export const LifecycleEmailsSentInsertSchema: BuildSchema<'insert', typeof tables.lifecycleEmailsSent['_']['columns'], undefined, undefined> = createInsertSchema(tables.lifecycleEmailsSent)
 
 /**
  * TypeScript type for lifecycleEmailsSent row (Select)
@@ -1737,13 +1737,13 @@ export type LifecycleEmailsSentInsert = z.infer<typeof LifecycleEmailsSentInsert
  * Zod schema for selecting magicLinks rows from database
  * Generated from Drizzle table definition: tables.magicLinks
  */
-export const MagicLinksSelectSchema = createSelectSchema(tables.magicLinks)
+export const MagicLinksSelectSchema: BuildSchema<'select', typeof tables.magicLinks['_']['columns'], undefined, undefined> = createSelectSchema(tables.magicLinks)
 
 /**
  * Zod schema for inserting magicLinks rows to database
  * Generated from Drizzle table definition: tables.magicLinks
  */
-export const MagicLinksInsertSchema = createInsertSchema(tables.magicLinks)
+export const MagicLinksInsertSchema: BuildSchema<'insert', typeof tables.magicLinks['_']['columns'], undefined, undefined> = createInsertSchema(tables.magicLinks)
 
 /**
  * TypeScript type for magicLinks row (Select)
@@ -1763,13 +1763,13 @@ export type MagicLinksInsert = z.infer<typeof MagicLinksInsertSchema>
  * Zod schema for selecting marginSnapshots rows from database
  * Generated from Drizzle table definition: tables.marginSnapshots
  */
-export const MarginSnapshotsSelectSchema = createSelectSchema(tables.marginSnapshots)
+export const MarginSnapshotsSelectSchema: BuildSchema<'select', typeof tables.marginSnapshots['_']['columns'], undefined, undefined> = createSelectSchema(tables.marginSnapshots)
 
 /**
  * Zod schema for inserting marginSnapshots rows to database
  * Generated from Drizzle table definition: tables.marginSnapshots
  */
-export const MarginSnapshotsInsertSchema = createInsertSchema(tables.marginSnapshots)
+export const MarginSnapshotsInsertSchema: BuildSchema<'insert', typeof tables.marginSnapshots['_']['columns'], undefined, undefined> = createInsertSchema(tables.marginSnapshots)
 
 /**
  * TypeScript type for marginSnapshots row (Select)
@@ -1789,13 +1789,13 @@ export type MarginSnapshotsInsert = z.infer<typeof MarginSnapshotsInsertSchema>
  * Zod schema for selecting marketplaceAgents rows from database
  * Generated from Drizzle table definition: tables.marketplaceAgents
  */
-export const MarketplaceAgentsSelectSchema = createSelectSchema(tables.marketplaceAgents)
+export const MarketplaceAgentsSelectSchema: BuildSchema<'select', typeof tables.marketplaceAgents['_']['columns'], undefined, undefined> = createSelectSchema(tables.marketplaceAgents)
 
 /**
  * Zod schema for inserting marketplaceAgents rows to database
  * Generated from Drizzle table definition: tables.marketplaceAgents
  */
-export const MarketplaceAgentsInsertSchema = createInsertSchema(tables.marketplaceAgents)
+export const MarketplaceAgentsInsertSchema: BuildSchema<'insert', typeof tables.marketplaceAgents['_']['columns'], undefined, undefined> = createInsertSchema(tables.marketplaceAgents)
 
 /**
  * TypeScript type for marketplaceAgents row (Select)
@@ -1815,13 +1815,13 @@ export type MarketplaceAgentsInsert = z.infer<typeof MarketplaceAgentsInsertSche
  * Zod schema for selecting marketplaceServers rows from database
  * Generated from Drizzle table definition: tables.marketplaceServers
  */
-export const MarketplaceServersSelectSchema = createSelectSchema(tables.marketplaceServers)
+export const MarketplaceServersSelectSchema: BuildSchema<'select', typeof tables.marketplaceServers['_']['columns'], undefined, undefined> = createSelectSchema(tables.marketplaceServers)
 
 /**
  * Zod schema for inserting marketplaceServers rows to database
  * Generated from Drizzle table definition: tables.marketplaceServers
  */
-export const MarketplaceServersInsertSchema = createInsertSchema(tables.marketplaceServers)
+export const MarketplaceServersInsertSchema: BuildSchema<'insert', typeof tables.marketplaceServers['_']['columns'], undefined, undefined> = createInsertSchema(tables.marketplaceServers)
 
 /**
  * TypeScript type for marketplaceServers row (Select)
@@ -1841,13 +1841,13 @@ export type MarketplaceServersInsert = z.infer<typeof MarketplaceServersInsertSc
  * Zod schema for selecting marketplaceTransactions rows from database
  * Generated from Drizzle table definition: tables.marketplaceTransactions
  */
-export const MarketplaceTransactionsSelectSchema = createSelectSchema(tables.marketplaceTransactions)
+export const MarketplaceTransactionsSelectSchema: BuildSchema<'select', typeof tables.marketplaceTransactions['_']['columns'], undefined, undefined> = createSelectSchema(tables.marketplaceTransactions)
 
 /**
  * Zod schema for inserting marketplaceTransactions rows to database
  * Generated from Drizzle table definition: tables.marketplaceTransactions
  */
-export const MarketplaceTransactionsInsertSchema = createInsertSchema(tables.marketplaceTransactions)
+export const MarketplaceTransactionsInsertSchema: BuildSchema<'insert', typeof tables.marketplaceTransactions['_']['columns'], undefined, undefined> = createInsertSchema(tables.marketplaceTransactions)
 
 /**
  * TypeScript type for marketplaceTransactions row (Select)
@@ -1867,13 +1867,13 @@ export type MarketplaceTransactionsInsert = z.infer<typeof MarketplaceTransactio
  * Zod schema for selecting mcpApprovalSettings rows from database
  * Generated from Drizzle table definition: tables.mcpApprovalSettings
  */
-export const McpApprovalSettingsSelectSchema = createSelectSchema(tables.mcpApprovalSettings)
+export const McpApprovalSettingsSelectSchema: BuildSchema<'select', typeof tables.mcpApprovalSettings['_']['columns'], undefined, undefined> = createSelectSchema(tables.mcpApprovalSettings)
 
 /**
  * Zod schema for inserting mcpApprovalSettings rows to database
  * Generated from Drizzle table definition: tables.mcpApprovalSettings
  */
-export const McpApprovalSettingsInsertSchema = createInsertSchema(tables.mcpApprovalSettings)
+export const McpApprovalSettingsInsertSchema: BuildSchema<'insert', typeof tables.mcpApprovalSettings['_']['columns'], undefined, undefined> = createInsertSchema(tables.mcpApprovalSettings)
 
 /**
  * TypeScript type for mcpApprovalSettings row (Select)
@@ -1893,13 +1893,13 @@ export type McpApprovalSettingsInsert = z.infer<typeof McpApprovalSettingsInsert
  * Zod schema for selecting mcpDocumentOperations rows from database
  * Generated from Drizzle table definition: tables.mcpDocumentOperations
  */
-export const McpDocumentOperationsSelectSchema = createSelectSchema(tables.mcpDocumentOperations)
+export const McpDocumentOperationsSelectSchema: BuildSchema<'select', typeof tables.mcpDocumentOperations['_']['columns'], undefined, undefined> = createSelectSchema(tables.mcpDocumentOperations)
 
 /**
  * Zod schema for inserting mcpDocumentOperations rows to database
  * Generated from Drizzle table definition: tables.mcpDocumentOperations
  */
-export const McpDocumentOperationsInsertSchema = createInsertSchema(tables.mcpDocumentOperations)
+export const McpDocumentOperationsInsertSchema: BuildSchema<'insert', typeof tables.mcpDocumentOperations['_']['columns'], undefined, undefined> = createInsertSchema(tables.mcpDocumentOperations)
 
 /**
  * TypeScript type for mcpDocumentOperations row (Select)
@@ -1919,13 +1919,13 @@ export type McpDocumentOperationsInsert = z.infer<typeof McpDocumentOperationsIn
  * Zod schema for selecting mcpToolApprovals rows from database
  * Generated from Drizzle table definition: tables.mcpToolApprovals
  */
-export const McpToolApprovalsSelectSchema = createSelectSchema(tables.mcpToolApprovals)
+export const McpToolApprovalsSelectSchema: BuildSchema<'select', typeof tables.mcpToolApprovals['_']['columns'], undefined, undefined> = createSelectSchema(tables.mcpToolApprovals)
 
 /**
  * Zod schema for inserting mcpToolApprovals rows to database
  * Generated from Drizzle table definition: tables.mcpToolApprovals
  */
-export const McpToolApprovalsInsertSchema = createInsertSchema(tables.mcpToolApprovals)
+export const McpToolApprovalsInsertSchema: BuildSchema<'insert', typeof tables.mcpToolApprovals['_']['columns'], undefined, undefined> = createInsertSchema(tables.mcpToolApprovals)
 
 /**
  * TypeScript type for mcpToolApprovals row (Select)
@@ -1945,13 +1945,13 @@ export type McpToolApprovalsInsert = z.infer<typeof McpToolApprovalsInsertSchema
  * Zod schema for selecting mcpToolTrustRules rows from database
  * Generated from Drizzle table definition: tables.mcpToolTrustRules
  */
-export const McpToolTrustRulesSelectSchema = createSelectSchema(tables.mcpToolTrustRules)
+export const McpToolTrustRulesSelectSchema: BuildSchema<'select', typeof tables.mcpToolTrustRules['_']['columns'], undefined, undefined> = createSelectSchema(tables.mcpToolTrustRules)
 
 /**
  * Zod schema for inserting mcpToolTrustRules rows to database
  * Generated from Drizzle table definition: tables.mcpToolTrustRules
  */
-export const McpToolTrustRulesInsertSchema = createInsertSchema(tables.mcpToolTrustRules)
+export const McpToolTrustRulesInsertSchema: BuildSchema<'insert', typeof tables.mcpToolTrustRules['_']['columns'], undefined, undefined> = createInsertSchema(tables.mcpToolTrustRules)
 
 /**
  * TypeScript type for mcpToolTrustRules row (Select)
@@ -1971,13 +1971,13 @@ export type McpToolTrustRulesInsert = z.infer<typeof McpToolTrustRulesInsertSche
  * Zod schema for selecting media rows from database
  * Generated from Drizzle table definition: tables.media
  */
-export const MediaSelectSchema = createSelectSchema(tables.media)
+export const MediaSelectSchema: BuildSchema<'select', typeof tables.media['_']['columns'], undefined, undefined> = createSelectSchema(tables.media)
 
 /**
  * Zod schema for inserting media rows to database
  * Generated from Drizzle table definition: tables.media
  */
-export const MediaInsertSchema = createInsertSchema(tables.media)
+export const MediaInsertSchema: BuildSchema<'insert', typeof tables.media['_']['columns'], undefined, undefined> = createInsertSchema(tables.media)
 
 /**
  * TypeScript type for media row (Select)
@@ -1997,13 +1997,13 @@ export type MediaInsert = z.infer<typeof MediaInsertSchema>
  * Zod schema for selecting messages rows from database
  * Generated from Drizzle table definition: tables.messages
  */
-export const MessagesSelectSchema = createSelectSchema(tables.messages)
+export const MessagesSelectSchema: BuildSchema<'select', typeof tables.messages['_']['columns'], undefined, undefined> = createSelectSchema(tables.messages)
 
 /**
  * Zod schema for inserting messages rows to database
  * Generated from Drizzle table definition: tables.messages
  */
-export const MessagesInsertSchema = createInsertSchema(tables.messages)
+export const MessagesInsertSchema: BuildSchema<'insert', typeof tables.messages['_']['columns'], undefined, undefined> = createInsertSchema(tables.messages)
 
 /**
  * TypeScript type for messages row (Select)
@@ -2023,13 +2023,13 @@ export type MessagesInsert = z.infer<typeof MessagesInsertSchema>
  * Zod schema for selecting nodeIdMappings rows from database
  * Generated from Drizzle table definition: tables.nodeIdMappings
  */
-export const NodeIdMappingsSelectSchema = createSelectSchema(tables.nodeIdMappings)
+export const NodeIdMappingsSelectSchema: BuildSchema<'select', typeof tables.nodeIdMappings['_']['columns'], undefined, undefined> = createSelectSchema(tables.nodeIdMappings)
 
 /**
  * Zod schema for inserting nodeIdMappings rows to database
  * Generated from Drizzle table definition: tables.nodeIdMappings
  */
-export const NodeIdMappingsInsertSchema = createInsertSchema(tables.nodeIdMappings)
+export const NodeIdMappingsInsertSchema: BuildSchema<'insert', typeof tables.nodeIdMappings['_']['columns'], undefined, undefined> = createInsertSchema(tables.nodeIdMappings)
 
 /**
  * TypeScript type for nodeIdMappings row (Select)
@@ -2049,13 +2049,13 @@ export type NodeIdMappingsInsert = z.infer<typeof NodeIdMappingsInsertSchema>
  * Zod schema for selecting nudgeDismissals rows from database
  * Generated from Drizzle table definition: tables.nudgeDismissals
  */
-export const NudgeDismissalsSelectSchema = createSelectSchema(tables.nudgeDismissals)
+export const NudgeDismissalsSelectSchema: BuildSchema<'select', typeof tables.nudgeDismissals['_']['columns'], undefined, undefined> = createSelectSchema(tables.nudgeDismissals)
 
 /**
  * Zod schema for inserting nudgeDismissals rows to database
  * Generated from Drizzle table definition: tables.nudgeDismissals
  */
-export const NudgeDismissalsInsertSchema = createInsertSchema(tables.nudgeDismissals)
+export const NudgeDismissalsInsertSchema: BuildSchema<'insert', typeof tables.nudgeDismissals['_']['columns'], undefined, undefined> = createInsertSchema(tables.nudgeDismissals)
 
 /**
  * TypeScript type for nudgeDismissals row (Select)
@@ -2075,13 +2075,13 @@ export type NudgeDismissalsInsert = z.infer<typeof NudgeDismissalsInsertSchema>
  * Zod schema for selecting oauthAccounts rows from database
  * Generated from Drizzle table definition: tables.oauthAccounts
  */
-export const OauthAccountsSelectSchema = createSelectSchema(tables.oauthAccounts)
+export const OauthAccountsSelectSchema: BuildSchema<'select', typeof tables.oauthAccounts['_']['columns'], undefined, undefined> = createSelectSchema(tables.oauthAccounts)
 
 /**
  * Zod schema for inserting oauthAccounts rows to database
  * Generated from Drizzle table definition: tables.oauthAccounts
  */
-export const OauthAccountsInsertSchema = createInsertSchema(tables.oauthAccounts)
+export const OauthAccountsInsertSchema: BuildSchema<'insert', typeof tables.oauthAccounts['_']['columns'], undefined, undefined> = createInsertSchema(tables.oauthAccounts)
 
 /**
  * TypeScript type for oauthAccounts row (Select)
@@ -2101,13 +2101,13 @@ export type OauthAccountsInsert = z.infer<typeof OauthAccountsInsertSchema>
  * Zod schema for selecting orders rows from database
  * Generated from Drizzle table definition: tables.orders
  */
-export const OrdersSelectSchema = createSelectSchema(tables.orders)
+export const OrdersSelectSchema: BuildSchema<'select', typeof tables.orders['_']['columns'], undefined, undefined> = createSelectSchema(tables.orders)
 
 /**
  * Zod schema for inserting orders rows to database
  * Generated from Drizzle table definition: tables.orders
  */
-export const OrdersInsertSchema = createInsertSchema(tables.orders)
+export const OrdersInsertSchema: BuildSchema<'insert', typeof tables.orders['_']['columns'], undefined, undefined> = createInsertSchema(tables.orders)
 
 /**
  * TypeScript type for orders row (Select)
@@ -2127,13 +2127,13 @@ export type OrdersInsert = z.infer<typeof OrdersInsertSchema>
  * Zod schema for selecting pageRevisions rows from database
  * Generated from Drizzle table definition: tables.pageRevisions
  */
-export const PageRevisionsSelectSchema = createSelectSchema(tables.pageRevisions)
+export const PageRevisionsSelectSchema: BuildSchema<'select', typeof tables.pageRevisions['_']['columns'], undefined, undefined> = createSelectSchema(tables.pageRevisions)
 
 /**
  * Zod schema for inserting pageRevisions rows to database
  * Generated from Drizzle table definition: tables.pageRevisions
  */
-export const PageRevisionsInsertSchema = createInsertSchema(tables.pageRevisions)
+export const PageRevisionsInsertSchema: BuildSchema<'insert', typeof tables.pageRevisions['_']['columns'], undefined, undefined> = createInsertSchema(tables.pageRevisions)
 
 /**
  * TypeScript type for pageRevisions row (Select)
@@ -2153,13 +2153,13 @@ export type PageRevisionsInsert = z.infer<typeof PageRevisionsInsertSchema>
  * Zod schema for selecting pages rows from database
  * Generated from Drizzle table definition: tables.pages
  */
-export const PagesSelectSchema = createSelectSchema(tables.pages)
+export const PagesSelectSchema: BuildSchema<'select', typeof tables.pages['_']['columns'], undefined, undefined> = createSelectSchema(tables.pages)
 
 /**
  * Zod schema for inserting pages rows to database
  * Generated from Drizzle table definition: tables.pages
  */
-export const PagesInsertSchema = createInsertSchema(tables.pages)
+export const PagesInsertSchema: BuildSchema<'insert', typeof tables.pages['_']['columns'], undefined, undefined> = createInsertSchema(tables.pages)
 
 /**
  * TypeScript type for pages row (Select)
@@ -2179,13 +2179,13 @@ export type PagesInsert = z.infer<typeof PagesInsertSchema>
  * Zod schema for selecting passkeys rows from database
  * Generated from Drizzle table definition: tables.passkeys
  */
-export const PasskeysSelectSchema = createSelectSchema(tables.passkeys)
+export const PasskeysSelectSchema: BuildSchema<'select', typeof tables.passkeys['_']['columns'], undefined, undefined> = createSelectSchema(tables.passkeys)
 
 /**
  * Zod schema for inserting passkeys rows to database
  * Generated from Drizzle table definition: tables.passkeys
  */
-export const PasskeysInsertSchema = createInsertSchema(tables.passkeys)
+export const PasskeysInsertSchema: BuildSchema<'insert', typeof tables.passkeys['_']['columns'], undefined, undefined> = createInsertSchema(tables.passkeys)
 
 /**
  * TypeScript type for passkeys row (Select)
@@ -2205,13 +2205,13 @@ export type PasskeysInsert = z.infer<typeof PasskeysInsertSchema>
  * Zod schema for selecting passwordResetTokens rows from database
  * Generated from Drizzle table definition: tables.passwordResetTokens
  */
-export const PasswordResetTokensSelectSchema = createSelectSchema(tables.passwordResetTokens)
+export const PasswordResetTokensSelectSchema: BuildSchema<'select', typeof tables.passwordResetTokens['_']['columns'], undefined, undefined> = createSelectSchema(tables.passwordResetTokens)
 
 /**
  * Zod schema for inserting passwordResetTokens rows to database
  * Generated from Drizzle table definition: tables.passwordResetTokens
  */
-export const PasswordResetTokensInsertSchema = createInsertSchema(tables.passwordResetTokens)
+export const PasswordResetTokensInsertSchema: BuildSchema<'insert', typeof tables.passwordResetTokens['_']['columns'], undefined, undefined> = createInsertSchema(tables.passwordResetTokens)
 
 /**
  * TypeScript type for passwordResetTokens row (Select)
@@ -2231,13 +2231,13 @@ export type PasswordResetTokensInsert = z.infer<typeof PasswordResetTokensInsert
  * Zod schema for selecting paymentAttempts rows from database
  * Generated from Drizzle table definition: tables.paymentAttempts
  */
-export const PaymentAttemptsSelectSchema = createSelectSchema(tables.paymentAttempts)
+export const PaymentAttemptsSelectSchema: BuildSchema<'select', typeof tables.paymentAttempts['_']['columns'], undefined, undefined> = createSelectSchema(tables.paymentAttempts)
 
 /**
  * Zod schema for inserting paymentAttempts rows to database
  * Generated from Drizzle table definition: tables.paymentAttempts
  */
-export const PaymentAttemptsInsertSchema = createInsertSchema(tables.paymentAttempts)
+export const PaymentAttemptsInsertSchema: BuildSchema<'insert', typeof tables.paymentAttempts['_']['columns'], undefined, undefined> = createInsertSchema(tables.paymentAttempts)
 
 /**
  * TypeScript type for paymentAttempts row (Select)
@@ -2257,13 +2257,13 @@ export type PaymentAttemptsInsert = z.infer<typeof PaymentAttemptsInsertSchema>
  * Zod schema for selecting posts rows from database
  * Generated from Drizzle table definition: tables.posts
  */
-export const PostsSelectSchema = createSelectSchema(tables.posts)
+export const PostsSelectSchema: BuildSchema<'select', typeof tables.posts['_']['columns'], undefined, undefined> = createSelectSchema(tables.posts)
 
 /**
  * Zod schema for inserting posts rows to database
  * Generated from Drizzle table definition: tables.posts
  */
-export const PostsInsertSchema = createInsertSchema(tables.posts)
+export const PostsInsertSchema: BuildSchema<'insert', typeof tables.posts['_']['columns'], undefined, undefined> = createInsertSchema(tables.posts)
 
 /**
  * TypeScript type for posts row (Select)
@@ -2283,13 +2283,13 @@ export type PostsInsert = z.infer<typeof PostsInsertSchema>
  * Zod schema for selecting prices rows from database
  * Generated from Drizzle table definition: tables.prices
  */
-export const PricesSelectSchema = createSelectSchema(tables.prices)
+export const PricesSelectSchema: BuildSchema<'select', typeof tables.prices['_']['columns'], undefined, undefined> = createSelectSchema(tables.prices)
 
 /**
  * Zod schema for inserting prices rows to database
  * Generated from Drizzle table definition: tables.prices
  */
-export const PricesInsertSchema = createInsertSchema(tables.prices)
+export const PricesInsertSchema: BuildSchema<'insert', typeof tables.prices['_']['columns'], undefined, undefined> = createInsertSchema(tables.prices)
 
 /**
  * TypeScript type for prices row (Select)
@@ -2309,13 +2309,13 @@ export type PricesInsert = z.infer<typeof PricesInsertSchema>
  * Zod schema for selecting processedWebhookEvents rows from database
  * Generated from Drizzle table definition: tables.processedWebhookEvents
  */
-export const ProcessedWebhookEventsSelectSchema = createSelectSchema(tables.processedWebhookEvents)
+export const ProcessedWebhookEventsSelectSchema: BuildSchema<'select', typeof tables.processedWebhookEvents['_']['columns'], undefined, undefined> = createSelectSchema(tables.processedWebhookEvents)
 
 /**
  * Zod schema for inserting processedWebhookEvents rows to database
  * Generated from Drizzle table definition: tables.processedWebhookEvents
  */
-export const ProcessedWebhookEventsInsertSchema = createInsertSchema(tables.processedWebhookEvents)
+export const ProcessedWebhookEventsInsertSchema: BuildSchema<'insert', typeof tables.processedWebhookEvents['_']['columns'], undefined, undefined> = createInsertSchema(tables.processedWebhookEvents)
 
 /**
  * TypeScript type for processedWebhookEvents row (Select)
@@ -2335,13 +2335,13 @@ export type ProcessedWebhookEventsInsert = z.infer<typeof ProcessedWebhookEvents
  * Zod schema for selecting products rows from database
  * Generated from Drizzle table definition: tables.products
  */
-export const ProductsSelectSchema = createSelectSchema(tables.products)
+export const ProductsSelectSchema: BuildSchema<'select', typeof tables.products['_']['columns'], undefined, undefined> = createSelectSchema(tables.products)
 
 /**
  * Zod schema for inserting products rows to database
  * Generated from Drizzle table definition: tables.products
  */
-export const ProductsInsertSchema = createInsertSchema(tables.products)
+export const ProductsInsertSchema: BuildSchema<'insert', typeof tables.products['_']['columns'], undefined, undefined> = createInsertSchema(tables.products)
 
 /**
  * TypeScript type for products row (Select)
@@ -2361,13 +2361,13 @@ export type ProductsInsert = z.infer<typeof ProductsInsertSchema>
  * Zod schema for selecting publisherEarnings rows from database
  * Generated from Drizzle table definition: tables.publisherEarnings
  */
-export const PublisherEarningsSelectSchema = createSelectSchema(tables.publisherEarnings)
+export const PublisherEarningsSelectSchema: BuildSchema<'select', typeof tables.publisherEarnings['_']['columns'], undefined, undefined> = createSelectSchema(tables.publisherEarnings)
 
 /**
  * Zod schema for inserting publisherEarnings rows to database
  * Generated from Drizzle table definition: tables.publisherEarnings
  */
-export const PublisherEarningsInsertSchema = createInsertSchema(tables.publisherEarnings)
+export const PublisherEarningsInsertSchema: BuildSchema<'insert', typeof tables.publisherEarnings['_']['columns'], undefined, undefined> = createInsertSchema(tables.publisherEarnings)
 
 /**
  * TypeScript type for publisherEarnings row (Select)
@@ -2387,13 +2387,13 @@ export type PublisherEarningsInsert = z.infer<typeof PublisherEarningsInsertSche
  * Zod schema for selecting publisherPayouts rows from database
  * Generated from Drizzle table definition: tables.publisherPayouts
  */
-export const PublisherPayoutsSelectSchema = createSelectSchema(tables.publisherPayouts)
+export const PublisherPayoutsSelectSchema: BuildSchema<'select', typeof tables.publisherPayouts['_']['columns'], undefined, undefined> = createSelectSchema(tables.publisherPayouts)
 
 /**
  * Zod schema for inserting publisherPayouts rows to database
  * Generated from Drizzle table definition: tables.publisherPayouts
  */
-export const PublisherPayoutsInsertSchema = createInsertSchema(tables.publisherPayouts)
+export const PublisherPayoutsInsertSchema: BuildSchema<'insert', typeof tables.publisherPayouts['_']['columns'], undefined, undefined> = createInsertSchema(tables.publisherPayouts)
 
 /**
  * TypeScript type for publisherPayouts row (Select)
@@ -2413,13 +2413,13 @@ export type PublisherPayoutsInsert = z.infer<typeof PublisherPayoutsInsertSchema
  * Zod schema for selecting ragChunks rows from database
  * Generated from Drizzle table definition: tables.ragChunks
  */
-export const RagChunksSelectSchema = createSelectSchema(tables.ragChunks)
+export const RagChunksSelectSchema: BuildSchema<'select', typeof tables.ragChunks['_']['columns'], undefined, undefined> = createSelectSchema(tables.ragChunks)
 
 /**
  * Zod schema for inserting ragChunks rows to database
  * Generated from Drizzle table definition: tables.ragChunks
  */
-export const RagChunksInsertSchema = createInsertSchema(tables.ragChunks)
+export const RagChunksInsertSchema: BuildSchema<'insert', typeof tables.ragChunks['_']['columns'], undefined, undefined> = createInsertSchema(tables.ragChunks)
 
 /**
  * TypeScript type for ragChunks row (Select)
@@ -2439,13 +2439,13 @@ export type RagChunksInsert = z.infer<typeof RagChunksInsertSchema>
  * Zod schema for selecting ragDocuments rows from database
  * Generated from Drizzle table definition: tables.ragDocuments
  */
-export const RagDocumentsSelectSchema = createSelectSchema(tables.ragDocuments)
+export const RagDocumentsSelectSchema: BuildSchema<'select', typeof tables.ragDocuments['_']['columns'], undefined, undefined> = createSelectSchema(tables.ragDocuments)
 
 /**
  * Zod schema for inserting ragDocuments rows to database
  * Generated from Drizzle table definition: tables.ragDocuments
  */
-export const RagDocumentsInsertSchema = createInsertSchema(tables.ragDocuments)
+export const RagDocumentsInsertSchema: BuildSchema<'insert', typeof tables.ragDocuments['_']['columns'], undefined, undefined> = createInsertSchema(tables.ragDocuments)
 
 /**
  * TypeScript type for ragDocuments row (Select)
@@ -2465,13 +2465,13 @@ export type RagDocumentsInsert = z.infer<typeof RagDocumentsInsertSchema>
  * Zod schema for selecting ragWorkspaces rows from database
  * Generated from Drizzle table definition: tables.ragWorkspaces
  */
-export const RagWorkspacesSelectSchema = createSelectSchema(tables.ragWorkspaces)
+export const RagWorkspacesSelectSchema: BuildSchema<'select', typeof tables.ragWorkspaces['_']['columns'], undefined, undefined> = createSelectSchema(tables.ragWorkspaces)
 
 /**
  * Zod schema for inserting ragWorkspaces rows to database
  * Generated from Drizzle table definition: tables.ragWorkspaces
  */
-export const RagWorkspacesInsertSchema = createInsertSchema(tables.ragWorkspaces)
+export const RagWorkspacesInsertSchema: BuildSchema<'insert', typeof tables.ragWorkspaces['_']['columns'], undefined, undefined> = createInsertSchema(tables.ragWorkspaces)
 
 /**
  * TypeScript type for ragWorkspaces row (Select)
@@ -2491,13 +2491,13 @@ export type RagWorkspacesInsert = z.infer<typeof RagWorkspacesInsertSchema>
  * Zod schema for selecting rateLimits rows from database
  * Generated from Drizzle table definition: tables.rateLimits
  */
-export const RateLimitsSelectSchema = createSelectSchema(tables.rateLimits)
+export const RateLimitsSelectSchema: BuildSchema<'select', typeof tables.rateLimits['_']['columns'], undefined, undefined> = createSelectSchema(tables.rateLimits)
 
 /**
  * Zod schema for inserting rateLimits rows to database
  * Generated from Drizzle table definition: tables.rateLimits
  */
-export const RateLimitsInsertSchema = createInsertSchema(tables.rateLimits)
+export const RateLimitsInsertSchema: BuildSchema<'insert', typeof tables.rateLimits['_']['columns'], undefined, undefined> = createInsertSchema(tables.rateLimits)
 
 /**
  * TypeScript type for rateLimits row (Select)
@@ -2517,13 +2517,13 @@ export type RateLimitsInsert = z.infer<typeof RateLimitsInsertSchema>
  * Zod schema for selecting registeredAgents rows from database
  * Generated from Drizzle table definition: tables.registeredAgents
  */
-export const RegisteredAgentsSelectSchema = createSelectSchema(tables.registeredAgents)
+export const RegisteredAgentsSelectSchema: BuildSchema<'select', typeof tables.registeredAgents['_']['columns'], undefined, undefined> = createSelectSchema(tables.registeredAgents)
 
 /**
  * Zod schema for inserting registeredAgents rows to database
  * Generated from Drizzle table definition: tables.registeredAgents
  */
-export const RegisteredAgentsInsertSchema = createInsertSchema(tables.registeredAgents)
+export const RegisteredAgentsInsertSchema: BuildSchema<'insert', typeof tables.registeredAgents['_']['columns'], undefined, undefined> = createInsertSchema(tables.registeredAgents)
 
 /**
  * TypeScript type for registeredAgents row (Select)
@@ -2543,13 +2543,13 @@ export type RegisteredAgentsInsert = z.infer<typeof RegisteredAgentsInsertSchema
  * Zod schema for selecting revmarketDisputes rows from database
  * Generated from Drizzle table definition: tables.revmarketDisputes
  */
-export const RevmarketDisputesSelectSchema = createSelectSchema(tables.revmarketDisputes)
+export const RevmarketDisputesSelectSchema: BuildSchema<'select', typeof tables.revmarketDisputes['_']['columns'], undefined, undefined> = createSelectSchema(tables.revmarketDisputes)
 
 /**
  * Zod schema for inserting revmarketDisputes rows to database
  * Generated from Drizzle table definition: tables.revmarketDisputes
  */
-export const RevmarketDisputesInsertSchema = createInsertSchema(tables.revmarketDisputes)
+export const RevmarketDisputesInsertSchema: BuildSchema<'insert', typeof tables.revmarketDisputes['_']['columns'], undefined, undefined> = createInsertSchema(tables.revmarketDisputes)
 
 /**
  * TypeScript type for revmarketDisputes row (Select)
@@ -2569,13 +2569,13 @@ export type RevmarketDisputesInsert = z.infer<typeof RevmarketDisputesInsertSche
  * Zod schema for selecting revmarketRefunds rows from database
  * Generated from Drizzle table definition: tables.revmarketRefunds
  */
-export const RevmarketRefundsSelectSchema = createSelectSchema(tables.revmarketRefunds)
+export const RevmarketRefundsSelectSchema: BuildSchema<'select', typeof tables.revmarketRefunds['_']['columns'], undefined, undefined> = createSelectSchema(tables.revmarketRefunds)
 
 /**
  * Zod schema for inserting revmarketRefunds rows to database
  * Generated from Drizzle table definition: tables.revmarketRefunds
  */
-export const RevmarketRefundsInsertSchema = createInsertSchema(tables.revmarketRefunds)
+export const RevmarketRefundsInsertSchema: BuildSchema<'insert', typeof tables.revmarketRefunds['_']['columns'], undefined, undefined> = createInsertSchema(tables.revmarketRefunds)
 
 /**
  * TypeScript type for revmarketRefunds row (Select)
@@ -2595,13 +2595,13 @@ export type RevmarketRefundsInsert = z.infer<typeof RevmarketRefundsInsertSchema
  * Zod schema for selecting sessions rows from database
  * Generated from Drizzle table definition: tables.sessions
  */
-export const SessionsSelectSchema = createSelectSchema(tables.sessions)
+export const SessionsSelectSchema: BuildSchema<'select', typeof tables.sessions['_']['columns'], undefined, undefined> = createSelectSchema(tables.sessions)
 
 /**
  * Zod schema for inserting sessions rows to database
  * Generated from Drizzle table definition: tables.sessions
  */
-export const SessionsInsertSchema = createInsertSchema(tables.sessions)
+export const SessionsInsertSchema: BuildSchema<'insert', typeof tables.sessions['_']['columns'], undefined, undefined> = createInsertSchema(tables.sessions)
 
 /**
  * TypeScript type for sessions row (Select)
@@ -2621,13 +2621,13 @@ export type SessionsInsert = z.infer<typeof SessionsInsertSchema>
  * Zod schema for selecting sharedFacts rows from database
  * Generated from Drizzle table definition: tables.sharedFacts
  */
-export const SharedFactsSelectSchema = createSelectSchema(tables.sharedFacts)
+export const SharedFactsSelectSchema: BuildSchema<'select', typeof tables.sharedFacts['_']['columns'], undefined, undefined> = createSelectSchema(tables.sharedFacts)
 
 /**
  * Zod schema for inserting sharedFacts rows to database
  * Generated from Drizzle table definition: tables.sharedFacts
  */
-export const SharedFactsInsertSchema = createInsertSchema(tables.sharedFacts)
+export const SharedFactsInsertSchema: BuildSchema<'insert', typeof tables.sharedFacts['_']['columns'], undefined, undefined> = createInsertSchema(tables.sharedFacts)
 
 /**
  * TypeScript type for sharedFacts row (Select)
@@ -2647,13 +2647,13 @@ export type SharedFactsInsert = z.infer<typeof SharedFactsInsertSchema>
  * Zod schema for selecting siteCollaborators rows from database
  * Generated from Drizzle table definition: tables.siteCollaborators
  */
-export const SiteCollaboratorsSelectSchema = createSelectSchema(tables.siteCollaborators)
+export const SiteCollaboratorsSelectSchema: BuildSchema<'select', typeof tables.siteCollaborators['_']['columns'], undefined, undefined> = createSelectSchema(tables.siteCollaborators)
 
 /**
  * Zod schema for inserting siteCollaborators rows to database
  * Generated from Drizzle table definition: tables.siteCollaborators
  */
-export const SiteCollaboratorsInsertSchema = createInsertSchema(tables.siteCollaborators)
+export const SiteCollaboratorsInsertSchema: BuildSchema<'insert', typeof tables.siteCollaborators['_']['columns'], undefined, undefined> = createInsertSchema(tables.siteCollaborators)
 
 /**
  * TypeScript type for siteCollaborators row (Select)
@@ -2673,13 +2673,13 @@ export type SiteCollaboratorsInsert = z.infer<typeof SiteCollaboratorsInsertSche
  * Zod schema for selecting sites rows from database
  * Generated from Drizzle table definition: tables.sites
  */
-export const SitesSelectSchema = createSelectSchema(tables.sites)
+export const SitesSelectSchema: BuildSchema<'select', typeof tables.sites['_']['columns'], undefined, undefined> = createSelectSchema(tables.sites)
 
 /**
  * Zod schema for inserting sites rows to database
  * Generated from Drizzle table definition: tables.sites
  */
-export const SitesInsertSchema = createInsertSchema(tables.sites)
+export const SitesInsertSchema: BuildSchema<'insert', typeof tables.sites['_']['columns'], undefined, undefined> = createInsertSchema(tables.sites)
 
 /**
  * TypeScript type for sites row (Select)
@@ -2699,13 +2699,13 @@ export type SitesInsert = z.infer<typeof SitesInsertSchema>
  * Zod schema for selecting ssoIdentities rows from database
  * Generated from Drizzle table definition: tables.ssoIdentities
  */
-export const SsoIdentitiesSelectSchema = createSelectSchema(tables.ssoIdentities)
+export const SsoIdentitiesSelectSchema: BuildSchema<'select', typeof tables.ssoIdentities['_']['columns'], undefined, undefined> = createSelectSchema(tables.ssoIdentities)
 
 /**
  * Zod schema for inserting ssoIdentities rows to database
  * Generated from Drizzle table definition: tables.ssoIdentities
  */
-export const SsoIdentitiesInsertSchema = createInsertSchema(tables.ssoIdentities)
+export const SsoIdentitiesInsertSchema: BuildSchema<'insert', typeof tables.ssoIdentities['_']['columns'], undefined, undefined> = createInsertSchema(tables.ssoIdentities)
 
 /**
  * TypeScript type for ssoIdentities row (Select)
@@ -2725,13 +2725,13 @@ export type SsoIdentitiesInsert = z.infer<typeof SsoIdentitiesInsertSchema>
  * Zod schema for selecting subscriptions rows from database
  * Generated from Drizzle table definition: tables.subscriptions
  */
-export const SubscriptionsSelectSchema = createSelectSchema(tables.subscriptions)
+export const SubscriptionsSelectSchema: BuildSchema<'select', typeof tables.subscriptions['_']['columns'], undefined, undefined> = createSelectSchema(tables.subscriptions)
 
 /**
  * Zod schema for inserting subscriptions rows to database
  * Generated from Drizzle table definition: tables.subscriptions
  */
-export const SubscriptionsInsertSchema = createInsertSchema(tables.subscriptions)
+export const SubscriptionsInsertSchema: BuildSchema<'insert', typeof tables.subscriptions['_']['columns'], undefined, undefined> = createInsertSchema(tables.subscriptions)
 
 /**
  * TypeScript type for subscriptions row (Select)
@@ -2751,13 +2751,13 @@ export type SubscriptionsInsert = z.infer<typeof SubscriptionsInsertSchema>
  * Zod schema for selecting syncMetadata rows from database
  * Generated from Drizzle table definition: tables.syncMetadata
  */
-export const SyncMetadataSelectSchema = createSelectSchema(tables.syncMetadata)
+export const SyncMetadataSelectSchema: BuildSchema<'select', typeof tables.syncMetadata['_']['columns'], undefined, undefined> = createSelectSchema(tables.syncMetadata)
 
 /**
  * Zod schema for inserting syncMetadata rows to database
  * Generated from Drizzle table definition: tables.syncMetadata
  */
-export const SyncMetadataInsertSchema = createInsertSchema(tables.syncMetadata)
+export const SyncMetadataInsertSchema: BuildSchema<'insert', typeof tables.syncMetadata['_']['columns'], undefined, undefined> = createInsertSchema(tables.syncMetadata)
 
 /**
  * TypeScript type for syncMetadata row (Select)
@@ -2777,13 +2777,13 @@ export type SyncMetadataInsert = z.infer<typeof SyncMetadataInsertSchema>
  * Zod schema for selecting tags rows from database
  * Generated from Drizzle table definition: tables.tags
  */
-export const TagsSelectSchema = createSelectSchema(tables.tags)
+export const TagsSelectSchema: BuildSchema<'select', typeof tables.tags['_']['columns'], undefined, undefined> = createSelectSchema(tables.tags)
 
 /**
  * Zod schema for inserting tags rows to database
  * Generated from Drizzle table definition: tables.tags
  */
-export const TagsInsertSchema = createInsertSchema(tables.tags)
+export const TagsInsertSchema: BuildSchema<'insert', typeof tables.tags['_']['columns'], undefined, undefined> = createInsertSchema(tables.tags)
 
 /**
  * TypeScript type for tags row (Select)
@@ -2803,13 +2803,13 @@ export type TagsInsert = z.infer<typeof TagsInsertSchema>
  * Zod schema for selecting taskSubmissions rows from database
  * Generated from Drizzle table definition: tables.taskSubmissions
  */
-export const TaskSubmissionsSelectSchema = createSelectSchema(tables.taskSubmissions)
+export const TaskSubmissionsSelectSchema: BuildSchema<'select', typeof tables.taskSubmissions['_']['columns'], undefined, undefined> = createSelectSchema(tables.taskSubmissions)
 
 /**
  * Zod schema for inserting taskSubmissions rows to database
  * Generated from Drizzle table definition: tables.taskSubmissions
  */
-export const TaskSubmissionsInsertSchema = createInsertSchema(tables.taskSubmissions)
+export const TaskSubmissionsInsertSchema: BuildSchema<'insert', typeof tables.taskSubmissions['_']['columns'], undefined, undefined> = createInsertSchema(tables.taskSubmissions)
 
 /**
  * TypeScript type for taskSubmissions row (Select)
@@ -2829,13 +2829,13 @@ export type TaskSubmissionsInsert = z.infer<typeof TaskSubmissionsInsertSchema>
  * Zod schema for selecting tenantProviderConfigs rows from database
  * Generated from Drizzle table definition: tables.tenantProviderConfigs
  */
-export const TenantProviderConfigsSelectSchema = createSelectSchema(tables.tenantProviderConfigs)
+export const TenantProviderConfigsSelectSchema: BuildSchema<'select', typeof tables.tenantProviderConfigs['_']['columns'], undefined, undefined> = createSelectSchema(tables.tenantProviderConfigs)
 
 /**
  * Zod schema for inserting tenantProviderConfigs rows to database
  * Generated from Drizzle table definition: tables.tenantProviderConfigs
  */
-export const TenantProviderConfigsInsertSchema = createInsertSchema(tables.tenantProviderConfigs)
+export const TenantProviderConfigsInsertSchema: BuildSchema<'insert', typeof tables.tenantProviderConfigs['_']['columns'], undefined, undefined> = createInsertSchema(tables.tenantProviderConfigs)
 
 /**
  * TypeScript type for tenantProviderConfigs row (Select)
@@ -2855,13 +2855,13 @@ export type TenantProviderConfigsInsert = z.infer<typeof TenantProviderConfigsIn
  * Zod schema for selecting tenants rows from database
  * Generated from Drizzle table definition: tables.tenants
  */
-export const TenantsSelectSchema = createSelectSchema(tables.tenants)
+export const TenantsSelectSchema: BuildSchema<'select', typeof tables.tenants['_']['columns'], undefined, undefined> = createSelectSchema(tables.tenants)
 
 /**
  * Zod schema for inserting tenants rows to database
  * Generated from Drizzle table definition: tables.tenants
  */
-export const TenantsInsertSchema = createInsertSchema(tables.tenants)
+export const TenantsInsertSchema: BuildSchema<'insert', typeof tables.tenants['_']['columns'], undefined, undefined> = createInsertSchema(tables.tenants)
 
 /**
  * TypeScript type for tenants row (Select)
@@ -2881,13 +2881,13 @@ export type TenantsInsert = z.infer<typeof TenantsInsertSchema>
  * Zod schema for selecting ticketComments rows from database
  * Generated from Drizzle table definition: tables.ticketComments
  */
-export const TicketCommentsSelectSchema = createSelectSchema(tables.ticketComments)
+export const TicketCommentsSelectSchema: BuildSchema<'select', typeof tables.ticketComments['_']['columns'], undefined, undefined> = createSelectSchema(tables.ticketComments)
 
 /**
  * Zod schema for inserting ticketComments rows to database
  * Generated from Drizzle table definition: tables.ticketComments
  */
-export const TicketCommentsInsertSchema = createInsertSchema(tables.ticketComments)
+export const TicketCommentsInsertSchema: BuildSchema<'insert', typeof tables.ticketComments['_']['columns'], undefined, undefined> = createInsertSchema(tables.ticketComments)
 
 /**
  * TypeScript type for ticketComments row (Select)
@@ -2907,13 +2907,13 @@ export type TicketCommentsInsert = z.infer<typeof TicketCommentsInsertSchema>
  * Zod schema for selecting ticketLabelAssignments rows from database
  * Generated from Drizzle table definition: tables.ticketLabelAssignments
  */
-export const TicketLabelAssignmentsSelectSchema = createSelectSchema(tables.ticketLabelAssignments)
+export const TicketLabelAssignmentsSelectSchema: BuildSchema<'select', typeof tables.ticketLabelAssignments['_']['columns'], undefined, undefined> = createSelectSchema(tables.ticketLabelAssignments)
 
 /**
  * Zod schema for inserting ticketLabelAssignments rows to database
  * Generated from Drizzle table definition: tables.ticketLabelAssignments
  */
-export const TicketLabelAssignmentsInsertSchema = createInsertSchema(tables.ticketLabelAssignments)
+export const TicketLabelAssignmentsInsertSchema: BuildSchema<'insert', typeof tables.ticketLabelAssignments['_']['columns'], undefined, undefined> = createInsertSchema(tables.ticketLabelAssignments)
 
 /**
  * TypeScript type for ticketLabelAssignments row (Select)
@@ -2933,13 +2933,13 @@ export type TicketLabelAssignmentsInsert = z.infer<typeof TicketLabelAssignments
  * Zod schema for selecting ticketLabels rows from database
  * Generated from Drizzle table definition: tables.ticketLabels
  */
-export const TicketLabelsSelectSchema = createSelectSchema(tables.ticketLabels)
+export const TicketLabelsSelectSchema: BuildSchema<'select', typeof tables.ticketLabels['_']['columns'], undefined, undefined> = createSelectSchema(tables.ticketLabels)
 
 /**
  * Zod schema for inserting ticketLabels rows to database
  * Generated from Drizzle table definition: tables.ticketLabels
  */
-export const TicketLabelsInsertSchema = createInsertSchema(tables.ticketLabels)
+export const TicketLabelsInsertSchema: BuildSchema<'insert', typeof tables.ticketLabels['_']['columns'], undefined, undefined> = createInsertSchema(tables.ticketLabels)
 
 /**
  * TypeScript type for ticketLabels row (Select)
@@ -2959,13 +2959,13 @@ export type TicketLabelsInsert = z.infer<typeof TicketLabelsInsertSchema>
  * Zod schema for selecting tickets rows from database
  * Generated from Drizzle table definition: tables.tickets
  */
-export const TicketsSelectSchema = createSelectSchema(tables.tickets)
+export const TicketsSelectSchema: BuildSchema<'select', typeof tables.tickets['_']['columns'], undefined, undefined> = createSelectSchema(tables.tickets)
 
 /**
  * Zod schema for inserting tickets rows to database
  * Generated from Drizzle table definition: tables.tickets
  */
-export const TicketsInsertSchema = createInsertSchema(tables.tickets)
+export const TicketsInsertSchema: BuildSchema<'insert', typeof tables.tickets['_']['columns'], undefined, undefined> = createInsertSchema(tables.tickets)
 
 /**
  * TypeScript type for tickets row (Select)
@@ -2985,13 +2985,13 @@ export type TicketsInsert = z.infer<typeof TicketsInsertSchema>
  * Zod schema for selecting unreconciledWebhooks rows from database
  * Generated from Drizzle table definition: tables.unreconciledWebhooks
  */
-export const UnreconciledWebhooksSelectSchema = createSelectSchema(tables.unreconciledWebhooks)
+export const UnreconciledWebhooksSelectSchema: BuildSchema<'select', typeof tables.unreconciledWebhooks['_']['columns'], undefined, undefined> = createSelectSchema(tables.unreconciledWebhooks)
 
 /**
  * Zod schema for inserting unreconciledWebhooks rows to database
  * Generated from Drizzle table definition: tables.unreconciledWebhooks
  */
-export const UnreconciledWebhooksInsertSchema = createInsertSchema(tables.unreconciledWebhooks)
+export const UnreconciledWebhooksInsertSchema: BuildSchema<'insert', typeof tables.unreconciledWebhooks['_']['columns'], undefined, undefined> = createInsertSchema(tables.unreconciledWebhooks)
 
 /**
  * TypeScript type for unreconciledWebhooks row (Select)
@@ -3011,13 +3011,13 @@ export type UnreconciledWebhooksInsert = z.infer<typeof UnreconciledWebhooksInse
  * Zod schema for selecting usageMeters rows from database
  * Generated from Drizzle table definition: tables.usageMeters
  */
-export const UsageMetersSelectSchema = createSelectSchema(tables.usageMeters)
+export const UsageMetersSelectSchema: BuildSchema<'select', typeof tables.usageMeters['_']['columns'], undefined, undefined> = createSelectSchema(tables.usageMeters)
 
 /**
  * Zod schema for inserting usageMeters rows to database
  * Generated from Drizzle table definition: tables.usageMeters
  */
-export const UsageMetersInsertSchema = createInsertSchema(tables.usageMeters)
+export const UsageMetersInsertSchema: BuildSchema<'insert', typeof tables.usageMeters['_']['columns'], undefined, undefined> = createInsertSchema(tables.usageMeters)
 
 /**
  * TypeScript type for usageMeters row (Select)
@@ -3037,13 +3037,13 @@ export type UsageMetersInsert = z.infer<typeof UsageMetersInsertSchema>
  * Zod schema for selecting userApiKeys rows from database
  * Generated from Drizzle table definition: tables.userApiKeys
  */
-export const UserApiKeysSelectSchema = createSelectSchema(tables.userApiKeys)
+export const UserApiKeysSelectSchema: BuildSchema<'select', typeof tables.userApiKeys['_']['columns'], undefined, undefined> = createSelectSchema(tables.userApiKeys)
 
 /**
  * Zod schema for inserting userApiKeys rows to database
  * Generated from Drizzle table definition: tables.userApiKeys
  */
-export const UserApiKeysInsertSchema = createInsertSchema(tables.userApiKeys)
+export const UserApiKeysInsertSchema: BuildSchema<'insert', typeof tables.userApiKeys['_']['columns'], undefined, undefined> = createInsertSchema(tables.userApiKeys)
 
 /**
  * TypeScript type for userApiKeys row (Select)
@@ -3063,13 +3063,13 @@ export type UserApiKeysInsert = z.infer<typeof UserApiKeysInsertSchema>
  * Zod schema for selecting userDevices rows from database
  * Generated from Drizzle table definition: tables.userDevices
  */
-export const UserDevicesSelectSchema = createSelectSchema(tables.userDevices)
+export const UserDevicesSelectSchema: BuildSchema<'select', typeof tables.userDevices['_']['columns'], undefined, undefined> = createSelectSchema(tables.userDevices)
 
 /**
  * Zod schema for inserting userDevices rows to database
  * Generated from Drizzle table definition: tables.userDevices
  */
-export const UserDevicesInsertSchema = createInsertSchema(tables.userDevices)
+export const UserDevicesInsertSchema: BuildSchema<'insert', typeof tables.userDevices['_']['columns'], undefined, undefined> = createInsertSchema(tables.userDevices)
 
 /**
  * TypeScript type for userDevices row (Select)
@@ -3089,13 +3089,13 @@ export type UserDevicesInsert = z.infer<typeof UserDevicesInsertSchema>
  * Zod schema for selecting users rows from database
  * Generated from Drizzle table definition: tables.users
  */
-export const UsersSelectSchema = createSelectSchema(tables.users)
+export const UsersSelectSchema: BuildSchema<'select', typeof tables.users['_']['columns'], undefined, undefined> = createSelectSchema(tables.users)
 
 /**
  * Zod schema for inserting users rows to database
  * Generated from Drizzle table definition: tables.users
  */
-export const UsersInsertSchema = createInsertSchema(tables.users)
+export const UsersInsertSchema: BuildSchema<'insert', typeof tables.users['_']['columns'], undefined, undefined> = createInsertSchema(tables.users)
 
 /**
  * TypeScript type for users row (Select)
@@ -3115,13 +3115,13 @@ export type UsersInsert = z.infer<typeof UsersInsertSchema>
  * Zod schema for selecting videos rows from database
  * Generated from Drizzle table definition: tables.videos
  */
-export const VideosSelectSchema = createSelectSchema(tables.videos)
+export const VideosSelectSchema: BuildSchema<'select', typeof tables.videos['_']['columns'], undefined, undefined> = createSelectSchema(tables.videos)
 
 /**
  * Zod schema for inserting videos rows to database
  * Generated from Drizzle table definition: tables.videos
  */
-export const VideosInsertSchema = createInsertSchema(tables.videos)
+export const VideosInsertSchema: BuildSchema<'insert', typeof tables.videos['_']['columns'], undefined, undefined> = createInsertSchema(tables.videos)
 
 /**
  * TypeScript type for videos row (Select)
@@ -3141,13 +3141,13 @@ export type VideosInsert = z.infer<typeof VideosInsertSchema>
  * Zod schema for selecting waitlist rows from database
  * Generated from Drizzle table definition: tables.waitlist
  */
-export const WaitlistSelectSchema = createSelectSchema(tables.waitlist)
+export const WaitlistSelectSchema: BuildSchema<'select', typeof tables.waitlist['_']['columns'], undefined, undefined> = createSelectSchema(tables.waitlist)
 
 /**
  * Zod schema for inserting waitlist rows to database
  * Generated from Drizzle table definition: tables.waitlist
  */
-export const WaitlistInsertSchema = createInsertSchema(tables.waitlist)
+export const WaitlistInsertSchema: BuildSchema<'insert', typeof tables.waitlist['_']['columns'], undefined, undefined> = createInsertSchema(tables.waitlist)
 
 /**
  * TypeScript type for waitlist row (Select)
@@ -3167,13 +3167,13 @@ export type WaitlistInsert = z.infer<typeof WaitlistInsertSchema>
  * Zod schema for selecting workspaceInferenceConfigs rows from database
  * Generated from Drizzle table definition: tables.workspaceInferenceConfigs
  */
-export const WorkspaceInferenceConfigsSelectSchema = createSelectSchema(tables.workspaceInferenceConfigs)
+export const WorkspaceInferenceConfigsSelectSchema: BuildSchema<'select', typeof tables.workspaceInferenceConfigs['_']['columns'], undefined, undefined> = createSelectSchema(tables.workspaceInferenceConfigs)
 
 /**
  * Zod schema for inserting workspaceInferenceConfigs rows to database
  * Generated from Drizzle table definition: tables.workspaceInferenceConfigs
  */
-export const WorkspaceInferenceConfigsInsertSchema = createInsertSchema(tables.workspaceInferenceConfigs)
+export const WorkspaceInferenceConfigsInsertSchema: BuildSchema<'insert', typeof tables.workspaceInferenceConfigs['_']['columns'], undefined, undefined> = createInsertSchema(tables.workspaceInferenceConfigs)
 
 /**
  * TypeScript type for workspaceInferenceConfigs row (Select)
@@ -3193,13 +3193,13 @@ export type WorkspaceInferenceConfigsInsert = z.infer<typeof WorkspaceInferenceC
  * Zod schema for selecting yjsDocumentPatches rows from database
  * Generated from Drizzle table definition: tables.yjsDocumentPatches
  */
-export const YjsDocumentPatchesSelectSchema = createSelectSchema(tables.yjsDocumentPatches)
+export const YjsDocumentPatchesSelectSchema: BuildSchema<'select', typeof tables.yjsDocumentPatches['_']['columns'], undefined, undefined> = createSelectSchema(tables.yjsDocumentPatches)
 
 /**
  * Zod schema for inserting yjsDocumentPatches rows to database
  * Generated from Drizzle table definition: tables.yjsDocumentPatches
  */
-export const YjsDocumentPatchesInsertSchema = createInsertSchema(tables.yjsDocumentPatches)
+export const YjsDocumentPatchesInsertSchema: BuildSchema<'insert', typeof tables.yjsDocumentPatches['_']['columns'], undefined, undefined> = createInsertSchema(tables.yjsDocumentPatches)
 
 /**
  * TypeScript type for yjsDocumentPatches row (Select)
@@ -3219,13 +3219,13 @@ export type YjsDocumentPatchesInsert = z.infer<typeof YjsDocumentPatchesInsertSc
  * Zod schema for selecting yjsDocuments rows from database
  * Generated from Drizzle table definition: tables.yjsDocuments
  */
-export const YjsDocumentsSelectSchema = createSelectSchema(tables.yjsDocuments)
+export const YjsDocumentsSelectSchema: BuildSchema<'select', typeof tables.yjsDocuments['_']['columns'], undefined, undefined> = createSelectSchema(tables.yjsDocuments)
 
 /**
  * Zod schema for inserting yjsDocuments rows to database
  * Generated from Drizzle table definition: tables.yjsDocuments
  */
-export const YjsDocumentsInsertSchema = createInsertSchema(tables.yjsDocuments)
+export const YjsDocumentsInsertSchema: BuildSchema<'insert', typeof tables.yjsDocuments['_']['columns'], undefined, undefined> = createInsertSchema(tables.yjsDocuments)
 
 /**
  * TypeScript type for yjsDocuments row (Select)

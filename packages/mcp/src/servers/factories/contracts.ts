@@ -224,7 +224,14 @@ interface CategoryEntry {
   description: string;
 }
 
-const SCHEMA_REGISTRY = {
+// Keep literal category names while exposing only the schema operations used by MCP.
+function defineSchemaRegistry<K extends string>(
+  entries: Record<K, CategoryEntry>,
+): Record<K, CategoryEntry> {
+  return entries;
+}
+
+const SCHEMA_REGISTRY = defineSchemaRegistry({
   a2a: {
     primary: 'agentCard',
     description:
@@ -443,7 +450,7 @@ const SCHEMA_REGISTRY = {
       eventType: StripeWebhookEventSchema,
     },
   },
-} as const satisfies Record<string, CategoryEntry>;
+});
 
 type CategoryName = keyof typeof SCHEMA_REGISTRY;
 
@@ -567,12 +574,7 @@ export function validatePayload(
   data: unknown,
 ): ValidateResult {
   const entry = SCHEMA_REGISTRY[category];
-  // The `as const satisfies` literal makes `entry.schemas` a union of
-  // narrow per-category shapes. For runtime indexing by arbitrary string,
-  // widen to a record of ZodTypeAny — the unknown-key lookup is what we
-  // want here (caller supplied `schemaName`).
-  const schemasMap = entry.schemas as Record<string, z.ZodTypeAny>;
-  const zodSchema = schemasMap[schemaName];
+  const zodSchema = entry.schemas[schemaName];
   if (!zodSchema) {
     return {
       success: false,

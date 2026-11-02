@@ -10,8 +10,9 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as ts from '@revealui/ts-strada';
 import { logger } from '@revealui/utils/logger';
+import * as ts from 'typescript/ast';
+import { API, type RetainedSourceFile } from 'typescript/sync';
 import type { DiscoveredTable } from './discover.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -113,16 +114,12 @@ export function createParseError(
 
 /**
  * Parses a TypeScript source file using TypeScript Compiler API
+ * The caller owns the API and must dispose the returned source lease.
  * @internal Exported for testing purposes
  */
-export function parseSourceFile(filePath: string): ts.SourceFile {
+export function parseSourceFile(api: API, filePath: string): RetainedSourceFile {
   const content = readFileSync(filePath, 'utf-8');
-  return ts.createSourceFile(
-    filePath,
-    content,
-    ts.ScriptTarget.Latest,
-    true, // setParentNodes - needed for traversal
-  );
+  return api.createSourceFile(filePath, content);
 }
 
 /**
@@ -263,10 +260,10 @@ export function findAllRelationsCalls(sourceFile: ts.SourceFile): Map<string, ts
       }
     }
 
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
 
-  ts.forEachChild(sourceFile, visit);
+  sourceFile.forEachChild(visit);
 
   return results;
 }
@@ -529,6 +526,7 @@ export function validateRelationships(
  * Returns structured result with relationships and errors
  */
 export function extractRelationships(tables: DiscoveredTable[]): ExtractionResult {
+  using api = new API();
   // Always resolve to src/schema/index.ts, regardless of whether running from src or dist
   const packageRoot = join(__dirname, '../..');
   const coreIndexPath = join(packageRoot, 'src/schema/index.ts');
@@ -536,7 +534,8 @@ export function extractRelationships(tables: DiscoveredTable[]): ExtractionResul
   const results: TableRelationships[] = [];
 
   try {
-    const sourceFile = parseSourceFile(coreIndexPath);
+    using sourceLease = parseSourceFile(api, coreIndexPath);
+    const sourceFile = sourceLease.sourceFile;
 
     // Single-pass extraction: find all relations() calls in one AST traversal
     const relationsCallsMap = findAllRelationsCalls(sourceFile);

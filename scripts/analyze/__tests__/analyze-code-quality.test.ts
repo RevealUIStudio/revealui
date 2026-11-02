@@ -6,7 +6,8 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import * as ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 describe('Code Quality Analysis (AST-based)', () => {
@@ -23,6 +24,7 @@ describe('Code Quality Analysis (AST-based)', () => {
 
   describe('Any Type Detection', () => {
     it('should detect any type annotations', async () => {
+      using api = new API();
       const testFile = join(testDir, 'test.ts');
       const content = `export function test(param: any): any {
   const value: any = 42
@@ -30,23 +32,16 @@ describe('Code Quality Analysis (AST-based)', () => {
 }`;
       await writeFile(testFile, content);
 
-      const sourceFile = ts.createSourceFile(
-        testFile,
-        content,
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TS,
-      );
+      using sourceFileLease = api.createSourceFile(testFile, content, {
+        scriptKind: ts.ScriptKind.TS,
+      });
+      const sourceFile = sourceFileLease.sourceFile;
 
       let anyCount = 0;
 
       function findAnyTypes(node: ts.Node) {
-        if (ts.isTypeReferenceNode(node)) {
-          if (ts.isIdentifier(node.typeName) && node.typeName.text === 'any') {
-            anyCount++;
-          }
-        }
-        ts.forEachChild(node, findAnyTypes);
+        if (node.kind === ts.SyntaxKind.AnyKeyword) anyCount++;
+        node.forEachChild(findAnyTypes);
       }
 
       findAnyTypes(sourceFile);
@@ -55,6 +50,7 @@ describe('Code Quality Analysis (AST-based)', () => {
     });
 
     it('should NOT detect "any" in strings', async () => {
+      using api = new API();
       const testFile = join(testDir, 'test.ts');
       const content = `export function test() {
   const msg = "this is any string"
@@ -62,23 +58,16 @@ describe('Code Quality Analysis (AST-based)', () => {
 }`;
       await writeFile(testFile, content);
 
-      const sourceFile = ts.createSourceFile(
-        testFile,
-        content,
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TS,
-      );
+      using sourceFileLease = api.createSourceFile(testFile, content, {
+        scriptKind: ts.ScriptKind.TS,
+      });
+      const sourceFile = sourceFileLease.sourceFile;
 
       let anyCount = 0;
 
       function findAnyTypes(node: ts.Node) {
-        if (ts.isTypeReferenceNode(node)) {
-          if (ts.isIdentifier(node.typeName) && node.typeName.text === 'any') {
-            anyCount++;
-          }
-        }
-        ts.forEachChild(node, findAnyTypes);
+        if (node.kind === ts.SyntaxKind.AnyKeyword) anyCount++;
+        node.forEachChild(findAnyTypes);
       }
 
       findAnyTypes(sourceFile);
@@ -90,19 +79,17 @@ describe('Code Quality Analysis (AST-based)', () => {
 
   describe('Function Detection', () => {
     it('should detect function declarations', async () => {
+      using api = new API();
       const testFile = join(testDir, 'test.ts');
       const content = `export function test1() {}
 function test2() {}
 export async function test3() {}`;
       await writeFile(testFile, content);
 
-      const sourceFile = ts.createSourceFile(
-        testFile,
-        content,
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TS,
-      );
+      using sourceFileLease = api.createSourceFile(testFile, content, {
+        scriptKind: ts.ScriptKind.TS,
+      });
+      const sourceFile = sourceFileLease.sourceFile;
 
       let functionCount = 0;
 
@@ -115,7 +102,7 @@ export async function test3() {}`;
         ) {
           functionCount++;
         }
-        ts.forEachChild(node, countFunctions);
+        node.forEachChild(countFunctions);
       }
 
       countFunctions(sourceFile);
@@ -124,29 +111,21 @@ export async function test3() {}`;
     });
 
     it('should detect arrow function variables', async () => {
+      using api = new API();
       const testFile = join(testDir, 'test.ts');
       const content = `const test1 = () => {}
 const test2 = async () => {}
 const test3 = function() {}`;
       await writeFile(testFile, content);
 
-      const sourceFile = ts.createSourceFile(
-        testFile,
-        content,
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TS,
-      );
+      using sourceFileLease = api.createSourceFile(testFile, content, {
+        scriptKind: ts.ScriptKind.TS,
+      });
+      const sourceFile = sourceFileLease.sourceFile;
 
       let functionCount = 0;
 
       function countFunctions(node: ts.Node) {
-        if (ts.isVariableDeclaration(node)) {
-          const init = node.initializer;
-          if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) {
-            functionCount++;
-          }
-        }
         if (
           ts.isFunctionDeclaration(node) ||
           ts.isFunctionExpression(node) ||
@@ -154,7 +133,7 @@ const test3 = function() {}`;
         ) {
           functionCount++;
         }
-        ts.forEachChild(node, countFunctions);
+        node.forEachChild(countFunctions);
       }
 
       countFunctions(sourceFile);
@@ -165,6 +144,7 @@ const test3 = function() {}`;
 
   describe('JSDoc Detection', () => {
     it('should detect JSDoc comments before functions', async () => {
+      using api = new API();
       const testFile = join(testDir, 'test.ts');
       const content = `/**
  * This is a JSDoc comment
@@ -174,13 +154,10 @@ export function documented() {}
 export function undocumented() {}`;
       await writeFile(testFile, content);
 
-      const sourceFile = ts.createSourceFile(
-        testFile,
-        content,
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TS,
-      );
+      using sourceFileLease = api.createSourceFile(testFile, content, {
+        scriptKind: ts.ScriptKind.TS,
+      });
+      const sourceFile = sourceFileLease.sourceFile;
 
       let jsdocCount = 0;
       let totalFunctions = 0;
@@ -201,7 +178,7 @@ export function undocumented() {}`;
             jsdocCount++;
           }
         }
-        ts.forEachChild(node, analyze);
+        node.forEachChild(analyze);
       }
 
       analyze(sourceFile);
@@ -211,19 +188,17 @@ export function undocumented() {}`;
     });
 
     it('should NOT detect non-JSDoc comments', async () => {
+      using api = new API();
       const testFile = join(testDir, 'test.ts');
       const content = `// Regular comment
 /* Another comment */
 export function test() {}`;
       await writeFile(testFile, content);
 
-      const sourceFile = ts.createSourceFile(
-        testFile,
-        content,
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TS,
-      );
+      using sourceFileLease = api.createSourceFile(testFile, content, {
+        scriptKind: ts.ScriptKind.TS,
+      });
+      const sourceFile = sourceFileLease.sourceFile;
 
       let jsdocCount = 0;
       const fullText = sourceFile.getFullText();
@@ -242,7 +217,7 @@ export function test() {}`;
             jsdocCount++;
           }
         }
-        ts.forEachChild(node, analyze);
+        node.forEachChild(analyze);
       }
 
       analyze(sourceFile);

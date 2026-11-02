@@ -52,7 +52,8 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import { createRequire } from 'node:module';
 import * as path from 'node:path';
-import ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const BASELINE_PATH = path.join(ROOT, 'scripts/validate/doc-currency-baseline.json');
@@ -500,8 +501,17 @@ const LITERAL_TEXT_KINDS: ReadonlySet<ts.SyntaxKind> = new Set([
  * Identifiers and comments are never visited by this walk in the first
  * place — only literal-like AST nodes are matched.
  */
-export function extractStringLiterals(sourceText: string, fileName: string): StringLiteralSpan[] {
-  const sourceFile = ts.createSourceFile(fileName, sourceText, ts.ScriptTarget.Latest, true);
+export function extractStringLiterals(
+  sourceText: string,
+  fileName: string,
+  api?: API,
+): StringLiteralSpan[] {
+  if (api === undefined) {
+    using ownedApi = new API();
+    return extractStringLiterals(sourceText, fileName, ownedApi);
+  }
+  using sourceFileLease = api.createSourceFile(fileName, sourceText);
+  const sourceFile = sourceFileLease.sourceFile;
   const spans: StringLiteralSpan[] = [];
 
   function visit(node: ts.Node): void {
@@ -515,14 +525,18 @@ export function extractStringLiterals(sourceText: string, fileName: string): Str
       spans.push({ text: literal.text, line: line + 1 });
     }
 
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
 
   visit(sourceFile);
   return spans;
 }
 
-export function scanContentFile(root: string, abs: string): Hit[] {
+export function scanContentFile(root: string, abs: string, api?: API): Hit[] {
+  if (api === undefined) {
+    using ownedApi = new API();
+    return scanContentFile(root, abs, ownedApi);
+  }
   const rel = path.relative(root, abs).split(path.sep).join('/');
   if (shouldSkipFile(rel, abs)) return [];
   let content: string;
@@ -532,7 +546,7 @@ export function scanContentFile(root: string, abs: string): Hit[] {
     return [];
   }
   const hits: Hit[] = [];
-  for (const span of extractStringLiterals(content, abs)) {
+  for (const span of extractStringLiterals(content, abs, api)) {
     const lower = span.text.toLowerCase();
     for (const rule of RULES) {
       if (!ruleMatches(lower, rule)) continue;
@@ -556,12 +570,13 @@ export function scanAll(root: string = ROOT): {
   markdownCount: number;
   tsCount: number;
 } {
+  using api = new API();
   const markdownFiles = collectMarkdownFiles(root);
   const contentFiles = collectContentFiles(root);
 
   const hits: Hit[] = [];
   for (const abs of markdownFiles) hits.push(...scanMarkdownFile(root, abs));
-  for (const abs of contentFiles) hits.push(...scanContentFile(root, abs));
+  for (const abs of contentFiles) hits.push(...scanContentFile(root, abs, api));
 
   return { hits, markdownCount: markdownFiles.length, tsCount: contentFiles.length };
 }

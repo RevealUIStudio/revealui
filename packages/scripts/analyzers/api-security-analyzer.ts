@@ -10,7 +10,8 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
-import * as ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 
 export type ApiSecurityIssueKind = 'cors-wildcard';
 
@@ -108,7 +109,7 @@ function isCorsHeaderName(node: ts.Expression): boolean {
   );
 }
 
-function isCorsLikeCallee(expression: ts.LeftHandSideExpression): boolean {
+function isCorsLikeCallee(expression: ts.Expression): boolean {
   if (ts.isIdentifier(expression)) {
     return expression.text === 'cors' || expression.text === 'createSecurityMiddleware';
   }
@@ -195,7 +196,7 @@ function analyzeSourceFile(sourceFile: ts.SourceFile, repoRoot: string): ApiSecu
       }
     }
 
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
 
   visit(sourceFile);
@@ -203,6 +204,7 @@ function analyzeSourceFile(sourceFile: ts.SourceFile, repoRoot: string): ApiSecu
 }
 
 export function findApiSecurityIssues(projectRoot: string): ApiSecurityIssue[] {
+  using api = new API();
   const files = [
     ...collectSourceFiles(join(projectRoot, 'packages')),
     ...collectSourceFiles(join(projectRoot, 'apps')),
@@ -212,7 +214,8 @@ export function findApiSecurityIssues(projectRoot: string): ApiSecurityIssue[] {
 
   for (const file of files) {
     const content = readFileSync(file, 'utf8');
-    const sourceFile = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true);
+    using sourceFileLease = api.createSourceFile(file, content);
+    const sourceFile = sourceFileLease.sourceFile;
     issues.push(...analyzeSourceFile(sourceFile, projectRoot));
   }
 

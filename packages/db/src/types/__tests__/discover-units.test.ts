@@ -7,7 +7,8 @@
 
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import * as ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ParseError } from '../discover.js';
 import {
@@ -45,7 +46,9 @@ describe('parseSourceFile', () => {
     const filePath = join(testDir, 'valid.ts');
     writeFileSync(filePath, "export const users = pgTable('users', {})");
 
-    const sourceFile = parseSourceFile(filePath);
+    using api = new API();
+    using sourceLease = parseSourceFile(api, filePath);
+    const sourceFile = sourceLease.sourceFile;
 
     expect(sourceFile).toBeDefined();
     expect(sourceFile.kind).toBe(ts.SyntaxKind.SourceFile);
@@ -57,7 +60,9 @@ describe('parseSourceFile', () => {
     const filePath = join(testDir, 'empty.ts');
     writeFileSync(filePath, '');
 
-    const sourceFile = parseSourceFile(filePath);
+    using api = new API();
+    using sourceLease = parseSourceFile(api, filePath);
+    const sourceFile = sourceLease.sourceFile;
 
     expect(sourceFile).toBeDefined();
     expect(sourceFile.kind).toBe(ts.SyntaxKind.SourceFile);
@@ -70,7 +75,9 @@ describe('parseSourceFile', () => {
     writeFileSync(filePath, "export const users = pgTable('users', {"); // Missing closing brace
 
     // TypeScript parser creates SourceFile even with syntax errors
-    const sourceFile = parseSourceFile(filePath);
+    using api = new API();
+    using sourceLease = parseSourceFile(api, filePath);
+    const sourceFile = sourceLease.sourceFile;
 
     expect(sourceFile).toBeDefined();
     expect(sourceFile.kind).toBe(ts.SyntaxKind.SourceFile);
@@ -82,7 +89,9 @@ describe('parseSourceFile', () => {
     const filePath = join(testDir, 'nonexistent.ts');
 
     expect(() => {
-      parseSourceFile(filePath);
+      using api = new API();
+      using sourceLease = parseSourceFile(api, filePath);
+      void sourceLease;
     }).toThrow();
   });
 
@@ -97,7 +106,9 @@ export const sites = pgTable('sites', {})
 `,
     );
 
-    const sourceFile = parseSourceFile(filePath);
+    using api = new API();
+    using sourceLease = parseSourceFile(api, filePath);
+    const sourceFile = sourceLease.sourceFile;
 
     expect(sourceFile).toBeDefined();
     expect(sourceFile.kind).toBe(ts.SyntaxKind.SourceFile);
@@ -117,7 +128,9 @@ export const users = pgTable('users', {
 `,
     );
 
-    const sourceFile = parseSourceFile(filePath);
+    using api = new API();
+    using sourceLease = parseSourceFile(api, filePath);
+    const sourceFile = sourceLease.sourceFile;
 
     expect(sourceFile).toBeDefined();
     expect(sourceFile.kind).toBe(ts.SyntaxKind.SourceFile);
@@ -519,7 +532,7 @@ describe('createParseError', () => {
     );
 
     expect(error).toBeDefined();
-    expect(error.file).toBe('test.ts');
+    expect(error.file).toBe(sourceFile.fileName);
     expect(error.message).toBe('Test error');
     expect(error.context).toBe('Test context');
     expect(error.position).toBeDefined();
@@ -534,7 +547,7 @@ describe('createParseError', () => {
     const error = createParseError(sourceFile, null, 'Test error');
 
     expect(error).toBeDefined();
-    expect(error.file).toBe('test.ts');
+    expect(error.file).toBe(sourceFile.fileName);
     expect(error.message).toBe('Test error');
     expect(error.position).toBeUndefined();
     expect(error.node).toBeUndefined();

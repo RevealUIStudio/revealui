@@ -17,7 +17,8 @@
  * ```
  */
 
-import * as ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 import type { TableMapping } from './table-discovery.js';
 
 // =============================================================================
@@ -103,7 +104,9 @@ ${imports.join('\n')}`;
  * ```
  */
 export function parseImports(content: string): ParsedImport[] {
-  const sourceFile = ts.createSourceFile('temp.ts', content, ts.ScriptTarget.Latest, true);
+  using api = new API();
+  using sourceFileLease = api.createSourceFile('temp.ts', content);
+  const sourceFile = sourceFileLease.sourceFile;
 
   const imports: ParsedImport[] = [];
 
@@ -136,10 +139,10 @@ export function parseImports(content: string): ParsedImport[] {
       }
     }
 
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
 
-  ts.forEachChild(sourceFile, visit);
+  sourceFile.forEachChild(visit);
   return imports;
 }
 

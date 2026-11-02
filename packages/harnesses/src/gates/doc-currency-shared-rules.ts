@@ -235,7 +235,8 @@ export const SHARED_DETECTION_RULES: readonly DetectionRule[] = [
       '$299/mo for max',
       '$299/month for max',
     ],
-    unlessLineHas: [...COMMON_EXON, '$99', '99/mo', 'perpetual', 'renewal'],
+    // An unanchored '99/mo' also occurs inside the stale '$299/mo'.
+    unlessLineHas: [...COMMON_EXON, '$99', 'max 99/mo', 'max is 99/mo', 'perpetual', 'renewal'],
   },
   {
     // Username-free form only — see the file header's privacy carve-out.

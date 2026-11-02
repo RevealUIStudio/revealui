@@ -30,6 +30,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import glob from 'fast-glob';
+import { API } from 'typescript/sync';
 import { ErrorCode, ScriptError } from '../errors.js';
 import type {
   ScriptMetadata,
@@ -101,6 +102,8 @@ export class ScriptRegistry {
       console.log(`Found ${files.length} script files`);
     }
 
+    using api = new API();
+
     // Scan each file
     const scanner = new ScriptScanner({
       projectRoot: this.projectRoot,
@@ -113,10 +116,9 @@ export class ScriptRegistry {
 
     for (const file of files) {
       try {
-        const metadata = await scanner.scanScript(file);
+        const metadata = await scanner.scanScript(file, api);
         if (metadata) {
           scripts.push(metadata);
-          this.cache.set(metadata.name, metadata);
 
           if (verbose) {
             console.log(`  ✓ ${metadata.name} (${metadata.commands.length} commands)`);
@@ -135,6 +137,16 @@ export class ScriptRegistry {
     if (verbose && errors.length > 0) {
       console.warn(`\nEncountered ${errors.length} errors during scanning`);
     }
+
+    if (errors.length > 0) {
+      throw new AggregateError(
+        errors.map(({ file, error }) => new Error(`${file}: ${error}`)),
+        'Script registry generation failed; no partial registry was saved',
+      );
+    }
+
+    this.cache.clear();
+    for (const metadata of scripts) this.cache.set(metadata.name, metadata);
 
     // Build registry
     this.registry = this.buildRegistry(scripts);

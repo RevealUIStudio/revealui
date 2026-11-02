@@ -6,7 +6,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 import { describe, expect, it } from 'vitest';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -27,7 +28,9 @@ function listRouteFiles(dir: string): string[] {
 }
 
 function declaresNodejsRuntime(source: string, fileName: string): boolean {
-  const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  using api = new API();
+  using sfLease = api.createSourceFile(fileName, source, { scriptKind: ts.ScriptKind.TS });
+  const sf = sfLease.sourceFile;
   let found = false;
   const visit = (node: ts.Node): void => {
     if (ts.isVariableStatement(node)) {
@@ -42,14 +45,16 @@ function declaresNodejsRuntime(source: string, fileName: string): boolean {
         }
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(sf);
   return found;
 }
 
 function mentionsProcessExit(source: string, fileName: string): boolean {
-  const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  using api = new API();
+  using sfLease = api.createSourceFile(fileName, source, { scriptKind: ts.ScriptKind.TS });
+  const sf = sfLease.sourceFile;
   let found = false;
   const visit = (node: ts.Node): void => {
     if (
@@ -61,7 +66,7 @@ function mentionsProcessExit(source: string, fileName: string): boolean {
     ) {
       found = true;
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(sf);
   return found;

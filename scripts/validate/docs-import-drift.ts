@@ -37,7 +37,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const DOCS_DIR = path.join(ROOT, 'docs');
@@ -93,8 +94,13 @@ function extractFences(markdown: string): Array<{ startLine: number; code: strin
 // Import parsing
 // ---------------------------------------------------------------------------
 
-function parseImports(code: string, file: string, baseLine: number): ImportRef[] {
-  const sf = ts.createSourceFile('snippet.ts', code, ts.ScriptTarget.Latest, true);
+function parseImports(code: string, file: string, baseLine: number, api?: API): ImportRef[] {
+  if (api === undefined) {
+    using ownedApi = new API();
+    return parseImports(code, file, baseLine, ownedApi);
+  }
+  using sfLease = api.createSourceFile('snippet.ts', code);
+  const sf = sfLease.sourceFile;
   const refs: ImportRef[] = [];
   for (const stmt of sf.statements) {
     if (!ts.isImportDeclaration(stmt)) continue;
@@ -194,12 +200,17 @@ function moduleSubpath(module: string): { pkg: string; subpath: string } {
 
 const exportCache = new Map<string, Set<string>>();
 
-function loadExportsFromDts(dtsPath: string): Set<string> {
+function loadExportsFromDts(dtsPath: string, api?: API): Set<string> {
+  if (api === undefined) {
+    using ownedApi = new API();
+    return loadExportsFromDts(dtsPath, ownedApi);
+  }
   const cached = exportCache.get(dtsPath);
   if (cached) return cached;
 
   const source = fs.readFileSync(dtsPath, 'utf8');
-  const sf = ts.createSourceFile(dtsPath, source, ts.ScriptTarget.Latest, true);
+  using sfLease = api.createSourceFile(dtsPath, source);
+  const sf = sfLease.sourceFile;
   const names = new Set<string>();
 
   const visit = (node: ts.Node): void => {
@@ -226,7 +237,7 @@ function loadExportsFromDts(dtsPath: string): Set<string> {
           ];
           for (const c of candidates) {
             if (fs.existsSync(c)) {
-              for (const n of loadExportsFromDts(c)) names.add(n);
+              for (const n of loadExportsFromDts(c, api)) names.add(n);
               break;
             }
           }
@@ -256,7 +267,7 @@ function loadExportsFromDts(dtsPath: string): Set<string> {
     }
   };
 
-  ts.forEachChild(sf, visit);
+  sf.forEachChild(visit);
   exportCache.set(dtsPath, names);
   return names;
 }
@@ -281,7 +292,14 @@ interface Finding {
   reason: 'unknown-package' | 'no-dts' | 'unknown-subpath' | 'not-exported';
 }
 
-function validateImports(refs: ImportRef[]): { findings: Finding[]; skippedNoDts: Set<string> } {
+function validateImports(
+  refs: ImportRef[],
+  api?: API,
+): { findings: Finding[]; skippedNoDts: Set<string> } {
+  if (api === undefined) {
+    using ownedApi = new API();
+    return validateImports(refs, ownedApi);
+  }
   const findings: Finding[] = [];
   const skippedNoDts = new Set<string>();
   for (const ref of refs) {
@@ -317,7 +335,7 @@ function validateImports(refs: ImportRef[]): { findings: Finding[]; skippedNoDts
       skippedNoDts.add(pkg);
       continue;
     }
-    const names = loadExportsFromDts(dts);
+    const names = loadExportsFromDts(dts, api);
     for (const n of ref.names) {
       if (!names.has(n)) {
         findings.push({
@@ -334,16 +352,17 @@ function validateImports(refs: ImportRef[]): { findings: Finding[]; skippedNoDts
 }
 
 function main(): void {
+  using api = new API();
   const jsonOutput = process.argv.includes('--json');
   const warnOnly = process.argv.includes('--warn');
   const files: string[] = [];
   walkDocs(DOCS_DIR, files);
   const refs = files.flatMap((file) =>
     extractFences(fs.readFileSync(file, 'utf8')).flatMap(({ startLine, code }) =>
-      parseImports(code, file, startLine),
+      parseImports(code, file, startLine, api),
     ),
   );
-  const { findings, skippedNoDts } = validateImports(refs);
+  const { findings, skippedNoDts } = validateImports(refs, api);
 
   if (jsonOutput) {
     console.log(

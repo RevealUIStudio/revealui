@@ -76,8 +76,7 @@
     "@revealui/db": "workspace:*",
     "typescript": "catalog:",
     "yaml": "catalog:",
-    "zod": "catalog:",
-    "@revealui/ts-strada": "npm:typescript@6.0.3"
+    "zod": "catalog:"
   },
   "optionalDependencies": {
     "@revealui/ai": "workspace:*"

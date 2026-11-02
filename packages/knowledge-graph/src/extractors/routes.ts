@@ -9,7 +9,8 @@
  */
 
 import { join } from 'node:path';
-import ts from '@revealui/ts-strada';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 import type { EdgeInput, NodeInput } from '../types.js';
 import {
   isDir,
@@ -74,9 +75,9 @@ function deriveUrlPath(rel: string): string | null {
   return `/${urlSegments.join('/')}`;
 }
 
-function hasExportModifier(node: ts.Node): boolean {
-  if (!ts.canHaveModifiers(node)) return false;
-  const modifiers = ts.getModifiers(node);
+function hasExportModifier(node: ts.Statement): boolean {
+  if (!(ts.isFunctionDeclaration(node) || ts.isVariableStatement(node))) return false;
+  const modifiers = node.modifiers;
   if (!modifiers) return false;
   return modifiers.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
 }
@@ -121,60 +122,53 @@ function isGuarded(source: ts.SourceFile): boolean {
 export const routesExtractor: Extractor = {
   name: 'routes',
   async extract(ctx: ExtractorContext): Promise<ScanProduct[]> {
+    using api = new API();
     const nodes = new Map<string, NodeInput>();
     const edges: EdgeInput[] = [];
 
     for (const { app, rel } of findRouteFiles(ctx.repoRoot)) {
-      try {
-        const urlPath = deriveUrlPath(rel);
-        if (urlPath === null) continue;
+      const urlPath = deriveUrlPath(rel);
+      if (urlPath === null) continue;
 
-        const text = readTextFile(join(ctx.repoRoot, rel));
-        if (text === null) continue;
+      const text = readTextFile(join(ctx.repoRoot, rel));
+      if (text === null) continue;
 
-        let source: ts.SourceFile;
-        try {
-          source = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true);
-        } catch {
-          continue;
-        }
+      using sourceLease = api.createSourceFile(join(ctx.repoRoot, rel), text);
+      const source = sourceLease.sourceFile;
 
-        const methods = findExportedMethods(source);
-        if (methods.length === 0) continue;
+      const methods = findExportedMethods(source);
+      if (methods.length === 0) continue;
 
-        const appNode: NodeInput = {
-          kind: 'app',
-          name: app,
-          naturalKey: packageKey(ctx.repo, app),
-          repo: ctx.repo,
-        };
-        const appMapKey = mapKey(appNode.kind, appNode.naturalKey);
-        if (!nodes.has(appMapKey)) nodes.set(appMapKey, appNode);
+      const appNode: NodeInput = {
+        kind: 'app',
+        name: app,
+        naturalKey: packageKey(ctx.repo, app),
+        repo: ctx.repo,
+      };
+      const appMapKey = mapKey(appNode.kind, appNode.naturalKey);
+      if (!nodes.has(appMapKey)) nodes.set(appMapKey, appNode);
 
-        const routeNode: NodeInput = {
-          kind: 'route',
-          name: urlPath,
-          naturalKey: routeKey(ctx.repo, app, urlPath),
-          repo: ctx.repo,
-          attributes: {
-            method: methods.join(','),
-            routeType: 'http',
-            path: rel,
-            guarded: isGuarded(source),
-          },
-        };
-        nodes.set(mapKey(routeNode.kind, routeNode.naturalKey), routeNode);
+      const routeNode: NodeInput = {
+        kind: 'route',
+        name: urlPath,
+        naturalKey: routeKey(ctx.repo, app, urlPath),
+        repo: ctx.repo,
+        attributes: {
+          method: methods.join(','),
+          routeType: 'http',
+          path: rel,
+          guarded: isGuarded(source),
+        },
+      };
+      nodes.set(mapKey(routeNode.kind, routeNode.naturalKey), routeNode);
 
-        edges.push({
-          source: { kind: 'app', naturalKey: appNode.naturalKey },
-          target: { kind: 'route', naturalKey: routeNode.naturalKey },
-          relation: 'contains',
-          fact: `${app} contains route ${urlPath}`,
-          repo: ctx.repo,
-        });
-      } catch {
-        // Skip files that fail to parse; extraction is best-effort and resilient.
-      }
+      edges.push({
+        source: { kind: 'app', naturalKey: appNode.naturalKey },
+        target: { kind: 'route', naturalKey: routeNode.naturalKey },
+        relation: 'contains',
+        fact: `${app} contains route ${urlPath}`,
+        repo: ctx.repo,
+      });
     }
 
     if (edges.length === 0) return [];
