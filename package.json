@@ -54,6 +54,9 @@
     "vitest": "catalog:",
     "zod": "catalog:"
   },
+  "optionalDependencies": {
+    "@revealui/harnesses": "workspace:^"
+  },
   "engines": {
     "node": ">=24.13.0"
   },

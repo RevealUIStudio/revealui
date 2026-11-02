@@ -10,6 +10,7 @@ import { resolveTemplate } from '../content/resolvers/index.js';
 import { skillBundleFiles } from '../content/skill-bundles.js';
 import {
   claudeRulePathForDefinitionId,
+  planManagerAdapterContent,
   projectRuleAdapters,
   type WriteManagerAdapterContentResult,
   writeManagerAdapterContent,
@@ -29,6 +30,7 @@ import {
   contentRootRelative,
   loadManager,
   managerPath,
+  readManagerTextFile,
 } from './paths.js';
 import { withManagerLock } from './publication.js';
 
@@ -455,7 +457,30 @@ export function checkManager(projectRoot: string): ManagerCheckResult {
   // a hard error once manager.json exists (materialize writes both).
   if (parsedConfig?.publication)
     errors.push('Manager publication incomplete; retry the same reviewed materialization plan');
+  if (!parsedConfig || parsedConfig.publication) return { ok: false, errors, warnings };
   if (parsedConfig !== undefined) {
+    try {
+      const plan = planManagerAdapterContent(projectRoot);
+      for (const file of plan.files) {
+        // Controlled owner containers retain their established field/section
+        // comparison below. Project canonical sources are excluded by the
+        // shared planner; retired records are not active delivery targets.
+        if (file.relativePath in plan.merges) continue;
+        assertManagedDestination(projectRoot, file.relativePath);
+        const originalOwner = parsedConfig.generatedFiles[file.relativePath];
+        const expectedOwner = plan.generatedFiles[file.relativePath];
+        if (
+          !(originalOwner && expectedOwner) ||
+          originalOwner.source !== expectedOwner.source ||
+          originalOwner.sha256 !== expectedOwner.sha256 ||
+          readManagerTextFile(join(projectRoot, file.relativePath)) !== file.content
+        ) {
+          errors.push(`missing, modified, or unowned generated output: ${file.relativePath}`);
+        }
+      }
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : String(error));
+    }
     try {
       const setup = managerSetupFiles(
         projectRoot,

@@ -324,6 +324,10 @@ importers:
       zod:
         specifier: 'catalog:'
         version: 4.4.3
+    optionalDependencies:
+      '@revealui/harnesses':
+        specifier: workspace:^
+        version: link:packages/harnesses
 
   apps/admin:
     dependencies:

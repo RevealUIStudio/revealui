@@ -24,6 +24,9 @@ ordinary interrupted-publication recovery. This initially supports native
 RevealUI Agent and RevDev selections; RevCon-owned trees require reconciliation.
 Reject unsupported manager fields through the shared configuration schema so
 ordinary retries cannot silently discard owner metadata added during interruption.
+Validate persisted source/hash ownership for every planned generated output;
+matching bytes alone do not establish delivery ownership. Rules lockstep now
+validates the native manager before checking explicitly selected vendor surfaces.
 
 Regenerate agent and migration guidance from native policy paths and the current
 Neon/pgvector schema owners. Remove stale vendor policy prerequisites, retired

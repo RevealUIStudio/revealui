@@ -68,8 +68,8 @@ is an error. `updateManifest` serializes synchronous metadata transactions;
 External path registration records provenance only. `tmpscript confirm` records
 observed absence with an explicit receipt that no deletion or validation was
 performed. Recorded validation commands are never executed. `sweep` retains
-occupied or uncertain paths and their evidence, returns a nonzero status for
-those holds, and never deletes files or prunes records because of age. Managed
+occupied or uncertain paths and their evidence, returning a nonzero status for those holds (`packages/harnesses/src/tmpscript/cli.ts:115`).
+It never deletes files or prunes records because of age. Managed
 artifact disposal still requires the artifact owner's custody API; path records
 cannot substitute for that authority.
 
@@ -117,8 +117,8 @@ those files in the same PR.
 
 New manager configurations select `revealui-agent`, `revdev`, and `codex`.
 Persisted `adapters` selections are authoritative; optional vendor adapters must
-be explicitly selected. Shared content ownership lives in `generatedFiles` in
-`.revealui/manager.json`. Matching unowned files are preserved rather than adopted.
+be explicitly selected. The manager records content ownership in `.revealui/manager.json` as `generatedFiles` (`packages/harnesses/src/manager/schema.ts:167`).
+Matching unowned files are preserved rather than adopted.
 An interrupted publication remains explicitly incomplete and can resume only the
 same source/configuration plan. Retired owned resources are retained and reported
 for their disposal owner.

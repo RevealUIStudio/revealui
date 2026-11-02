@@ -5,11 +5,15 @@
  * and malformed manifests.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import fs, { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { type Manifest, sha256OfFile, verifyLockstep } from '../rules-lockstep.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type Manifest, main, sha256OfFile, verifyLockstep } from '../rules-lockstep.js';
+
+const { loadManager, ManagerSchema, materializeManager, writeManager } = await import(
+  '@revealui/harnesses/manager'
+);
 
 let root: string;
 
@@ -36,7 +40,77 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.doUnmock('@revealui/harnesses/manager');
+  vi.restoreAllMocks();
   rmSync(root, { recursive: true, force: true });
+});
+
+describe('native selection in the maintained gate', () => {
+  function nativeProject() {
+    materializeManager(root, { config: ManagerSchema.parse({ adapters: [{ id: 'revdev' }] }) });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  }
+
+  function rejectVendorReads() {
+    for (const method of ['readFileSync', 'lstatSync', 'readdirSync', 'existsSync'] as const) {
+      const original = fs[method];
+      vi.spyOn(fs, method).mockImplementation((...args: unknown[]) => {
+        const target = String(args[0]);
+        if (target.startsWith(path.join(root, '.claude'))) {
+          throw new Error('Unselected vendor accessed');
+        }
+        return Reflect.apply(original, fs, args);
+      });
+    }
+  }
+
+  it('validates native output with vendor homes absent or poisoned without accessing them', async () => {
+    nativeProject();
+    expect(await main(root)).toBe(0);
+    symlinkSync('/unavailable-synthetic-vendor-home', path.join(root, '.claude'));
+    rejectVendorReads();
+    expect(await main(root)).toBe(0);
+  });
+
+  it.each(['missing', 'malformed', 'unsupported', 'pending'])(
+    'denies %s manager state before any vendor read',
+    async (state) => {
+      nativeProject();
+      const manager = path.join(root, '.revealui/manager.json');
+      if (state === 'missing') rmSync(manager);
+      if (state === 'malformed') writeFileSync(manager, '{invalid');
+      if (state === 'unsupported') {
+        writeFileSync(manager, JSON.stringify({ ...loadManager(root), unsupported: true }));
+      }
+      if (state === 'pending') {
+        const config = loadManager(root);
+        config.adapters.push({ id: 'claude-code', rank: 'equal', projectTree: null });
+        config.publication = { planSha256: '0'.repeat(64), previous: {} };
+        writeManager(root, config);
+      }
+      rejectVendorReads();
+      expect(await main(root)).toBe(1);
+    },
+  );
+
+  it('does not accept exact content after its persisted owner record is removed', async () => {
+    nativeProject();
+    const config = loadManager(root);
+    delete config.generatedFiles['.revealui/content/agents/builder.md'];
+    writeManager(root, config);
+    rejectVendorReads();
+    expect(await main(root)).toBe(1);
+  });
+
+  it('fails without the optional manager package before reading vendor state', async () => {
+    nativeProject();
+    rejectVendorReads();
+    vi.doMock('@revealui/harnesses/manager', () => {
+      throw new Error('Synthetic optional package unavailable');
+    });
+    expect(await main(root)).toBe(1);
+  });
 });
 
 describe('verifyLockstep', () => {

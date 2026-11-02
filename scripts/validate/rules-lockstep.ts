@@ -1,7 +1,9 @@
 /**
  * Rules Lockstep Gate
  *
- * The `.claude/` config surface has two owners (GAP-421 phase 2):
+ * The native manager validates generated ownership and selected adapters first.
+ * Unselected vendor surfaces are historical evidence, not delivery prerequisites.
+ * When Claude is explicitly selected, its config surface has two owners:
  *
  *   A) **revcon-owned** files (agents, skills, monorepo-only rules) are
  *      MATERIALIZED by revcon (`link.sh --mode copy`) with a manifest at
@@ -192,8 +194,27 @@ export function verifyLockstep(
   return problems;
 }
 
-export function main(): number {
-  const manifest = loadManifest(ROOT);
+export async function main(root = ROOT): Promise<number> {
+  const manager = await import('@revealui/harnesses/manager').catch(() => undefined);
+  if (!manager) {
+    console.error(
+      '✗ Native manager unavailable: install/build the optional @revealui/harnesses package',
+    );
+    return 1;
+  }
+  const { checkManager, loadManager } = manager;
+  const checked = checkManager(root);
+  if (!checked.ok) {
+    console.error('✗ Native manager lockstep failed:');
+    for (const error of checked.errors) console.error(`  ${error}`);
+    return 1;
+  }
+  const config = loadManager(root);
+  if (!config.adapters.some((adapter) => adapter.id === 'claude-code')) {
+    console.log('✓ rules lockstep: native generated ownership and selected adapter delivery match');
+    return 0;
+  }
+  const manifest = loadManifest(root);
   if (manifest === null) {
     console.error(`✗ Missing ${MANIFEST_REL}`);
     console.error('  The .claude config surface must be materialized by revcon:');
@@ -201,9 +222,9 @@ export function main(): number {
     return 1;
   }
 
-  const tracked = gitTrackedMaterializedFiles(ROOT);
-  const defIds = definitionRuleIdsFromContent(ROOT);
-  const problems = verifyLockstep(ROOT, manifest, tracked, defIds);
+  const tracked = gitTrackedMaterializedFiles(root);
+  const defIds = definitionRuleIdsFromContent(root);
+  const problems = verifyLockstep(root, manifest, tracked, defIds);
 
   if (problems.length > 0) {
     console.error(`✗ ${problems.length} rules-lockstep violation(s):`);
@@ -225,5 +246,5 @@ export function main(): number {
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exit(main());
+  process.exitCode = await main();
 }

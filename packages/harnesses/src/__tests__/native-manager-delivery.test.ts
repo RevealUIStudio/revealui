@@ -151,3 +151,84 @@ it('reports modified owned setup and preserves requested config on preflight fai
   expect(readFileSync(configPath, 'utf8')).toBe(before);
   expect(readFileSync(path, 'utf8')).toBe('Owner change');
 });
+
+it.each(['missing-owner', 'forged-source', 'forged-hash', 'modified-file', 'missing-file'])(
+  'requires original generated-output ownership and content: %s',
+  (change) => {
+    const root = project();
+    materializeManager(root, { config: ManagerSchema.parse({ adapters: [{ id: 'revdev' }] }) });
+    const relative = '.revealui/content/agents/builder.md';
+    const file = join(root, relative);
+    const config = loadManager(root);
+    const owner = config.generatedFiles[relative];
+    expect(owner).toBeDefined();
+    if (!owner) throw new Error('Expected generated fixture owner');
+    if (change === 'missing-owner') delete config.generatedFiles[relative];
+    if (change === 'forged-source') owner.source = 'harnesses:agents/foreign.md';
+    if (change === 'forged-hash') owner.sha256 = '0'.repeat(64);
+    if (change === 'modified-file') writeFileSync(file, 'Owner change');
+    if (change === 'missing-file') rmSync(file);
+    writeManager(root, config);
+    const before = readFileSync(join(root, '.revealui/manager.json'), 'utf8');
+    expect(checkManager(root).ok).toBe(false);
+    expect(readFileSync(join(root, '.revealui/manager.json'), 'utf8')).toBe(before);
+    if (change === 'modified-file') expect(readFileSync(file, 'utf8')).toBe('Owner change');
+    if (change === 'missing-file') expect(existsSync(file)).toBe(false);
+  },
+);
+
+it('preserves project canonical inputs and retired unselected ownership without adopting either', () => {
+  const root = project();
+  const relative = '.revealui/content/rules/project-custom.md';
+  mkdirSync(join(root, '.revealui/content/rules'), { recursive: true });
+  writeFileSync(join(root, relative), '# Project source\n\nOwned by this project.\n');
+  const config = ManagerSchema.parse({ adapters: [{ id: 'revdev' }] });
+  config.generatedFiles['.claude/retired.md'] = {
+    source: 'adapter:.claude/retired.md',
+    sha256: '0'.repeat(64),
+  };
+  writeManager(root, config);
+  materializeManager(root, { config });
+  const before = readFileSync(join(root, '.revealui/manager.json'), 'utf8');
+  expect(checkManager(root).errors).toEqual([]);
+  expect(loadManager(root).generatedFiles[relative]).toBeUndefined();
+  expect(loadManager(root).generatedFiles['.claude/retired.md']).toEqual(
+    config.generatedFiles['.claude/retired.md'],
+  );
+  expect(readFileSync(join(root, relative), 'utf8')).toBe(
+    '# Project source\n\nOwned by this project.\n',
+  );
+  expect(readFileSync(join(root, '.revealui/manager.json'), 'utf8')).toBe(before);
+  expect(existsSync(join(root, '.claude'))).toBe(false);
+});
+
+it('keeps controlled AGENTS and MCP merges compatible with owner additions', () => {
+  const root = project();
+  materializeManager(root, {
+    config: ManagerSchema.parse({
+      adapters: [
+        { id: 'revealui-agent' },
+        { id: 'codex' },
+        { id: 'claude-code' },
+        { id: 'revdev' },
+      ],
+    }),
+  });
+  const agents = join(root, 'AGENTS.md');
+  const settingsPath = join(root, '.claude/settings.json');
+  const ownerAgents = `${readFileSync(agents, 'utf8')}\nOwner guidance outside the managed section.\n`;
+  writeFileSync(agents, ownerAgents);
+  const settings = JSON.parse(readFileSync(settingsPath, 'utf8'));
+  settings.ownerSetting = { preserved: true };
+  writeFileSync(settingsPath, JSON.stringify(settings));
+  expect(checkManager(root).errors).toEqual([]);
+  const changedAgents = ownerAgents.replace('.revealui/adapters/codex.md', '.revealui/broken.md');
+  expect(changedAgents).not.toBe(ownerAgents);
+  writeFileSync(agents, changedAgents);
+  expect(checkManager(root).ok).toBe(false);
+  writeFileSync(agents, ownerAgents);
+  settings.mcpServers['knowledge-graph'].command = 'changed-command';
+  writeFileSync(settingsPath, JSON.stringify(settings));
+  expect(checkManager(root).ok).toBe(false);
+  expect(readFileSync(agents, 'utf8')).toBe(ownerAgents);
+});
