@@ -23,10 +23,13 @@ import {
   vercelCronSecretMatches,
 } from '../../lib/cron-auth.js';
 import {
+  type CronJobOutcome,
+  classifyCronJobOutcome,
   dispatchMonitorConfig,
   jobMonitorConfig,
   jobMonitorSlug,
   MONITORED_JOB_NAMES,
+  missingRequiredCronJobs,
   resolveDispatchMonitorSlug,
   sentryCronEnabled,
 } from '../../lib/cron-sentry-monitors.js';
@@ -59,6 +62,23 @@ interface JobResult {
   status: number;
   body: unknown;
   durationMs: number;
+  outcome: CronJobOutcome;
+}
+
+class CronJobResponseError extends Error {
+  constructor(
+    readonly status: number,
+    readonly body: unknown,
+    jobName: string,
+  ) {
+    super(`Cron job ${jobName} did not complete successfully (HTTP ${status})`);
+  }
+}
+
+class CronDispatchFailure extends Error {
+  constructor(readonly response: Response) {
+    super('Cron dispatch did not complete all jobs successfully');
+  }
 }
 
 function extractCronToken(c: {
@@ -219,16 +239,22 @@ app.on(['GET', 'POST'], '/dispatch', async (c) => {
     for (const job of JOBS) {
       const start = Date.now();
       try {
-        const runJob = async (): Promise<{ res: Response; body: unknown }> => {
+        const runJob = async () => {
           const req = new Request(`http://localhost${job.path}`, {
             method: 'POST',
             headers: fanoutHeaders,
           });
           const res = await job.app.fetch(req);
           const body = await readJsonJobBody(res, job.name);
-          return { res, body };
+          const outcome = classifyCronJobOutcome(
+            res.status,
+            body,
+            MONITORED_JOB_NAMES.has(job.name),
+          );
+          if (outcome === 'error') throw new CronJobResponseError(res.status, body, job.name);
+          return { res, body, outcome };
         };
-        const { res, body } =
+        const { res, body, outcome } =
           sentryCronEnabled() && MONITORED_JOB_NAMES.has(job.name)
             ? await Sentry.withMonitor(jobMonitorSlug(job.name), runJob, jobMonitorConfig)
             : await runJob();
@@ -236,6 +262,7 @@ app.on(['GET', 'POST'], '/dispatch', async (c) => {
           name: job.name,
           status: res.status,
           body,
+          outcome,
           durationMs: Date.now() - start,
         });
         logger.info(`[cron-dispatch] ${job.name}: ${res.status} (${Date.now() - start}ms)`);
@@ -244,36 +271,58 @@ app.on(['GET', 'POST'], '/dispatch', async (c) => {
         const message = err instanceof Error ? err.message : String(err);
         results.push({
           name: job.name,
-          status: 500,
-          body: { error: message },
+          status: err instanceof CronJobResponseError ? err.status : 500,
+          body: err instanceof CronJobResponseError ? err.body : { error: message },
           durationMs,
+          outcome: 'error',
         });
         logger.error(`[cron-dispatch] ${job.name} failed: ${message} (${durationMs}ms)`);
       }
     }
 
-    const failed = results.filter((r) => r.status >= 400);
+    for (const name of missingRequiredCronJobs(results.map((result) => result.name))) {
+      results.push({
+        name,
+        status: 500,
+        body: { error: 'Required cron job was not dispatched' },
+        durationMs: 0,
+        outcome: 'error',
+      });
+    }
+    const failed = results.filter((r) => r.outcome === 'error');
     const totalMs = results.reduce((sum, r) => sum + r.durationMs, 0);
 
     logger.info(
       `[cron-dispatch] Complete: ${results.length} jobs, ${failed.length} failed, ${totalMs}ms total`,
     );
 
-    return c.json({
-      status: failed.length === 0 ? 'ok' : 'partial',
-      jobs: results.length,
-      failed: failed.length,
-      totalMs,
-      results,
-      dispatchedAt: new Date().toISOString(),
-    });
+    const response = c.json(
+      {
+        status: failed.length === 0 ? 'ok' : 'partial',
+        jobs: results.length,
+        failed: failed.length,
+        totalMs,
+        results,
+        dispatchedAt: new Date().toISOString(),
+      },
+      failed.length === 0 ? 200 : 503,
+    );
+    // withMonitor marks resolved callbacks as OK, regardless of HTTP status.
+    if (failed.length > 0) throw new CronDispatchFailure(response);
+    return response;
   };
 
-  if (!sentryCronEnabled()) {
-    return runDispatch();
+  try {
+    if (!sentryCronEnabled()) return await runDispatch();
+    return await Sentry.withMonitor(
+      resolveDispatchMonitorSlug(),
+      runDispatch,
+      dispatchMonitorConfig,
+    );
+  } catch (err) {
+    if (err instanceof CronDispatchFailure) return err.response;
+    throw err;
   }
-
-  return Sentry.withMonitor(resolveDispatchMonitorSlug(), runDispatch, dispatchMonitorConfig);
 });
 
 export default app;

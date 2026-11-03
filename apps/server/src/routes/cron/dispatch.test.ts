@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => {
+  const responses = new Map<string, { status: number; body: unknown } | Error | Response>();
+  const checkIns: Array<{ slug: string; status: string; id: string }> = [];
   const forwarded: Array<{ url: string; method: string; cronSecret: string | null }> = [];
 
   function stubApp() {
@@ -11,7 +13,12 @@ const hoisted = vi.hoisted(() => {
           method: req.method,
           cronSecret: req.headers.get('X-Cron-Secret'),
         });
-        return Response.json({ ok: true });
+        const configured = responses.get(new URL(req.url).pathname);
+        if (configured instanceof Error) throw configured;
+        if (configured instanceof Response) return configured.clone();
+        return configured
+          ? Response.json(configured.body, { status: configured.status })
+          : Response.json({ ok: true });
       },
     };
   }
@@ -26,6 +33,8 @@ const hoisted = vi.hoisted(() => {
 
   return {
     forwarded,
+    responses,
+    checkIns,
     stubApp,
     sentry,
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -36,7 +45,11 @@ vi.mock('@revealui/core/observability/logger', () => ({
   logger: hoisted.logger,
 }));
 
-vi.mock('@sentry/node', () => hoisted.sentry);
+vi.mock('@sentry/node', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@sentry/node')>();
+  hoisted.sentry.withMonitor.mockImplementation(actual.withMonitor);
+  return { ...actual, withMonitor: hoisted.sentry.withMonitor };
+});
 
 vi.mock('../billing.js', () => ({ default: hoisted.stubApp() }));
 vi.mock('./billing-readiness.js', () => ({ default: hoisted.stubApp() }));
@@ -58,6 +71,7 @@ vi.mock('./reconcile-subscriptions.js', () => ({ default: hoisted.stubApp() }));
 vi.mock('./sweep-grace-periods.js', () => ({ default: hoisted.stubApp() }));
 vi.mock('./uptime-check.js', () => ({ default: hoisted.stubApp() }));
 
+import * as Sentry from '@sentry/node';
 import dispatchApp from './dispatch.js';
 
 const REVEALUI_CRON_SECRET = 'test-revealui-cron-secret-value!';
@@ -95,13 +109,45 @@ const FAKE_SENTRY_DSN = 'https://example@o0.ingest.sentry.io/0';
 
 beforeEach(() => {
   hoisted.forwarded.length = 0;
+  hoisted.responses.clear();
+  hoisted.checkIns.length = 0;
+  Sentry.init({
+    dsn: 'https://synthetic@example.invalid/1',
+    environment: 'test',
+    defaultIntegrations: false,
+    skipOpenTelemetrySetup: true,
+    sendClientReports: false,
+    transport: () => ({
+      send: async (envelope) => {
+        for (const [header, payload] of envelope[1]) {
+          if (
+            header.type === 'check_in' &&
+            typeof payload === 'object' &&
+            payload !== null &&
+            'monitor_slug' in payload &&
+            'status' in payload &&
+            'check_in_id' in payload
+          ) {
+            hoisted.checkIns.push({
+              slug: String(payload.monitor_slug),
+              status: String(payload.status),
+              id: String(payload.check_in_id),
+            });
+          }
+        }
+        return { statusCode: 200 };
+      },
+      flush: async () => true,
+    }),
+  });
   vi.clearAllMocks();
   setEnv();
   delete process.env.SENTRY_DSN;
   delete process.env.SENTRY_CRON_DISPATCH_SLUG;
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await Sentry.close();
   clearEnv();
   delete process.env.SENTRY_DSN;
   delete process.env.SENTRY_CRON_DISPATCH_SLUG;
@@ -301,5 +347,110 @@ describe('dispatch Sentry cron monitors', () => {
     const res = await invokeDispatch({ method: 'GET' });
     expect(res.status).toBe(401);
     expect(hoisted.sentry.withMonitor).not.toHaveBeenCalled();
+  });
+});
+
+describe('dispatch outcome reporting through the installed Sentry SDK', () => {
+  it.each([
+    { name: 'HTTP failure', response: { status: 503, body: { error: 'dependency unavailable' } } },
+    { name: 'required whole-job skip', response: { status: 200, body: { skipped: true } } },
+    { name: 'required skipped status', response: { status: 200, body: { status: 'skipped' } } },
+    { name: 'explicit failed outcome', response: { status: 200, body: { status: 'failed' } } },
+    { name: 'unexpected exception', response: new Error('synthetic job failure') },
+    { name: 'malformed JSON object', response: { status: 200, body: null } },
+    { name: 'non-JSON response', response: new Response('unavailable', { status: 503 }) },
+    {
+      name: 'invalid JSON response',
+      response: new Response('{invalid', { headers: { 'content-type': 'application/json' } }),
+    },
+  ])('reports $name as a failed job and dispatch, preserving later jobs', async ({ response }) => {
+    setEnv({ SENTRY_DSN: FAKE_SENTRY_DSN });
+    hoisted.responses.set('/drain-unreconciled', response);
+    const res = await invokeDispatch({
+      method: 'GET',
+      headers: { Authorization: `Bearer ${CRON_SECRET}` },
+    });
+    expect(res.status).toBe(503);
+    const body = await res.json();
+    expect(body).toMatchObject({ status: 'partial', failed: 1 });
+    expect(
+      body.results.find((job: { name: string }) => job.name === 'drain-unreconciled'),
+    ).toMatchObject({ outcome: 'error' });
+    if (!(response instanceof Error || response instanceof Response)) {
+      expect(
+        body.results.find((job: { name: string }) => job.name === 'drain-unreconciled'),
+      ).toMatchObject({ status: response.status, body: response.body });
+    }
+    expect(hoisted.forwarded.some((job) => job.url.endsWith('/reconcile-entitlements'))).toBe(true);
+    for (const slug of ['cron-drain-unreconciled', 'vercel-cron-dispatch']) {
+      const checkIns = hoisted.checkIns.filter((checkIn) => checkIn.slug === slug);
+      expect(checkIns.map((checkIn) => checkIn.status)).toEqual(['in_progress', 'error']);
+      expect(checkIns[1]?.id).toBe(checkIns[0]?.id);
+    }
+  });
+
+  it('preserves successful scans, numeric/nested skipped rows and optional disabled jobs', async () => {
+    setEnv({ SENTRY_DSN: FAKE_SENTRY_DSN });
+    hoisted.responses.set('/drain-unreconciled', {
+      status: 200,
+      body: { scanned: 4, skipped: 2, critical: 1, results: [{ outcome: 'skipped-synthetic' }] },
+    });
+    hoisted.responses.set('/lifecycle-emails', { status: 200, body: { skipped: true } });
+    const res = await invokeDispatch({
+      method: 'GET',
+      headers: { Authorization: `Bearer ${CRON_SECRET}` },
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ status: 'ok', failed: 0 });
+    expect(
+      hoisted.checkIns.filter((c) => c.slug === 'vercel-cron-dispatch').map((c) => c.status),
+    ).toEqual(['in_progress', 'ok']);
+  });
+
+  it('reports recovery on a new paired check-in after a partial run', async () => {
+    setEnv({ SENTRY_DSN: FAKE_SENTRY_DSN });
+    hoisted.responses.set('/drain-unreconciled', { status: 502, body: { error: 'unavailable' } });
+    const request = { method: 'GET' as const, headers: { Authorization: `Bearer ${CRON_SECRET}` } };
+    const failed = await invokeDispatch(request);
+    expect(failed.status).toBe(503);
+    expect((await failed.json()).results[0]).toMatchObject({
+      status: 502,
+      body: { error: 'unavailable' },
+      outcome: 'error',
+    });
+    hoisted.responses.clear();
+    expect((await invokeDispatch(request)).status).toBe(200);
+    for (const slug of ['cron-drain-unreconciled', 'vercel-cron-dispatch']) {
+      const checkIns = hoisted.checkIns.filter((checkIn) => checkIn.slug === slug);
+      expect(checkIns.map((checkIn) => checkIn.status)).toEqual([
+        'in_progress',
+        'error',
+        'in_progress',
+        'ok',
+      ]);
+      expect(checkIns[0]?.id).toBe(checkIns[1]?.id);
+      expect(checkIns[2]?.id).toBe(checkIns[3]?.id);
+      expect(checkIns[2]?.id).not.toBe(checkIns[0]?.id);
+    }
+  });
+
+  it('rejects unauthorized requests without sending any check-in', async () => {
+    setEnv({ SENTRY_DSN: FAKE_SENTRY_DSN });
+    expect((await invokeDispatch({ method: 'GET' })).status).toBe(401);
+    expect(hoisted.checkIns).toHaveLength(0);
+  });
+
+  it('returns operational failure without a configured Sentry client', async () => {
+    hoisted.responses.set('/drain-unreconciled', {
+      status: 502,
+      body: { error: 'dependency unavailable' },
+    });
+    const res = await invokeDispatch({
+      method: 'GET',
+      headers: { Authorization: `Bearer ${CRON_SECRET}` },
+    });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ status: 'partial', failed: 1 });
+    expect(hoisted.checkIns).toHaveLength(0);
   });
 });

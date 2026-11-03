@@ -44,6 +44,8 @@ import {
   REPO,
   ROADMAP,
   SELF_HOST,
+  SENTRY_BROWSER_USAGE_TEST,
+  SENTRY_USAGE_POLICY,
   SSO_ADMIN_UI,
   SSO_AUTH_ROUTES,
   SSO_SAML_PURE,
@@ -521,8 +523,8 @@ export const claimsPart4: readonly ClaimEntry[] = [
   {
     file: 'legal/privacy.ts',
     exportPath: 'PRIVACY_SECTIONS[1].listItems[4]',
-    text: 'To diagnose application errors using error telemetry (Sentry). When an error occurs, a partial session recording of the moments preceding the crash may be captured to aid debugging. No proactive or continuous session recording is performed.',
-    evidence: [LEGAL_PRIVACY_CONTENT],
+    text: 'To diagnose application errors using error telemetry (Sentry). Session recording is disabled.',
+    evidence: [LEGAL_PRIVACY_CONTENT, SENTRY_USAGE_POLICY, SENTRY_BROWSER_USAGE_TEST],
   },
   {
     file: 'legal/privacy.ts',
@@ -551,14 +553,14 @@ export const claimsPart4: readonly ClaimEntry[] = [
   {
     file: 'legal/privacy.ts',
     exportPath: 'PRIVACY_SECTIONS[2].thirdParties[5].description',
-    text: 'application error tracking and crash-replay diagnostics',
-    evidence: [LEGAL_PRIVACY_CONTENT],
+    text: 'application error tracking',
+    evidence: [LEGAL_PRIVACY_CONTENT, SENTRY_USAGE_POLICY, SENTRY_BROWSER_USAGE_TEST],
   },
   {
     file: 'legal/privacy.ts',
     exportPath: 'PRIVACY_SECTIONS[2].thirdParties[5].extra',
-    text: 'Error data may include browser context, page URL, and a partial session recording captured at the time of an error. No continuous session recording is performed.',
-    evidence: [LEGAL_PRIVACY_CONTENT],
+    text: 'Error data may include browser context and page URL. Session recording is disabled.',
+    evidence: [LEGAL_PRIVACY_CONTENT, SENTRY_USAGE_POLICY, SENTRY_BROWSER_USAGE_TEST],
   },
   {
     file: 'legal/privacy.ts',
@@ -647,8 +649,8 @@ export const claimsPart4: readonly ClaimEntry[] = [
   {
     file: 'legal/privacy.ts',
     exportPath: 'PRIVACY_SECTIONS[7].paragraphs[0]',
-    text: 'Necessary cookies (session, role, CSRF, collaborative node id, and the consent cookie itself) run to provide the service. Optional analytics, Speed Insights, and Sentry replay stay off until you accept. Reject all is offered with the same prominence as Accept all. Global Privacy Control and Do Not Track are treated as reject-optional. The full inventory lives on the Cookie Policy at https://revealui.com/cookies.',
-    evidence: [LEGAL_PRIVACY_CONTENT],
+    text: 'Necessary cookies (session, role, CSRF, collaborative node id, and the consent cookie itself) run to provide the service. Optional analytics and Speed Insights stay off until you accept. Sentry session replay remains disabled. Reject all is offered with the same prominence as Accept all. Global Privacy Control and Do Not Track are treated as reject-optional. The full inventory lives on the Cookie Policy at https://revealui.com/cookies.',
+    evidence: [LEGAL_PRIVACY_CONTENT, SENTRY_USAGE_POLICY, SENTRY_BROWSER_USAGE_TEST],
   },
   {
     file: 'legal/privacy.ts',

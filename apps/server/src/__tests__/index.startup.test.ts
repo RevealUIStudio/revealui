@@ -32,6 +32,36 @@ import { describe, expect, it } from 'vitest';
 const indexSource = readFileSync(resolve(__dirname, '..', 'index.ts'), 'utf-8');
 const workerSource = readFileSync(resolve(__dirname, '..', 'worker.ts'), 'utf-8');
 
+it.each([
+  ['API', indexSource],
+  ['worker', workerSource],
+])('%s loads the shared Sentry initializer before the app graph', (_name, source) => {
+  using api = new API();
+  using parsedLease = api.createSourceFile('entry.ts', source);
+  const ast = parsedLease.sourceFile;
+  const first = ast.statements[0];
+  expect(
+    first && ts.isImportDeclaration(first) && ts.isStringLiteral(first.moduleSpecifier)
+      ? first.moduleSpecifier.text
+      : undefined,
+  ).toBe('./lib/sentry.js');
+  const initCalls: ts.CallExpression[] = [];
+  function visit(node: ts.Node): void {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ts.isIdentifier(node.expression.expression) &&
+      node.expression.expression.text === 'Sentry' &&
+      node.expression.name.text === 'init'
+    ) {
+      initCalls.push(node);
+    }
+    node.forEachChild(visit);
+  }
+  visit(ast);
+  expect(initCalls).toHaveLength(0);
+});
+
 const PROD_GUARD = "if (process.env.NODE_ENV === 'production') {";
 const DEV_GUARD = "if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {";
 

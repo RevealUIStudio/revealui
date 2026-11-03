@@ -5,8 +5,5 @@ import { shouldInitSentryFromEnv } from './src/lib/config/sentry-gate';
 if (shouldInitSentryFromEnv(process.env)) {
   Sentry.init({
     ...sentryConfig,
-    // Disable replay on edge (client-only feature)
-    replaysSessionSampleRate: 0,
-    replaysOnErrorSampleRate: 0,
   });
 }

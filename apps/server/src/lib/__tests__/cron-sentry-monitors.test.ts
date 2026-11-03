@@ -22,6 +22,7 @@ vi.mock('@sentry/node', () => ({
 
 import { logger } from '@revealui/core/observability/logger';
 import {
+  classifyCronJobOutcome,
   DEFAULT_DISPATCH_MONITOR_SLUG,
   DEFAULT_WORKER_HEARTBEAT_MS,
   DEFAULT_WORKER_MONITOR_SLUG,
@@ -30,6 +31,7 @@ import {
   jobMonitorConfig,
   jobMonitorSlug,
   MONITORED_JOB_NAMES,
+  missingRequiredCronJobs,
   resolveDispatchMonitorSlug,
   resolveWorkerHeartbeatMs,
   resolveWorkerMonitorSlug,
@@ -124,20 +126,12 @@ describe('cron sentry monitor config', () => {
     expect(sentryCronEnabled({ SENTRY_DSN: FAKE_SENTRY_DSN })).toBe(true);
   });
 
-  it('wires the worker heartbeat after serve and wraps dispatch with withMonitor', () => {
+  it('wires the worker heartbeat after serve', () => {
     const workerSource = readFileSync(resolve(__dirname, '../../worker.ts'), 'utf8');
     const serveAt = workerSource.indexOf('serve({ fetch: app.fetch, port })');
     const heartbeatAt = workerSource.indexOf('startWorkerSentryHeartbeat()');
     expect(serveAt).toBeGreaterThan(-1);
     expect(heartbeatAt).toBeGreaterThan(serveAt);
-
-    const dispatchSource = readFileSync(
-      resolve(__dirname, '../../routes/cron/dispatch.ts'),
-      'utf8',
-    );
-    expect(dispatchSource).toContain('Sentry.withMonitor(resolveDispatchMonitorSlug()');
-    expect(dispatchSource).toContain('Sentry.withMonitor(jobMonitorSlug(job.name)');
-    expect(dispatchSource).toContain('readJsonJobBody(res, job.name)');
   });
 });
 
@@ -209,5 +203,41 @@ describe('worker sentry heartbeat', () => {
       'Sentry worker heartbeat failed',
       expect.objectContaining({ error: 'transport down' }),
     );
+  });
+});
+
+describe('cron outcome classification', () => {
+  it.each([
+    { status: 200, body: { skipped: true }, required: true, outcome: 'error' },
+    { status: 200, body: { status: 'skipped' }, required: true, outcome: 'error' },
+    { status: 200, body: { skipped: true }, required: false, outcome: 'skipped' },
+    { status: 200, body: { status: 'skipped' }, required: false, outcome: 'skipped' },
+    { status: 200, body: { ok: false, skipped: true }, required: false, outcome: 'error' },
+    { status: 200, body: { success: false }, required: false, outcome: 'error' },
+    { status: 200, body: { status: 'partial' }, required: false, outcome: 'error' },
+    { status: 200, body: { status: 'error' }, required: true, outcome: 'error' },
+    { status: 200, body: null, required: true, outcome: 'error' },
+    { status: 200, body: [], required: true, outcome: 'error' },
+    { status: 200, body: 'ok', required: true, outcome: 'error' },
+    { status: 302, body: {}, required: false, outcome: 'error' },
+    { status: 500, body: { skipped: true }, required: false, outcome: 'error' },
+    {
+      status: 200,
+      body: { skipped: 2, failed: 1, critical: 3, results: [{ ok: false }] },
+      required: true,
+      outcome: 'ok',
+    },
+  ])('classifies $status / $body as $outcome', ({ status, body, required, outcome }) => {
+    expect(classifyCronJobOutcome(status, body, required)).toBe(outcome);
+  });
+
+  it('requires every billing-critical job even when other jobs complete', () => {
+    expect(missingRequiredCronJobs(MONITORED_JOB_NAMES)).toEqual([]);
+    expect(
+      missingRequiredCronJobs(
+        [...MONITORED_JOB_NAMES].filter((name) => name !== 'billing-readiness'),
+      ),
+    ).toEqual(['billing-readiness']);
+    expect(missingRequiredCronJobs(['cleanup'])).toEqual([...MONITORED_JOB_NAMES]);
   });
 });

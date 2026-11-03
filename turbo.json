@@ -61,7 +61,19 @@
         "DOCS_PORT",
         "YOUTUBE_BASE_URL",
         "POSTGRES_URL",
-        "DATABASE_URL"
+        "DATABASE_URL",
+        "SENTRY_ENVIRONMENT",
+        "SENTRY_ORG",
+        "SENTRY_PROJECT",
+        "SENTRY_RELEASE",
+        "SENTRY_URL",
+        "VERCEL_ENV",
+        "VERCEL_URL",
+        "VERCEL_PROJECT_PRODUCTION_URL",
+        "SESSION_COOKIE_DOMAIN",
+        "PASSKEY_RP_ID",
+        "PASSKEY_ORIGIN",
+        "CORS_ORIGIN"
       ],
       "inputs": [
         "src/**",
@@ -70,9 +82,11 @@
         "tsconfig.json",
         "tsup.config.ts",
         "vite.config.ts",
-        "next.config.mjs"
+        "next.config.mjs",
+        "sentry.*.config.ts"
       ],
-      "outputs": ["dist/**", ".next/**", "output/**", "public/**"]
+      "outputs": ["dist/**", ".next/**", "output/**", "public/**"],
+      "passThroughEnv": ["SENTRY_AUTH_TOKEN"]
     },
     "dev": {
       "cache": false,

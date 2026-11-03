@@ -39,7 +39,7 @@ export const REQUIRED_IN_PRODUCTION_HOSTED = [
   // signals. Without it, ops email falls back to a hard-coded default; making
   // this required forces an explicit decision per environment.
   'REVEALUI_ALERT_EMAIL',
-  // Sentry DSN for error capture. The Sentry init in apps/server/src/index.ts
+  // Sentry DSN for error capture. The shared Sentry init in apps/server/src/lib/sentry.ts
   // is guarded by `if (process.env.SENTRY_DSN)`, so a missing value silently
   // drops all Sentry coverage with no boot-time failure. Making this required
   // ensures we never boot a hosted production deployment without Sentry wired —

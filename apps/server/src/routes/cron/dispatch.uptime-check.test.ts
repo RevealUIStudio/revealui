@@ -96,14 +96,14 @@ function clearEnv(): void {
   delete process.env.CRON_SECRET_PREVIOUS;
 }
 
-async function invokeDispatch(): Promise<DispatchBody> {
+async function invokeDispatch(expectedStatus = 200): Promise<DispatchBody> {
   const res = await dispatchApp.fetch(
     new Request('http://localhost/dispatch', {
       method: 'GET',
       headers: { Authorization: `Bearer ${CRON_SECRET}` },
     }),
   );
-  expect(res.status).toBe(200);
+  expect(res.status).toBe(expectedStatus);
   expect(res.headers.get('content-type') ?? '').toContain('application/json');
   return (await res.json()) as DispatchBody;
 }
@@ -142,7 +142,7 @@ describe('dispatch fan-out to real uptime-check', () => {
   it('reports a non-JSON sub-job body without a JSON.parse throw', async () => {
     hoisted.state.plainTextPath = '/cleanup';
 
-    const body = await invokeDispatch();
+    const body = await invokeDispatch(503);
     const cleanup = body.results.find((job) => job.name === 'cleanup');
 
     expect(cleanup).toBeDefined();
@@ -156,7 +156,7 @@ describe('dispatch fan-out to real uptime-check', () => {
   it('keeps a JSON error status instead of treating it as a parse failure', async () => {
     hoisted.state.jsonErrorPath = '/cleanup';
 
-    const body = await invokeDispatch();
+    const body = await invokeDispatch(503);
     const cleanup = body.results.find((job) => job.name === 'cleanup');
 
     expect(cleanup?.status).toBe(401);

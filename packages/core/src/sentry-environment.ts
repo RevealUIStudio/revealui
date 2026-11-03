@@ -12,6 +12,37 @@ import { isStagingRevealHost, normalizeRequestHost } from './session-cookie-doma
 
 export type SentryEnvironmentName = 'production' | 'staging' | 'preview' | 'development' | 'test';
 
+/**
+ * Shared ingestion policy for the existing Sentry environment boundary.
+ * Errors remain unsampled. Optional data products stay off; the server can
+ * request a small production trace sample. This is not a billing cap: account
+ * quotas and spike protection must still bound total ingestion.
+ */
+export function resolveSentryUsageOptions({
+  environment,
+  productionBuild,
+  performanceTracing = false,
+}: {
+  environment: SentryEnvironmentName;
+  productionBuild: boolean;
+  performanceTracing?: boolean;
+}) {
+  const enabled = productionBuild && environment !== 'development' && environment !== 'test';
+  const traceRate = enabled && environment === 'production' && performanceTracing ? 0.01 : 0;
+  return {
+    enabled,
+    sampleRate: 1,
+    // A sampled upstream parent must not silently override our ingestion rate.
+    tracesSampler: () => traceRate,
+    replaysSessionSampleRate: 0,
+    replaysOnErrorSampleRate: 0,
+    profilesSampleRate: 0,
+    profileSessionSampleRate: 0,
+    enableLogs: false,
+    enableMetrics: false,
+  };
+}
+
 /** Non-secret label. Set `SENTRY_ENVIRONMENT=staging` on staging Vercel and Fly. */
 export const SENTRY_ENVIRONMENT_VAR = 'SENTRY_ENVIRONMENT';
 

@@ -67,6 +67,37 @@ export const MONITORED_JOB_NAMES: ReadonlySet<string> = new Set([
   'billing-readiness',
 ]);
 
+export type CronJobOutcome = 'ok' | 'skipped' | 'error';
+
+/** Only whole-job outcomes count here; scanned rows and domain findings have their own alerts. */
+export function classifyCronJobOutcome(
+  status: number,
+  body: unknown,
+  required: boolean,
+): CronJobOutcome {
+  if (status < 200 || status >= 300) return 'error';
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return 'error';
+  const result = body as Record<string, unknown>;
+  if (
+    result.ok === false ||
+    result.success === false ||
+    result.status === 'failed' ||
+    result.status === 'error' ||
+    result.status === 'partial'
+  )
+    return 'error';
+  if (result.skipped === true || result.status === 'skipped') {
+    return required ? 'error' : 'skipped';
+  }
+  return 'ok';
+}
+
+/** Aggregate success requires every billing-critical job to have run. */
+export function missingRequiredCronJobs(completedNames: Iterable<string>): string[] {
+  const completed = new Set(completedNames);
+  return [...MONITORED_JOB_NAMES].filter((name) => !completed.has(name));
+}
+
 export function sentryCronEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   const dsn = env.SENTRY_DSN;
   return typeof dsn === 'string' && dsn.trim().length > 0;

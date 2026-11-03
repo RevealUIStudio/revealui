@@ -1,4 +1,9 @@
-import { LEGAL_COOKIES_CONTENT, LEGAL_HIPAA_CONTENT } from './shared-refs.js';
+import {
+  LEGAL_COOKIES_CONTENT,
+  LEGAL_HIPAA_CONTENT,
+  SENTRY_BROWSER_USAGE_TEST,
+  SENTRY_USAGE_POLICY,
+} from './shared-refs.js';
 import type { ClaimEntry } from './types.js';
 
 export const claimsPart7: readonly ClaimEntry[] = [
@@ -77,8 +82,22 @@ export const claimsPart7: readonly ClaimEntry[] = [
   {
     file: 'legal/cookies.ts',
     exportPath: 'COOKIES_SECTIONS[2].listItems[2]',
-    text: 'Sentry error tracking: crash diagnostics. Session replay and performance tracing load only after analytics consent. A HIPAA configuration keeps Sentry replay and tracing off.',
-    evidence: [LEGAL_COOKIES_CONTENT],
+    text: 'Sentry error tracking: crash diagnostics. Session replay and browser performance tracing are disabled. A HIPAA configuration disables third-party browser error tracking.',
+    evidence: [
+      LEGAL_COOKIES_CONTENT,
+      SENTRY_USAGE_POLICY,
+      SENTRY_BROWSER_USAGE_TEST,
+      {
+        kind: 'test',
+        ref: 'apps/marketing/app/__tests__/sentry.test.ts#keeps HIPAA error tracking dormant even when called outside the guarded entry point',
+        note: 'Marketing initializer and render-error helper enforce the existing browser HIPAA gate.',
+      },
+      {
+        kind: 'code',
+        ref: 'apps/admin/src/lib/config/sentry-gate.ts',
+        note: 'Admin browser initialization also respects the HIPAA profile.',
+      },
+    ],
   },
   {
     file: 'legal/cookies.ts',

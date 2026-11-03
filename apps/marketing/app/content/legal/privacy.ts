@@ -72,7 +72,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
       'To process payments and manage subscriptions',
       'To send transactional emails (password resets, billing notifications, license delivery)',
       'To detect and prevent fraud, abuse, and security incidents',
-      'To diagnose application errors using error telemetry (Sentry). When an error occurs, a partial session recording of the moments preceding the crash may be captured to aid debugging. No proactive or continuous session recording is performed.',
+      'To diagnose application errors using error telemetry (Sentry). Session recording is disabled.',
       'To respond to support requests',
     ],
     paragraphs: [
@@ -115,11 +115,11 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
       },
       {
         name: 'Sentry',
-        description: 'application error tracking and crash-replay diagnostics',
+        description: 'application error tracking',
         policyLabel: 'Sentry Privacy Policy',
         policyUrl: 'https://sentry.io/privacy/',
         extra:
-          'Error data may include browser context, page URL, and a partial session recording captured at the time of an error. No continuous session recording is performed.',
+          'Error data may include browser context and page URL. Session recording is disabled.',
       },
     ],
     paragraphs: [
@@ -162,7 +162,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
   {
     heading: '8. Cookies and trackers',
     paragraphs: [
-      'Necessary cookies (session, role, CSRF, collaborative node id, and the consent cookie itself) run to provide the service. Optional analytics, Speed Insights, and Sentry replay stay off until you accept. Reject all is offered with the same prominence as Accept all. Global Privacy Control and Do Not Track are treated as reject-optional. The full inventory lives on the Cookie Policy at https://revealui.com/cookies.',
+      'Necessary cookies (session, role, CSRF, collaborative node id, and the consent cookie itself) run to provide the service. Optional analytics and Speed Insights stay off until you accept. Sentry session replay remains disabled. Reject all is offered with the same prominence as Accept all. Global Privacy Control and Do Not Track are treated as reject-optional. The full inventory lives on the Cookie Policy at https://revealui.com/cookies.',
     ],
   },
   {
