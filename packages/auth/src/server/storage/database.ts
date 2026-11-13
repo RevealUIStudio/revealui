@@ -8,9 +8,9 @@
 // Import config module (ESM)
 // Config uses proxy for lazy loading, so import is safe - validation only happens on property access
 import configModule from '@revealui/config';
-import { createRestClient, type Database } from '@revealui/db/client';
+import { createRestClient, type Database, withTransaction } from '@revealui/db/client';
 import { rateLimits } from '@revealui/db/schema';
-import { and, eq, gte } from 'drizzle-orm';
+import { and, eq, gte, sql } from 'drizzle-orm';
 import type { Storage } from './interface.js';
 
 export class DatabaseStorage implements Storage {
@@ -91,42 +91,40 @@ export class DatabaseStorage implements Storage {
   }
 
   /**
-   * Atomically read and update a value using a database transaction.
-   * Falls back to non-atomic get-then-set if transactions are unavailable
-   * (e.g., Neon HTTP mode in environments that don't support advisory locks).
+   * Serialize same-key updates through the maintained transaction owner.
+   * The transaction-scoped lock covers absent and expired rows as well as
+   * existing values, and is released on commit or rollback. Database and
+   * updater errors propagate without retrying or degrading to get-then-set.
    */
   async atomicUpdate(
     key: string,
     updater: (existing: string | null) => { value: string; ttlSeconds: number },
   ): Promise<void> {
-    try {
-      await this.db.transaction(async (tx) => {
-        const now = new Date();
-        const [result] = await tx
-          .select({ value: rateLimits.value })
-          .from(rateLimits)
-          .where(and(eq(rateLimits.key, key), gte(rateLimits.resetAt, now)))
-          .limit(1);
-        const { value, ttlSeconds } = updater(result?.value ?? null);
-        const resetAt = new Date(Date.now() + ttlSeconds * 1000);
-        await tx
-          .insert(rateLimits)
-          .values({ key, value, resetAt })
-          .onConflictDoUpdate({
-            target: rateLimits.key,
-            set: { value, resetAt, updatedAt: new Date() },
-          });
-      });
-    } catch (error) {
-      // Only fall back for transaction-not-supported errors (e.g., Neon HTTP serverless).
-      // Re-throw real DB errors (connection failures, constraint violations, deadlocks).
-      const msg = error instanceof Error ? error.message : String(error);
-      if (!(msg.includes('transaction') || msg.includes('Transaction'))) {
-        throw error;
-      }
-      const existing = await this.get(key);
-      const { value, ttlSeconds } = updater(existing);
-      await this.set(key, value, ttlSeconds);
-    }
+    await withTransaction(this.db, async (tx) => {
+      // A row lock alone cannot protect the first write to a missing key.
+      // Namespace the lock separately from other application advisory locks.
+      // Hash collisions only serialize unrelated keys; they cannot lose writes.
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtextextended(${`revealui:auth:rate_limits:${key}`}, 0))`,
+      );
+
+      // Read in a separate statement after acquiring the lock so READ COMMITTED
+      // sees the previous writer's commit. Evaluate expiry after any lock wait.
+      const now = new Date();
+      const [result] = await tx
+        .select({ value: rateLimits.value })
+        .from(rateLimits)
+        .where(and(eq(rateLimits.key, key), gte(rateLimits.resetAt, now)))
+        .limit(1);
+      const { value, ttlSeconds } = updater(result?.value ?? null);
+      const resetAt = new Date(Date.now() + ttlSeconds * 1000);
+      await tx
+        .insert(rateLimits)
+        .values({ key, value, resetAt })
+        .onConflictDoUpdate({
+          target: rateLimits.key,
+          set: { value, resetAt, updatedAt: new Date() },
+        });
+    });
   }
 }

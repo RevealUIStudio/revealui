@@ -23,12 +23,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 let testDb: TestDb;
 
-vi.mock('@revealui/db/client', () => ({
+vi.mock('@revealui/db/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@revealui/db/client')>()),
   getClient: () => testDb.drizzle,
-  // DatabaseStorage's constructor calls createRestClient() to open its own real
-  // `pg` Pool. The pool is never queried in these tests — its `.db` is
-  // swapped for the PGlite-backed client immediately after construction —
-  // but the constructor call itself must not throw.
+  // Keep the real withTransaction helper, which delegates unowned clients to
+  // their transaction API. Only inject the local PGlite client at the factory.
   createRestClient: () => testDb.drizzle,
 }));
 
@@ -36,7 +35,6 @@ vi.mock('@revealui/core/observability/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-import type { Database } from '@revealui/db/client';
 import { users } from '@revealui/db/schema';
 import bcrypt from 'bcryptjs';
 import { signIn } from '../auth.js';
@@ -113,13 +111,9 @@ describe('onInit bootstrap admin → signIn (PGlite, fresh unlicensed self-host)
     // resolves DatabaseStorage, never InMemoryStorage. The previous test never
     // exercised that path (POSTGRES_URL/DATABASE_URL are forced empty by this
     // package's vitest.config.ts, so getStorage() fell back to in-memory).
-    // DatabaseStorage's constructor opens its own real `pg` Pool via a
-    // connection string, which PGlite (no TCP listener) can't satisfy — so
-    // build one against a throwaway address (never queried) and swap its
-    // internal Drizzle client for the PGlite-backed one, exercising the exact
-    // same rate_limits SQL (get/set/atomicUpdate) DatabaseStorage runs in prod.
+    // The factory mock injects PGlite without opening a TCP connection. The
+    // storage still executes its real SQL and the maintained transaction helper.
     const dbBackedStorage = new DatabaseStorage('postgresql://unused:unused@localhost:5432/unused');
-    (dbBackedStorage as unknown as { db: Database }).db = testDb.drizzle as unknown as Database;
     setStorage(dbBackedStorage);
 
     try {

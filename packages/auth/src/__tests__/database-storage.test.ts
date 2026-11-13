@@ -1,8 +1,8 @@
 /**
  * DatabaseStorage Tests (T-04)
  *
- * Covers atomicUpdate race condition prevention, transaction fallback
- * for serverless environments, incr semantics, and TTL expiration.
+ * Covers storage semantics and fail-closed transaction errors. Concurrent
+ * PostgreSQL behavior is covered by database-storage.postgres.test.ts.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -41,6 +41,7 @@ vi.mock('@revealui/config', () => ({
 
 vi.mock('@revealui/db/client', () => ({
   createRestClient: vi.fn(() => mockDb),
+  withTransaction: vi.fn(async (db, callback) => db.transaction(callback)),
 }));
 
 vi.mock('@revealui/db/schema', () => ({
@@ -51,6 +52,7 @@ vi.mock('drizzle-orm', () => ({
   eq: vi.fn((_col, _val) => ({ type: 'eq' })),
   and: vi.fn((...args: unknown[]) => ({ type: 'and', args })),
   gte: vi.fn((_col, _val) => ({ type: 'gte' })),
+  sql: vi.fn(),
 }));
 
 // ─── Import under test ───────────────────────────────────────────────────────
@@ -137,6 +139,7 @@ describe('DatabaseStorage', () => {
         const txValues = vi.fn().mockReturnValue({ onConflictDoUpdate: txOnConflict });
         const txInsert = vi.fn().mockReturnValue({ values: txValues });
         const tx = {
+          execute: vi.fn().mockResolvedValue(undefined),
           select: mockSelect,
           insert: txInsert,
         };
@@ -154,6 +157,7 @@ describe('DatabaseStorage', () => {
         const txValues = vi.fn().mockReturnValue({ onConflictDoUpdate: txOnConflict });
         const txInsert = vi.fn().mockReturnValue({ values: txValues });
         const tx = {
+          execute: vi.fn().mockResolvedValue(undefined),
           select: mockSelect,
           insert: txInsert,
         };
@@ -175,6 +179,7 @@ describe('DatabaseStorage', () => {
         const txValues = vi.fn().mockReturnValue({ onConflictDoUpdate: txOnConflict });
         const txInsert = vi.fn().mockReturnValue({ values: txValues });
         const tx = {
+          execute: vi.fn().mockResolvedValue(undefined),
           select: mockSelect,
           insert: txInsert,
         };
@@ -195,6 +200,7 @@ describe('DatabaseStorage', () => {
         const txValues = vi.fn().mockReturnValue({ onConflictDoUpdate: txOnConflict });
         const txInsert = vi.fn().mockReturnValue({ values: txValues });
         const tx = {
+          execute: vi.fn().mockResolvedValue(undefined),
           select: mockSelect,
           insert: txInsert,
         };
@@ -214,6 +220,7 @@ describe('DatabaseStorage', () => {
         const txValues = vi.fn().mockReturnValue({ onConflictDoUpdate: txOnConflict });
         const txInsert = vi.fn().mockReturnValue({ values: txValues });
         const tx = {
+          execute: vi.fn().mockResolvedValue(undefined),
           select: mockSelect,
           insert: txInsert,
         };
@@ -225,63 +232,37 @@ describe('DatabaseStorage', () => {
     });
   });
 
-  describe('atomicUpdate  -  transaction fallback', () => {
-    it('falls back to get+set when transaction is not supported', async () => {
-      mockTransaction.mockRejectedValue(new Error('transaction is not supported'));
-      mockSelectLimit.mockResolvedValue([]);
-      mockOnConflictDoUpdate.mockResolvedValue(undefined);
-
-      const updater = vi.fn().mockReturnValue({ value: 'fallback', ttlSeconds: 60 });
-
-      await storage.atomicUpdate('k', updater);
-      expect(updater).toHaveBeenCalledWith(null);
-      // Should have called get (via select) and set (via insert)
-      expect(mockSelectLimit).toHaveBeenCalled();
-      expect(mockInsert).toHaveBeenCalled();
-    });
-
-    it('falls back on "Transaction" (capitalized) error', async () => {
-      mockTransaction.mockRejectedValue(new Error('Transaction not available in serverless'));
-      mockSelectLimit.mockResolvedValue([{ value: '3' }]);
-      mockOnConflictDoUpdate.mockResolvedValue(undefined);
-
-      const updater = vi.fn().mockReturnValue({ value: '4', ttlSeconds: 60 });
-
-      await storage.atomicUpdate('k', updater);
-      expect(updater).toHaveBeenCalledWith('3');
-    });
-
-    it('re-throws real database errors (not transaction-related)', async () => {
-      mockTransaction.mockRejectedValue(new Error('Connection refused'));
-
+  describe('atomicUpdate  -  error propagation', () => {
+    it.each([
+      new Error('transaction is not supported'),
+      new Error('Transaction not available in serverless'),
+      new Error('transaction commit failed'),
+      new Error('Connection refused'),
+      new Error('duplicate key violates unique constraint'),
+      new Error('deadlock detected'),
+      'some string error',
+    ])('propagates %s without a get/set fallback', async (error) => {
+      mockTransaction.mockRejectedValue(error);
       const updater = vi.fn().mockReturnValue({ value: 'x', ttlSeconds: 60 });
 
-      await expect(storage.atomicUpdate('k', updater)).rejects.toThrow('Connection refused');
+      await expect(storage.atomicUpdate('k', updater)).rejects.toBe(error);
+      expect(updater).not.toHaveBeenCalled();
+      expect(mockSelect).not.toHaveBeenCalled();
+      expect(mockInsert).not.toHaveBeenCalled();
     });
 
-    it('re-throws constraint violation errors', async () => {
-      mockTransaction.mockRejectedValue(new Error('duplicate key violates unique constraint'));
+    it('does not retry an updater that throws a transaction-related error', async () => {
+      mockTransaction.mockImplementation(async (cb: (tx: unknown) => Promise<void>) =>
+        cb({ select: mockSelect, execute: vi.fn().mockResolvedValue(undefined) }),
+      );
+      const error = new Error('transaction updater failed');
+      const updater = vi.fn(() => {
+        throw error;
+      });
 
-      const updater = vi.fn().mockReturnValue({ value: 'x', ttlSeconds: 60 });
-
-      await expect(storage.atomicUpdate('k', updater)).rejects.toThrow('unique constraint');
-    });
-
-    it('re-throws deadlock errors', async () => {
-      mockTransaction.mockRejectedValue(new Error('deadlock detected'));
-
-      const updater = vi.fn().mockReturnValue({ value: 'x', ttlSeconds: 60 });
-
-      await expect(storage.atomicUpdate('k', updater)).rejects.toThrow('deadlock');
-    });
-
-    it('handles non-Error thrown values in fallback check', async () => {
-      mockTransaction.mockRejectedValue('some string error');
-
-      const updater = vi.fn().mockReturnValue({ value: 'x', ttlSeconds: 60 });
-
-      // String "some string error" doesn't contain "transaction" → should re-throw
-      await expect(storage.atomicUpdate('k', updater)).rejects.toBe('some string error');
+      await expect(storage.atomicUpdate('k', updater)).rejects.toBe(error);
+      expect(updater).toHaveBeenCalledOnce();
+      expect(mockInsert).not.toHaveBeenCalled();
     });
   });
 
@@ -297,6 +278,7 @@ describe('DatabaseStorage', () => {
         });
         const txInsert = vi.fn().mockReturnValue({ values: txValues });
         const tx = {
+          execute: vi.fn().mockResolvedValue(undefined),
           select: mockSelect,
           insert: txInsert,
         };

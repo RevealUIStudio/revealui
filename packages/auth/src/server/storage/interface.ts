@@ -43,8 +43,8 @@ export interface Storage {
   /**
    * Atomically read and update a value.
    * The updater receives the current value (or null) and returns the new value + TTL.
-   * Implementations that support DB transactions should do so; others fall back to
-   * a non-atomic get-then-set, which is safe for low-concurrency scenarios.
+   * When provided, this method must serialize concurrent same-key updater calls.
+   * Errors must propagate without retrying the updater or falling back to get/set.
    */
   atomicUpdate?(
     key: string,
