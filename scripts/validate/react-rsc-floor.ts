@@ -3,25 +3,21 @@
 /**
  * React RSC CVE Floor Validation
  *
- * Enforces the resolved-version security floor for the December-2025 React
- * RSC CVE series: CVE-2025-55182 "React2Shell" (CVSS 10.0 unauthenticated
- * RCE via flight-protocol deserialization at Server Function endpoints),
- * CVE-2025-55184 (DoS) + CVE-2025-55183 (source exposure), and
- * CVE-2025-67779 (follow-up for the incomplete DoS fix). The final fixed
- * floor is 19.2.4 (react.dev advisories 2025-12-03 and 2025-12-11).
+ * Enforces the React RSC security floor, including CVE-2026-126187
+ * (GHSA-xqc2-xf4c-x3h3). The current 19.2 release line is patched in
+ * 19.2.9; the 19.3 line requires 19.3.1.
+ * https://github.com/react/react/security/advisories/GHSA-xqc2-xf4c-x3h3
  *
  * Rules:
  *   1. react, react-dom, and react-server-dom-webpack must each RESOLVE at
- *      >=19.2.4. Resolved versions come from node_modules/.pnpm metadata,
+ *      >=19.2.9. Resolved versions come from node_modules/.pnpm metadata,
  *      not declared ranges, so catalog drift or a pnpm override below the
  *      floor is caught.
  *   2. All resolved copies of the three must be ONE identical version:
  *      skew between react and its server-dom binding is itself a failure
  *      mode for the RSC flight protocol.
  *   3. A package absent from the dependency graph passes (absence is not
- *      exposure). react-server-dom-webpack is not a dependency today; it
- *      arrives with @revealui/router 0.4.0 RSC mode and this check starts
- *      guarding it automatically.
+ *      exposure). The router and RSC POC currently depend on the binding.
  *
  * Source: internal RSC-router design re-audit (2026-07-04), finding F8.
  *
@@ -34,11 +30,12 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'yaml';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/** Final fixed version for the Dec-2025 React RSC CVE series. */
-export const REACT_RSC_FLOOR = '19.2.4';
+/** Patched floor for the workspace 19.2 release line (CVE-2026-126187). */
+export const REACT_RSC_FLOOR = '19.2.9';
 
 /** The flight-protocol trio that must clear the floor in lockstep. */
 export const LOCKSTEP_PACKAGES = ['react', 'react-dom', 'react-server-dom-webpack'] as const;
@@ -104,15 +101,11 @@ export function compareVersions(a: ParsedVersion, b: ParsedVersion): number {
 }
 
 /**
- * Read every resolved copy of the lockstep packages from the pnpm virtual
- * store (node_modules/.pnpm/<pkg>@<version>[peer-suffix]/node_modules/
- * <pkg>/package.json). The inner manifest is the authority; directory
- * names are only a cheap prefix filter, so peer-suffix naming changes
- * cannot skew the result. Multiple installed copies of one package
- * surface as multiple versions.
- *
- * Throws when the virtual store is missing: "cannot verify" must fail the
- * gate loudly instead of passing vacuously.
+ * Read the active pnpm installation graph, then verify its package manifests.
+ * pnpm retains obsolete directories after updates; those are cache entries,
+ * not installed dependencies. The installed lockfile (not the source lockfile
+ * or declared ranges) identifies the live versions. Missing metadata or a
+ * missing active manifest fails closed.
  */
 export function collectResolvedVersions(root: string = ROOT): Map<string, string[]> {
   const virtualStore = join(root, 'node_modules', '.pnpm');
@@ -122,6 +115,29 @@ export function collectResolvedVersions(root: string = ROOT): Map<string, string
         'resolved versions cannot be verified without it',
     );
   }
+
+  const installedLockfile = join(virtualStore, 'lock.yaml');
+  if (!existsSync(installedLockfile)) {
+    throw new Error('pnpm installed lockfile is missing - run pnpm install first');
+  }
+  const installed: unknown = parse(readFileSync(installedLockfile, 'utf8'));
+  if (
+    typeof installed !== 'object' ||
+    installed === null ||
+    !('snapshots' in installed) ||
+    typeof installed.snapshots !== 'object' ||
+    installed.snapshots === null ||
+    Array.isArray(installed.snapshots)
+  ) {
+    throw new Error('pnpm installed dependency snapshots are missing or invalid');
+  }
+  const active = new Set<string>();
+  for (const snapshot of Object.keys(installed.snapshots)) {
+    if (!LOCKSTEP_PACKAGES.some((name) => snapshot.startsWith(`${name}@`))) continue;
+    const peerStart = snapshot.indexOf('(');
+    active.add(peerStart === -1 ? snapshot : snapshot.slice(0, peerStart));
+  }
+  const verified = new Set<string>();
 
   const found = new Map<string, Set<string>>();
   for (const name of LOCKSTEP_PACKAGES) {
@@ -138,7 +154,15 @@ export function collectResolvedVersions(root: string = ROOT): Map<string, string
       version?: unknown;
     };
     if (manifest.name === name && typeof manifest.version === 'string') {
+      const id = `${name}@${manifest.version}`;
+      if (!active.has(id)) continue;
       found.get(name)?.add(manifest.version);
+      verified.add(id);
+    }
+  }
+  for (const id of active) {
+    if (!verified.has(id)) {
+      throw new Error(`Active pnpm dependency ${id} has no installed manifest - run pnpm install`);
     }
   }
 
@@ -195,13 +219,15 @@ export function evaluateFloor(resolved: ReadonlyMap<string, readonly string[]>):
         });
         continue;
       }
-      if (compareVersions(parsed, FLOOR_PARSED) < 0) {
+      // 19.3.0 is also affected even though it sorts above the 19.2 floor.
+      const requiredFloor = parsed.major === 19 && parsed.minor === 3 ? '19.3.1' : REACT_RSC_FLOOR;
+      const floor = requiredFloor === REACT_RSC_FLOOR ? FLOOR_PARSED : mustParse(requiredFloor);
+      if (compareVersions(parsed, floor) < 0) {
         violations.push({
           rule: 'below-floor',
           detail:
-            `${name}@${version} resolves below ${REACT_RSC_FLOOR}, the final fix for the ` +
-            'Dec-2025 React RSC CVE series (CVE-2025-55182 "React2Shell" RCE, ' +
-            'CVE-2025-55184 DoS, CVE-2025-55183 source exposure, CVE-2025-67779 follow-up)',
+            `${name}@${version} resolves below ${requiredFloor}, required for ` +
+            'CVE-2026-126187 (GHSA-xqc2-xf4c-x3h3) and the prior React RSC CVE series',
         });
       }
     }
@@ -244,7 +270,7 @@ function main(): void {
     }
     process.stderr.write(
       '\nReact RSC CVE floor: FAIL - hold react, react-dom, and react-server-dom-webpack ' +
-        `at >=${REACT_RSC_FLOOR}, lockstep-exact (react.dev advisories 2025-12-03 / 2025-12-11)\n`,
+        `at >=${REACT_RSC_FLOOR}, lockstep-exact (GHSA-xqc2-xf4c-x3h3; 19.3 requires >=19.3.1)\n`,
     );
     process.exit(1);
   }

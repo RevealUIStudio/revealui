@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   collectResolvedVersions,
@@ -78,19 +81,19 @@ describe('compareVersions', () => {
 });
 
 describe('evaluateFloor', () => {
-  it('pins the floor constant to the final fix of the Dec-2025 CVE series', () => {
+  it('pins the floor constant to the final fix of the CVE-2026-126187', () => {
     // Lowering this constant is a security decision, not a refactor: the
     // test forces any such change to touch this file and say why.
-    expect(REACT_RSC_FLOOR).toBe('19.2.4');
+    expect(REACT_RSC_FLOOR).toBe('19.2.9');
     expect([...LOCKSTEP_PACKAGES]).toEqual(['react', 'react-dom', 'react-server-dom-webpack']);
   });
 
   it('passes when all three resolve lockstep above the floor', () => {
     const report = evaluateFloor(
       resolvedMap({
-        react: ['19.2.7'],
-        'react-dom': ['19.2.7'],
-        'react-server-dom-webpack': ['19.2.7'],
+        react: ['19.2.10'],
+        'react-dom': ['19.2.10'],
+        'react-server-dom-webpack': ['19.2.10'],
       }),
     );
     expect(report.violations).toEqual([]);
@@ -99,9 +102,9 @@ describe('evaluateFloor', () => {
   it('passes at exactly the floor (boundary)', () => {
     const report = evaluateFloor(
       resolvedMap({
-        react: ['19.2.4'],
-        'react-dom': ['19.2.4'],
-        'react-server-dom-webpack': ['19.2.4'],
+        react: ['19.2.9'],
+        'react-dom': ['19.2.9'],
+        'react-server-dom-webpack': ['19.2.9'],
       }),
     );
     expect(report.violations).toEqual([]);
@@ -109,7 +112,7 @@ describe('evaluateFloor', () => {
 
   it('passes with react-server-dom-webpack absent (pre-router-0.4.0 state) and says so', () => {
     const report = evaluateFloor(
-      resolvedMap({ react: ['19.2.7'], 'react-dom': ['19.2.7'], 'react-server-dom-webpack': [] }),
+      resolvedMap({ react: ['19.2.10'], 'react-dom': ['19.2.10'], 'react-server-dom-webpack': [] }),
     );
     expect(report.violations).toEqual([]);
     const skipLine = report.summary.find((line) => line.startsWith('react-server-dom-webpack'));
@@ -130,15 +133,15 @@ describe('evaluateFloor', () => {
     );
     const belowFloor = report.violations.filter((violation) => violation.rule === 'below-floor');
     expect(belowFloor).toHaveLength(3);
-    expect(belowFloor[0]?.detail).toContain('CVE-2025-55182');
+    expect(belowFloor[0]?.detail).toContain('CVE-2026-126187');
   });
 
-  it('fails a pre-release of the floor version (19.2.4-canary is below 19.2.4)', () => {
+  it('fails a pre-release of the floor version (19.2.9-canary is below 19.2.9)', () => {
     const report = evaluateFloor(
       resolvedMap({
-        react: ['19.2.4'],
-        'react-dom': ['19.2.4'],
-        'react-server-dom-webpack': ['19.2.4-canary-abc'],
+        react: ['19.2.9'],
+        'react-dom': ['19.2.9'],
+        'react-server-dom-webpack': ['19.2.9-canary-abc'],
       }),
     );
     expect(report.violations.map((violation) => violation.rule)).toContain('below-floor');
@@ -147,25 +150,45 @@ describe('evaluateFloor', () => {
   it('fails lockstep skew even when every version clears the floor', () => {
     const report = evaluateFloor(
       resolvedMap({
-        react: ['19.2.7'],
-        'react-dom': ['19.2.6'],
-        'react-server-dom-webpack': ['19.2.7'],
+        react: ['19.2.10'],
+        'react-dom': ['19.2.9'],
+        'react-server-dom-webpack': ['19.2.10'],
       }),
     );
     expect(report.violations).toHaveLength(1);
     expect(report.violations[0]?.rule).toBe('version-skew');
-    expect(report.violations[0]?.detail).toContain('react-dom=19.2.6');
+    expect(report.violations[0]?.detail).toContain('react-dom=19.2.9');
   });
 
   it('fails when one package resolves to multiple versions (skew within a package)', () => {
     const report = evaluateFloor(
       resolvedMap({
-        react: ['19.2.7', '19.3.0'],
-        'react-dom': ['19.2.7'],
+        react: ['19.2.10', '19.3.0'],
+        'react-dom': ['19.2.10'],
         'react-server-dom-webpack': [],
       }),
     );
     expect(report.violations.map((violation) => violation.rule)).toContain('version-skew');
+  });
+
+  it.each(['19.2.8', '19.3.0', '19.3.1-canary-abc'])(
+    'rejects an affected release even in lockstep: %s',
+    (version) => {
+      const report = evaluateFloor(
+        resolvedMap(Object.fromEntries(LOCKSTEP_PACKAGES.map((name) => [name, [version]]))),
+      );
+      expect(
+        report.violations.filter((violation) => violation.rule === 'below-floor'),
+      ).toHaveLength(3);
+    },
+  );
+
+  it('accepts the patched 19.3 release in lockstep', () => {
+    expect(
+      evaluateFloor(
+        resolvedMap(Object.fromEntries(LOCKSTEP_PACKAGES.map((name) => [name, ['19.3.1']]))),
+      ).violations,
+    ).toEqual([]);
   });
 
   it('fails closed on an unparseable resolved version', () => {
@@ -175,6 +198,52 @@ describe('evaluateFloor', () => {
 });
 
 describe('collectResolvedVersions', () => {
+  const temporaryRoots: string[] = [];
+  afterEach(() => {
+    for (const root of temporaryRoots.splice(0)) rmSync(root, { recursive: true, force: true });
+  });
+
+  function installedFixture(activeVersions: string[], storedVersions: string[]) {
+    const root = mkdtempSync(join(tmpdir(), 'react-floor-'));
+    temporaryRoots.push(root);
+    const store = join(root, 'node_modules/.pnpm');
+    mkdirSync(store, { recursive: true });
+    writeFileSync(
+      join(store, 'lock.yaml'),
+      JSON.stringify({
+        snapshots: Object.fromEntries(activeVersions.map((version) => [`react@${version}`, {}])),
+      }),
+    );
+    for (const version of storedVersions) {
+      const directory = join(store, `react@${version}`, 'node_modules/react');
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(join(directory, 'package.json'), JSON.stringify({ name: 'react', version }));
+    }
+    return root;
+  }
+
+  it('ignores obsolete cached copies outside the installed graph', () => {
+    const root = installedFixture(['19.2.9'], ['19.2.8', '19.2.9']);
+    expect(collectResolvedVersions(root).get('react')).toEqual(['19.2.9']);
+  });
+
+  it('still rejects an active vulnerable copy alongside a patched copy', () => {
+    const root = installedFixture(['19.2.8', '19.2.9'], ['19.2.8', '19.2.9']);
+    const report = evaluateFloor(collectResolvedVersions(root));
+    expect(report.violations.map((violation) => violation.rule)).toContain('below-floor');
+  });
+
+  it('fails closed when an active package is missing from disk', () => {
+    const root = installedFixture(['19.2.9'], ['19.2.8']);
+    expect(() => collectResolvedVersions(root)).toThrow('no installed manifest');
+  });
+
+  it('fails closed without installed dependency metadata', () => {
+    const root = installedFixture(['19.2.9'], ['19.2.9']);
+    rmSync(join(root, 'node_modules/.pnpm/lock.yaml'));
+    expect(() => collectResolvedVersions(root)).toThrow('installed lockfile');
+  });
+
   it('reads react from the real pnpm virtual store (pnpm-layout drift guard)', () => {
     // If the .pnpm directory layout ever changes shape, the collector would
     // report every package absent and the floor would pass vacuously. react
