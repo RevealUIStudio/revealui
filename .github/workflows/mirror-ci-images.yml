@@ -7,6 +7,7 @@ name: Mirror CI service images
 # Destination:
 #   ghcr.io/revealuistudio/pgvector:pg16   ← from docker.io/pgvector/pgvector:pg16
 #   ghcr.io/revealuistudio/postgres:16     ← from docker.io/library/postgres:16
+#   ghcr.io/revealuistudio/postgres:18     ← from docker.io/library/postgres:18
 #
 # Also run from ci.yml job `ensure-ci-images` so a cold GHCR still seeds on
 # every CI run before service containers start (needs: ensure-ci-images).
@@ -60,4 +61,5 @@ jobs:
           }
           mirror "pgvector/pgvector:pg16" "ghcr.io/${GHCR_OWNER}/pgvector:pg16"
           mirror "postgres:16" "ghcr.io/${GHCR_OWNER}/postgres:16"
+          mirror "postgres:18" "ghcr.io/${GHCR_OWNER}/postgres:18"
           echo "Mirrored OK."

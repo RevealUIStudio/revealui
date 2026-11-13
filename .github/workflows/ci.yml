@@ -128,7 +128,6 @@ jobs:
   ensure-ci-images:
     name: Ensure CI service images (GHCR)
     needs: changes
-    if: needs.changes.outputs.full_suite == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -145,6 +144,7 @@ jobs:
       - name: Mirror pgvector + postgres if missing or refresh
         env:
           GHCR_OWNER: revealuistudio
+          FULL_SUITE: ${{ needs.changes.outputs.full_suite }}
         run: |
           set -euo pipefail
           mirror() {
@@ -161,8 +161,11 @@ jobs:
             docker tag "$src" "$dest"
             docker push "$dest"
           }
-          mirror "pgvector/pgvector:pg16" "ghcr.io/${GHCR_OWNER}/pgvector:pg16"
-          mirror "postgres:16" "ghcr.io/${GHCR_OWNER}/postgres:16"
+          mirror "postgres:18" "ghcr.io/${GHCR_OWNER}/postgres:18"
+          if [ "$FULL_SUITE" = "true" ]; then
+            mirror "pgvector/pgvector:pg16" "ghcr.io/${GHCR_OWNER}/pgvector:pg16"
+            mirror "postgres:16" "ghcr.io/${GHCR_OWNER}/postgres:16"
+          fi
 
   # ---------------------------------------------------------------------------
   # Phase 1: Quality checks (all branches)
@@ -594,6 +597,65 @@ jobs:
         env:
           CI: "true"
           SKIP_ENV_VALIDATION: "true"
+
+  # Always run the auth concurrency lane, including docs and promotion PRs.
+  # The existing Integration Tests result below requires its success.
+  auth-storage-postgres:
+    name: Auth Storage PostgreSQL
+    runs-on: ubuntu-latest
+    env:
+      TURBO_TOKEN: ""
+      TURBO_TEAM: ""
+    timeout-minutes: 15
+    needs: ensure-ci-images
+    services:
+      postgres:
+        # PostgreSQL 18 is seeded by ensure-ci-images before this service starts.
+        image: ghcr.io/revealuistudio/postgres:18
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: revealui_auth_storage_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U test -d revealui_auth_storage_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        with:
+          version: "10.28.2"
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify required-lane contracts
+        run: pnpm exec vitest run scripts/ci/__tests__/auth-storage-postgres.test.ts
+
+      - name: Build auth dependency graph
+        run: pnpm turbo run build --filter=@revealui/auth... --concurrency=2
+        env:
+          SKIP_ENV_VALIDATION: "true"
+
+      - name: Run real PostgreSQL concurrency tests (no skips)
+        run: pnpm --filter @revealui/auth test:postgres
+        env:
+          AUTH_STORAGE_TEST_DATABASE_URL: "postgresql://test:test@127.0.0.1:5432/revealui_auth_storage_test"
 
   # ---------------------------------------------------------------------------
   # Phase 3a.1: Integration tests (all PRs + push to main — requires DB)
@@ -1478,7 +1540,7 @@ jobs:
     name: Integration Tests
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [changes, test-integration]
+    needs: [changes, test-integration, auth-storage-postgres]
     if: always()
     steps:
       - name: Report Integration Tests
@@ -1486,10 +1548,15 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           FULL_SUITE: ${{ needs.changes.outputs.full_suite }}
           RESULT: ${{ needs.test-integration.result }}
+          AUTH_RESULT: ${{ needs.auth-storage-postgres.result }}
           EVENT_NAME: ${{ github.event_name }}
           REF: ${{ github.ref }}
         run: |
           set -euo pipefail
+          if [ "$AUTH_RESULT" != "success" ]; then
+            echo "Auth Storage PostgreSQL result: $AUTH_RESULT"
+            exit 1
+          fi
           if [ "$CHANGES" != "success" ]; then
             echo "changes job result: $CHANGES"
             exit 1

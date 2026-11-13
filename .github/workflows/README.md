@@ -75,6 +75,16 @@ Deploys all 4 apps (api, admin, marketing, docs) in parallel via matrix strategy
 Each app: `vercel pull` → `vercel build` → `vercel deploy --prebuilt --archive=tgz` → alias to stable domain.
 Smoke tests (health checks) run on production and test deploys.
 
+### `ci.yml` — Required auth concurrency regression
+
+Runs on every pull request and push targeting `main` or `test`, including promotion and documentation changes. Starts a disposable PostgreSQL 18 service named `revealui_auth_storage_test` and builds the auth dependency graph before running `pnpm --filter @revealui/auth test:postgres`.
+
+The job depends on `ensure-ci-images`, which seeds the PostgreSQL 18 GHCR mirror from the official upstream image even on cheap-path runs; the weekly mirror refresh includes 18. The suite queries and logs `server_version` and rejects any major other than 18 before creating its schema.
+
+The command requires `AUTH_STORAGE_TEST_DATABASE_URL`; application database variables are never a fallback. The suite restricts connections to loopback and the test database name, owns a unique schema, and verifies eight independent backend sessions with a server lock barrier. The runner rejects empty reports and any skipped, pending, or failed tests. Reports remain under the ignored `.test-integration/auth-postgres-*/report.json` directory. Ordinary auth unit runs may still skip the opt-in database suite.
+
+The **Auth Storage PostgreSQL** job feeds the existing **Integration Tests** result check. A failed, skipped, or cancelled auth job makes that result fail even when the other integration suite legitimately skips. Repository branch-protection settings are unchanged.
+
 ## Disabled / Removed Workflows
 
 The `.github/workflows-disabled/` directory no longer exists. The legacy staging and production deploy workflows have been removed entirely; all deployment is handled by `deploy.yml`.

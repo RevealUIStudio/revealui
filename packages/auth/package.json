@@ -95,6 +95,7 @@
     "lint": "biome check .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage --coverage.reporter=json-summary --coverage.reporter=html --coverage.reporter=text",
+    "test:postgres": "tsx ../../scripts/ci/auth-storage-postgres.ts",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
   },

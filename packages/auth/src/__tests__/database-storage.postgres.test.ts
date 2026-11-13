@@ -1,5 +1,5 @@
 /**
- * Real PostgreSQL regression tests. Opt in with AUTH_STORAGE_TEST_DATABASE_URL
+ * Real PostgreSQL 18 regression tests. Opt in with AUTH_STORAGE_TEST_DATABASE_URL
  * pointing to a disposable loopback database named revealui_auth_storage_test.
  * Never reads the application's database environment variables. Each run owns
  * only its uniquely named schema; no existing tables are migrated or removed.
@@ -49,6 +49,16 @@ describe.skipIf(!connectionString)('DatabaseStorage on independent PostgreSQL co
       );
     }
     admin = dbClient.createRestClient({ connectionString: url.href, poolMax: 1 });
+    const server = await admin.execute<{ version: string; versionNum: number }>(sql`
+      SELECT current_setting('server_version') AS version,
+        current_setting('server_version_num')::integer AS "versionNum"
+    `);
+    const { version, versionNum } = server.rows[0];
+    process.stdout.write(
+      `Auth storage PostgreSQL server_version=${version} server_version_num=${versionNum}\n`,
+    );
+    expect(Math.floor(versionNum / 10_000), 'Auth concurrency CI requires PostgreSQL 18').toBe(18);
+
     await admin.execute(sql`CREATE SCHEMA ${sql.identifier(schemaName)}`);
     schemaCreated = true;
     url.searchParams.set('options', `-c search_path=${schemaName} -c statement_timeout=5000`);

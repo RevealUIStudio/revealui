@@ -112,6 +112,7 @@
     },
     "test": {
       "cache": false,
+      "passThroughEnv": ["AUTH_STORAGE_TEST_DATABASE_URL"],
       "dependsOn": ["build"],
       "inputs": [
         "src/**/*.ts",
