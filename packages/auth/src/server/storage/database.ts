@@ -104,6 +104,7 @@ export class DatabaseStorage implements Storage {
       // A row lock alone cannot protect the first write to a missing key.
       // Namespace the lock separately from other application advisory locks.
       // Hash collisions only serialize unrelated keys; they cannot lose writes.
+      // drizzle-raw: PostgreSQL advisory locks have no query-builder API; the key is parameterized.
       await tx.execute(
         sql`SELECT pg_advisory_xact_lock(hashtextextended(${`revealui:auth:rate_limits:${key}`}, 0))`,
       );

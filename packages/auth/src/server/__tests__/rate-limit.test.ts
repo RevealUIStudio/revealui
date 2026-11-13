@@ -73,13 +73,14 @@ describe('rate-limit', () => {
     });
 
     it('resets after window expires', async () => {
+      vi.useFakeTimers();
       const config: RateLimitConfig = { maxAttempts: 2, windowMs: 100 };
 
       await checkRateLimit('key', config);
       await checkRateLimit('key', config);
 
-      // Wait for window to expire
-      await new Promise((resolve) => setTimeout(resolve, 150));
+      // Advance the clock deterministically, independent of runner wall-clock drift.
+      await vi.advanceTimersByTimeAsync(150);
 
       const result = await checkRateLimit('key', config);
       expect(result.allowed).toBe(true);
@@ -173,10 +174,11 @@ describe('rate-limit', () => {
     });
 
     it('resets after window expires', async () => {
+      vi.useFakeTimers();
       const config: RateLimitConfig = { maxAttempts: 2, windowMs: 50 };
       await checkRateLimit('key', config);
 
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await vi.advanceTimersByTimeAsync(100);
 
       const status = await getRateLimitStatus('key', config);
       expect(status.count).toBe(0);

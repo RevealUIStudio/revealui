@@ -98,8 +98,9 @@ describe('onInit bootstrap admin → signIn (PGlite, fresh unlicensed self-host)
     });
 
     expect(result.success).toBe(true);
-    expect(result.error).toBeUndefined();
-    if (result.success) {
+    expect(result).not.toHaveProperty('error');
+    expect(result).toHaveProperty('sessionToken');
+    if ('sessionToken' in result) {
       expect(result.sessionToken).toBeDefined();
       expect(result.user.email).toBe(email);
     }
@@ -127,8 +128,9 @@ describe('onInit bootstrap admin → signIn (PGlite, fresh unlicensed self-host)
       });
 
       expect(result.success).toBe(true);
-      expect(result.error).toBeUndefined();
-      if (result.success) {
+      expect(result).not.toHaveProperty('error');
+      expect(result).toHaveProperty('sessionToken');
+      if ('sessionToken' in result) {
         expect(result.sessionToken).toBeDefined();
         expect(result.user.email).toBe(email);
       }
