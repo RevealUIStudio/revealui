@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { markdownTableCells } from '../claim-drift/numeric-claims.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, '../../../../');
@@ -9,6 +10,57 @@ const repoRoot = join(here, '../../../../');
 function readRepo(rel: string): string {
   return readFileSync(join(repoRoot, rel), 'utf8');
 }
+
+const PROHIBITED_README_OFFERS = [
+  'RevKit environment provisioning',
+  'Fleet kit via RevForge',
+  'RevealUI Fleet kit',
+] as const;
+
+function expectReadmeMaxSummary(readme: string): void {
+  const lines = readme.split('\n').map((line) => line.trim());
+  const tiersStart = lines.indexOf('## Tiers');
+  expect(tiersStart, 'README Tiers section').toBeGreaterThanOrEqual(0);
+  const following = lines.slice(tiersStart + 1);
+  const nextSection = following.findIndex(
+    (line) => line.startsWith('# ') || line.startsWith('## '),
+  );
+  const tiers = nextSection < 0 ? following : following.slice(0, nextSection);
+  const tableStart = tiers.findIndex((line) => {
+    const cells = markdownTableCells(line);
+    return cells.length === 2 && cells[0] === 'Tier' && cells[1] === 'What you get';
+  });
+  expect(tableStart, 'README tier feature table').toBeGreaterThanOrEqual(0);
+  const rows: string[][] = [];
+  for (const line of tiers.slice(tableStart + 1)) {
+    const cells = markdownTableCells(line);
+    if (cells.length === 0) break;
+    rows.push(cells);
+  }
+  expect(rows[0], 'README table delimiter').toHaveLength(2);
+  expect(
+    rows[0]?.every(
+      (cell) => cell.includes('---') && [...cell].every((char) => char === '-' || char === ':'),
+    ),
+    'README table delimiter',
+  ).toBe(true);
+  expect(
+    rows.filter((cells) => cells[0] === '**Max**'),
+    'README Max feature row',
+  ).toEqual([['**Max**', 'Unattended inference, higher limits']]);
+  for (const offer of PROHIBITED_README_OFFERS) {
+    expect(readme.includes(offer), offer).toBe(false);
+  }
+}
+
+const MAX_SUMMARY_ROW = '|**Max**|Unattended inference, higher limits|';
+const README_TIER_FIXTURE = [
+  '## Tiers',
+  '',
+  '|Tier|What you get|',
+  '|---|---|',
+  MAX_SUMMARY_ROW,
+].join('\n');
 
 /**
  * Leftover public-copy pins a stranger or marketer can still copy.
@@ -75,12 +127,38 @@ describe('WHAT_IS leftover public-copy pins (#528 claim-drift)', () => {
     expect(pricing.includes('free: { sites: 1, users: 3, agentTasks: 0')).toBe(true);
   });
 
-  it('does not sell RevKit or a Fleet kit on the public README catalog table', () => {
-    const readme = readRepo('README.md');
-    expect(readme.includes('| **Max**        | $99/mo    |')).toBe(true);
-    expect(readme.includes('RevKit environment provisioning')).toBe(false);
-    expect(readme.includes('Fleet kit via RevForge')).toBe(false);
-    expect(readme.includes('RevealUI Fleet kit')).toBe(false);
+  it('does not sell RevKit or a Fleet kit on the public README tier summary', () => {
+    expectReadmeMaxSummary(readRepo('README.md'));
+  });
+
+  it('keeps Max pricing on the canonical What-is pricing surface', () => {
+    const maxPriceRow = readRepo('docs/WHAT_IS.md')
+      .split('\n')
+      .map(markdownTableCells)
+      .find((cells) => cells[0] === 'Max');
+    expect(maxPriceRow?.[1]).toBe('$99/mo · $799/yr');
+  });
+
+  it('accepts compact and whitespace-padded tier tables', () => {
+    expectReadmeMaxSummary(README_TIER_FIXTURE);
+    expectReadmeMaxSummary(README_TIER_FIXTURE.split('|').join('  |\t'));
+  });
+
+  it.each([
+    ['missing Max row', README_TIER_FIXTURE.replace(MAX_SUMMARY_ROW, '')],
+    ['unrecognized Max name', README_TIER_FIXTURE.replace('**Max**', '**Unknown**')],
+    ['unrecognized Max features', README_TIER_FIXTURE.replace('higher limits', 'a mystery offer')],
+    ['duplicate Max row', `${README_TIER_FIXTURE}\n${MAX_SUMMARY_ROW}`],
+    [
+      'Max row outside Tiers',
+      `${README_TIER_FIXTURE.replace(MAX_SUMMARY_ROW, '')}\n## Other\n\n${MAX_SUMMARY_ROW}`,
+    ],
+  ])('rejects a %s', (_name, readme) => {
+    expect(() => expectReadmeMaxSummary(readme)).toThrow();
+  });
+
+  it.each(PROHIBITED_README_OFFERS)('rejects restored prohibited offer: %s', (offer) => {
+    expect(() => expectReadmeMaxSummary(`${README_TIER_FIXTURE}\n\n${offer}`)).toThrow(offer);
   });
 
   it('does not sell RevKit environment provisioning on leftover Max copy after #2848', () => {
