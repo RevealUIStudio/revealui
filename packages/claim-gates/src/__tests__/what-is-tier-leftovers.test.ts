@@ -145,6 +145,8 @@ describe('WHAT_IS leftover public-copy pins (#528 claim-drift)', () => {
   });
 
   it.each([
+    ['missing Tiers section', README_TIER_FIXTURE.replace('## Tiers', '## Other')],
+    ['missing Tiers table', README_TIER_FIXTURE.replace('|Tier|What you get|', '')],
     ['missing Max row', README_TIER_FIXTURE.replace(MAX_SUMMARY_ROW, '')],
     ['unrecognized Max name', README_TIER_FIXTURE.replace('**Max**', '**Unknown**')],
     ['unrecognized Max features', README_TIER_FIXTURE.replace('higher limits', 'a mystery offer')],
