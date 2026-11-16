@@ -235,7 +235,8 @@ export const SHARED_DETECTION_RULES: readonly DetectionRule[] = [
       '$299/mo for max',
       '$299/month for max',
     ],
-    unlessLineHas: [...COMMON_EXON, '$99', '99/mo', 'perpetual', 'renewal'],
+    // '$99' covers the current price without also exempting '$299/mo'.
+    unlessLineHas: [...COMMON_EXON, '$99', 'perpetual', 'renewal'],
   },
   {
     // Username-free form only — see the file header's privacy carve-out.

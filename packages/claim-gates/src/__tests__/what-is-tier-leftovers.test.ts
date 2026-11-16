@@ -77,7 +77,13 @@ describe('WHAT_IS leftover public-copy pins (#528 claim-drift)', () => {
 
   it('does not sell RevKit or a Fleet kit on the public README catalog table', () => {
     const readme = readRepo('README.md');
-    expect(readme.includes('| **Max**        | $99/mo    |')).toBe(true);
+    const maxRow = readme.split('\n').find((line) => line.startsWith('| **Max**'));
+    expect(
+      maxRow
+        ?.split('|')
+        .map((cell) => cell.trim())
+        .filter(Boolean),
+    ).toEqual(['**Max**', 'Unattended inference, higher limits']);
     expect(readme.includes('RevKit environment provisioning')).toBe(false);
     expect(readme.includes('Fleet kit via RevForge')).toBe(false);
     expect(readme.includes('RevealUI Fleet kit')).toBe(false);

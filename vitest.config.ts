@@ -1,4 +1,5 @@
 import { freemem } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 // ---------------------------------------------------------------------------
@@ -21,6 +22,12 @@ const availableMb = Math.floor(freemem() / 1024 / 1024);
 export const resourceAwareMaxWorkers = availableMb > 4096 ? 4 : 2;
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      // Match tsconfig's source mapping for internal script utilities.
+      '@revealui/scripts': fileURLToPath(new URL('./packages/scripts', import.meta.url)),
+    },
+  },
   test: {
     hookTimeout: 30000,
     exclude: ['**/.direnv/**', '**/.claude/**', '**/node_modules/**', '**/dist/**'],

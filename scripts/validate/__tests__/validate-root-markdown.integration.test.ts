@@ -44,15 +44,6 @@ describe('Validate Root Markdown - Integration Tests', () => {
       await writeFile(join(testProjectRoot, 'TEST_GUIDE.md'), '# Test Guide');
       await writeFile(join(testProjectRoot, 'TEST_ASSESSMENT.md'), '# Test Assessment');
 
-      // Mock getProjectRoot to return test directory
-      const _originalGetProjectRoot = await import('../../../../lib/index.js').then(
-        (m) => m.getProjectRoot,
-      );
-
-      // Note: This is a simplified test - actual implementation uses getProjectRoot
-      // For full integration, we'd need to mock or use a test-specific approach
-      // This test verifies the logic works with actual file operations
-
       // Verify files exist
       expect(existsSync(join(testProjectRoot, 'AGENT_HANDOFF.md'))).toBe(true);
       expect(existsSync(join(testProjectRoot, 'TEST_GUIDE.md'))).toBe(true);
