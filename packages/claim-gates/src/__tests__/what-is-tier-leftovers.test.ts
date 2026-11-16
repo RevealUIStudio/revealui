@@ -17,8 +17,44 @@ const PROHIBITED_README_OFFERS = [
   'RevealUI Fleet kit',
 ] as const;
 
+// Preserve blank boundaries so excluding code cannot join separate table fragments.
+function readmeProseLines(readme: string): string[] {
+  let fence: { marker: '`' | '~'; width: number } | undefined;
+  return readme.split('\n').map((raw) => {
+    let offset = 0;
+    let indent = 0;
+    while (raw[offset] === ' ' || raw[offset] === '\t') {
+      indent += raw[offset] === '\t' ? 4 - (indent % 4) : 1;
+      offset += 1;
+    }
+    // Four-column indentation is code, including tabs at Markdown tab stops.
+    if (indent >= 4) return '';
+    const line = raw.slice(offset);
+    const marker = line[0];
+    let width = 0;
+    if (marker === '`' || marker === '~') {
+      while (line[width] === marker) width += 1;
+    }
+    if (fence) {
+      if (marker === fence.marker && width >= fence.width && line.slice(width).trim() === '') {
+        fence = undefined;
+      }
+      return '';
+    }
+    if (
+      (marker === '`' || marker === '~') &&
+      width >= 3 &&
+      (marker === '~' || !line.slice(width).includes('`'))
+    ) {
+      fence = { marker, width };
+      return '';
+    }
+    return line.trim();
+  });
+}
+
 function expectReadmeMaxSummary(readme: string): void {
-  const lines = readme.split('\n').map((line) => line.trim());
+  const lines = readmeProseLines(readme);
   const tiersStart = lines.indexOf('## Tiers');
   expect(tiersStart, 'README Tiers section').toBeGreaterThanOrEqual(0);
   const following = lines.slice(tiersStart + 1);
@@ -157,6 +193,42 @@ describe('WHAT_IS leftover public-copy pins (#528 claim-drift)', () => {
     ],
   ])('rejects a %s', (_name, readme) => {
     expect(() => expectReadmeMaxSummary(readme)).toThrow();
+  });
+
+  it.each(['```', '~~~'])('excludes %s fenced examples from tier recognition', (fence) => {
+    const table = README_TIER_FIXTURE.split('\n').slice(2).join('\n');
+    expect(() =>
+      expectReadmeMaxSummary(['## Tiers', '', `${fence}md`, table, fence].join('\n')),
+    ).toThrow('README tier feature table');
+    expect(() => expectReadmeMaxSummary([fence, README_TIER_FIXTURE, fence].join('\n'))).toThrow(
+      'README Tiers section',
+    );
+  });
+
+  it.each(['```', '~~~'])('keeps a longer %s fence open past a short closer', (fence) => {
+    expect(() =>
+      expectReadmeMaxSummary([`${fence}${fence[0]}`, fence, README_TIER_FIXTURE].join('\n')),
+    ).toThrow('README Tiers section');
+  });
+
+  it.each(['    ', '\t', ' \t'])('excludes code indented with %j', (indent) => {
+    const indented = README_TIER_FIXTURE.split('\n').map((line) => `${indent}${line}`);
+    expect(() => expectReadmeMaxSummary(indented.join('\n'))).toThrow('README Tiers section');
+    expect(() => expectReadmeMaxSummary(['## Tiers', '', ...indented.slice(2)].join('\n'))).toThrow(
+      'README tier feature table',
+    );
+  });
+
+  it.each(['```', '~~~'])('recognizes the real table after a closed %s example', (fence) => {
+    expectReadmeMaxSummary(
+      [
+        `  ${fence}md`,
+        README_TIER_FIXTURE.replace('higher limits', 'example only'),
+        `   ${fence}${fence[0]}`,
+        '',
+        README_TIER_FIXTURE,
+      ].join('\n'),
+    );
   });
 
   it.each(PROHIBITED_README_OFFERS)('rejects restored prohibited offer: %s', (offer) => {
