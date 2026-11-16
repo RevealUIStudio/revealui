@@ -442,8 +442,8 @@ export async function gate(): Promise<void> {
       },
       {
         // Dec-2025 React RSC CVE series (CVE-2025-55182 "React2Shell" +
-        // follow-ups; final fix 19.2.4): react / react-dom /
-        // react-server-dom-webpack must RESOLVE >=19.2.4 and in lockstep.
+        // follow-ups and CVE-2026-126187): react / react-dom /
+        // react-server-dom-webpack must clear the maintained release-line floor in lockstep.
         // Absent packages pass. Mirrored in CI by the Quality job step in
         // .github/workflows/ci.yml.
         name: 'React RSC CVE floor (hard fail)',

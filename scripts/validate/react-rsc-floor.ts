@@ -3,27 +3,19 @@
 /**
  * React RSC CVE Floor Validation
  *
- * Enforces the resolved-version security floor for the December-2025 React
- * RSC CVE series: CVE-2025-55182 "React2Shell" (CVSS 10.0 unauthenticated
- * RCE via flight-protocol deserialization at Server Function endpoints),
- * CVE-2025-55184 (DoS) + CVE-2025-55183 (source exposure), and
- * CVE-2025-67779 (follow-up for the incomplete DoS fix). The final fixed
- * floor is 19.2.4 (react.dev advisories 2025-12-03 and 2025-12-11).
+ * Enforces the resolved-version security baseline for React Server Components,
+ * including CVE-2026-126187 (GHSA-xqc2-xf4c-x3h3). The maintained 19.2
+ * line requires 19.2.9; the 19.3 line requires 19.3.1.
  *
  * Rules:
- *   1. react, react-dom, and react-server-dom-webpack must each RESOLVE at
- *      >=19.2.4. Resolved versions come from node_modules/.pnpm metadata,
- *      not declared ranges, so catalog drift or a pnpm override below the
- *      floor is caught.
- *   2. All resolved copies of the three must be ONE identical version:
- *      skew between react and its server-dom binding is itself a failure
- *      mode for the RSC flight protocol.
- *   3. A package absent from the dependency graph passes (absence is not
- *      exposure). react-server-dom-webpack is not a dependency today; it
- *      arrives with @revealui/router 0.4.0 RSC mode and this check starts
- *      guarding it automatically.
+ *   1. react, react-dom, and react-server-dom-webpack must each resolve at
+ *      >=19.2.9, with >=19.3.1 required on the 19.3 line. Read installed
+ *      package metadata rather than declared ranges to catch override drift.
+ *   2. All resolved copies must have one identical version. Version skew
+ *      between React and its server binding breaks the flight protocol.
+ *   3. An absent package is not exposure; a missing store fails verification.
  *
- * Source: internal RSC-router design re-audit (2026-07-04), finding F8.
+ * Advisory: https://github.com/react/react/security/advisories/GHSA-xqc2-xf4c-x3h3
  *
  * @dependencies
  * - node:fs - File system operations
@@ -37,8 +29,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/** Final fixed version for the Dec-2025 React RSC CVE series. */
-export const REACT_RSC_FLOOR = '19.2.4';
+/** Patched baseline for the maintained React 19.2 line. */
+export const REACT_RSC_FLOOR = '19.2.9';
 
 /** The flight-protocol trio that must clear the floor in lockstep. */
 export const LOCKSTEP_PACKAGES = ['react', 'react-dom', 'react-server-dom-webpack'] as const;
@@ -165,6 +157,7 @@ function mustParse(version: string): ParsedVersion {
 }
 
 const FLOOR_PARSED = mustParse(REACT_RSC_FLOOR);
+const REACT_19_3_FLOOR = mustParse('19.3.1');
 
 export function evaluateFloor(resolved: ReadonlyMap<string, readonly string[]>): FloorReport {
   const violations: FloorViolation[] = [];
@@ -195,13 +188,15 @@ export function evaluateFloor(resolved: ReadonlyMap<string, readonly string[]>):
         });
         continue;
       }
-      if (compareVersions(parsed, FLOOR_PARSED) < 0) {
+      const releaseFloor =
+        parsed.major === 19 && parsed.minor === 3 ? REACT_19_3_FLOOR : FLOOR_PARSED;
+      if (compareVersions(parsed, releaseFloor) < 0) {
         violations.push({
           rule: 'below-floor',
           detail:
-            `${name}@${version} resolves below ${REACT_RSC_FLOOR}, the final fix for the ` +
-            'Dec-2025 React RSC CVE series (CVE-2025-55182 "React2Shell" RCE, ' +
-            'CVE-2025-55184 DoS, CVE-2025-55183 source exposure, CVE-2025-67779 follow-up)',
+            `${name}@${version} resolves below the patched release-line minimum ` +
+            `${releaseFloor.major}.${releaseFloor.minor}.${releaseFloor.patch} ` +
+            '(CVE-2026-126187; also retains the CVE-2025-55182 React2Shell fixes)',
         });
       }
     }
@@ -244,7 +239,8 @@ function main(): void {
     }
     process.stderr.write(
       '\nReact RSC CVE floor: FAIL - hold react, react-dom, and react-server-dom-webpack ' +
-        `at >=${REACT_RSC_FLOOR}, lockstep-exact (react.dev advisories 2025-12-03 / 2025-12-11)\n`,
+        `at >=${REACT_RSC_FLOOR} (>=19.3.1 on the 19.3 line), lockstep-exact ` +
+        '(CVE-2026-126187)\n',
     );
     process.exit(1);
   }

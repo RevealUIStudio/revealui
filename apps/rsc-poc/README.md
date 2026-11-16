@@ -80,6 +80,6 @@ before Phase 3 port work starts.
 
 ## Pin policy
 
-- `react` / `react-dom` / `react-server-dom-webpack`: **exact same version**, floor **≥19.2.4**
+- `react` / `react-dom` / `react-server-dom-webpack`: **exact same version**, floor **≥19.2.9**, or **≥19.3.1** on the 19.3 release line (CVE-2026-126187)
 - `@vitejs/plugin-rsc`: pin exact (0.5.27)
 - `vite`: workspace catalog
