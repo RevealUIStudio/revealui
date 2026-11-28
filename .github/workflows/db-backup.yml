@@ -36,10 +36,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install dump and encryption tools
+      - name: Install PostgreSQL 16 client and age
         run: |
           sudo apt-get update
-          sudo apt-get install -y age postgresql-client
+          sudo apt-get install -y age
+          bash scripts/db-backup/install-pg16-client.sh
 
       - name: Dump, encrypt, and upload
         env:

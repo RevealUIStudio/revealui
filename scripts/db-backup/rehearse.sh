@@ -156,9 +156,27 @@ step decrypt PASS
 
 # The archive creates the drizzle schema and the vector extension inside public.
 # It does not create public, so the empty database's public schema stays.
+PG_RESTORE=/usr/lib/postgresql/16/bin/pg_restore
+if [ ! -x "$PG_RESTORE" ]; then
+  echo "PostgreSQL 16 pg_restore is not installed" >&2
+  exit 1
+fi
+restore_major=""
+for token in $("$PG_RESTORE" --version); do
+  case "$token" in
+    [0-9]*)
+      restore_major="${token%%.*}"
+      break
+      ;;
+  esac
+done
+if [ "$restore_major" != "16" ]; then
+  echo "pg_restore major version is ${restore_major:-unknown}, expected 16" >&2
+  exit 1
+fi
 restore_section() {
   local section="$1"
-  pg_restore \
+  "$PG_RESTORE" \
     --no-owner \
     --no-acl \
     --exit-on-error \
@@ -201,8 +219,8 @@ psql_exec "$RESTORE_URL" -f "${ROOT}/scripts/db-backup/fingerprint.sql" >"$resto
 if [ ! -s "$source_fp" ]; then
   fail_case row_counts_and_checksums "fingerprint was empty"
 elif diff -u "$source_fp" "$restore_fp" >"${workdir}/fp.diff"; then
-  set -- $(wc -l <"$source_fp")
-  pass_case row_counts_and_checksums "${1} tables matched"
+  read -r fingerprint_lines < <(wc -l <"$source_fp")
+  pass_case row_counts_and_checksums "${fingerprint_lines} tables matched"
 else
   fail_case row_counts_and_checksums "see rehearsal diff"
   cat "${workdir}/fp.diff"

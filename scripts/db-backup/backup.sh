@@ -107,4 +107,42 @@ aws s3 cp "$encrypted_path" "s3://${bucket}/${object_key}" \
   --only-show-errors \
   --metadata "retention-note=${retention_note}"
 
-echo "uploaded s3://${bucket}/${object_key}"
+local_size=$(stat -c '%s' "$encrypted_path")
+remote_size=$(
+  aws s3api head-object \
+    --bucket "$bucket" \
+    --key "$object_key" \
+    --endpoint-url "$endpoint" \
+    --query ContentLength \
+    --output text 2>/dev/null
+) || fail "backup object size check failed"
+case "$local_size" in
+  '' | *[!0-9]*) fail "backup object size check failed" ;;
+esac
+case "$remote_size" in
+  '' | *[!0-9]*) fail "backup object size check failed" ;;
+esac
+if [ "$local_size" -le 0 ] || [ "$remote_size" -ne "$local_size" ]; then
+  fail "backup object size does not match the ciphertext"
+fi
+
+object_base=${endpoint%/}
+object_url="${object_base}/${bucket}/${object_key}"
+http_code=$(
+  curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30 -- "$object_url" || true
+)
+case "$http_code" in
+  200)
+    fail "backup object is readable without credentials"
+    ;;
+  [0-9][0-9][0-9])
+    if [ "$http_code" = "000" ]; then
+      fail "backup object privacy check failed"
+    fi
+    ;;
+  *)
+    fail "backup object privacy check failed"
+    ;;
+esac
+
+echo "uploaded encrypted backup"

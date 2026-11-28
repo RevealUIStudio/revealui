@@ -3,7 +3,7 @@ visibility: internal
 audience: maintainer
 title: Backup Restore Verification Procedure
 description: Quarterly restore drill procedures, RTO/RPO targets, and verification checklists for all RevealUI data stores. Supports SOC2 compliance (CC6.1, CC7.5, A1.2, A1.3).
-last-updated: 2026-05-29
+last-updated: 2026-11-28
 status: active
 ---
 
@@ -13,7 +13,7 @@ status: active
 
 This document defines the backup inventory, restore drill procedures, and verification criteria for all RevealUI data stores. It ensures that backups are functional, recovery objectives are achievable, and audit evidence is collected for SOC2 compliance (specifically CC6.1, CC7.5, A1.2, and A1.3).
 
-> **Infrastructure note (updated 2026-07-11).** Supabase was removed as an internal datastore (ADR `2026-05-01-supabase-removal.md`); NeonDB is the sole database and there is no Supabase secondary store to back up. The Supabase inventory rows and restore drill have been replaced with the NeonDB coverage that actually runs (Neon-managed PITR plus the automated daily logical backup in [`.github/workflows/db-backup.yml`](../../.github/workflows/db-backup.yml)). The ElectricSQL sync host re-platforms to Fly.io and holds no persistent data, so it is out of backup scope either way. See [ASSET_INVENTORY.md](./ASSET_INVENTORY.md) for authoritative infrastructure status.
+> **Infrastructure note (updated 2026-11-28).** Supabase was removed as an internal datastore (ADR `2026-05-01-supabase-removal.md`); NeonDB is the sole database and there is no Supabase secondary store to back up. The Supabase inventory rows and restore drill have been replaced with the NeonDB coverage that actually runs (Neon-managed PITR plus the manual encrypted logical backup in [`.github/workflows/db-backup.yml`](../../.github/workflows/db-backup.yml)). The ElectricSQL sync host re-platforms to Fly.io and holds no persistent data, so it is out of backup scope either way. See [ASSET_INVENTORY.md](./ASSET_INVENTORY.md) for authoritative infrastructure status.
 
 Restore drills are conducted quarterly. Each drill validates at least one data store end to end, with a full rotation across all stores every 12 months.
 
@@ -25,7 +25,7 @@ Restore drills are conducted quarterly. Each drill validates at least one data s
 |------------|--------------|-----------|-----------|----------|-------|
 | **NeonDB (primary database)** | Managed point-in-time recovery (PITR) | Continuous (WAL streaming) | 7 days (Free), 30 days (Pro) | Neon cloud, same region | Neon (managed) |
 | **NeonDB branch snapshots** | On-demand branch creation | Before each migration, weekly | 30 days or manual cleanup | Neon cloud | RevealUI Studio |
-| **NeonDB logical backup** | Shared data-only JSON/SQL backup manager via `db-backup.yml` | Daily, 02:00 UTC (+ manual dispatch) | 7 artifacts by default (best effort under concurrency) + 30-day GitHub artifact | GitHub Actions artifact | RevealUI Studio |
+| **Primary database logical backup** | Custom-format dump, age-encrypted before it leaves the runner, then uploaded by `db-backup.yml` | Manual dispatch only | Owner-managed on the private bucket. The workflow does not delete older objects. | Private S3-compatible object storage | RevealUI Studio |
 | **Source code** | Git (distributed VCS) | Every push | Indefinite (full history) | GitHub (primary), LTS drive (mirror) | RevealUI Studio |
 | **Secrets and credentials** | RevVault (encrypted Rust CLI store) | On every secret change | Indefinite (versioned) | Local encrypted store, LTS backup | RevealUI Studio |
 | **npm packages** | Published to npm registry | Every release | Indefinite (immutable once published) | npm registry | RevealUI Studio |
@@ -49,7 +49,7 @@ These items are excluded by design, with justification:
 | Data Store | RTO (Recovery Time) | RPO (Recovery Point) | Notes |
 |------------|--------------------|-----------------------|-------|
 | **NeonDB** | 15 minutes | < 1 minute (PITR) | Branch restore is near-instant. Full PITR depends on WAL position. |
-| **NeonDB logical backup** | 30 minutes | 24 hours (daily artifact) | Restore the most recent data artifact through the shared restore manager into a compatible existing schema. |
+| **Primary database logical backup** | 30 minutes | Age of the latest manual backup | Decrypt with the owner-held age key, then restore with the PostgreSQL 16 client. The object must not be anonymously readable. |
 | **Source code (GitHub)** | 5 minutes | 0 (last push) | Clone from GitHub or LTS mirror. Branch protection prevents force-push. |
 | **Secrets (RevVault)** | 15 minutes | Last export (manual trigger) | Decrypt from LTS backup if local store is lost. |
 | **npm packages** | 0 (already published) | 0 (immutable) | Published packages are immutable. Rebuild from source if registry is unavailable. |
@@ -67,7 +67,7 @@ Each quarter, test at least one data store from the rotation schedule below. Ove
 | Quarter | Primary Drill Target | Secondary Drill Target |
 |---------|---------------------|----------------------|
 | Q1 (Jan) | NeonDB PITR restore | Source code (GitHub clone) |
-| Q2 (Apr) | NeonDB logical-backup restore (`db-backup.yml` artifact) | Secrets (RevVault decrypt) |
+| Q2 (Apr) | Encrypted logical backup restore (`db-backup.yml`) | Secrets (RevVault decrypt) |
 | Q3 (Jul) | NeonDB branch restore | Vercel deployment rollback |
 | Q4 (Oct) | Full disaster recovery (all stores) | LTS drive restore |
 
@@ -151,64 +151,34 @@ Each quarter, test at least one data store from the rotation schedule below. Ove
 
 5. Record results in the drill log (Section 6).
 
-### 4.4 NeonDB Logical Backup Restore Drill
+### 4.4 Encrypted logical backup restore drill
 
-**Objective**: Verify that the automated daily logical backup (`db-backup.yml`) can restore the database independently of the Neon-managed PITR path.
+**Objective**: Verify that a manual encrypted backup of the primary database can be decrypted by the owner and restored, and that the synthetic rehearsal still passes.
 
 **Prerequisites**:
-- Read access to the most recent `db-backup-*` artifact from the `Database Backup` workflow run
-- A scratch Postgres target with a compatible existing schema to restore into
+- A timestamped ciphertext object written by `db-backup.yml` into private S3-compatible object storage
+- The age decryption key, held outside the repository and outside the workflow
+- PostgreSQL 16 client binaries at `/usr/lib/postgresql/16/bin/pg_dump` and `/usr/lib/postgresql/16/bin/pg_restore`
+- An empty scratch database on PostgreSQL 16 with the vector extension available
 
 **Steps**:
 
-1. Record the current state of the production database (baseline row counts):
+1. Download the ciphertext with the private bucket credentials. Do not use a public object URL.
+2. Confirm an unauthenticated request for that object does not return HTTP 200.
+3. Decrypt with age and the owner-held key. The workflow never has this key.
+4. Confirm `pg_dump` and the database server are both major version 16 before any dump, and that `pg_restore` is the PostgreSQL 16 binary above. A newer client writes `SET transaction_timeout`, which PostgreSQL 16 rejects.
+5. Restore into the empty scratch database in three sections, so same-table parent and child rows load before foreign keys:
    ```bash
-   psql "$NEON_DATABASE_URL" -c "
-     SELECT 'users' as table_name, count(*) FROM users
-     UNION ALL SELECT 'sites', count(*) FROM sites
-     UNION ALL SELECT 'content', count(*) FROM content;
-   "
+   pg_restore --no-owner --no-acl --exit-on-error --single-transaction \
+     --section=pre-data --dbname "$SCRATCH_DATABASE_URL" backup.dump
+   pg_restore --no-owner --no-acl --exit-on-error --single-transaction \
+     --section=data --dbname "$SCRATCH_DATABASE_URL" backup.dump
+   pg_restore --no-owner --no-acl --exit-on-error --single-transaction \
+     --section=post-data --dbname "$SCRATCH_DATABASE_URL" backup.dump
    ```
-
-2. Download the most recent backup artifact:
-   - Open the latest `Database Backup` workflow run in GitHub Actions.
-   - Download the `db-backup-<run_id>` artifact (30-day retention) and extract the data backup from `.revealui/backups/`.
-
-3. Configure the supported restore command for the scratch target and restore the
-   artifact through the shared manager. This workflow produces versioned JSON by
-   default and bounded literal INSERT SQL when selected; it does not run
-   `pg_dump`. The artifact contains table data, so the target schema, sequences,
-   grants, and other database objects must already be compatible. See the
-   [database backup contract](../DATABASE.md#pnpm-dbbackup) for supported tables,
-   types, transactional rollback, and empty-table behavior.
-   ```bash
-   pnpm db:restore <extracted-backup-file>
-   ```
-
-4. Compare table counts against the baseline:
-   ```bash
-   psql "$SCRATCH_DATABASE_URL" -c "
-     SELECT 'users' as table_name, count(*) FROM users
-     UNION ALL SELECT 'sites', count(*) FROM sites
-     UNION ALL SELECT 'content', count(*) FROM content;
-   "
-   ```
-   They should match the baseline (allowing for changes made after the dump timestamp).
-
-5. Run a sample application query to confirm data integrity:
-   ```bash
-   psql "$SCRATCH_DATABASE_URL" -c "SELECT id, email, created_at FROM users ORDER BY created_at DESC LIMIT 5;"
-   ```
-
-6. Confirm the workflow's structural verify step is green
-   (`scripts/commands/database/verify-backup.ts --max-age=1` runs in
-   `db-backup.yml`). It uses the shared decoder and filename owner. JSON requires
-   the configured core tables; SQL reports missing core tables as warnings, and
-   expected nonempty tables with zero rows produce warnings. Structural checks
-   complement this restore drill; they do not establish that a target schema can
-   restore the artifact or that recovery objectives have been met.
-
-7. Drop the scratch target and record results in the drill log (Section 6).
+6. Compare critical table counts with the source database. They should match, aside from writes made after the dump.
+7. Treat a green run of `scripts/db-backup/rehearse.sh` as the synthetic proof. Its log must show a PASS line for each case: row counts and checksums, parent and child links, sequences, audit-log triggers, and `kg_edges.search`.
+8. Drop the scratch database and record results in the drill log (Section 6).
 
 ### 4.5 Source Code Restore Drill
 
@@ -371,6 +341,7 @@ After every restore drill, complete this checklist before marking the drill as p
 - [ ] No data from after the restore point is present (PITR accuracy)
 - [ ] Restored instance is isolated from production (no cross-contamination)
 - [ ] Test data or drill artifacts are cleaned up after verification
+- [ ] Encrypted logical backup ciphertext is not anonymously readable and was restored with the PostgreSQL 16 client
 
 ### 5.2 Source Code Restores
 
@@ -462,7 +433,7 @@ If a restore drill fails or a production restore is unsuccessful, follow this es
 
 | Severity | Definition | Examples |
 |----------|-----------|----------|
-| **Low** | Drill inconvenience; data is recoverable through an alternate path. | LTS mirror is stale by 2 weeks. The daily NeonDB logical backup is 23 hours old but Neon PITR is current. |
+| **Low** | Drill inconvenience; data is recoverable through an alternate path. | LTS mirror is stale by 2 weeks. The latest manual encrypted backup is older than the recovery point target, while managed point-in-time recovery is current. |
 | **Medium** | Primary restore path failed; secondary path is available. | NeonDB PITR branch creation fails; manual export is still possible. RevVault backup decryption fails on LTS copy; local copy is intact. |
 | **High** | No verified restore path exists for a critical data store. | NeonDB PITR and branch restores both fail. GitHub repository is inaccessible and LTS mirror is corrupted. |
 | **Critical** | Active data loss in production with no working restore. | Production database is corrupted and PITR cannot recover to a clean state. |
