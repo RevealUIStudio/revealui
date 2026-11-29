@@ -2,15 +2,15 @@
   "editor": "grok-hooks",
   "files": {
     "hooks/cap-tool-output.json": {
-      "sha256": "0957dcb94a374242b811972ce440e2e5b359a7216cf57b202b8c7fab7e749b93",
+      "sha256": "8aed4ad071f1d2b08986c5e48eb3bd1462429a83ac19ed411c4a97db8a1f9e44",
       "source": "profiles/revealfleet/adapters/grok/hooks/cap-tool-output.json"
     },
     "hooks/dirty-checkout.json": {
-      "sha256": "1a950391aafa39c4268c3e889f3ff919bcb7d9abaf68d9bafb75d9315c81da0b",
+      "sha256": "c925f16207352a6a74b381b44677b9559765542eedab230f78d312cc56aaa697",
       "source": "profiles/revealfleet/adapters/grok/hooks/dirty-checkout.json"
     },
     "hooks/nonukes.json": {
-      "sha256": "9501b04d9162dccd2d8205413721eff122997f88ab422cfe68b579f0c195ca4a",
+      "sha256": "0fc3aa118284ba14537d24636395ea23cf9992a81295ec93a497339bf182ddb0",
       "source": "profiles/revealfleet/adapters/grok/hooks/nonukes.json"
     }
   },

@@ -33,21 +33,27 @@ them; `pnpm validate:rules-lockstep` checks them against the manifest:
 - `.revealui/adapters/grok/hooks/nonukes.json`
 - `.revealui/adapters/grok/hooks/dirty-checkout.json`
 
-The nonukes and dirty-checkout guards run root-owned helpers from
+Grok expands `$NAME` and `${NAME}` in a hook command from its own
+environment when it loads the config, so these hook commands contain no `$`.
+The nonukes and dirty-checkout guards call one root-owned wrapper by its
+literal path, `/usr/local/lib/revkit/hooks/revkit-guard` (source:
+`guards/revkit-guard` in RevCon), installed by the RevKit root installer.
+The wrapper re-runs itself under `env -i` with only `PATH=/usr/bin:/bin` and
+`LANG=C.UTF-8`, so nothing the caller exported (such as `NODE_OPTIONS`)
+reaches its checks or the helper. It then runs the root-owned helper from
 `/usr/local/lib/revkit/hooks/` with a real root-owned copy of node at
-`/usr/local/lib/revkit/bin/node`, installed by the RevKit root installer.
-The checks and the helper run under `env -i` with only `PATH=/usr/bin:/bin`
-and `LANG=C.UTF-8`, so variables such as `NODE_OPTIONS` cannot change them.
-Until the installer runs, and whenever a helper or node is missing, empty, a
-symlink or writable by the agent, a directory from `/` down to the RevKit
-directories is not root-owned or is writable by group or other, or a helper
-crashes or times out, they block shell calls with a BLOCKED reason.
+`/usr/local/lib/revkit/bin/node`. Until the installer runs, and whenever the
+wrapper is missing, a helper or node is missing, empty, a symlink or writable
+by the agent, a directory from `/` down to the RevKit directories is not
+root-owned or is writable by group or other, or a helper crashes or times
+out, they block shell calls with a BLOCKED reason. Environment overrides
+such as `ALLOW_DIRTY_CHECKOUT` no longer reach the helpers.
 
-The agent's home cannot weaken the helpers, but it can disable these hook
-definitions. Hooks outside `/etc/grok` can be turned off from the agent's
-home (the Space toggle in `/hooks` or an entry in `~/.grok/disabled-hooks`).
-Enforcement comes from managed hooks in the root-owned
-`/etc/grok/requirements.toml` (the Grok managed policy).
+The agent's home cannot weaken the wrapper or the helpers, but it can
+disable these hook definitions. Hooks outside `/etc/grok` can be turned off
+from the agent's home (the Space toggle in `/hooks` or an entry in
+`~/.grok/disabled-hooks`). Enforcement comes from managed hooks in the
+root-owned `/etc/grok/requirements.toml` (the Grok managed policy).
 
 `token-budget.json` is the compact contract from `src/token-budget.ts`
 (parent compact tokens, snapshot headroom, grep/shell output cap). RevKit

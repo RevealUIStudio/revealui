@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$HOME/.local/share/revealui/hooks/cap-tool-output.js\"",
+            "command": "node ~/.local/share/revealui/hooks/cap-tool-output.js",
             "timeout": 10
           }
         ]
