@@ -226,7 +226,7 @@
     "lint:fix": "biome format --write --no-errors-on-unmatched .",
     "playwright:install": "playwright install --with-deps",
     "preflight": "node --import tsx scripts/validate/pre-launch.ts",
-    "preinstall": "npx only-allow pnpm",
+    "preinstall": "node scripts/setup/only-allow-pnpm.mjs",
     "prepare": "husky",
     "cleanup": "bash scripts/git-hooks/cleanup.sh",
     "push": "bash -p scripts/git-hooks/push.sh",

@@ -9,7 +9,7 @@
 - pnpm 10 with workspace protocol
 - Internal deps use `workspace:*` (never hardcoded versions)
 - Run `pnpm install:clean` (suppresses Node deprecation warnings)
-- `preinstall` script enforces pnpm-only (`npx only-allow pnpm`)
+- `preinstall` script enforces pnpm-only with a local node check (`scripts/setup/only-allow-pnpm.mjs`), never npx
 
 ## Turborepo
 - `turbo run build --parallel` for parallel builds

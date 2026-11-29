@@ -72,7 +72,7 @@
     },
     {
       "relativePath": ".grok/rules/monorepo.md",
-      "sha256": "b0864ce8e71e80b23b87a740c0b22d18b583b71c4150713c973a8225bad9c494"
+      "sha256": "546950cf5c02b9d89849637a40f16ca48fcef08cf583343245304da1e8492e98"
     },
     {
       "relativePath": ".grok/rules/npm-oidc-publish.md",

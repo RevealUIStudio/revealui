@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "H=\"$HOME/.local/share/revealui/hooks/nonukes.js\"; if [ ! -f \"$H\" ] || ! command -v node >/dev/null 2>&1; then printf '%s\\n' \"nonukes guard unavailable: $H or node missing. Re-run the RevKit launcher install.\" >&2; exit 2; fi; exec node \"$H\"",
+            "command": "H=\"$HOME/.local/share/revealui/hooks/nonukes.js\"; if [ ! -f \"$H\" ]; then printf '%s\\n' \"BLOCKED by the nonukes guard: required helper nonukes.js is missing at $H. RevKit must install it into ~/.local/share/revealui/hooks/ before this repo is used; re-run the RevKit launcher install. Shell commands stay blocked until then.\" >&2; exit 2; fi; if ! command -v node >/dev/null 2>&1; then printf '%s\\n' \"BLOCKED by the nonukes guard: node is not on PATH, so nonukes.js cannot run. Shell commands stay blocked until node is available.\" >&2; exit 2; fi; exec node \"$H\"",
             "timeout": 10
           }
         ]

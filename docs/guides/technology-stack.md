@@ -51,7 +51,7 @@ RevealUI is a framework, not a stack. The five primitives (people, content, offe
 
 | Choice | Role | Why |
 |---|---|---|
-| **pnpm 10** | Package manager | Workspace support; faster + smaller install than npm; `only-allow pnpm` enforced. |
+| **pnpm 10** | Package manager | Workspace support; faster + smaller install than npm; pnpm-only enforced by a local preinstall check (no npx). |
 | **Turborepo** | Build orchestrator | Respects dependency order; affected-only PR gate. |
 | **Biome 2** | Lint + format | Single Rust tool replaces ESLint + Prettier. |
 | **Vitest 4** | Test runner | Native ESM, PGlite-backed DB tests. |

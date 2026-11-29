@@ -15,7 +15,7 @@ audience: agent
 - pnpm 10 with workspace protocol
 - Internal deps use `workspace:*` (never hardcoded versions)
 - Run `pnpm install:clean` (suppresses Node deprecation warnings)
-- `preinstall` script enforces pnpm-only (`npx only-allow pnpm`)
+- `preinstall` script enforces pnpm-only with a local node check (`scripts/setup/only-allow-pnpm.mjs`), never npx
 
 ## Turborepo
 - `turbo run build --parallel` for parallel builds
@@ -51,7 +51,7 @@ audience: agent
 
 ## Publishing
 - OSS packages: `publishConfig.access: "public"`, MIT license
-- Pro packages (`@revealui/ai`, `@revealui/engines`, `@revealui/harnesses`, `@revealui/mcp`, `@revealui/services`): `publishConfig.access: "public"`, Fair Source (FSL-1.1-MIT) — published to npm, source in-repo, converts to MIT two years after each release (see `docs/architecture/ADR-003-fair-source-licensing.md`)
+- Pro packages (`@revealui/ai`, `@revealui/engines`, `@revealui/harnesses`, `@revealui/mcp`, `@revealui/services`): `publishConfig.access: "public"`, Fair Source (FSL-1.1-MIT), published to npm, source in-repo, converts to MIT two years after each release (see `docs/architecture/ADR-003-fair-source-licensing.md`)
 - Version with changesets (`pnpm changeset`). **Publish only via GitHub Actions `release.yml` on `main` (OIDC).** Never `npm login`, never a GAT/`_authToken`, never local `npm publish` / `pnpm publish`. See rule `npm-oidc-publish`.
 
 ## Import Conventions

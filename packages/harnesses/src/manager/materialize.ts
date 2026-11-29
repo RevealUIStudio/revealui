@@ -69,7 +69,7 @@ export function loadManager(projectRoot: string): ManagerConfig {
 
 /**
  * Write manager.json (pretty).
- * Always performs a single writeFileSync after mkdir — no existsSync/read
+ * Always performs a single writeFileSync after mkdir; no existsSync/read
  * then write race (CodeQL js/file-system-race). Manager files are small.
  */
 export function writeManager(projectRoot: string, config?: ManagerConfig): string {
@@ -105,7 +105,7 @@ export function materializeClaudeStub(projectRoot: string): string {
 2. Shared policy SSOT: package definitions → **\`.revealui/content/\`** (materialize).
 3. Claude loads \`.claude/rules/\`: definition-backed rule bodies are **mirrored** from content (GAP-421 phase 2); monorepo-only rules stay hand-authored here; this stub is adapter-only.
 4. Day-to-day free surfaces: path in \`manager.json\` → \`tracker.path\` (fleet: \`docs/TRACKER.md\`).
-5. Product I/O: RevealUI MCP only (device token via \`rfg\` / revvault) — not vendor side channels.
+5. Product I/O: RevealUI MCP only (device token via \`rfg\` / revvault), not vendor side channels.
 6. Equal vendors: Claude is not more authoritative than Grok, Cursor, or OpenCode.
 
 See \`.revealui/README.md\`.
@@ -127,7 +127,7 @@ export function materializeCursorStub(projectRoot: string): string {
 1. Open **\`.revealui/manager.json\`** for project authority.
 2. Shared rules/skills: **\`.revealui/content/\`** (generated from \`@revealui/harnesses\`).
 3. Day-to-day free surfaces: path in \`manager.json\` → \`tracker.path\` (fleet: \`docs/TRACKER.md\`).
-4. Product I/O: RevealUI MCP only (device token via \`rfg\` / revvault) — not vendor side channels.
+4. Product I/O: RevealUI MCP only (device token via \`rfg\` / revvault), not vendor side channels.
 5. Equal vendors: Cursor is not more authoritative than Claude, Grok, or OpenCode.
 
 \`manager materialize\` also emits \`.cursor/hooks.json\` (command hooks → \`revealui-harnesses hook cursor\`).
@@ -155,7 +155,7 @@ export function materializeOpenCodeStub(projectRoot: string): string {
 1. Open **\`.revealui/manager.json\`** for project authority.
 2. Shared rules/skills: **\`.revealui/content/\`** (generated from \`@revealui/harnesses\`).
 3. Day-to-day free surfaces: path in \`manager.json\` → \`tracker.path\` (fleet: \`docs/TRACKER.md\`).
-4. Product I/O: RevealUI MCP only (device token via \`rfg\` / revvault) — not vendor side channels.
+4. Product I/O: RevealUI MCP only (device token via \`rfg\` / revvault), not vendor side channels.
 5. Equal vendors: OpenCode is not more authoritative than Claude, Grok, or Cursor.
 
 \`manager materialize\` also emits \`.opencode/agents/\` and \`.opencode/commands/\` from package definitions.
@@ -288,7 +288,7 @@ When cwd is this project:
 1. Read **\`.revealui/manager.json\`**
 2. Read **\`.revealui/content/\`** for shared policy (SSOT after \`manager materialize\`)
 3. Open \`tracker.path\` from the manager (fleet TRACKER)
-4. Product I/O: RevealUI MCP (\`rfg\`) — not a vendor side channel
+4. Product I/O: RevealUI MCP (\`rfg\`), not a vendor side channel
 5. Local inference stays on snaps / Ollama via the daemon. No Anthropic SDK.
 
 Do not create \`~/.revdev/rules/\` hardline copies. Do not emit a parallel
@@ -370,7 +370,7 @@ export function checkManager(projectRoot: string): ManagerCheckResult {
   let parsedConfig: ManagerConfig | undefined;
   if (managerText === null) {
     errors.push(
-      `missing ${MANAGER_DIR}/${MANAGER_FILE} — run: revealui-harnesses manager materialize`,
+      `missing ${MANAGER_DIR}/${MANAGER_FILE}. Run: revealui-harnesses manager materialize`,
     );
   } else {
     try {
@@ -386,7 +386,7 @@ export function checkManager(projectRoot: string): ManagerCheckResult {
     const contentRoot = contentRootPath(projectRoot, parsedConfig);
     if (!contentTreeHasFiles(contentRoot)) {
       errors.push(
-        `missing or empty ${MANAGER_DIR}/${parsedConfig.contentRoot}/ — run: revealui-harnesses manager materialize`,
+        `missing or empty ${MANAGER_DIR}/${parsedConfig.contentRoot}/. Run: revealui-harnesses manager materialize`,
       );
     } else {
       // Phase 2: definition rule bodies under .claude/rules must match content
@@ -401,18 +401,18 @@ export function checkManager(projectRoot: string): ManagerCheckResult {
         const contentBody = readFileOrNull(contentAbs);
         const claudeBody = readFileOrNull(claudeAbs);
         if (contentBody === null) {
-          errors.push(`missing ${contentRel} — run: revealui-harnesses manager materialize`);
+          errors.push(`missing ${contentRel}. Run: revealui-harnesses manager materialize`);
           continue;
         }
         if (claudeBody === null) {
           errors.push(
-            `missing ${claudeRel} (GAP-421 phase 2: definition rules must load under .claude/rules) — run: revealui-harnesses manager materialize`,
+            `missing ${claudeRel} (GAP-421 phase 2: definition rules must load under .claude/rules). Run: revealui-harnesses manager materialize`,
           );
           continue;
         }
         if (claudeBody !== contentBody) {
           errors.push(
-            `dual drift: ${claudeRel} !== ${contentRel} — run: revealui-harnesses manager materialize`,
+            `dual drift: ${claudeRel} !== ${contentRel}. Run: revealui-harnesses manager materialize`,
           );
         }
         if (grokAlwaysOn.has(rule.id)) {
@@ -420,11 +420,11 @@ export function checkManager(projectRoot: string): ManagerCheckResult {
           const grokBody = readFileOrNull(join(projectRoot, grokRel));
           if (grokBody === null) {
             errors.push(
-              `missing ${grokRel} (Grok load path: preamble tier 1) — run: revealui-harnesses manager materialize`,
+              `missing ${grokRel} (Grok load path: preamble tier 1). Run: revealui-harnesses manager materialize`,
             );
           } else if (grokBody !== contentBody) {
             errors.push(
-              `dual drift: ${grokRel} !== ${contentRel} — run: revealui-harnesses manager materialize`,
+              `dual drift: ${grokRel} !== ${contentRel}. Run: revealui-harnesses manager materialize`,
             );
           }
         }
@@ -433,7 +433,7 @@ export function checkManager(projectRoot: string): ManagerCheckResult {
         const grokCmdRel = grokCommandPath(cmd.id);
         if (readFileOrNull(join(projectRoot, grokCmdRel)) === null) {
           errors.push(
-            `missing ${grokCmdRel} (Grok load path: slash commands) — run: revealui-harnesses manager materialize`,
+            `missing ${grokCmdRel} (Grok load path: slash commands). Run: revealui-harnesses manager materialize`,
           );
         }
       }

@@ -80,7 +80,7 @@
     },
     {
       "relativePath": ".revealui/content/rules/monorepo.md",
-      "sha256": "b0864ce8e71e80b23b87a740c0b22d18b583b71c4150713c973a8225bad9c494"
+      "sha256": "546950cf5c02b9d89849637a40f16ca48fcef08cf583343245304da1e8492e98"
     },
     {
       "relativePath": ".revealui/content/rules/npm-oidc-publish.md",
@@ -136,7 +136,7 @@
     },
     {
       "relativePath": ".revealui/content/skills/revealui-conventions/SKILL.md",
-      "sha256": "dd97ca2c0fd9fe7b59eae6fbaf8b727321da57200addac692c4e440c773c27c3"
+      "sha256": "94812802133ca6bc238ebf6a1007a63d16d653814f257e75f38734c7f7f8ef28"
     },
     {
       "relativePath": ".revealui/content/skills/revealui-db/SKILL.md",
