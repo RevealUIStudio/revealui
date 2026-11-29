@@ -2,7 +2,13 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { GitHubAppClient } from './github-app.js';
 import type { PullRequestSnapshot } from './snapshot.js';
-import { requestStructuredReview, TrustedReviewerWebhookHandler } from './trusted-reviewer.js';
+import {
+  buildModelInput,
+  MAX_MODEL_INPUT_BYTES,
+  ReviewInputTooLargeError,
+  requestStructuredReview,
+  TrustedReviewerWebhookHandler,
+} from './trusted-reviewer.js';
 
 const headSha = 'a'.repeat(40);
 const baseSha = 'b'.repeat(40);
@@ -211,5 +217,82 @@ describe('trusted reviewer', () => {
     const request = JSON.parse(String(vi.mocked(fetchImpl).mock.calls[0]?.[1]?.body));
     expect(request).toMatchObject({ store: false, text: { format: { strict: true } } });
     expect(request.tools).toBeUndefined();
+  });
+});
+
+describe('trusted reviewer input size', () => {
+  const config = {
+    repositoryId: 300,
+    reviewer: { id: 90211, login: 'revealui-reviewer[bot]' },
+    policyVersion: 'review-policy-1',
+    model: 'gpt-6-astra',
+  };
+  const big = 'x'.repeat(MAX_MODEL_INPUT_BYTES + 10);
+  const entry = (path: string, side: 'base' | 'head', text: string) => ({
+    path,
+    side,
+    blobSha: side === 'base' ? 'e'.repeat(40) : 'f'.repeat(40),
+    sha256: '0'.repeat(64),
+    text,
+  });
+
+  it('marks an oversize pull request as needing an owner receipt, never approving it', async () => {
+    const client = github();
+    const handler = new TrustedReviewerWebhookHandler(client, config, async () => {
+      throw new ReviewInputTooLargeError(600000, MAX_MODEL_INPUT_BYTES);
+    });
+    await handler.reviewPullRequest(7);
+    expect(client.submitPullRequestReview).toHaveBeenCalledTimes(1);
+    const call = vi.mocked(client.submitPullRequestReview).mock.calls[0]![0];
+    expect(call.event).toBe('REQUEST_CHANGES');
+    expect(call.commitId).toBe(headSha);
+    const body = JSON.parse(call.body);
+    expect(body.findings[0]).toContain('owner_receipt_required');
+    expect(body.summary).toContain('600000 bytes');
+    expect(body.binding.headSha).toBe(headSha);
+  });
+
+  it('still fails other review errors instead of posting a review', async () => {
+    const client = github();
+    const handler = new TrustedReviewerWebhookHandler(client, config, async () => {
+      throw new Error('model down');
+    });
+    await expect(handler.reviewPullRequest(7)).rejects.toThrow('model down');
+    expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+  });
+
+  it('sends lockfiles as diffs so a small lockfile change fits the cap', () => {
+    const lines = Array.from(
+      { length: 12000 },
+      (_, n) => `  /pkg-${n}@1.0.0: { resolution: sha512-${n} }`,
+    );
+    const base = lines.join('\n');
+    const head = base.replace('/pkg-7@1.0.0', '/pkg-7@1.0.1');
+    const withLock = {
+      ...snapshot,
+      content: [entry('pnpm-lock.yaml', 'base', base), entry('pnpm-lock.yaml', 'head', head)],
+    };
+    expect(Buffer.byteLength(base) * 2).toBeGreaterThan(MAX_MODEL_INPUT_BYTES);
+    const input = buildModelInput(withLock, config.policyVersion, config.model);
+    expect(input.bytes).toBeLessThan(MAX_MODEL_INPUT_BYTES);
+    expect(input.text).toContain('lockfileDiffs');
+    expect(input.text).toContain('+  /pkg-7@1.0.1');
+  });
+
+  it('reports the size and refuses before any model call when still oversize', async () => {
+    const fetchImpl = vi.fn();
+    const sizes: number[] = [];
+    await expect(
+      requestStructuredReview({
+        snapshot: { ...snapshot, content: [entry('big.ts', 'head', big)] },
+        apiKey: 'k',
+        model: config.model,
+        policyVersion: config.policyVersion,
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+        onInputSize: (bytes) => sizes.push(bytes),
+      }),
+    ).rejects.toBeInstanceOf(ReviewInputTooLargeError);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(sizes[0]).toBeGreaterThan(MAX_MODEL_INPUT_BYTES);
   });
 });
