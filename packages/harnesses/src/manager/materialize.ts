@@ -214,10 +214,20 @@ them; \`pnpm validate:rules-lockstep\` checks them against the manifest:
 - \`.revealui/adapters/grok/hooks/dirty-checkout.json\`
 
 The nonukes and dirty-checkout guards run root-owned helpers from
-\`/usr/local/lib/revkit/hooks/\` with the root-owned node at
+\`/usr/local/lib/revkit/hooks/\` with a real root-owned copy of node at
 \`/usr/local/lib/revkit/bin/node\`, installed by the RevKit root installer.
-Until then, and whenever a helper is missing, empty, writable by the agent,
+The checks and the helper run under \`env -i\` with only \`PATH=/usr/bin:/bin\`
+and \`LANG=C.UTF-8\`, so variables such as \`NODE_OPTIONS\` cannot change them.
+Until the installer runs, and whenever a helper or node is missing, empty, a
+symlink or writable by the agent, a directory from \`/\` down to the RevKit
+directories is not root-owned or is writable by group or other, or a helper
 crashes or times out, they block shell calls with a BLOCKED reason.
+
+The agent's home cannot weaken the helpers, but it can disable these hook
+definitions. Hooks outside \`/etc/grok\` can be turned off from the agent's
+home (the Space toggle in \`/hooks\` or an entry in \`~/.grok/disabled-hooks\`).
+Enforcement comes from managed hooks in the root-owned
+\`/etc/grok/requirements.toml\` (the Grok managed policy).
 
 \`token-budget.json\` is the compact contract from \`src/token-budget.ts\`
 (parent compact tokens, snapshot headroom, grep/shell output cap). RevKit
