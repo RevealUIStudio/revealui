@@ -16,6 +16,7 @@ audience: agent
 - Internal deps use `workspace:*` (never hardcoded versions)
 - Run `pnpm install:clean` (suppresses Node deprecation warnings)
 - `preinstall` script enforces pnpm-only with a local node check (`scripts/setup/only-allow-pnpm.mjs`), never npx
+- That check has the same limits as upstream only-allow: `--ignore-scripts` or a spoofed `npm_config_user_agent` gets past it. It is a courtesy check; the machine policy's npm and npx denies are the control
 
 ## Turborepo
 - `turbo run build --parallel` for parallel builds

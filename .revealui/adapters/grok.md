@@ -33,6 +33,12 @@ them; `pnpm validate:rules-lockstep` checks them against the manifest:
 - `.revealui/adapters/grok/hooks/nonukes.json`
 - `.revealui/adapters/grok/hooks/dirty-checkout.json`
 
+The nonukes and dirty-checkout guards run root-owned helpers from
+`/usr/local/lib/revkit/hooks/` with the root-owned node at
+`/usr/local/lib/revkit/bin/node`, installed by the RevKit root installer.
+Until then, and whenever a helper is missing, empty, writable by the agent,
+crashes or times out, they block shell calls with a BLOCKED reason.
+
 `token-budget.json` is the compact contract from `src/token-budget.ts`
 (parent compact tokens, snapshot headroom, grep/shell output cap). RevKit
 copies the hook allowlist, installs `cap-tool-output.js`, and writes
