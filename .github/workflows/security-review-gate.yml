@@ -1,81 +1,72 @@
-# Security review gate — review-before-merge enforcement (GAP-376 complete).
+# Security review gate: review-before-merge enforcement.
 #
-# Provenance: pull_request_target runs the WORKFLOW DEFINITION from the
-# commit that supplied this file, so a PR cannot rewrite it for its own
-# evaluation. Scripts check out github.workflow_sha, that same commit, so
-# they match the workflow when the pull request's recorded base is stale.
-# The job does not check out PR-head code; it only runs trusted gate scripts
-# and queries the API for files, labels, and reviews. Clearance is a
-# controller receipt for the exact head, not a comment signature.
+# Provenance: workflow_run always runs THIS file from the default branch, with
+# repository secrets, after the unprivileged PR Event Relay completes. A pull
+# request cannot rewrite this file for its own evaluation, and this job never
+# checks out, builds or executes pull request code. Scripts come from
+# github.workflow_sha (the default-branch commit that supplied this file).
+# Changed files, labels, reviews and the review receipt come from the API.
+# Clearance is a controller receipt for the exact head, not a comment
+# signature.
 #
-# Shadow verify (A1–A3) recorded 2026-07-24:
-#   A1 — check-run attaches to PR head SHA (#2110)
-#   A2 — payload/verdict parity with prior pull_request gate (#2110)
-#   A3 — workflow-edit self-pass fails on _target base copy (#2113 closed)
-# Cutover: #2114. Residual pull_request dual-trigger removed in this file.
+# The result is published as a check run named exactly "Security review gate"
+# on the pull request head sha with GITHUB_TOKEN, so it belongs to the GitHub
+# Actions integration that the ruleset requires. The check is opened before any
+# other step and always closed; it is success only when the gate step
+# succeeded for that exact head. A missing relay means a missing check, which
+# keeps the merge blocked.
 #
-# Job name stays "Security review gate" (ruleset required context; rename-
-# in-place). pull_request_review has no _target form — re-eval via labels
-# until org-migration companion (design §Review-trigger).
-#
-# Permissions stay least-privilege: pull_request_target defaults are wider.
+# This replaces the earlier base-loaded PR trigger, which GitHub blocks by default
+# in public repositories from December 2, 2026.
 
 name: Security Review Gate
 
 on:
-  pull_request_target:
-    branches: [test, main]
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+  workflow_run:
+    workflows: [PR Event Relay]
+    types: [completed]
 
 concurrency:
-  # Required check. Labeling retriggers the same PR group; cancelling the
-  # in-flight run leaves CANCELLED on the SHA and blocks merge (#2755).
-  group: security-review-gate-${{ github.event.pull_request.number }}
+  # Required check. Never cancel an in-flight evaluation (#2755).
+  group: security-review-gate-${{ github.event.workflow_run.head_sha }}
   cancel-in-progress: false
 
 permissions:
   contents: read
   pull-requests: read
+  checks: write
 
 jobs:
   security-review-gate:
-    name: Security review gate
+    name: security-review-gate-publisher
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Log gate provenance
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RELAY_RUN: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
           echo "event_name=${{ github.event_name }}"
-          echo "head_sha=${{ github.event.pull_request.head.sha }}"
+          echo "head_sha=$HEAD_SHA"
+          echo "relay_run=$RELAY_RUN"
           echo "workflow_sha=${{ github.workflow_sha }}"
-          echo "pr_number=${{ github.event.pull_request.number }}"
           echo "workflow_ref=${{ github.workflow_ref }}"
 
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
-          # Checkout the commit this workflow file came from. Head edits are
-          # not in this tree. Changed files, labels, and reviews come from
-          # the API. Comment text is read only for a live hold. The checkout
-          # only supplies script code.
+          # Default-branch commit that supplied this workflow. Never the pull
+          # request. The checkout only supplies script code.
           ref: ${{ github.workflow_sha }}
           persist-credentials: false
-          # GAP-404: gate loads SECURITY_PATHS from security-paths.shared.json
-          # at module load. Sparse list must include that JSON or the job
-          # crashes ENOENT before it can classify the PR (revealui#2074).
-          # GAP-408: guardrail2-verdict.cjs is a thin adapter over the
-          # @revealui/harnesses gates module. Builds it from THIS checkout's
-          # own source (packages/harnesses/ + packages/dev/ for the shared
-          # tsconfig, plus every package.json so pnpm can resolve the
-          # workspace filter) rather than installing a published npm artifact
-          # — a pinned-to-a-release dependency would leave every PR (including
-          # the test->main promotion) fail-closed until a manual stable
-          # release publishes a version that doesn't exist yet at merge time.
-          # gates-resolver.cjs's local-dist path picks up the build below with
-          # no further wiring; the resolver's npm-install fallback
-          # (REVEALUI_HARNESSES_DIR) stays in the module for the .jv side,
-          # unused here.
+          # GAP-404 / GAP-408: the gate loads SECURITY_PATHS from
+          # security-paths.shared.json and builds the harnesses gates bundle
+          # from this checkout (see gates-resolver.cjs).
           sparse-checkout: |
+            scripts/ci/resolve-relay-pr.mjs
+            scripts/ci/publish-check.mjs
             scripts/validate/security-review-gate.cjs
             scripts/validate/guardrail2-verdict.cjs
             scripts/validate/gates-resolver.cjs
@@ -91,13 +82,31 @@ jobs:
             packages/security/src/
           sparse-checkout-cone-mode: false
 
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
-        with:
-          version: '10.28.2'
-
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
           node-version: '24'
+
+      - name: Open check run on the exact head
+        id: open
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node scripts/ci/publish-check.mjs open --name "Security review gate" --sha "$HEAD_SHA"
+
+      - name: Resolve pull request from the relay run
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RELAY_PR_NUMBERS: ${{ join(github.event.workflow_run.pull_requests.*.number, ' ') }}
+          ALLOWED_BASES: test main
+        run: node scripts/ci/resolve-relay-pr.mjs >> "$GITHUB_OUTPUT"
+
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        with:
+          version: '10.28.2'
 
       - name: Build @revealui/harnesses gates (CJS for gates-resolver)
         run: |
@@ -107,15 +116,15 @@ jobs:
           #   - install only harnesses + dev (sparse checkout; do not build security)
           #   - packages/security/src is checked out and bundled by tsup.gates-cjs.ts
           #   - emit packages/harnesses/dist/gates/index.cjs via tsup.gates-cjs.ts
-          # Full package DTS needs @revealui/security (GAP-381) and is out of scope here.
-          # tsup.gates-cjs.ts has lived on main and test for the full dual-format era;
-          # never require a tip-only package.json script.
           pnpm install --frozen-lockfile --filter @revealui/harnesses --filter @revealui/dev
           pnpm --filter @revealui/harnesses exec tsup --config tsup.gates-cjs.ts
 
       - name: Evaluate review gate
+        id: gate
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           REVEALFLEET_OVERRIDE_SIGNERS: ${{ vars.REVEALFLEET_OVERRIDE_SIGNERS }}
           REVIEW_RECEIPT_REPO: ${{ vars.REVIEW_RECEIPT_REPO }}
           REVIEW_RECEIPT_REF: ${{ vars.REVIEW_RECEIPT_REF }}
@@ -124,5 +133,17 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/validate/security-review-gate.cjs \
-            --pr "${{ github.event.pull_request.number }}" \
-            --repo "${{ github.repository }}"
+            --pr "$PR_NUMBER" \
+            --repo "${{ github.repository }}" \
+            --expect-head "$HEAD_SHA" 2>&1 | tee "$RUNNER_TEMP/gate.log"
+
+      - name: Close check run
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CHECK_ID: ${{ steps.open.outputs.check_id }}
+          OUTCOME: ${{ steps.gate.outcome }}
+        run: |
+          node scripts/ci/publish-check.mjs close --name "Security review gate" --sha "$HEAD_SHA" \
+            --outcome "$OUTCOME" --id "$CHECK_ID" --summary-file "$RUNNER_TEMP/gate.log"
