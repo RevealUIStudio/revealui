@@ -9,11 +9,16 @@
  *         $GITHUB_OUTPUT.
  *   close --name <check name> --sha <head sha> --outcome <step outcome>
  *         [--id <check id>] [--summary-file <path>]
+ *         [--resolve-outcome <step outcome>] [--base <ref>] [--skip-bases <refs>]
  *         Completes the check run. The conclusion is success only when the
  *         outcome is exactly "success"; anything else (failure, skipped,
- *         cancelled, empty) is failure. Without an id it creates a completed
- *         failure check run so a missing open never leaves an older success
- *         standing as the latest result.
+ *         cancelled, empty) is failure. With --resolve-outcome, anything but
+ *         an exact "success" for the resolve step is failure, whatever the
+ *         gate outcome. Only after a successful resolve, a --base listed in
+ *         --skip-bases (space separated) closes as skipped, for a gate that is
+ *         not evaluated on that base. Without an id it creates a completed
+ *         check run so a missing open never leaves an older success standing
+ *         as the latest result.
  *
  * Env: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_SERVER_URL.
  */
@@ -32,6 +37,22 @@ const SUMMARY_MAX = 60000;
  */
 export function conclusionFor(outcome) {
   return outcome === 'success' ? 'success' : 'failure';
+}
+
+/**
+ * Close conclusion for a gate whose check was opened before the pull request
+ * was resolved. A resolve failure is always failure, so an older success on
+ * the same head never stays the latest result.
+ * @param {{ outcome?: string, resolveOutcome?: string, base?: string, skipBases?: string }} input
+ * @returns {'success' | 'failure' | 'skipped'}
+ */
+export function closeConclusion({ outcome = '', resolveOutcome, base = '', skipBases = '' }) {
+  if (resolveOutcome !== undefined) {
+    if (resolveOutcome !== 'success') return 'failure';
+    const skip = skipBases.split(/\s+/).filter(Boolean);
+    if (base && skip.includes(base)) return 'skipped';
+  }
+  return conclusionFor(outcome);
 }
 
 /**
@@ -112,8 +133,17 @@ async function main() {
     process.stdout.write(`opened ${args.name} on ${args.sha}\n`);
     return;
   }
-  const conclusion = conclusionFor(args.outcome ?? '');
-  const summary = readSummary(args['summary-file'] ?? '') || `Gate step outcome: ${args.outcome || 'none'}.`;
+  const conclusion = closeConclusion({
+    outcome: args.outcome ?? '',
+    resolveOutcome: args['resolve-outcome'],
+    base: args.base ?? '',
+    skipBases: args['skip-bases'] ?? '',
+  });
+  const fallback =
+    conclusion === 'skipped'
+      ? `Not evaluated for base ${args.base}.`
+      : `Gate step outcome: ${args.outcome || 'none'}; resolve outcome: ${args['resolve-outcome'] ?? 'n/a'}.`;
+  const summary = readSummary(args['summary-file'] ?? '') || fallback;
   const output = { title: `${args.name}: ${conclusion}`, summary: `\`\`\`\n${summary}\n\`\`\`` };
   const body = { status: 'completed', conclusion, output, details_url: detailsUrl, external_id: runId };
   if (args.id) {
@@ -122,7 +152,7 @@ async function main() {
     await send('POST', api, token, { name: args.name, head_sha: args.sha, ...body });
   }
   process.stdout.write(`closed ${args.name} on ${args.sha}: ${conclusion}\n`);
-  if (conclusion !== 'success') process.exitCode = 1;
+  if (conclusion === 'failure') process.exitCode = 1;
 }
 
 const thisFile = fileURLToPath(import.meta.url);
