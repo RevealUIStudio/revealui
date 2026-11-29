@@ -39,7 +39,17 @@ async function main(): Promise<void> {
   const handler = new TrustedReviewerWebhookHandler(
     github,
     { repositoryId, reviewer, policyVersion, model },
-    (snapshot) => requestStructuredReview({ snapshot, apiKey, model, policyVersion }),
+    (snapshot) =>
+      requestStructuredReview({
+        snapshot,
+        apiKey,
+        model,
+        policyVersion,
+        onInputSize: (bytes, limit) =>
+          process.stderr.write(
+            `trusted-reviewer PR #${snapshot.pullRequest} model input ${bytes} bytes (limit ${limit})\n`,
+          ),
+      }),
   );
   const onePullRequest = process.env.REVIEW_PULL_REQUEST_NUMBER?.trim();
   const pullRequests = onePullRequest
