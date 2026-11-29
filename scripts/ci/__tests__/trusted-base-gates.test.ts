@@ -38,7 +38,7 @@ describe('gate scripts execute from the base commit', () => {
       ['.github/workflows/security.yml', 'name: Dependency Review'],
       ['.github/workflows/no-submodules.yml', 'name: Submodule Audit'],
       ['.github/workflows/check-client-leaks.yml', 'name: Client / prospect name leak scan'],
-      ['.github/workflows/security-review-gate.yml', 'name: Security review gate'],
+      ['.github/workflows/security-review-gate.yml', '--name "Security review gate"'],
       ['.github/workflows/docker.yml', 'name: Docker images'],
       ['.github/workflows/backflow-merge-method-guard.yml', 'name: Backflow merge-commit policy'],
       ['.github/workflows/promotion-gate.yml', 'name: promotion-gate'],
@@ -68,10 +68,10 @@ describe('gate scripts execute from the base commit', () => {
     expect(backflow).toContain('name: Backflow merge-commit policy');
     expect(leaks).toContain('name: Client / prospect name leak scan');
     expect(archive).toContain('name: Archive Check');
-    expect(review).toContain('name: Security review gate');
+    expect(review).toContain('--name "Security review gate"');
     expect(security).toContain('name: Security Gate');
     expect(docker).toContain('name: Docker images');
-    expect(judge).toContain('name: Trusted gate judge');
+    expect(judge).toContain('--name "Trusted gate judge"');
   });
 
   it('classifies pull request files with the base expensive-suite copy', () => {
@@ -192,20 +192,24 @@ describe('gate scripts execute from the base commit', () => {
     ).toBeGreaterThan(0);
   });
 
-  it('keeps the base-loaded judge on pull_request_target with read-only token', () => {
-    expect(judge).toContain('pull_request_target:');
+  it('keeps the base-loaded judge on workflow_run with a read-only contents token', () => {
+    expect(judge).toContain('workflow_run:');
+    expect(judge).toContain('workflows: [PR Event Relay]');
+    expect(judge.includes('pull_request_target')).toBe(false);
     expect(judge).toContain('contents: read');
     expect(judge).toContain('cancel-in-progress: false');
     expect(judge).toContain('persist-credentials: false');
     const workflowRef = ['ref: $', '{{ github.workflow_sha }}'].join('');
     const recordedBase = ['ref: $', '{{ github.event.pull_request.base.sha }}'].join('');
     const headRef = ['ref: $', '{{ github.event.pull_request.head.sha }}'].join('');
+    const runHeadRef = ['ref: $', '{{ github.event.workflow_run.head_sha }}'].join('');
     const token = ['GH_TOKEN: $', '{{ secrets.GITHUB_TOKEN }}'].join('');
     expect(judge).toContain(workflowRef);
     expect(judge.includes(recordedBase)).toBe(false);
     expect(judge).toContain('actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0');
     expect(judge).toContain(token);
     expect(judge.includes(headRef)).toBe(false);
+    expect(judge.includes(runHeadRef)).toBe(false);
     expect(judge.includes('pull-requests: write')).toBe(false);
     expect(judge.includes('permissions:\n  contents: write')).toBe(false);
   });
