@@ -44,7 +44,7 @@
     },
     {
       "relativePath": ".revealui/content/rules/adapter-only.md",
-      "sha256": "e68a2f1723af0790de34453e8e87e6e96734da1b9941bbf63cded0bc6f0c3c3c"
+      "sha256": "41867e3a763286b490ed0575e381aa3b49d9460d55e02434b8703937ce6e6c2f"
     },
     {
       "relativePath": ".revealui/content/rules/agent-dispatch.md",
@@ -68,15 +68,15 @@
     },
     {
       "relativePath": ".revealui/content/rules/database.md",
-      "sha256": "861acd93c300dbc33edc5e309826989c86500ba594b4eade3fa92186d202b756"
+      "sha256": "b9e4a2ae8e8f6abd45b59c213e67af37322dd3160dcd06a29b610a12bdbfbd34"
     },
     {
       "relativePath": ".revealui/content/rules/disposition-actions.md",
-      "sha256": "03dae67507df1fd40e67122b4d698b6d7124f8a96688a109c86497f1d59e5dc2"
+      "sha256": "21a5e746e2abed0a51cd90b918fe913e880ad0b10d4194fc062aab1b7ee39bfd"
     },
     {
       "relativePath": ".revealui/content/rules/durable-solutions.md",
-      "sha256": "c1b1ba64e96e0ce6a42c81550b72ef732024d37dfae18babaf1bfa8324be8fda"
+      "sha256": "8b3e0b78a3726581fa084956cb7d35ccef91c53d8d2de7d460aa3e5a7bfbb810"
     },
     {
       "relativePath": ".revealui/content/rules/monorepo.md",
@@ -84,7 +84,7 @@
     },
     {
       "relativePath": ".revealui/content/rules/npm-oidc-publish.md",
-      "sha256": "37efdefbf18f2d446841803c303c2dc01abc3fb4d09b3bb0f022344ca3720a87"
+      "sha256": "b0501b05f07b6463e7658eec8e1e97f251fe5d0c870919f768888570f0e81705"
     },
     {
       "relativePath": ".revealui/content/rules/parameterization.md",
@@ -96,7 +96,7 @@
     },
     {
       "relativePath": ".revealui/content/rules/quality-over-speed.md",
-      "sha256": "8bfcbe93c5b73d738859656926478798a8bed2d55ca5be5dca50b6c997e9b009"
+      "sha256": "56bc9254c9e51c4f7e934163ffd61ac2271cbecaa2dcad29450f74135170c5d7"
     },
     {
       "relativePath": ".revealui/content/rules/skills-usage.md",
@@ -104,7 +104,7 @@
     },
     {
       "relativePath": ".revealui/content/rules/stream-safe-secrets.md",
-      "sha256": "a8dd8ee4f106df0590c05f7e68a21c056a8338fd035af290e20a04d161326f0c"
+      "sha256": "57643cd7d3427b093c93d5c40f010ba12a989adef69e41121f573aa04251effb"
     },
     {
       "relativePath": ".revealui/content/rules/tailwind.md",
@@ -112,19 +112,19 @@
     },
     {
       "relativePath": ".revealui/content/rules/token-economy.md",
-      "sha256": "5746f5fa868589c21cf232b39302bd9cd995199d8d575bfded3ea174d23c6c46"
+      "sha256": "eb52efccfbb956da9af06a3d353c5b6a030a1c896f7944d9856100c00137c75a"
     },
     {
       "relativePath": ".revealui/content/rules/tracker-first.md",
-      "sha256": "a31d4380657565bcb45e65c34458de01e77d0f547b9304e627f6764d90f55f1c"
+      "sha256": "2de7c7b7e1cfe5c7fde8f2374caf4d8451aeee4e3736c933352becf34fd36790"
     },
     {
       "relativePath": ".revealui/content/rules/unused-declarations.md",
-      "sha256": "3b1ff6f14af5f8dbdb896b3da4412b482b0f2db9eca3f16011ae4be65543c086"
+      "sha256": "64d9071f0f7e0e4c43f9a32347f622532ca2e60a3c2d6609dca64725f1b67c88"
     },
     {
       "relativePath": ".revealui/content/rules/versioning.md",
-      "sha256": "f2dfb240b4d91255f64a8117897bcabb2653c32aac2d3227c92c51b80cca0504"
+      "sha256": "c45228d34f5cc8912efb5eb6c35db772a0cdbf989518a1d8c086878bd41aeeb9"
     },
     {
       "relativePath": ".revealui/content/skills/db-migrate/SKILL.md",
@@ -136,7 +136,7 @@
     },
     {
       "relativePath": ".revealui/content/skills/revealui-conventions/SKILL.md",
-      "sha256": "e248d418af4404f288f6497f11acbe23b1357cbc38e56a0a78ee682fbca98d0b"
+      "sha256": "dd97ca2c0fd9fe7b59eae6fbaf8b727321da57200addac692c4e440c773c27c3"
     },
     {
       "relativePath": ".revealui/content/skills/revealui-db/SKILL.md",

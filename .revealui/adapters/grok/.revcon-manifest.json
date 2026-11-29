@@ -1,0 +1,21 @@
+{
+  "editor": "grok-hooks",
+  "files": {
+    "hooks/cap-tool-output.json": {
+      "sha256": "0957dcb94a374242b811972ce440e2e5b359a7216cf57b202b8c7fab7e749b93",
+      "source": "profiles/revealfleet/adapters/grok/hooks/cap-tool-output.json"
+    },
+    "hooks/dirty-checkout.json": {
+      "sha256": "b2204c34c333ecd339716b475797afa5a03e989cb8f2c38b33143a46f38f7a79",
+      "source": "profiles/revealfleet/adapters/grok/hooks/dirty-checkout.json"
+    },
+    "hooks/nonukes.json": {
+      "sha256": "d383d1206beccb998e2c17d888326e22bf6281ff321e89d335205b80db8f917c",
+      "source": "profiles/revealfleet/adapters/grok/hooks/nonukes.json"
+    }
+  },
+  "mode": "copy",
+  "profiles": [
+    "revealfleet"
+  ]
+}

@@ -14,7 +14,7 @@ Open the fleet **TRACKER** before inventing work:
 
 ## Claim work
 
-Register a workboard note for an existing gap or lane id from TRACKER. Status lives on the gap YAML or lane plan — never hand-copied into TRACKER tables.
+Register a workboard note for an existing gap or lane id from TRACKER. Status lives on the gap YAML or lane plan, never hand-copied into TRACKER tables.
 
 ## References
 

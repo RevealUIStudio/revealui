@@ -22,7 +22,7 @@ YouTube/OBS, agent transcripts, and `pnpm` argv echoes never show them.
    (non-TTY stdout) still works.
 5. **Vault-private mode** (`vault-private` / `REVVAULT_ALLOW_PRINT=1`): only
    place for full `get --full` / `--clip`. Keep the window out of OBS capture.
-6. **Fail loud** with the revvault **path** when a secret is missing — never a
+6. **Fail loud** with the revvault **path** when a secret is missing, never a
    silent default and never echo the value.
 
 ## Dual terminal modes

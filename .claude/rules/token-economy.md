@@ -1,4 +1,4 @@
-# Token Economy — Spend Tokens Only Where They Buy Value
+# Token Economy: Spend Tokens Only Where They Buy Value
 
 **Status:** HARDLINE every session (all harnesses). Control-layer SSOT for GAP-362.
 Owner directive 2026-07-16; control-layer re-read 2026-07-24 (not a dual-home twin).
@@ -19,7 +19,7 @@ merge is worth thousands of tokens. Waste is spend that changes nothing.
    default to 1200–1800s. Sub-minute idle polling should warn (daemon
    `loop.arm` cadence guard) and prefer `events.wait`.
 4. **Stop when not advancing.** Three consecutive no-op ticks means stop or
-   widen — surface a signal (`loop.not_advancing`) and pause cleanly. Do not
+   widen, surface a signal (`loop.not_advancing`) and pause cleanly. Do not
    burn tokens on a dead loop.
 5. **Surface and stop.** If an automation is spending tokens with no forward
    progress, end it and say so in one line.
@@ -44,7 +44,7 @@ Grep and shell output past 30720 characters keeps 12288 characters at the head a
 
 Right-sizing spend never means skipping verification on risky changes. Prove
 tests red before claiming a fix. The economy is in not re-verifying what is
-already proven — never in cutting the check that catches a real bug.
+already proven, never in cutting the check that catches a real bug.
 
 ## Runtime primitives (RevDev)
 
@@ -58,7 +58,7 @@ Default path is unchanged when no loop is armed.
 
 ## Relationship
 
-- **model-allocation** — right model; this rule is the *volume* sibling.
-- **quality-over-speed** — never trade correctness for token savings.
-- **durable-solutions** — no "poll until deploy" workarounds.
-- **GAP-362** — living execution unit; this rule is the shared hardline text.
+- **model-allocation**: right model; this rule is the *volume* sibling.
+- **quality-over-speed**: never trade correctness for token savings.
+- **durable-solutions**: no "poll until deploy" workarounds.
+- **GAP-362**: living execution unit; this rule is the shared hardline text.

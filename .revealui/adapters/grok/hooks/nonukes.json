@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "FLEET=\"${REVEALFLEET_ROOT:-$HOME/revealfleet}\"; if [ ! -d \"$FLEET/revealui\" ] && [ ! -f \"$FLEET/.jv/scripts/session-start-fleet.js\" ]; then FLEET=\"$HOME/revealfleet\"; fi; node \"$FLEET/.jv/scripts/git-hooks/nonukes.js\"",
+            "command": "H=\"$HOME/.local/share/revealui/hooks/nonukes.js\"; if [ ! -f \"$H\" ] || ! command -v node >/dev/null 2>&1; then printf '%s\\n' \"nonukes guard unavailable: $H or node missing. Re-run the RevKit launcher install.\" >&2; exit 2; fi; exec node \"$H\"",
             "timeout": 10
           }
         ]

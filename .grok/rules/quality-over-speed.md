@@ -1,7 +1,7 @@
 # Quality Over Speed (standing order)
 
 **Quality is always the primary metric** for code, config, and documentation.
-Speed is a lagging benefit of good systems and better hardware/pricing — not a
+Speed is a lagging benefit of good systems and better hardware/pricing, not a
 reason to ship weak work, thin proofs, or dual-home shortcuts.
 
 ## Apply every session (including concurrent multi-agent work)

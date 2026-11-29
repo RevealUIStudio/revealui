@@ -82,14 +82,14 @@ If none of 5–6 apply, **underscore is forbidden**.
 
 ## Examples
 
-### Wrong — silence the audit string
+### Wrong: silence the audit string
 ```ts
 export function findHits(_line: string, tokens: Token[]): Hit[] {
   return detect(wordTexts(tokens));
 }
 ```
 
-### Right — use the line (empty short-circuit is real use)
+### Right: use the line (empty short-circuit is real use)
 ```ts
 export function findHits(line: string, tokens: Token[]): Hit[] {
   if (line.trim().length === 0) return [];
@@ -97,13 +97,13 @@ export function findHits(line: string, tokens: Token[]): Hit[] {
 }
 ```
 
-### Wrong — mute a stub
+### Wrong: mute a stub
 ```ts
 // biome-ignore lint/correctness/noUnusedVariables: TODO
 const semanticMemory = new SemanticMemory()
 ```
 
-### Right — implement
+### Right: implement
 ```ts
 const semanticMemory = new SemanticMemory()
 await semanticMemory.store('key', content, embedding)
@@ -129,6 +129,6 @@ pnpm --filter <package> test   # if behavior changed
 
 ## Relationship
 
-- **quality-over-speed** — thoroughness outranks session throughput
-- **code-over-docs** — unused params that should affect behavior are incomplete product
-- **durable-solutions** — underscore silence is a temporary shape; refuse it
+- **quality-over-speed**: thoroughness outranks session throughput
+- **code-over-docs**: unused params that should affect behavior are incomplete product
+- **durable-solutions**: underscore silence is a temporary shape; refuse it

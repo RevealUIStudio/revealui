@@ -19,6 +19,11 @@
  *      (run manager materialize). Manifest hash for those ids is ignored.
  *   3. Every other git-tracked file under the materialized dirs must appear
  *      in the revcon manifest (stray hand-add).
+ *   4. The fleet Grok hooks (nonukes, dirty-checkout, cap-tool-output) are
+ *      revcon-owned templates under `.revealui/adapters/grok/hooks/` with a
+ *      manifest at `.revealui/adapters/grok/.revcon-manifest.json`. Each must
+ *      exist with a matching sha256, and the cap matcher must equal the
+ *      materialized token budget's cappedTools.
  *
  * Usage:
  *   pnpm validate:rules-lockstep
@@ -41,6 +46,23 @@ const CONTENT_RULES_REL = path.posix.join('.revealui', 'content', 'rules');
 const MATERIALIZE_CMD = 'pnpm exec revealui-harnesses manager materialize';
 const REAPPLY_CMD =
   'bash ~/revealfleet/revcon/link.sh --target ~/revealfleet/revealui --profile revealfleet --profile revealui --editor claude --mode copy';
+
+export const GROK_HOOK_MANIFEST_REL = path.posix.join(
+  '.revealui',
+  'adapters',
+  'grok',
+  '.revcon-manifest.json',
+);
+const GROK_HOOK_ROOT_REL = path.posix.join('.revealui', 'adapters', 'grok');
+const GROK_TOKEN_BUDGET_REL = path.posix.join(GROK_HOOK_ROOT_REL, 'token-budget.json');
+export const REVCON_GROK_HOOKS = [
+  'hooks/cap-tool-output.json',
+  'hooks/dirty-checkout.json',
+  'hooks/nonukes.json',
+] as const;
+const GROK_HOOK_SOURCE_PREFIX = 'profiles/revealfleet/adapters/grok/hooks/';
+const GROK_HOOKS_REAPPLY_CMD =
+  'bash "$REVEALFLEET_ROOT/revcon/link.sh" --target . --profile revealfleet --editor grok-hooks --mode copy';
 
 export interface ManifestEntry {
   source: string;
@@ -140,7 +162,7 @@ export function verifyLockstep(
       const contentAbs = path.join(root, CONTENT_RULES_REL, `${id}.md`);
       if (!fs.existsSync(contentAbs)) {
         problems.push(
-          `${fileRel} - definition rule missing content twin ${CONTENT_RULES_REL}/${id}.md — run: ${MATERIALIZE_CMD}`,
+          `${fileRel} - definition rule missing content twin ${CONTENT_RULES_REL}/${id}.md. Run: ${MATERIALIZE_CMD}`,
         );
         continue;
       }
@@ -170,12 +192,12 @@ export function verifyLockstep(
     const contentAbs = path.join(root, CONTENT_RULES_REL, `${id}.md`);
     if (!fs.existsSync(abs)) continue;
     if (!fs.existsSync(contentAbs)) {
-      problems.push(`${tracked} - definition rule missing content twin — run: ${MATERIALIZE_CMD}`);
+      problems.push(`${tracked} - definition rule missing content twin. Run: ${MATERIALIZE_CMD}`);
       continue;
     }
     if (sha256OfFile(abs) !== sha256OfFile(contentAbs)) {
       problems.push(
-        `${tracked} - dual drift vs ${CONTENT_RULES_REL}/${id}.md — run: ${MATERIALIZE_CMD}`,
+        `${tracked} - dual drift vs ${CONTENT_RULES_REL}/${id}.md. Run: ${MATERIALIZE_CMD}`,
       );
     }
   }
@@ -192,6 +214,97 @@ export function verifyLockstep(
   return problems;
 }
 
+function readCappedTools(root: string): string[] | null {
+  const abs = path.join(root, GROK_TOKEN_BUDGET_REL);
+  if (!fs.existsSync(abs)) return null;
+  const parsed: unknown = JSON.parse(fs.readFileSync(abs, 'utf8'));
+  if (typeof parsed !== 'object' || parsed === null) return null;
+  const tools = (parsed as { cappedTools?: unknown }).cappedTools;
+  return Array.isArray(tools) && tools.every((x) => typeof x === 'string') ? tools : null;
+}
+
+/**
+ * Verify the revcon-owned Grok hook templates against their manifest.
+ * `cappedTools` (from the materialized token budget) pins the cap matcher.
+ */
+export function verifyGrokHooks(root: string, cappedTools: string[] | null): string[] {
+  const problems: string[] = [];
+  const manifestAbs = path.join(root, GROK_HOOK_MANIFEST_REL);
+  if (!fs.existsSync(manifestAbs) || fs.lstatSync(manifestAbs).isSymbolicLink()) {
+    return [
+      `${GROK_HOOK_MANIFEST_REL} - missing or not a regular file. Run: ${GROK_HOOKS_REAPPLY_CMD}`,
+    ];
+  }
+  let manifest: unknown;
+  try {
+    manifest = JSON.parse(fs.readFileSync(manifestAbs, 'utf8'));
+  } catch {
+    return [`${GROK_HOOK_MANIFEST_REL} - not valid JSON`];
+  }
+  const m = manifest as { mode?: unknown; editor?: unknown; files?: unknown };
+  if (
+    m.mode !== 'copy' ||
+    m.editor !== 'grok-hooks' ||
+    typeof m.files !== 'object' ||
+    m.files === null
+  ) {
+    return [`${GROK_HOOK_MANIFEST_REL} - malformed (expected mode copy, editor grok-hooks)`];
+  }
+  const files = m.files as Record<string, { source?: unknown; sha256?: unknown }>;
+  const keys = Object.keys(files).sort();
+  if (keys.join(',') !== [...REVCON_GROK_HOOKS].join(',')) {
+    problems.push(
+      `${GROK_HOOK_MANIFEST_REL} - must own exactly ${REVCON_GROK_HOOKS.join(', ')} (has: ${keys.join(', ') || 'none'})`,
+    );
+  }
+  const hookRoot = path.resolve(root, GROK_HOOK_ROOT_REL);
+  for (const rel of REVCON_GROK_HOOKS) {
+    const entry = files[rel];
+    const fileRel = path.posix.join(GROK_HOOK_ROOT_REL, rel);
+    if (entry === undefined) continue;
+    const name = path.posix.basename(rel);
+    if (typeof entry.source !== 'string' || entry.source !== `${GROK_HOOK_SOURCE_PREFIX}${name}`) {
+      problems.push(`${fileRel} - manifest source must be ${GROK_HOOK_SOURCE_PREFIX}${name}`);
+    }
+    if (typeof entry.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(entry.sha256)) {
+      problems.push(`${fileRel} - manifest sha256 is malformed`);
+      continue;
+    }
+    const abs = path.join(root, fileRel);
+    if (!fs.existsSync(abs)) {
+      problems.push(`${fileRel} - missing on disk. Run: ${GROK_HOOKS_REAPPLY_CMD}`);
+      continue;
+    }
+    if (
+      fs.lstatSync(abs).isSymbolicLink() ||
+      !fs.realpathSync(abs).startsWith(`${hookRoot}${path.sep}`)
+    ) {
+      problems.push(`${fileRel} - must be a regular file inside ${GROK_HOOK_ROOT_REL}`);
+      continue;
+    }
+    if (sha256OfFile(abs) !== entry.sha256) {
+      problems.push(
+        `${fileRel} - content differs from the manifest (locally edited?). ` +
+          `Edit the revcon template (${entry.source}) instead, then run: ${GROK_HOOKS_REAPPLY_CMD}`,
+      );
+    }
+  }
+  const capAbs = path.join(root, GROK_HOOK_ROOT_REL, 'hooks', 'cap-tool-output.json');
+  if (cappedTools !== null && fs.existsSync(capAbs)) {
+    const cap = JSON.parse(fs.readFileSync(capAbs, 'utf8')) as {
+      hooks?: { PostToolUse?: Array<{ matcher?: string }> };
+    };
+    const matcher = cap.hooks?.PostToolUse?.[0]?.matcher;
+    if (matcher !== cappedTools.join('|')) {
+      problems.push(
+        `${GROK_HOOK_ROOT_REL}/hooks/cap-tool-output.json - matcher ${String(matcher)} does not match ` +
+          `token budget cappedTools ${cappedTools.join('|')}`,
+      );
+    }
+  }
+  return problems;
+}
+
 export function main(): number {
   const manifest = loadManifest(ROOT);
   if (manifest === null) {
@@ -203,7 +316,10 @@ export function main(): number {
 
   const tracked = gitTrackedMaterializedFiles(ROOT);
   const defIds = definitionRuleIdsFromContent(ROOT);
-  const problems = verifyLockstep(ROOT, manifest, tracked, defIds);
+  const problems = [
+    ...verifyLockstep(ROOT, manifest, tracked, defIds),
+    ...verifyGrokHooks(ROOT, readCappedTools(ROOT)),
+  ];
 
   if (problems.length > 0) {
     console.error(`✗ ${problems.length} rules-lockstep violation(s):`);
@@ -219,7 +335,8 @@ export function main(): number {
   const count = Object.keys(manifest.files).length;
   console.log(
     `✓ rules lockstep: ${count} revcon-manifest file(s) (profiles: ${manifest.profiles.join(', ')}); ` +
-      `${defIds.size} definition rule(s) match content; no strays`,
+      `${defIds.size} definition rule(s) match content; no strays; ` +
+      `${REVCON_GROK_HOOKS.length} revcon Grok hook(s) match their manifest`,
   );
   return 0;
 }

@@ -1,4 +1,4 @@
-# Disposition Actions — Propose, Don't Dispose
+# Disposition Actions: Propose, Don't Dispose
 
 Agent work is **proposal-shaped by default**. A proposal produces an artifact
 someone else can act on; a disposition consummates an outcome. Proposals never
@@ -45,9 +45,9 @@ spaces. Canonical clearance example:
 gh pr edit 2482 -R RevealUIStudio/revealui --add-label sec-review:approved
 ```
 
-Feature pull requests into `test` use merge commits only:
-`gh pr merge <n> -R owner/repo --merge`.
-Never pass `--squash`, `--rebase`, `--admin`, or `--auto`.
+Feature pull requests into `test` use merge commits only. The owner merges
+by hand in the GitHub web UI; agents never run `gh pr merge` or call a merge
+API, and never pass `--squash`, `--rebase`, `--admin`, or `--auto`.
 Same shape for other owner one-liners: `gh pr view <n> -R owner/repo`,
 `gh pr checks <n> -R owner/repo`. Hooks that
 print clearance commands (for example sec-review-pending) already use `-R`;

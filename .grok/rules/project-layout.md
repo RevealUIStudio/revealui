@@ -7,11 +7,11 @@ name this file after a definition rule id (`monorepo.md` is reserved).
 
 ## Layout
 
-- `apps/server` — Hono API `:3004`
-- `apps/admin` — Next.js 16 `:4000`
-- `apps/docs` — Vite docs
-- `apps/marketing` — Vite marketing
-- `packages/*` — OSS MIT + Pro FSL packages
+- `apps/server`: Hono API `:3004`
+- `apps/admin`: Next.js 16 `:4000`
+- `apps/docs`: Vite docs
+- `apps/marketing`: Vite marketing
+- `packages/*`: OSS MIT + Pro FSL packages
 
 ## Load-bearing packages
 
@@ -42,8 +42,18 @@ new procedure.
 
 Feature PRs → `test`. Never PR direct to `main`.
 
-Shared branch policy is **not** authored here (Plane A). Canon:
-`~/.claude/rules/git.md` + revcon `profiles/revealfleet/claude/rules/git.md`.
+Shared branch policy is **not** authored here (Plane A). Canon is the RevCon
+fleet baseline: `profiles/revealfleet/revealui/rules/git.md`, `pnpm-only.md`
+and `no-em-dashes.md`. The parts every Grok session here must follow:
+
+- Agents never merge pull requests (no `gh pr merge`, no merge API, no
+  auto-merge). The owner merges by hand in the GitHub web UI with a merge
+  commit.
+- Push only with `pnpm push`. Never `--no-verify`, `git commit -n`, `HUSKY=0`,
+  or any other hook skip. Never force-push or rebase a pushed branch.
+- pnpm only: never run `npm`, `npx`, or `yarn`.
+- No em dash (U+2014) in any file, commit, PR, or comment.
+
 Launch: `rfg` (Plane C). Architecture ADR:
 `2026-07-21-harness-policy-runtime-launch-planes`.
 

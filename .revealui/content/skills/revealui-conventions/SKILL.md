@@ -35,7 +35,7 @@ Follow these conventions for ALL code in the RevealUI monorepo.
 
 ### Merging into test
 - Feature pull requests into `test` use merge commits only.
-- Use `gh pr merge <number> --merge` only.
+- Agents never merge pull requests. The owner merges by hand in the GitHub web UI with a merge commit.
 - Never pass `--squash`, `--rebase`, `--admin`, or `--auto`.
 
 ### Identity

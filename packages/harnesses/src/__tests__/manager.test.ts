@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,9 +6,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { MANAGER_MATERIALIZE_GENERATORS, writeManagerAdapterContent } from '../content/index.js';
 import {
   checkManager,
+  GROK_HOOK_FILES,
   loadManager,
   ManagerSchema,
   materializeManager,
+  REVCON_GROK_HOOK_FILES,
   writeManager,
 } from '../manager/index.js';
 
@@ -124,15 +126,16 @@ describe('project manager (.revealui)', () => {
     expect(preCmds.some((c) => c.includes('public-security-comment-pretool.cjs'))).toBe(true);
     expect(preCmds.some((c) => c.includes('|| true'))).toBe(false);
 
-    const cap = JSON.parse(
-      readFileSync(join(root, '.revealui/adapters/grok/hooks/cap-tool-output.json'), 'utf-8'),
-    ) as {
-      hooks: {
-        PostToolUse: Array<{ matcher?: string; hooks: Array<{ command: string }> }>;
-      };
-    };
-    expect(cap.hooks.PostToolUse[0]?.matcher).toBe('grep|run_terminal_command');
-    expect(cap.hooks.PostToolUse[0]?.hooks[0]?.command).toContain('cap-tool-output.js');
+    // Fleet mechanical hooks are RevCon-owned: materialize never writes them.
+    expect(Object.keys(GROK_HOOK_FILES).sort()).toEqual([
+      'pre-tool.json',
+      'session-end.json',
+      'session-start.json',
+    ]);
+    for (const name of REVCON_GROK_HOOK_FILES) {
+      expect(Object.keys(GROK_HOOK_FILES)).not.toContain(name);
+      expect(existsSync(join(root, '.revealui/adapters/grok/hooks', name))).toBe(false);
+    }
 
     const budget = JSON.parse(
       readFileSync(join(root, '.revealui/adapters/grok/token-budget.json'), 'utf-8'),
@@ -147,6 +150,9 @@ describe('project manager (.revealui)', () => {
     expect(budget.autoCompactThresholdPercent).toBe(32);
     expect(budget.snapshotGateTokens).toBe(120_000);
     expect(grokMd).toContain('cap-tool-output.json');
+    expect(grokMd).toContain('nonukes.json');
+    expect(grokMd).toContain('dirty-checkout.json');
+    expect(grokMd).toContain('link.sh --editor grok-hooks');
     expect(grokMd).toContain('token-budget.json');
   });
 

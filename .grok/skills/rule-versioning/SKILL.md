@@ -3,8 +3,6 @@ name: rule-versioning
 description: "0.x until real external consumers + stable contract; ai@1.x is a named exception; private packages never 1.0-publish"
 ---
 
-Wrapper: SSOT is `.revealui/content/rules/versioning.md`.
-
 # SemVer and 1.0 contract (M6)
 
 **SSOT:** `.revealui/content/rules/versioning.md` (this file, generated from `@revealui/harnesses`).
@@ -22,7 +20,7 @@ Adapter copies under `.claude/rules/` or `.grok/rules/` must be **wrappers** tha
 
 | Set | Policy |
 |-----|--------|
-| **Landed 1.x** | `@revealui/ai` 1.0.4 (FSL). Named exception — not a waiver for the rest. |
+| **Landed 1.x** | `@revealui/ai` 1.0.4 (FSL). Named exception, not a waiver for the rest. |
 | **Stay 0.x until consumers+stability** | All other **public** `@revealui/*` and `create-revealui`. ROADMAP: no external paying customers yet → verdict is **blocked-on**, not ready. |
 | **Never 1.0-publish** | `private: true` workspace packages and apps (not npm). Also sibling repos that are not npm libraries. |
 

@@ -5,11 +5,17 @@
  * and malformed manifests.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { type Manifest, sha256OfFile, verifyLockstep } from '../rules-lockstep.js';
+import {
+  type Manifest,
+  REVCON_GROK_HOOKS,
+  sha256OfFile,
+  verifyGrokHooks,
+  verifyLockstep,
+} from '../rules-lockstep.js';
 
 let root: string;
 
@@ -143,5 +149,98 @@ describe('verifyLockstep', () => {
     const defIds = new Set(['code-over-docs']);
     const tracked = ['.claude/rules/git.md', '.claude/rules/code-over-docs.md'];
     expect(verifyLockstep(root, manifest, tracked, defIds)).toEqual([]);
+  });
+});
+
+describe('verifyGrokHooks', () => {
+  const hookDir = () => path.join(root, '.revealui', 'adapters', 'grok');
+  const capBody = (matcher: string) =>
+    `${JSON.stringify({ hooks: { PostToolUse: [{ matcher, hooks: [] }] } }, null, 2)}\n`;
+
+  function writeHooks(cap = capBody('grep|run_terminal_command')): void {
+    mkdirSync(path.join(hookDir(), 'hooks'), { recursive: true });
+    writeFileSync(path.join(hookDir(), 'hooks', 'cap-tool-output.json'), cap);
+    writeFileSync(path.join(hookDir(), 'hooks', 'nonukes.json'), '{"hooks":{"PreToolUse":[]}}\n');
+    writeFileSync(
+      path.join(hookDir(), 'hooks', 'dirty-checkout.json'),
+      '{"hooks":{"PreToolUse":[]}}\n',
+    );
+    const files: Record<string, { source: string; sha256: string }> = {};
+    for (const rel of REVCON_GROK_HOOKS) {
+      files[rel] = {
+        source: `profiles/revealfleet/adapters/grok/${rel}`,
+        sha256: sha256OfFile(path.join(hookDir(), rel)),
+      };
+    }
+    writeFileSync(
+      path.join(hookDir(), '.revcon-manifest.json'),
+      JSON.stringify({ mode: 'copy', editor: 'grok-hooks', profiles: ['revealfleet'], files }),
+    );
+  }
+
+  it('passes when every revcon hook matches its manifest and the cap matcher', () => {
+    writeHooks();
+    expect(verifyGrokHooks(root, ['grep', 'run_terminal_command'])).toEqual([]);
+  });
+
+  it('fails when the manifest is missing', () => {
+    const problems = verifyGrokHooks(root, null);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('missing or not a regular file');
+  });
+
+  it('flags a hand-edited hook', () => {
+    writeHooks();
+    writeFileSync(path.join(hookDir(), 'hooks', 'nonukes.json'), '{"hooks":{}}\n');
+    const problems = verifyGrokHooks(root, null);
+    expect(problems.some((p) => p.includes('nonukes.json') && p.includes('differs'))).toBe(true);
+  });
+
+  it('flags a manifest that does not own all three hooks', () => {
+    writeHooks();
+    const manifestPath = path.join(hookDir(), '.revcon-manifest.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+      files: Record<string, unknown>;
+    };
+    delete manifest.files['hooks/dirty-checkout.json'];
+    writeFileSync(
+      manifestPath,
+      JSON.stringify({ ...manifest, mode: 'copy', editor: 'grok-hooks' }),
+    );
+    expect(verifyGrokHooks(root, null).some((p) => p.includes('must own exactly'))).toBe(true);
+  });
+
+  it('flags a forged manifest source', () => {
+    writeHooks();
+    const manifestPath = path.join(hookDir(), '.revcon-manifest.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+      files: Record<string, { source: string }>;
+    };
+    const entry = manifest.files['hooks/nonukes.json'];
+    if (entry) entry.source = 'profiles/other/adapters/grok/hooks/nonukes.json';
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    expect(verifyGrokHooks(root, null).some((p) => p.includes('manifest source must be'))).toBe(
+      true,
+    );
+  });
+
+  it('flags a symlinked hook', () => {
+    writeHooks();
+    const target = path.join(root, 'elsewhere.json');
+    writeFileSync(target, '{"hooks":{"PreToolUse":[]}}\n');
+    rmSync(path.join(hookDir(), 'hooks', 'nonukes.json'));
+    symlinkSync(target, path.join(hookDir(), 'hooks', 'nonukes.json'));
+    expect(verifyGrokHooks(root, null).some((p) => p.includes('must be a regular file'))).toBe(
+      true,
+    );
+  });
+
+  it('flags a cap matcher that drifts from the token budget', () => {
+    writeHooks(capBody('grep'));
+    expect(
+      verifyGrokHooks(root, ['grep', 'run_terminal_command']).some((p) =>
+        p.includes('does not match token budget cappedTools'),
+      ),
+    ).toBe(true);
   });
 });

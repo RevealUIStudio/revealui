@@ -21,8 +21,6 @@
  * (yellow OK for dual-harness Studio; green on control registries).
  */
 
-import { TOKEN_BUDGET } from '../token-budget.js';
-
 /** Relative paths under the project root after materialize. */
 export const GROK_HOOK_TEMPLATE_DIR = '.revealui/adapters/grok/hooks';
 
@@ -134,46 +132,26 @@ export const GROK_PRE_TOOL_HOOKS_JSON = hookFile('PreToolUse', [
 ]);
 
 /**
- * PostToolUse cap for grep and shell output. The script lives in revskills
- * (one implementation). RevKit installs it beside the other XDG helpers.
- * Matcher and the script both come from TOKEN_BUDGET.cappedTools.
+ * Filenames under GROK_HOOK_TEMPLATE_DIR that materialize writes. RevKit
+ * copies the allowlist to `$GROK_HOME/hooks`.
  */
-const CAP_TOOL_OUTPUT_CMD = 'node "$HOME/.local/share/revealui/hooks/cap-tool-output.js"';
-
-/**
- * Mechanical denies owned by the fleet git-hooks scripts, not by ~/.claude.
- * Exit 2 must propagate, so these commands are not wrapped in `|| true`.
- */
-const fleetGitHook = (script: string): string =>
-  `${FLEET_RESOLVE}; node "$FLEET/.jv/scripts/git-hooks/${script}"`;
-
-export const GROK_NONUKES_HOOKS_JSON = hookFile('PreToolUse', [
-  {
-    matcher: 'Bash|run_terminal_command',
-    hooks: [{ type: 'command', command: fleetGitHook('nonukes.js'), timeout: 10 }],
-  },
-]);
-
-export const GROK_DIRTY_CHECKOUT_HOOKS_JSON = hookFile('PreToolUse', [
-  {
-    matcher: 'Bash|run_terminal_command',
-    hooks: [{ type: 'command', command: fleetGitHook('dirty-checkout-guard.js'), timeout: 10 }],
-  },
-]);
-
-export const GROK_CAP_TOOL_OUTPUT_HOOKS_JSON = hookFile('PostToolUse', [
-  {
-    matcher: TOKEN_BUDGET.cappedTools.join('|'),
-    hooks: [{ type: 'command', command: CAP_TOOL_OUTPUT_CMD, timeout: 10 }],
-  },
-]);
-
-/** Filenames under GROK_HOOK_TEMPLATE_DIR. RevKit copies the allowlist to `$GROK_HOME/hooks`. */
 export const GROK_HOOK_FILES = {
   'session-start.json': GROK_SESSION_START_HOOKS_JSON,
   'session-end.json': GROK_SESSION_END_HOOKS_JSON,
   'pre-tool.json': GROK_PRE_TOOL_HOOKS_JSON,
-  'cap-tool-output.json': GROK_CAP_TOOL_OUTPUT_HOOKS_JSON,
-  'nonukes.json': GROK_NONUKES_HOOKS_JSON,
-  'dirty-checkout.json': GROK_DIRTY_CHECKOUT_HOOKS_JSON,
 } as const;
+
+/**
+ * Fleet mechanical hooks owned by RevCon
+ * (`profiles/revealfleet/adapters/grok/hooks/`), not by these definitions.
+ * `link.sh --editor grok-hooks` copies them into GROK_HOOK_TEMPLATE_DIR with a
+ * sha256 manifest at GROK_REVCON_HOOK_MANIFEST. Materialize never writes them;
+ * `pnpm validate:rules-lockstep` verifies them against that manifest.
+ */
+export const REVCON_GROK_HOOK_FILES = [
+  'cap-tool-output.json',
+  'dirty-checkout.json',
+  'nonukes.json',
+] as const;
+
+export const GROK_REVCON_HOOK_MANIFEST = '.revealui/adapters/grok/.revcon-manifest.json';
