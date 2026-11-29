@@ -49,7 +49,7 @@ These items are excluded by design, with justification:
 | Data Store | RTO (Recovery Time) | RPO (Recovery Point) | Notes |
 |------------|--------------------|-----------------------|-------|
 | **NeonDB** | 15 minutes | < 1 minute (PITR) | Branch restore is near-instant. Full PITR depends on WAL position. |
-| **Primary database logical backup** | 30 minutes | Age of the latest manual backup | Decrypt with the owner-held age key, then restore with the PostgreSQL 16 client. The object must not be anonymously readable. |
+| **Primary database logical backup** | 30 minutes | Age of the latest manual backup | Decrypt with the owner-held age key, then restore with the PostgreSQL 18 client. The object must not be anonymously readable. |
 | **Source code (GitHub)** | 5 minutes | 0 (last push) | Clone from GitHub or LTS mirror. Branch protection prevents force-push. |
 | **Secrets (RevVault)** | 15 minutes | Last export (manual trigger) | Decrypt from LTS backup if local store is lost. |
 | **npm packages** | 0 (already published) | 0 (immutable) | Published packages are immutable. Rebuild from source if registry is unavailable. |
@@ -158,15 +158,15 @@ Each quarter, test at least one data store from the rotation schedule below. Ove
 **Prerequisites**:
 - A timestamped ciphertext object written by `db-backup.yml` into private S3-compatible object storage
 - The age decryption key, held outside the repository and outside the workflow
-- PostgreSQL 16 client binaries at `/usr/lib/postgresql/16/bin/pg_dump` and `/usr/lib/postgresql/16/bin/pg_restore`
-- An empty scratch database on PostgreSQL 16 with the vector extension available
+- PostgreSQL 18 client binaries at `/usr/lib/postgresql/18/bin/pg_dump` and `/usr/lib/postgresql/18/bin/pg_restore`
+- An empty scratch database on PostgreSQL 18 with the vector extension available
 
 **Steps**:
 
 1. Download the ciphertext with the private bucket credentials. Do not use a public object URL.
 2. Confirm an unauthenticated request for that object does not return HTTP 200.
 3. Decrypt with age and the owner-held key. The workflow never has this key.
-4. Confirm `pg_dump` and the database server are both major version 16 before any dump, and that `pg_restore` is the PostgreSQL 16 binary above. A newer client writes `SET transaction_timeout`, which PostgreSQL 16 rejects.
+4. Confirm `pg_dump` and the database server are both major version 18 before any dump, and that `pg_restore` is the PostgreSQL 18 binary above. The client major and the server major must match.
 5. Restore into the empty scratch database in three sections, so same-table parent and child rows load before foreign keys:
    ```bash
    pg_restore --no-owner --no-acl --exit-on-error --single-transaction \
@@ -341,7 +341,7 @@ After every restore drill, complete this checklist before marking the drill as p
 - [ ] No data from after the restore point is present (PITR accuracy)
 - [ ] Restored instance is isolated from production (no cross-contamination)
 - [ ] Test data or drill artifacts are cleaned up after verification
-- [ ] Encrypted logical backup ciphertext is not anonymously readable and was restored with the PostgreSQL 16 client
+- [ ] Encrypted logical backup ciphertext is not anonymously readable and was restored with the PostgreSQL 18 client
 
 ### 5.2 Source Code Restores
 

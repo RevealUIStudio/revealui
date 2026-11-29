@@ -2,8 +2,7 @@ name: Database backup rehearsal
 
 # Synthetic restore rehearsal for the manual backup path.
 # Runs on pull requests that touch the backup workflow or scripts.
-# Uses an empty Postgres 16 service with the vector extension, the same
-# major version the self-host compose file and the migration job use.
+# Uses an empty Postgres 18 service with the vector extension.
 # No repository secrets and no production data.
 # This workflow does not enable the manual backup workflow.
 
@@ -35,7 +34,7 @@ jobs:
 
     services:
       postgres:
-        image: pgvector/pgvector:pg16
+        image: pgvector/pgvector:pg18
         env:
           POSTGRES_USER: rehearsal
           POSTGRES_PASSWORD: rehearsal
@@ -67,11 +66,11 @@ jobs:
         env:
           SKIP_ENV_VALIDATION: "true"
 
-      - name: Install PostgreSQL 16 client and age
+      - name: Install PostgreSQL 18 client and age
         run: |
           sudo apt-get update
           sudo apt-get install -y age
-          bash scripts/db-backup/install-pg16-client.sh
+          bash scripts/db-backup/install-pg18-client.sh
 
       - name: Rehearse restore
         env:

@@ -156,9 +156,9 @@ step decrypt PASS
 
 # The archive creates the drizzle schema and the vector extension inside public.
 # It does not create public, so the empty database's public schema stays.
-PG_RESTORE=/usr/lib/postgresql/16/bin/pg_restore
+PG_RESTORE=/usr/lib/postgresql/18/bin/pg_restore
 if [ ! -x "$PG_RESTORE" ]; then
-  echo "PostgreSQL 16 pg_restore is not installed" >&2
+  echo "PostgreSQL 18 pg_restore is not installed" >&2
   exit 1
 fi
 restore_major=""
@@ -170,8 +170,8 @@ for token in $("$PG_RESTORE" --version); do
       ;;
   esac
 done
-if [ "$restore_major" != "16" ]; then
-  echo "pg_restore major version is ${restore_major:-unknown}, expected 16" >&2
+if [ "$restore_major" != "18" ]; then
+  echo "pg_restore major version is ${restore_major:-unknown}, expected 18" >&2
   exit 1
 fi
 restore_section() {

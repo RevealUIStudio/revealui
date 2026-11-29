@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Install the PostgreSQL 16 client.
-# Prefer the distro package postgresql-client-16. When that package is absent,
+# Install the PostgreSQL 18 client.
+# Prefer the distro package postgresql-client-18. When that package is absent,
 # install it from the PostgreSQL apt repository after the signing key fingerprint matches.
 
 set -euo pipefail
@@ -18,8 +18,8 @@ fi
 
 as_root apt-get update
 
-if apt-cache show postgresql-client-16 >/dev/null 2>&1; then
-  as_root apt-get install -y postgresql-client-16
+if apt-cache show postgresql-client-18 >/dev/null 2>&1; then
+  as_root apt-get install -y postgresql-client-18
 else
   # shellcheck disable=SC1091
   . /etc/os-release
@@ -50,10 +50,10 @@ else
   echo "deb [signed-by=/usr/share/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" |
     as_root tee /etc/apt/sources.list.d/pgdg.list >/dev/null
   as_root apt-get update
-  as_root apt-get install -y postgresql-client-16
+  as_root apt-get install -y postgresql-client-18
 fi
 
-if [ ! -x /usr/lib/postgresql/16/bin/pg_dump ] || [ ! -x /usr/lib/postgresql/16/bin/pg_restore ]; then
-  echo "PostgreSQL 16 client binaries are missing" >&2
+if [ ! -x /usr/lib/postgresql/18/bin/pg_dump ] || [ ! -x /usr/lib/postgresql/18/bin/pg_restore ]; then
+  echo "PostgreSQL 18 client binaries are missing" >&2
   exit 1
 fi

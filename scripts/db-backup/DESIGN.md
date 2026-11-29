@@ -66,7 +66,7 @@ pg_restore --no-owner --no-acl --exit-on-error --single-transaction \
 
 ## Rehearsal
 
-`scripts/db-backup/rehearse.sh` is synthetic and local. It refuses a non-local admin URL. The pull-request workflow `.github/workflows/db-backup-rehearsal.yml` starts an empty Postgres 16 service with the vector extension, applies `pnpm --filter @revealui/db db:migrate`, seeds synthetic rows, and runs the checks below.
+`scripts/db-backup/rehearse.sh` is synthetic and local. It refuses a non-local admin URL. The pull-request workflow `.github/workflows/db-backup-rehearsal.yml` starts an empty Postgres 18 service with the vector extension, applies `pnpm --filter @revealui/db db:migrate`, seeds synthetic rows, and runs the checks below.
 
 Cases:
 

@@ -36,11 +36,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install PostgreSQL 16 client and age
+      - name: Install PostgreSQL 18 client and age
         run: |
           sudo apt-get update
           sudo apt-get install -y age
-          bash scripts/db-backup/install-pg16-client.sh
+          bash scripts/db-backup/install-pg18-client.sh
 
       - name: Dump, encrypt, and upload
         env:
