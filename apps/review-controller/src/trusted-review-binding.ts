@@ -1,3 +1,4 @@
+import { coverageMatchesPlan, planReviewChunks } from './review-chunks.js';
 import type { PullRequestSnapshot } from './snapshot.js';
 
 export interface TrustedReviewBinding {
@@ -44,8 +45,18 @@ export function matchesTrustedReviewBinding(
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return false;
   const expected = trustedReviewBinding(snapshot, policyVersion, model);
   const container = parsed as Record<string, unknown>;
+  let plan: ReturnType<typeof planReviewChunks>;
+  try {
+    plan = planReviewChunks({ snapshot, binding: expected });
+  } catch {
+    return false;
+  }
+  const keys = Object.keys(container).sort().join(',');
   if (
-    Object.keys(container).sort().join(',') !== 'binding,findings,summary' ||
+    keys !==
+      (plan.mode === 'chunked'
+        ? 'binding,coverage,findings,summary'
+        : 'binding,findings,summary') ||
     typeof container.summary !== 'string' ||
     container.summary.length > 2000 ||
     !Array.isArray(container.findings) ||
@@ -53,7 +64,8 @@ export function matchesTrustedReviewBinding(
     container.findings.some((finding) => typeof finding !== 'string' || finding.length > 2000) ||
     typeof container.binding !== 'object' ||
     container.binding === null ||
-    Array.isArray(container.binding)
+    Array.isArray(container.binding) ||
+    (plan.mode === 'chunked' && !coverageMatchesPlan(container.coverage, plan.coverage))
   )
     return false;
   const value = container.binding as Record<string, unknown>;

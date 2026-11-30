@@ -94,7 +94,7 @@ export const blogMetaClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'title',
-    text: 'One Runtime, Eight Products: The RevealFleet Family',
+    text: 'One Runtime, Six Products: The RevealFleet Family',
     evidence: [
       {
         kind: 'code',
@@ -111,7 +111,7 @@ export const blogMetaClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'excerpt',
-    text: 'You do not adopt a framework, you adopt a fleet. RevealUI is the flagship runtime, and seven sister products extend it, from an encrypted secret vault to an agent tool marketplace.',
+    text: 'You do not adopt a framework, you adopt a fleet. RevealUI is the flagship runtime, and five sister products extend it, from an encrypted secret vault to an agent skills library.',
     evidence: [
       {
         kind: 'code',
