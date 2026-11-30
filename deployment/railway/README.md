@@ -56,7 +56,7 @@ There is no ElectricSQL or worker service in this template. Both are
 optional in the current codebase (`ELECTRIC_SERVICE_URL` is read only if
 set, and neither `apps/server/src/lib/required-env.ts` list requires it);
 the long-running worker (`apps/server/Dockerfile.worker`, WS collab rooms,
-the RevMarket executor) is Fly-only infrastructure for RevealUI's own hosted
+the marketplace executor) is Fly-only infrastructure for RevealUI's own hosted
 product and is out of scope for a customer's self-hosted kit. Add
 `infrastructure/docker-compose/services/electric.yml` as a fifth service
 later if a deployment needs real-time sync.

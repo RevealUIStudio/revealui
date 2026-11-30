@@ -104,7 +104,7 @@ Honest list of things that are not done, not deployed, or not verified.
   **SCIM is not built** (still a non-goal of the SSO MVP).
 - **No dunning logic.** Best-practice guidance only.
 - **No Prompts collection.** Live admin collections today: Users, Tenants, Pages, Posts, Products, Media, Orders, Conversations, Categories, Tags, Contents, Events, Info, Videos, Prices, Subscriptions (tables + `allCollections` as of [#2895](https://github.com/RevealUIStudio/revealui/pull/2895)). Cards / Heros / Banners / Layouts are not collections.
-- **Do not claim as live until walked:** PTY output, hypervisor spawn, RevMarket-exec, x402 payments, skill injection from the `REVEALUI_AI_SKILLS` flag alone. x402 remains off by default (`X402_ENABLED`). Terminal WS forwards input/resize only; PTY output is not implemented. RevMarket sandbox stubs fail closed (preview) and do not fake a successful skill run. `REVEALUI_AI_SKILLS=1` loads a catalog + provider; the flag alone does not inject skills.
+- **Do not claim as live until walked:** PTY output, hypervisor spawn, marketplace execution, x402 payments, skill injection from the `REVEALUI_AI_SKILLS` flag alone. x402 remains off by default (`X402_ENABLED`). Terminal WS forwards input/resize only; PTY output is not implemented. Marketplace sandbox stubs fail closed (preview) and do not fake a successful skill run. `REVEALUI_AI_SKILLS=1` loads a catalog + provider; the flag alone does not inject skills.
 
 ---
 

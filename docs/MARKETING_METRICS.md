@@ -127,7 +127,6 @@ Marketing copy may say "cobalt" (or "Electric Verdigris") descriptively but the 
 | RevForge | In flight | Alpha (operator-only stamping tool, private preview) | No public GitHub — `https://github.com/RevealUIStudio/revforge` 404s (verified 2026-08-19). Customer runtime is in-tree `docker-compose.forge.yml` + GHCR. `COPY-DEP-FLEET-DOCKER-IMAGES` still `waiting`. |
 | RevCon | Shipped | Alpha (MIT) | Editor config sync |
 | RevSkills | Shipped | Active (MIT) | Agent Skills library (Claude, Grok, Cursor, OpenCode, VS Code) |
-| RevMarket | Planned | Code-complete, dormant | MCP marketplace; X402_ENABLED=false |
 
 Customer-stamped Fleet kits are NOT fleet products — they are per-customer brand instances produced via RevForge.
 
