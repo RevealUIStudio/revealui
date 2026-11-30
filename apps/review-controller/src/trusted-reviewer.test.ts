@@ -805,7 +805,88 @@ describe('per-file trusted review chunks', () => {
     expect(moved.file.diff).toBe('');
     const integration = plan.chunks.find((chunk) => chunk.role === 'integration');
     expect(integration?.input).toContain('content/old-name.ts');
+    expect(integration?.input).toContain('RENAMED_HEAD_SENTINEL');
     expect(integration?.files).toEqual([]);
+  });
+
+  it('shows unchanged file text to integration when another chunk changes policy', () => {
+    const script = `export function relaySecret() { return token }\n${'s'.repeat(400_000)}`;
+    const policyPad = Array.from({ length: 2_000 }, (_, index) => `pad-${index}-${'p'.repeat(70)}`);
+    const policyBase = [
+      'export const allowlist = ["read"]',
+      'export const note = "stable"',
+      ...policyPad,
+    ].join('\n');
+    const policyHead = [
+      'export const allowlist = ["read", "relaySecret"]',
+      'export const note = "stable"',
+      ...policyPad,
+    ].join('\n');
+    const snap = fileSnapshot([
+      {
+        path: 'content/renamed-script.ts',
+        previousPath: 'content/old-script.ts',
+        base: script,
+        head: script,
+      },
+      { path: 'content/policy.ts', base: policyBase, head: policyHead },
+    ]);
+    const plan = planReviewChunks({
+      snapshot: snap,
+      binding: trustedReviewBinding(snap, 'review-policy-1', 'gpt-6-astra'),
+    });
+    expect(plan.mode).toBe('chunked');
+    const scriptChunk = plan.chunks.find(
+      (chunk) => chunk.role === 'content' && chunk.files.includes('content/renamed-script.ts'),
+    );
+    const policyChunk = plan.chunks.find(
+      (chunk) => chunk.role === 'content' && chunk.files.includes('content/policy.ts'),
+    );
+    expect(scriptChunk?.files).toEqual(['content/renamed-script.ts']);
+    expect(policyChunk?.files).toEqual(['content/policy.ts']);
+    expect(scriptChunk?.input).not.toContain('["read", "relaySecret"]');
+    expect(policyChunk?.input).not.toContain('export function relaySecret');
+    const integration = plan.chunks.find((chunk) => chunk.role === 'integration');
+    const parsed = JSON.parse(integration?.input ?? '{}') as {
+      diffs: Array<{ path: string; diff: string; text?: string }>;
+    };
+    const scriptDiff = parsed.diffs.find((diff) => diff.path === 'content/renamed-script.ts');
+    const policyDiff = parsed.diffs.find((diff) => diff.path === 'content/policy.ts');
+    expect(scriptDiff?.diff).toBe('');
+    expect(scriptDiff?.text).toBe(script);
+    expect(scriptDiff?.text).toContain('export function relaySecret');
+    expect(policyDiff?.diff).toContain('["read", "relaySecret"]');
+    expect(integration?.input).toContain('untrusted pull request content');
+  });
+
+  it('fails closed when unchanged file text cannot fit in the integration pass', async () => {
+    const fetchImpl = echoingFetch();
+    const left = `LEFT_SCRIPT_SENTINEL\n${'l'.repeat(300_000)}`;
+    const right = `RIGHT_SCRIPT_SENTINEL\n${'r'.repeat(300_000)}`;
+    const snap = fileSnapshot([
+      {
+        path: 'content/left-script.ts',
+        previousPath: 'content/old-left.ts',
+        base: left,
+        head: left,
+      },
+      {
+        path: 'content/right-script.ts',
+        previousPath: 'content/old-right.ts',
+        base: right,
+        head: right,
+      },
+    ]);
+    await expect(
+      requestStructuredReview({
+        snapshot: snap,
+        apiKey: 'test-key',
+        model: 'gpt-6-astra',
+        policyVersion: 'review-policy-1',
+        fetchImpl,
+      }),
+    ).rejects.toMatchObject({ code: 'review_chunks_not_integrable' });
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it('runs the integration pass after content chunks and labels verdicts untrusted', async () => {

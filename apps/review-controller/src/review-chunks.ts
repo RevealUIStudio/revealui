@@ -368,6 +368,9 @@ function integrationBody(
       ...(file.baseMode ? { baseMode: file.baseMode } : {}),
       ...(file.headMode ? { headMode: file.headMode } : {}),
       diff: file.integrationDiff,
+      ...(file.integrationDiff === ''
+        ? { text: file.text, textUntrusted: 'untrusted pull request content' }
+        : {}),
     })),
   };
 }
@@ -457,6 +460,17 @@ function assertChunkPlan(plan: ReviewChunkPlan, snapshot: PullRequestSnapshot): 
     if (!isRecord(diff) || diff.path !== expectedFiles[index] || typeof diff.diff !== 'string') {
       throw new GitHubAppError('review_chunk_coverage_mismatch');
     }
+    const manifestFile = snapshot.manifest.files.find((item) => item.path === diff.path);
+    if (!manifestFile) throw new GitHubAppError('review_chunk_coverage_mismatch');
+    if (diff.diff !== '') {
+      if ('text' in diff) throw new GitHubAppError('review_chunk_coverage_mismatch');
+      return;
+    }
+    const side = manifestFile.status === 'removed' ? 'base' : 'head';
+    const rowPath =
+      side === 'base' ? (manifestFile.previousPath ?? manifestFile.path) : manifestFile.path;
+    const row = snapshot.content.find((item) => item.path === rowPath && item.side === side);
+    if (!row || diff.text !== row.text) throw new GitHubAppError('review_chunk_coverage_mismatch');
   });
 }
 
