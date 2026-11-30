@@ -11,7 +11,7 @@ audience: developer
 
 This roadmap is an honesty document. It names what ships today, what is in flight, and what is planned. It is not a sales forecast.
 
-**Last updated:** 2026-08-20
+**Last updated:** 2026-11-29
 
 This file is the customer-facing board. Capability status and counts: [What Works Today](./WHAT_WORKS_TODAY.md).
 
@@ -30,7 +30,6 @@ Labels match the `/products` page.
 | **RevCon** | Active (MIT) | Editor config sync. Released library, no SLA. |
 | **RevSkills** | Active (MIT) | Agent skills library on GitHub. |
 | **RevForge** | Alpha | Operator stamping tool. Private preview. |
-| **RevMarket** | Planned | First-party MCP catalog ships with the runtime. Third-party marketplace and live agent charging are not open. |
 
 **Labels:** Production = real external users + a stable contract. Beta = production-ready code, deployed and dogfooded, pre-revenue. Alpha = works and ships, may break. Active (MIT) = released library, no SLA. Planned = not shipped to users.
 

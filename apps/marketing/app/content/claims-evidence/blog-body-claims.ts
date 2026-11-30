@@ -1242,7 +1242,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.1',
-    text: 'We call the family RevealFleet. RevealUI is the flagship: the agentic business runtime that gives you People, Content, Offers, Payments, and Agents pre-wired into one deployable system. The other seven products are the tools we built to operate it, and we ship every one of them.',
+    text: 'We call the family RevealFleet. RevealUI is the flagship: the agentic business runtime that gives you People, Content, Offers, Payments, and Agents pre-wired into one deployable system. The other five products are the tools we built to operate it, and we ship every one of them.',
     evidence: [
       {
         kind: 'code',
@@ -1276,7 +1276,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.3',
-    text: 'Every product carries one of four status badges. They mean exactly what they say:',
+    text: 'Every product carries one of three status badges. They mean exactly what they say:',
     evidence: [
       {
         kind: 'code',
@@ -1344,7 +1344,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.7',
-    text: '**Planned** -- code-complete or scaffolded, not yet shipped to users.',
+    text: 'No product on this page hides behind a vaguer word than that.',
     evidence: [
       {
         kind: 'code',
@@ -1361,7 +1361,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.8',
-    text: 'No product on this page hides behind a vaguer word than that.',
+    text: '**RevealUI** (Beta) is the foundation everything else builds on. The five primitives, People, Content, Offers, Payments, and Agents, are pre-wired into a single runtime that your team and your AI agents share through one open protocol. Standard Postgres for data, S3-compatible object storage, real-time sync, a typed REST API with an OpenAPI spec, session auth, and feature gating, all in the box.',
     evidence: [
       {
         kind: 'code',
@@ -1378,7 +1378,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.9',
-    text: '**RevealUI** (Beta) is the foundation everything else builds on. The five primitives, People, Content, Offers, Payments, and Agents, are pre-wired into a single runtime that your team and your AI agents share through one open protocol. Standard Postgres for data, S3-compatible object storage, real-time sync, a typed REST API with an OpenAPI spec, session auth, and feature gating, all in the box.',
+    text: 'You can run a real business on the open-source core today. Start here. Add the rest of the fleet as you grow into it.',
     evidence: [
       {
         kind: 'code',
@@ -1395,7 +1395,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.10',
-    text: 'You can run a real business on the open-source core today. Start here. Add the rest of the fleet as you grow into it.',
+    text: 'Each of these came out of operating RevealUI ourselves. We needed them, so we built them, then made them products.',
     evidence: [
       {
         kind: 'code',
@@ -1412,7 +1412,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.11',
-    text: 'Each of these came out of operating RevealUI ourselves. We needed them, so we built them, then made them products.',
+    text: '**RevVault** (Beta) is an age-encrypted secret vault. A Rust CLI plus a Tauri desktop app keep your credentials encrypted on hardware you control, never in a vendor dashboard and never as plaintext on disk. It is the canonical secret store for every project in the fleet. There is a whole post on why your secrets do not belong in a `.env` file.',
     evidence: [
       {
         kind: 'code',
@@ -1429,7 +1429,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.12',
-    text: '**RevVault** (Beta) is an age-encrypted secret vault. A Rust CLI plus a Tauri desktop app keep your credentials encrypted on hardware you control, never in a vendor dashboard and never as plaintext on disk. It is the canonical secret store for every project in the fleet. There is a whole post on why your secrets do not belong in a `.env` file.',
+    text: '**RevForge** (Beta) is a white-label stamping tool for operators. It generates branded, domain-locked RevealUI trial kits as self-hosted runtime instances, so an agency or platform can hand a customer their own deployment without forking anything by hand.',
     evidence: [
       {
         kind: 'code',
@@ -1446,7 +1446,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.13',
-    text: '**RevForge** (Beta) is a white-label stamping tool for operators. It generates branded, domain-locked RevealUI trial kits as self-hosted runtime instances, so an agency or platform can hand a customer their own deployment without forking anything by hand.',
+    text: '**RevDev** (Alpha) is a multi-agent IDE harness: a desktop Studio, a terminal Console, and a Node daemon that coordinate AI coding agents across a multi-repo workspace. It speaks to an AI model provider and AI code editors through a shared coordination layer. Alpha means it works and we use it, not that it is bulletproof yet.',
     evidence: [
       {
         kind: 'code',
@@ -1463,7 +1463,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.14',
-    text: '**RevDev** (Alpha) is a multi-agent IDE harness: a desktop Studio, a terminal Console, and a Node daemon that coordinate AI coding agents across a multi-repo workspace. It speaks to Claude, Cursor, and Copilot through a shared coordination layer. Alpha means it works and we use it, not that it is bulletproof yet.',
+    text: '**RevCon** (Alpha) is editor config sync. One source of truth for code editor settings, symlinked into every project, so you edit a config once and it propagates fleet-wide.',
     evidence: [
       {
         kind: 'code',
@@ -1480,7 +1480,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.15',
-    text: '**RevCon** (Alpha) is editor config sync. One source of truth for Zed, VS Code, and Cursor settings, symlinked into every project, so you edit a config once and it propagates fleet-wide.',
+    text: '**RevSkills** (Active, MIT) is a library of Agent Skills: auth flows, schema patterns, test scaffolds, and more, ready to drop into any agent. Free, open, importable.',
     evidence: [
       {
         kind: 'code',
@@ -1497,7 +1497,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.16',
-    text: '**RevSkills** (Active, MIT) is a library of Agent Skills: auth flows, schema patterns, test scaffolds, and more, ready to drop into any agent. Free, open, importable.',
+    text: 'Why a fleet instead of one big product',
     evidence: [
       {
         kind: 'code',
@@ -1514,7 +1514,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.17',
-    text: '**RevMarket** (Planned, [#451](https://github.com/RevealUIStudio/revealui/issues/451)) is the agent tool marketplace. The runtime already ships a catalog of first-party integrations out of the box; RevMarket is the planned layer where third-party developers publish and discover MCP servers and agent capabilities. It is designed, not yet open to outside publishers, and we say so plainly on the roadmap.',
+    text: 'The temptation, building this, was to fold everything into one monolith and call it a platform. We did the opposite on purpose.',
     evidence: [
       {
         kind: 'code',
@@ -1531,7 +1531,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.18',
-    text: 'Why a fleet instead of one big product',
+    text: 'Each product is useful on its own. RevVault secures secrets for any project, RevealUI runtime or not. RevSkills drops into any Agent Skills setup. Bundling them would have made each one worse, locked behind a runtime you may not want yet.',
     evidence: [
       {
         kind: 'code',
@@ -1548,7 +1548,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.19',
-    text: 'The temptation, building this, was to fold everything into one monolith and call it a platform. We did the opposite on purpose.',
+    text: 'So they compose instead of couple. You can take exactly the piece you need today, and the rest is there when you need it. One foundation, six products, no all-or-nothing.',
     evidence: [
       {
         kind: 'code',
@@ -1565,46 +1565,12 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.20',
-    text: 'Each product is useful on its own. RevVault secures secrets for any project, RevealUI runtime or not. RevSkills drops into any Agent Skills setup. Bundling them would have made each one worse, locked behind a runtime you may not want yet.',
-    evidence: [
-      {
-        kind: 'code',
-        ref: 'docs/blog/11-revealfleet-product-family.md',
-        note: 'body source paragraph 20',
-      },
-      {
-        kind: 'test',
-        ref: 'apps/marketing/app/lib/__tests__/blog-body.test.ts#body prose units match extractor',
-        note: 'extractor lockstep for blog body corpus',
-      },
-    ],
-  },
-  {
-    file: 'blog/revealfleet-product-family',
-    exportPath: 'body.21',
-    text: 'So they compose instead of couple. You can take exactly the piece you need today, and the rest is there when you need it. One foundation, eight products, no all-or-nothing.',
-    evidence: [
-      {
-        kind: 'code',
-        ref: 'docs/blog/11-revealfleet-product-family.md',
-        note: 'body source paragraph 21',
-      },
-      {
-        kind: 'test',
-        ref: 'apps/marketing/app/lib/__tests__/blog-body.test.ts#body prose units match extractor',
-        note: 'extractor lockstep for blog body corpus',
-      },
-    ],
-  },
-  {
-    file: 'blog/revealfleet-product-family',
-    exportPath: 'body.22',
     text: '*RevealUI is the open runtime for businesses that run their own AI. See the whole RevealFleet lineup and current status at [revealui.com/products](https://revealui.com/products), or start with the runtime: `npx create-revealui`.*',
     evidence: [
       {
         kind: 'code',
         ref: 'docs/blog/11-revealfleet-product-family.md',
-        note: 'body source paragraph 22',
+        note: 'body source paragraph 20',
       },
       {
         kind: 'test',
