@@ -17,6 +17,7 @@ const TERMINAL_SNAPSHOT_CODES = new Set([
   'review_content_limit',
   'review_file_too_large_for_model',
   'review_chunks_not_integrable',
+  'review_integration_overflow',
   'review_diff_too_large_for_chunking',
   'unsupported_review_file_type',
   'unsafe_review_symlink',

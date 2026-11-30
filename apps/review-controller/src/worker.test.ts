@@ -104,6 +104,21 @@ describe('webhook inbox worker', () => {
     );
   });
 
+  it('terminally classifies integration overflow without retrying', async () => {
+    const inbox = inboxFixture();
+    const result = await processNextWebhook({
+      inbox,
+      handler: {
+        process: vi.fn(async () => {
+          throw new GitHubAppError('review_integration_overflow');
+        }),
+      },
+      createLeaseToken: () => '22222222-2222-4222-8222-222222222222',
+    });
+    expect(result).toBe('terminal-failure');
+    expect(inbox.retry).not.toHaveBeenCalled();
+  });
+
   it('terminally classifies a file that cannot fit a model chunk', async () => {
     const inbox = inboxFixture();
     const result = await processNextWebhook({

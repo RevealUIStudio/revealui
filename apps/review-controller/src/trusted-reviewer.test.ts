@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { GitHubAppClient, GitTreeEntry, PullRequestFile } from './github-app.js';
-import { diffReviewLines, planReviewChunks, splitLines } from './review-chunks.js';
-import { MAX_MODEL_INPUT_BYTES, MAX_REVIEW_CHUNKS } from './review-limits.js';
+import { diffReviewLines, indexReviewBlob, planReviewChunks, splitLines } from './review-chunks.js';
+import { INDEX_VERSION, MAX_MODEL_INPUT_BYTES, MAX_REVIEW_CHUNKS } from './review-limits.js';
 import type { ChangedFileContent, ManifestFile, PullRequestSnapshot } from './snapshot.js';
 import { trustedReviewBinding } from './trusted-review-binding.js';
 import {
@@ -417,7 +417,7 @@ describe('trusted reviewer', () => {
         snapshot: wide,
         binding: trustedReviewBinding(wide, 'review-policy-1', 'gpt-6-astra'),
       }),
-    ).toThrow(expect.objectContaining({ code: 'review_chunks_not_integrable' }));
+    ).toThrow(expect.objectContaining({ code: 'review_integration_overflow' }));
   });
 
   it('preserves carriage returns in a full review input', async () => {
@@ -446,6 +446,9 @@ describe('trusted reviewer', () => {
         binding: { headSha: string };
         chunkSha256: string;
         role?: string;
+        tier?: 'A' | 'B';
+        indexedPaths?: string[];
+        indexVersion?: number;
       };
       calls += 1;
       const verdict = calls === 1 ? 'request_changes' : 'approve';
@@ -454,6 +457,7 @@ describe('trusted reviewer', () => {
         verdict === 'request_changes' ? ['cross-file bypass'] : [],
         payload.binding.headSha,
         payload.chunkSha256,
+        integrationEcho(payload),
       );
     }) as unknown as typeof fetch;
     const decision = await requestStructuredReview({
@@ -717,7 +721,17 @@ describe('per-file trusted review chunks', () => {
     );
     expect(measuredText).toBe(461_838);
     expect(largePieceBytes).toBe(469_093);
-    expect(chunkBytes).toEqual([469_093, 183_532, 2_727]);
+    expect(plan.chunks.filter((chunk) => chunk.role === 'content')).toHaveLength(2);
+    expect(plan.integration).toMatchObject({ tier: 'B', indexVersion: INDEX_VERSION });
+    expect(plan.integration?.indexedPaths).toEqual([
+      'content/large-claims.ts',
+      'content/note-a.ts',
+      'content/note-b.ts',
+      'content/note-c.ts',
+    ]);
+    expect(chunkBytes[0]).toBe(469_093);
+    expect(chunkBytes[1]).toBe(183_532);
+    expect(chunkBytes).toEqual([469_093, 183_532, 4_447]);
     expect(plan.chunks[2]?.input).toContain('CHANGED_CLAIM');
     expect(plan.chunks[2]?.input).not.toContain('claim-000200-');
     const fetchImpl = echoingFetch();
@@ -809,18 +823,27 @@ describe('per-file trusted review chunks', () => {
     expect(integration?.files).toEqual([]);
   });
 
-  it('shows unchanged file text to integration when another chunk changes policy', () => {
-    const script = `export function relaySecret() { return token }\n${'s'.repeat(400_000)}`;
-    const policyPad = Array.from({ length: 2_000 }, (_, index) => `pad-${index}-${'p'.repeat(70)}`);
+  it('shows a renamed file in full next to a policy change when Tier A fits', () => {
+    const script = [
+      'export function relaySecret() { return token }',
+      'a',
+      'b',
+      'c',
+      's'.repeat(180_000),
+    ].join('\n');
     const policyBase = [
       'export const allowlist = ["read"]',
-      'export const note = "stable"',
-      ...policyPad,
+      'a',
+      'b',
+      'c',
+      'p'.repeat(180_000),
     ].join('\n');
     const policyHead = [
       'export const allowlist = ["read", "relaySecret"]',
-      'export const note = "stable"',
-      ...policyPad,
+      'a',
+      'b',
+      'c',
+      'p'.repeat(180_000),
     ].join('\n');
     const snap = fileSnapshot([
       {
@@ -836,27 +859,188 @@ describe('per-file trusted review chunks', () => {
       binding: trustedReviewBinding(snap, 'review-policy-1', 'gpt-6-astra'),
     });
     expect(plan.mode).toBe('chunked');
-    const scriptChunk = plan.chunks.find(
-      (chunk) => chunk.role === 'content' && chunk.files.includes('content/renamed-script.ts'),
-    );
-    const policyChunk = plan.chunks.find(
-      (chunk) => chunk.role === 'content' && chunk.files.includes('content/policy.ts'),
-    );
-    expect(scriptChunk?.files).toEqual(['content/renamed-script.ts']);
-    expect(policyChunk?.files).toEqual(['content/policy.ts']);
-    expect(scriptChunk?.input).not.toContain('["read", "relaySecret"]');
-    expect(policyChunk?.input).not.toContain('export function relaySecret');
-    const integration = plan.chunks.find((chunk) => chunk.role === 'integration');
-    const parsed = JSON.parse(integration?.input ?? '{}') as {
-      diffs: Array<{ path: string; diff: string; text?: string }>;
+    expect(plan.integration).toEqual({ tier: 'A', indexedPaths: [], indexVersion: 1 });
+    const integration = JSON.parse(
+      plan.chunks.find((chunk) => chunk.role === 'integration')?.input ?? '{}',
+    ) as { files: Array<{ path: string; representation: string; text?: string; diff: string }> };
+    const scriptFile = integration.files.find((file) => file.path === 'content/renamed-script.ts');
+    const policyFile = integration.files.find((file) => file.path === 'content/policy.ts');
+    expect(scriptFile?.representation).toBe('full');
+    expect(scriptFile?.text).toBe(script);
+    expect(scriptFile?.diff).toBe('');
+    expect(policyFile?.text).toContain('["read", "relaySecret"]');
+    expect(policyFile?.diff).toContain('relaySecret');
+  });
+
+  it('indexes a distant sensitive body over 32 KiB and keeps a smaller file in full', () => {
+    const overBase = distantSensitive(40_000, false);
+    const overHead = distantSensitive(40_000, true);
+    const underBase = distantSensitive(8_000, false);
+    const underHead = distantSensitive(8_000, true);
+    const filler = plainBulk(480_000);
+    const snap = fileSnapshot([
+      { path: 'content/filler.ts', base: filler, head: `${filler}\nconst note = 1;` },
+      { path: 'content/over-threshold.ts', base: overBase, head: overHead },
+      { path: 'content/under-threshold.ts', base: underBase, head: underHead },
+    ]);
+    const plan = planReviewChunks({
+      snapshot: snap,
+      binding: trustedReviewBinding(snap, 'review-policy-1', 'gpt-6-astra'),
+    });
+    expect(plan.integration?.tier).toBe('B');
+    const integration = JSON.parse(
+      plan.chunks.find((chunk) => chunk.role === 'integration')?.input ?? '{}',
+    ) as {
+      notice: string;
+      files: Array<{
+        path: string;
+        representation: string;
+        text?: string;
+        index?: string;
+        diff: string;
+      }>;
     };
-    const scriptDiff = parsed.diffs.find((diff) => diff.path === 'content/renamed-script.ts');
-    const policyDiff = parsed.diffs.find((diff) => diff.path === 'content/policy.ts');
-    expect(scriptDiff?.diff).toBe('');
-    expect(scriptDiff?.text).toBe(script);
-    expect(scriptDiff?.text).toContain('export function relaySecret');
-    expect(policyDiff?.diff).toContain('["read", "relaySecret"]');
-    expect(integration?.input).toContain('untrusted pull request content');
+    expect(integration.notice).toContain('Pattern hits only, absence is not proof');
+    const over = integration.files.find((file) => file.path === 'content/over-threshold.ts');
+    const under = integration.files.find((file) => file.path === 'content/under-threshold.ts');
+    expect(over?.representation).toBe('index');
+    expect(over?.index).toContain('child_process.spawn');
+    expect(over?.index).toContain(INDEX_ABSENCE_TEXT);
+    expect(over?.text).toBeUndefined();
+    expect(over?.diff).not.toContain('child_process.spawn');
+    expect(under?.representation).toBe('full');
+    expect(under?.text).toContain('child_process.spawn');
+  });
+
+  it('sends a sensitive-path file over 32 KiB in full', () => {
+    const body = `export const gate = 1;\n${'g'.repeat(40_000)}`;
+    const filler = plainBulk(480_000);
+    const snap = fileSnapshot([
+      { path: 'content/filler.ts', base: filler, head: filler },
+      { path: 'apps/review-controller/src/gate.ts', base: body, head: `${body}\nconst next = 2;` },
+    ]);
+    const plan = planReviewChunks({
+      snapshot: snap,
+      binding: trustedReviewBinding(snap, 'review-policy-1', 'gpt-6-astra'),
+    });
+    expect(plan.integration?.tier).toBe('B');
+    expect(plan.integration?.indexedPaths).not.toContain('apps/review-controller/src/gate.ts');
+    const integration = JSON.parse(
+      plan.chunks.find((chunk) => chunk.role === 'integration')?.input ?? '{}',
+    ) as { files: Array<{ path: string; representation: string; text?: string }> };
+    const gate = integration.files.find(
+      (file) => file.path === 'apps/review-controller/src/gate.ts',
+    );
+    expect(gate?.representation).toBe('full');
+    expect(gate?.text).toBe(`${body}\nconst next = 2;`);
+  });
+
+  it('fails closed with no model call and no approval when padding forces Tier C', async () => {
+    const fetchImpl = echoingFetch();
+    const snap = fileSnapshot([
+      { path: 'apps/review-controller/left.ts', head: 'L'.repeat(300_000) },
+      { path: 'apps/review-controller/right.ts', head: 'R'.repeat(300_000) },
+    ]);
+    await expect(
+      requestStructuredReview({
+        snapshot: snap,
+        apiKey: 'test-key',
+        model: 'gpt-6-astra',
+        policyVersion: 'review-policy-1',
+        fetchImpl,
+      }),
+    ).rejects.toMatchObject({ code: 'review_integration_overflow' });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(() =>
+      buildTrustedReviewBody({
+        snapshot: snap,
+        policyVersion: 'review-policy-1',
+        model: 'gpt-6-astra',
+        decision: { verdict: 'approve', summary: 'No blocking findings.', findings: [] },
+      }),
+    ).toThrow(expect.objectContaining({ code: 'review_integration_overflow' }));
+  });
+
+  it('fails closed when one index exceeds 24 KiB', () => {
+    const hits = Array.from({ length: 400 }, () => 'child_process.spawn(command)').join('\n');
+    const snap = fileSnapshot([
+      { path: 'content/filler.ts', base: plainBulk(480_000), head: plainBulk(480_000) },
+      {
+        path: 'content/noisy.ts',
+        base: `${hits}\n${'z'.repeat(40_000)}`,
+        head: `${hits}\n${'z'.repeat(40_000)}`,
+      },
+    ]);
+    expect(() =>
+      planReviewChunks({
+        snapshot: snap,
+        binding: trustedReviewBinding(snap, 'review-policy-1', 'gpt-6-astra'),
+      }),
+    ).toThrow(expect.objectContaining({ code: 'review_integration_overflow' }));
+  });
+
+  it('fails closed when a binary file is over the full-text threshold', () => {
+    const snap = fileSnapshot([
+      { path: 'content/filler.ts', head: plainBulk(480_000) },
+      { path: 'content/blob.bin', head: `\0${'b'.repeat(40_000)}` },
+    ]);
+    expect(() =>
+      planReviewChunks({
+        snapshot: snap,
+        binding: trustedReviewBinding(snap, 'review-policy-1', 'gpt-6-astra'),
+      }),
+    ).toThrow(expect.objectContaining({ code: 'review_integration_overflow' }));
+  });
+
+  it('indexes a deleted file from its base blob', () => {
+    const removed = `child_process.spawn(command)\n${'d'.repeat(40_000)}`;
+    const filler = plainBulk(480_000);
+    const snap = fileSnapshot([
+      { path: 'content/filler.ts', base: filler, head: filler },
+      { path: 'content/removed-tool.ts', base: removed, status: 'removed' },
+    ]);
+    const plan = planReviewChunks({
+      snapshot: snap,
+      binding: trustedReviewBinding(snap, 'review-policy-1', 'gpt-6-astra'),
+    });
+    const integration = JSON.parse(
+      plan.chunks.find((chunk) => chunk.role === 'integration')?.input ?? '{}',
+    ) as {
+      files: Array<{
+        path: string;
+        deleted?: boolean;
+        representation: string;
+        index?: string;
+        text?: string;
+      }>;
+    };
+    const deleted = integration.files.find((file) => file.path === 'content/removed-tool.ts');
+    expect(deleted?.deleted).toBe(true);
+    expect(deleted?.representation).toBe('index');
+    expect(deleted?.text).toBeUndefined();
+    expect(deleted?.index).toContain('child_process.spawn');
+    const direct = indexReviewBlob({
+      path: 'content/removed-tool.ts',
+      text: removed,
+      blobSha: 'a'.repeat(40),
+    });
+    expect(deleted?.index).toBe(direct);
+  });
+
+  it('builds a byte-identical index across runs and file order', () => {
+    const text = `child_process.spawn(command)\n${'q'.repeat(40_000)}`;
+    const first = indexReviewBlob({ path: 'content/same.ts', text, blobSha: 'abc' });
+    const second = indexReviewBlob({ path: 'content/same.ts', text, blobSha: 'abc' });
+    expect(first).toBe(second);
+    const left = indexedPlan(text, 'content/alpha.ts');
+    const right = indexedPlan(text, 'content/zeta.ts');
+    expect(left).toBe(right);
+    expect(first).toContain('"indexVersion":1');
+    expect(INDEX_VERSION).toBe(1);
+    const buried = `${'x'.repeat(500)}child_process.spawn(command)`;
+    const buriedIndex = indexReviewBlob({ path: 'content/long.ts', text: buried, blobSha: 'abc' });
+    expect(buriedIndex).toContain('child_process.spawn');
+    expect(buriedIndex).not.toContain('x'.repeat(300));
   });
 
   it('fails closed when unchanged file text cannot fit in the integration pass', async () => {
@@ -865,13 +1049,13 @@ describe('per-file trusted review chunks', () => {
     const right = `RIGHT_SCRIPT_SENTINEL\n${'r'.repeat(300_000)}`;
     const snap = fileSnapshot([
       {
-        path: 'content/left-script.ts',
+        path: 'apps/review-controller/left-script.ts',
         previousPath: 'content/old-left.ts',
         base: left,
         head: left,
       },
       {
-        path: 'content/right-script.ts',
+        path: 'apps/review-controller/right-script.ts',
         previousPath: 'content/old-right.ts',
         base: right,
         head: right,
@@ -885,12 +1069,14 @@ describe('per-file trusted review chunks', () => {
         policyVersion: 'review-policy-1',
         fetchImpl,
       }),
-    ).rejects.toMatchObject({ code: 'review_chunks_not_integrable' });
+    ).rejects.toMatchObject({ code: 'review_integration_overflow' });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it('runs the integration pass after content chunks and labels verdicts untrusted', async () => {
+    const filler = plainBulk(300_000);
     const snap = fileSnapshot([
+      { path: 'content/filler.ts', base: filler, head: filler },
       { path: 'content/caller.ts', head: 'export function relaySecret() { return token }\n' },
       {
         path: 'content/policy.ts',
@@ -898,9 +1084,8 @@ describe('per-file trusted review chunks', () => {
         head: 'export const allowlist = ["read", "relaySecret"]\n',
       },
     ]);
-    const limits = { maxInputBytes: chunkedLimit(snap) };
     const binding = trustedReviewBinding(snap, 'review-policy-1', 'gpt-6-astra');
-    const plan = planReviewChunks({ snapshot: snap, binding, limits });
+    const plan = planReviewChunks({ snapshot: snap, binding });
     const contentCount = plan.chunks.filter((chunk) => chunk.role === 'content').length;
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {
@@ -915,7 +1100,10 @@ describe('per-file trusted review chunks', () => {
         role?: string;
         binding: { headSha: string };
         chunkSha256: string;
-        files?: Array<{ path: string }>;
+        tier?: 'A' | 'B';
+        indexedPaths?: string[];
+        indexVersion?: number;
+        files?: Array<{ path: string; text?: string }>;
       };
       started.push(payload.role ?? 'single');
       if (payload.role === 'integration') {
@@ -926,7 +1114,13 @@ describe('per-file trusted review chunks', () => {
         expect(request.input).toContain('untrusted model output');
         expect(request.input).toContain('relaySecret');
         expect(request.input).toContain('allowlist');
-        return modelDecision('approve', [], payload.binding.headSha, payload.chunkSha256);
+        return modelDecision(
+          'approve',
+          [],
+          payload.binding.headSha,
+          payload.chunkSha256,
+          integrationEcho(payload),
+        );
       }
       contentStarted += 1;
       await gate;
@@ -938,6 +1132,7 @@ describe('per-file trusted review chunks', () => {
         findings,
         payload.binding.headSha,
         payload.chunkSha256,
+        integrationEcho(payload),
       );
     }) as unknown as typeof fetch;
     const pending = requestStructuredReview({
@@ -946,7 +1141,6 @@ describe('per-file trusted review chunks', () => {
       model: 'gpt-6-astra',
       policyVersion: 'review-policy-1',
       fetchImpl,
-      limits,
     });
     await vi.waitFor(() => expect(contentStarted).toBe(contentCount));
     expect(integrationStarted).toBe(false);
@@ -994,7 +1188,7 @@ describe('per-file trusted review chunks', () => {
     const fetchImpl = echoingFetch();
     const snap = fileSnapshot(
       Array.from({ length: 3 }, (_, index) => ({
-        path: `content/added-${index}.ts`,
+        path: `apps/review-controller/added-${index}.ts`,
         head: `${'a'.repeat(200_000)}${index}`,
       })),
     );
@@ -1006,7 +1200,7 @@ describe('per-file trusted review chunks', () => {
         policyVersion: 'review-policy-1',
         fetchImpl,
       }),
-    ).rejects.toMatchObject({ code: 'review_chunks_not_integrable' });
+    ).rejects.toMatchObject({ code: 'review_integration_overflow' });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -1103,6 +1297,7 @@ function modelDecision(
   findings: string[] = [],
   echoedHead = '',
   echoedChunk = '',
+  integration?: { tier: 'A' | 'B'; indexedPaths: string[]; indexVersion: number },
 ): Response {
   return Response.json({
     status: 'completed',
@@ -1118,12 +1313,26 @@ function modelDecision(
               findings,
               headSha: echoedHead,
               chunkSha256: echoedChunk,
+              ...(integration ? integration : {}),
             }),
           },
         ],
       },
     ],
   });
+}
+
+function integrationEcho(payload: {
+  tier?: 'A' | 'B';
+  indexedPaths?: string[];
+  indexVersion?: number;
+}): { tier: 'A' | 'B'; indexedPaths: string[]; indexVersion: number } | undefined {
+  if (payload.tier !== 'A' && payload.tier !== 'B') return undefined;
+  return {
+    tier: payload.tier,
+    indexedPaths: payload.indexedPaths ?? [],
+    indexVersion: payload.indexVersion ?? 1,
+  };
 }
 
 function echoingFetch(options?: {
@@ -1135,12 +1344,16 @@ function echoingFetch(options?: {
     const payload = JSON.parse(request.input) as {
       binding: { headSha: string };
       chunkSha256: string;
+      tier?: 'A' | 'B';
+      indexedPaths?: string[];
+      indexVersion?: number;
     };
     return modelDecision(
       options?.verdict ?? 'approve',
       options?.findings ?? [],
       payload.binding.headSha,
       payload.chunkSha256,
+      integrationEcho(payload),
     );
   }) as unknown as typeof fetch;
 }
@@ -1372,6 +1585,55 @@ function addedFileClient(text: string): GitHubAppClient {
   } as unknown as GitHubAppClient;
 }
 
+const INDEX_ABSENCE_TEXT = 'Pattern hits only, absence is not proof';
+
+function plainBulk(totalBytes: number): string {
+  const lines: string[] = [];
+  let size = 0;
+  let index = 0;
+  while (size < totalBytes) {
+    const line = `pad-${index}-zzzz`;
+    lines.push(line);
+    size += line.length + 1;
+    index += 1;
+  }
+  return lines.join('\n');
+}
+
+function distantSensitive(totalBytes: number, edited: boolean): string {
+  const lines = [
+    'child_process.spawn(command)',
+    'const stable = 1',
+    'const other = 2',
+    'const tail = 3',
+  ];
+  let size = lines.join('\n').length;
+  let index = 0;
+  while (size < totalBytes) {
+    const line = edited && index === 400 ? 'const edited = 1' : `row-${index}-zzzz`;
+    lines.push(line);
+    size += line.length + 1;
+    index += 1;
+  }
+  return lines.join('\n');
+}
+
+function indexedPlan(text: string, sibling: string): string {
+  const filler = plainBulk(480_000);
+  const snap = fileSnapshot([
+    { path: 'content/same.ts', base: text, head: text },
+    { path: sibling, base: filler, head: filler },
+  ]);
+  const plan = planReviewChunks({
+    snapshot: snap,
+    binding: trustedReviewBinding(snap, 'review-policy-1', 'gpt-6-astra'),
+  });
+  const integration = JSON.parse(
+    plan.chunks.find((chunk) => chunk.role === 'integration')?.input ?? '{}',
+  ) as { files: Array<{ path: string; index?: string }> };
+  return integration.files.find((file) => file.path === 'content/same.ts')?.index ?? '';
+}
+
 function claimsDocument(totalBytes: number, edited: boolean): string {
   const lines: string[] = [];
   let size = 0;
@@ -1406,19 +1668,6 @@ function wideBlock(seed: string, changed: boolean): string {
     const token = changed && index === 3 ? `${seed}-next` : `${seed}-same`;
     return `${token}-${index}-${'q'.repeat(1400)}`;
   }).join('\n');
-}
-
-function chunkedLimit(snap: PullRequestSnapshot): number {
-  const binding = trustedReviewBinding(snap, 'review-policy-1', 'gpt-6-astra');
-  for (let limit = 8_192; limit >= 1_024; limit -= 64) {
-    try {
-      const plan = planReviewChunks({ snapshot: snap, binding, limits: { maxInputBytes: limit } });
-      if (plan.mode === 'chunked') return limit;
-    } catch {
-      break;
-    }
-  }
-  throw new Error('fixture could not be chunked');
 }
 
 function contentFile(

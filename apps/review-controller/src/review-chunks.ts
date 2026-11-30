@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto';
 import { GitHubAppError } from './github-app.js';
 import {
+  INDEX_CONTEXT_LINES,
+  INDEX_EXCERPT_BYTES,
+  INDEX_VERSION,
+  INTEGRATION_FULLTEXT_FILE_MAX,
+  INTEGRATION_INDEX_MAX_BYTES,
   MAX_MODEL_INPUT_BYTES,
   MAX_REVIEW_CHUNK_CONCURRENCY,
   MAX_REVIEW_CHUNKS,
@@ -32,11 +37,34 @@ export interface ReviewChunk {
   role: 'content' | 'integration';
 }
 
+export interface IntegrationReport {
+  tier: 'A' | 'B';
+  indexedPaths: string[];
+  indexVersion: number;
+}
+
 export interface ReviewChunkPlan {
   mode: 'single' | 'chunked';
   chunks: ReviewChunk[];
   coverage: ReviewCoverage;
+  integration?: IntegrationReport;
 }
+
+export const INDEX_ABSENCE_NOTICE =
+  'Pattern hits only, absence is not proof. This file was indexed and not sent in full.';
+
+const INDEX_LIMITATION =
+  'A Tier B index is a best-effort, line-oriented pattern overlay and not a complete view of the file. Absence of a hit is not proof of absence. It does not catch string-concat names, computed access, aliases, config or JSON indirection, prototype tricks, unicode identifier escapes, or encoded payloads.';
+
+const SENSITIVE_INTEGRATION_PREFIXES = [
+  '.github/workflows',
+  'scripts/ci',
+  'scripts/validate',
+  'apps/review-controller',
+  'packages/security',
+] as const;
+
+const SENSITIVE_INTEGRATION_MARKERS = ['policy', 'allowlist', 'receipt', 'security-path'] as const;
 
 interface LineEdit {
   op: 'equal' | 'delete' | 'insert';
@@ -133,10 +161,7 @@ export function planReviewChunks(input: {
   if (groups.length + 1 > limits.maxChunks) {
     throw new GitHubAppError('review_diff_too_large_for_chunking');
   }
-  const integration = sealReviewChunk(integrationBody(input.binding, planned));
-  if (Buffer.byteLength(integration.input, 'utf8') > limits.maxInputBytes) {
-    throw new GitHubAppError('review_chunks_not_integrable');
-  }
+  const integrationPlan = planIntegration(input.binding, planned, input.snapshot);
   const chunks: ReviewChunk[] = groups.map((group, index) => {
     const sealed = sealReviewChunk(contentBody(input.binding, group));
     return {
@@ -148,7 +173,7 @@ export function planReviewChunks(input: {
   });
   chunks.push({
     index: chunks.length + 1,
-    input: integration.input,
+    input: integrationPlan.input,
     files: [],
     role: 'integration',
   });
@@ -159,6 +184,7 @@ export function planReviewChunks(input: {
       chunks.map((chunk) => chunk.input),
       changedFiles,
     ),
+    integration: integrationPlan.report,
     snapshot: input.snapshot,
   });
 }
@@ -203,6 +229,7 @@ function finishPlan(input: ReviewChunkPlan & { snapshot: PullRequestSnapshot }):
     mode: input.mode,
     chunks: input.chunks,
     coverage: input.coverage,
+    ...(input.integration ? { integration: input.integration } : {}),
   };
   assertChunkPlan(plan, input.snapshot);
   return plan;
@@ -355,24 +382,193 @@ function contentPiece(file: PlannedReviewFile): Record<string, unknown> {
 
 function integrationBody(
   binding: TrustedReviewBinding,
-  files: readonly PlannedReviewFile[],
+  files: readonly PlannedIntegrationFile[],
+  report: IntegrationReport,
 ): Record<string, unknown> {
   return {
     binding,
     role: 'integration',
+    tier: report.tier,
+    indexVersion: report.indexVersion,
+    indexedPaths: report.indexedPaths,
     untrusted: INTEGRATION_UNTRUSTED_LABEL,
-    diffs: files.map((file) => ({
-      path: file.path,
-      status: file.status,
-      ...(file.previousPath ? { previousPath: file.previousPath } : {}),
-      ...(file.baseMode ? { baseMode: file.baseMode } : {}),
-      ...(file.headMode ? { headMode: file.headMode } : {}),
-      diff: file.integrationDiff,
-      ...(file.integrationDiff === ''
-        ? { text: file.text, textUntrusted: 'untrusted pull request content' }
-        : {}),
-    })),
+    notice:
+      report.tier === 'B'
+        ? `${INDEX_ABSENCE_NOTICE} ${INDEX_LIMITATION}`
+        : FILE_TEXT_UNTRUSTED_LABEL,
+    files: files.map((file) => integrationFileRecord(file)),
   };
+}
+
+interface PlannedIntegrationFile extends PlannedReviewFile {
+  representation: 'full' | 'index';
+  index?: string;
+}
+
+function integrationFileRecord(file: PlannedIntegrationFile): Record<string, unknown> {
+  return {
+    path: file.path,
+    status: file.status,
+    ...(file.status === 'removed' ? { deleted: true } : {}),
+    ...(file.previousPath ? { previousPath: file.previousPath } : {}),
+    ...(file.baseMode ? { baseMode: file.baseMode } : {}),
+    ...(file.headMode ? { headMode: file.headMode } : {}),
+    diff: file.integrationDiff,
+    representation: file.representation,
+    ...(file.representation === 'full'
+      ? { text: file.text, textUntrusted: 'untrusted pull request content' }
+      : { index: file.index }),
+  };
+}
+
+function planIntegration(
+  binding: TrustedReviewBinding,
+  files: readonly PlannedReviewFile[],
+  snapshot: PullRequestSnapshot,
+): { input: string; report: IntegrationReport } {
+  if (files.some((file) => isOversizedBinary(file))) {
+    throw new GitHubAppError('review_integration_overflow');
+  }
+  const full = files.map((file) => ({ ...file, representation: 'full' as const }));
+  const tierA = sealIntegration(binding, full, {
+    tier: 'A',
+    indexedPaths: [],
+    indexVersion: INDEX_VERSION,
+  });
+  if (Buffer.byteLength(tierA.input, 'utf8') <= MAX_MODEL_INPUT_BYTES) return tierA;
+  const indexedPaths: string[] = [];
+  const mixed = files.map((file) => integrationChoice(file, snapshot, indexedPaths));
+  const tierB = sealIntegration(binding, mixed, {
+    tier: 'B',
+    indexedPaths,
+    indexVersion: INDEX_VERSION,
+  });
+  if (Buffer.byteLength(tierB.input, 'utf8') <= MAX_MODEL_INPUT_BYTES) return tierB;
+  throw new GitHubAppError('review_integration_overflow');
+}
+
+function sealIntegration(
+  binding: TrustedReviewBinding,
+  files: readonly PlannedIntegrationFile[],
+  report: IntegrationReport,
+): { input: string; report: IntegrationReport } {
+  const sealed = sealReviewChunk(integrationBody(binding, files, report));
+  return { input: sealed.input, report };
+}
+
+function integrationChoice(
+  file: PlannedReviewFile,
+  snapshot: PullRequestSnapshot,
+  indexedPaths: string[],
+): PlannedIntegrationFile {
+  if (
+    requiresFullIntegrationText(file, snapshot) ||
+    textBytes(file) <= INTEGRATION_FULLTEXT_FILE_MAX
+  ) {
+    return { ...file, representation: 'full' };
+  }
+  const row = reviewedBlob(snapshot, file);
+  const index = indexReviewBlob({ path: file.path, text: file.text, blobSha: row.blobSha });
+  if (Buffer.byteLength(index, 'utf8') > INTEGRATION_INDEX_MAX_BYTES) {
+    throw new GitHubAppError('review_integration_overflow');
+  }
+  indexedPaths.push(file.path);
+  return { ...file, representation: 'index', index };
+}
+
+function isOversizedBinary(file: PlannedReviewFile): boolean {
+  return file.text.includes('\0') && textBytes(file) > INTEGRATION_FULLTEXT_FILE_MAX;
+}
+
+function textBytes(file: PlannedReviewFile): number {
+  return Buffer.byteLength(file.text, 'utf8');
+}
+
+function requiresFullIntegrationText(
+  file: PlannedReviewFile,
+  snapshot: PullRequestSnapshot,
+): boolean {
+  const sensitive = snapshot.securityClassification.sensitivePaths;
+  return (
+    isSensitiveIntegrationPath(file.path, sensitive) ||
+    (file.previousPath !== undefined && isSensitiveIntegrationPath(file.previousPath, sensitive))
+  );
+}
+
+export function isSensitiveIntegrationPath(
+  path: string,
+  snapshotSensitive: readonly string[],
+): boolean {
+  if (snapshotSensitive.includes(path)) return true;
+  const normalized = path.split('\\').join('/');
+  for (const prefix of SENSITIVE_INTEGRATION_PREFIXES) {
+    if (normalized === prefix || normalized.startsWith(`${prefix}/`)) return true;
+  }
+  for (const segment of normalized.split('/')) {
+    const lower = segment.toLowerCase();
+    for (const marker of SENSITIVE_INTEGRATION_MARKERS) {
+      if (lower.includes(marker)) return true;
+    }
+  }
+  return false;
+}
+
+function reviewedBlob(snapshot: PullRequestSnapshot, file: PlannedReviewFile): ChangedFileContent {
+  const side = file.status === 'removed' ? 'base' : 'head';
+  const rowPath = side === 'base' ? (file.previousPath ?? file.path) : file.path;
+  const row = snapshot.content.find((item) => item.path === rowPath && item.side === side);
+  if (!row || row.text !== file.text) throw new GitHubAppError('review_chunk_coverage_mismatch');
+  return row;
+}
+
+export function indexReviewBlob(input: { path: string; text: string; blobSha: string }): string {
+  const lines = splitLines(input.text);
+  const hits: Array<{
+    category: string;
+    line: number;
+    excerpt: string;
+    before: string[];
+    after: string[];
+  }> = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? '';
+    for (const match of lineMatches(input.path, line)) {
+      const before: string[] = [];
+      const after: string[] = [];
+      for (let cursor = Math.max(0, index - INDEX_CONTEXT_LINES); cursor < index; cursor += 1) {
+        before.push(capField(lines[cursor] ?? ''));
+      }
+      for (
+        let cursor = index + 1;
+        cursor <= Math.min(lines.length - 1, index + INDEX_CONTEXT_LINES);
+        cursor += 1
+      ) {
+        after.push(capField(lines[cursor] ?? ''));
+      }
+      hits.push({
+        category: match.category,
+        line: index + 1,
+        excerpt: matchCenteredExcerpt(line, match.index, match.length),
+        before,
+        after,
+      });
+    }
+  }
+  hits.sort((left, right) => {
+    if (left.line !== right.line) return left.line - right.line;
+    if (left.category < right.category) return -1;
+    if (left.category > right.category) return 1;
+    return 0;
+  });
+  return JSON.stringify({
+    indexVersion: INDEX_VERSION,
+    path: input.path,
+    blobSha: input.blobSha,
+    byteLength: Buffer.byteLength(input.text, 'utf8'),
+    lineCount: lines.length,
+    notice: INDEX_ABSENCE_NOTICE,
+    hits,
+  });
 }
 
 function assertChunkPlan(plan: ReviewChunkPlan, snapshot: PullRequestSnapshot): void {
@@ -451,27 +647,248 @@ function assertChunkPlan(plan: ReviewChunkPlan, snapshot: PullRequestSnapshot): 
   ) {
     throw new GitHubAppError('review_chunk_coverage_mismatch');
   }
+  if (!plan.integration) throw new GitHubAppError('review_chunk_coverage_mismatch');
   const integrationRecord = parseChunkRecord(integration.input);
-  const diffs = integrationRecord.diffs;
-  if (!Array.isArray(diffs) || diffs.length !== expectedFiles.length) {
+  if (
+    integrationRecord.tier !== plan.integration.tier ||
+    integrationRecord.indexVersion !== plan.integration.indexVersion
+  ) {
     throw new GitHubAppError('review_chunk_coverage_mismatch');
   }
-  diffs.forEach((diff, index) => {
-    if (!isRecord(diff) || diff.path !== expectedFiles[index] || typeof diff.diff !== 'string') {
+  const indexed = integrationRecord.indexedPaths;
+  if (
+    !Array.isArray(indexed) ||
+    indexed.length !== plan.integration.indexedPaths.length ||
+    indexed.some((path, index) => path !== plan.integration?.indexedPaths[index])
+  ) {
+    throw new GitHubAppError('review_chunk_coverage_mismatch');
+  }
+  const integrationFiles = integrationRecord.files;
+  if (!Array.isArray(integrationFiles) || integrationFiles.length !== expectedFiles.length) {
+    throw new GitHubAppError('review_chunk_coverage_mismatch');
+  }
+  integrationFiles.forEach((entry, index) => {
+    if (!isRecord(entry) || entry.path !== expectedFiles[index] || typeof entry.diff !== 'string') {
       throw new GitHubAppError('review_chunk_coverage_mismatch');
     }
-    const manifestFile = snapshot.manifest.files.find((item) => item.path === diff.path);
+    const manifestFile = snapshot.manifest.files.find((item) => item.path === entry.path);
     if (!manifestFile) throw new GitHubAppError('review_chunk_coverage_mismatch');
-    if (diff.diff !== '') {
-      if ('text' in diff) throw new GitHubAppError('review_chunk_coverage_mismatch');
-      return;
-    }
     const side = manifestFile.status === 'removed' ? 'base' : 'head';
     const rowPath =
       side === 'base' ? (manifestFile.previousPath ?? manifestFile.path) : manifestFile.path;
     const row = snapshot.content.find((item) => item.path === rowPath && item.side === side);
-    if (!row || diff.text !== row.text) throw new GitHubAppError('review_chunk_coverage_mismatch');
+    if (!row) throw new GitHubAppError('review_chunk_coverage_mismatch');
+    if (entry.representation === 'full') {
+      if (entry.text !== row.text || 'index' in entry) {
+        throw new GitHubAppError('review_chunk_coverage_mismatch');
+      }
+      return;
+    }
+    if (entry.representation !== 'index' || typeof entry.index !== 'string' || 'text' in entry) {
+      throw new GitHubAppError('review_chunk_coverage_mismatch');
+    }
+    const expectedIndex = indexReviewBlob({
+      path: manifestFile.path,
+      text: row.text,
+      blobSha: row.blobSha,
+    });
+    if (entry.index !== expectedIndex) throw new GitHubAppError('review_chunk_coverage_mismatch');
   });
+}
+
+const LITERAL_MATCHES: ReadonlyArray<{ category: string; literal: string }> = [
+  { category: 'dynamic', literal: 'eval(' },
+  { category: 'dynamic', literal: 'import(' },
+  { category: 'dynamic', literal: 'new Function' },
+  { category: 'dynamic', literal: 'setInterval("' },
+  { category: 'dynamic', literal: "setInterval('" },
+  { category: 'dynamic', literal: 'setInterval(`' },
+  { category: 'dynamic', literal: 'setTimeout("' },
+  { category: 'dynamic', literal: "setTimeout('" },
+  { category: 'dynamic', literal: 'setTimeout(`' },
+  { category: 'env', literal: 'Deno.env' },
+  { category: 'env', literal: 'getenv' },
+  { category: 'env', literal: 'import.meta.env' },
+  { category: 'env', literal: 'process.env' },
+  { category: 'fs', literal: '"../' },
+  { category: 'fs', literal: "'../" },
+  { category: 'fs', literal: '`../' },
+  { category: 'fs', literal: 'appendFile' },
+  { category: 'fs', literal: 'chmod' },
+  { category: 'fs', literal: 'chown' },
+  { category: 'fs', literal: 'createWriteStream' },
+  { category: 'fs', literal: 'mkdir' },
+  { category: 'fs', literal: 'rename(' },
+  { category: 'fs', literal: 'rmdir' },
+  { category: 'fs', literal: 'symlink' },
+  { category: 'fs', literal: 'unlink' },
+  { category: 'fs', literal: 'writeFile' },
+  { category: 'network', literal: 'http://' },
+  { category: 'network', literal: 'https://' },
+  { category: 'network', literal: 'fetch(' },
+  { category: 'network', literal: 'node:dgram' },
+  { category: 'network', literal: 'node:http' },
+  { category: 'network', literal: 'node:https' },
+  { category: 'network', literal: 'node:net' },
+  { category: 'network', literal: 'node:tls' },
+  { category: 'network', literal: 'WebSocket' },
+  { category: 'network', literal: 'XMLHttpRequest' },
+  { category: 'network', literal: 'axios' },
+  { category: 'network', literal: 'undici' },
+  { category: 'process', literal: '$(' },
+  { category: 'process', literal: 'Bun.spawn' },
+  { category: 'process', literal: 'Deno.Command' },
+  { category: 'process', literal: 'child_process' },
+  { category: 'process', literal: 'exec(' },
+  { category: 'process', literal: 'execFile' },
+  { category: 'process', literal: 'fork(' },
+  { category: 'process', literal: 'os.system' },
+  { category: 'process', literal: 'spawn(' },
+  { category: 'process', literal: 'subprocess' },
+];
+
+const WORD_MATCHES: ReadonlyArray<{ category: string; word: string }> = [
+  { category: 'auth', word: 'admin' },
+  { category: 'auth', word: 'allowlist' },
+  { category: 'auth', word: 'auth' },
+  { category: 'auth', word: 'bypass' },
+  { category: 'auth', word: 'credential' },
+  { category: 'auth', word: 'denylist' },
+  { category: 'auth', word: 'grant' },
+  { category: 'auth', word: 'owner' },
+  { category: 'auth', word: 'password' },
+  { category: 'auth', word: 'permission' },
+  { category: 'auth', word: 'policy' },
+  { category: 'auth', word: 'receipt' },
+  { category: 'auth', word: 'role' },
+  { category: 'auth', word: 'scope' },
+  { category: 'auth', word: 'signer' },
+  { category: 'auth', word: 'trust' },
+  { category: 'auth', word: 'verify' },
+];
+
+function lineMatches(
+  path: string,
+  line: string,
+): Array<{ category: string; index: number; length: number }> {
+  const found = new Map<string, { index: number; length: number }>();
+  const record = (category: string, index: number, length: number) => {
+    const current = found.get(category);
+    if (!current || index < current.index) found.set(category, { index, length });
+  };
+  for (const pattern of LITERAL_MATCHES) {
+    const index = line.indexOf(pattern.literal);
+    if (index >= 0) record(pattern.category, index, pattern.literal.length);
+  }
+  for (const pattern of WORD_MATCHES) {
+    const index = findBoundedWord(line, pattern.word);
+    if (index >= 0) record(pattern.category, index, pattern.word.length);
+  }
+  const dynamicRequire = findDynamicRequire(line);
+  if (dynamicRequire >= 0) record('dynamic', dynamicRequire, 'require('.length);
+  const vm = findBoundedLiteral(line, 'vm.');
+  if (vm >= 0) record('dynamic', vm, 'vm.'.length);
+  if (isShellPath(path)) {
+    const tick = line.indexOf('`');
+    if (tick >= 0) record('process', tick, 1);
+  }
+  return [...found.entries()]
+    .map(([category, match]) => ({ category, index: match.index, length: match.length }))
+    .sort((left, right) =>
+      left.category < right.category ? -1 : left.category > right.category ? 1 : 0,
+    );
+}
+
+function findBoundedWord(line: string, word: string): number {
+  let from = 0;
+  while (from <= line.length - word.length) {
+    const index = line.indexOf(word, from);
+    if (index < 0) return -1;
+    const before = index === 0 ? '' : (line[index - 1] ?? '');
+    const after = line[index + word.length] ?? '';
+    if (!(isIdentifierChar(before) || isIdentifierChar(after))) return index;
+    from = index + 1;
+  }
+  return -1;
+}
+
+function findBoundedLiteral(line: string, literal: string): number {
+  let from = 0;
+  while (from <= line.length - literal.length) {
+    const index = line.indexOf(literal, from);
+    if (index < 0) return -1;
+    const before = index === 0 ? '' : (line[index - 1] ?? '');
+    if (!isIdentifierChar(before)) return index;
+    from = index + 1;
+  }
+  return -1;
+}
+
+function findDynamicRequire(line: string): number {
+  const token = 'require(';
+  let from = 0;
+  while (from <= line.length - token.length) {
+    const index = line.indexOf(token, from);
+    if (index < 0) return -1;
+    let cursor = index + token.length;
+    while (line[cursor] === ' ') cursor += 1;
+    const next = line[cursor] ?? '';
+    if (next !== "'" && next !== '"' && next !== '`') return index;
+    from = index + token.length;
+  }
+  return -1;
+}
+
+function isIdentifierChar(value: string): boolean {
+  if (value.length !== 1) return false;
+  const code = value.charCodeAt(0);
+  return (
+    (code >= 48 && code <= 57) ||
+    (code >= 65 && code <= 90) ||
+    (code >= 97 && code <= 122) ||
+    value === '_' ||
+    value === '$'
+  );
+}
+
+function isShellPath(path: string): boolean {
+  return (
+    path.endsWith('.sh') || path.endsWith('.bash') || path.endsWith('.zsh') || path.endsWith('.ksh')
+  );
+}
+
+function capField(value: string): string {
+  const bytes = Buffer.from(value, 'utf8');
+  if (bytes.length <= INDEX_EXCERPT_BYTES) return value;
+  return snapUtf8(bytes, 0, INDEX_EXCERPT_BYTES);
+}
+
+function matchCenteredExcerpt(line: string, matchIndex: number, matchLength: number): string {
+  const bytes = Buffer.from(line, 'utf8');
+  if (bytes.length <= INDEX_EXCERPT_BYTES) return line;
+  const matchByte = Buffer.byteLength(line.slice(0, matchIndex), 'utf8');
+  const matchByteLength = Buffer.byteLength(
+    line.slice(matchIndex, matchIndex + matchLength),
+    'utf8',
+  );
+  let begin =
+    matchByteLength >= INDEX_EXCERPT_BYTES
+      ? matchByte
+      : matchByte - Math.floor((INDEX_EXCERPT_BYTES - matchByteLength) / 2);
+  if (begin < 0) begin = 0;
+  if (begin > matchByte) begin = matchByte;
+  if (begin + INDEX_EXCERPT_BYTES > bytes.length)
+    begin = Math.max(0, bytes.length - INDEX_EXCERPT_BYTES);
+  if (begin > matchByte) begin = matchByte;
+  return snapUtf8(bytes, begin, INDEX_EXCERPT_BYTES);
+}
+
+function snapUtf8(bytes: Buffer, begin: number, length: number): string {
+  let start = begin;
+  let end = Math.min(bytes.length, begin + length);
+  while (start > 0 && ((bytes[start] ?? 0) & 0xc0) === 0x80) start -= 1;
+  while (end < bytes.length && ((bytes[end] ?? 0) & 0xc0) === 0x80) end += 1;
+  return bytes.subarray(start, end).toString('utf8');
 }
 
 function parseChunkRecord(input: string): Record<string, unknown> {

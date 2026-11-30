@@ -50,9 +50,41 @@ describe('trusted reviewer sweep', () => {
     expect(log).toContain('needs a human');
     expect(log).not.toContain('APPROVE');
     expect(log).not.toContain('CHANGES_REQUESTED');
-    for (const code of ['review_blob_limit', 'review_file_limit', 'review_content_limit']) {
+    for (const code of [
+      'review_blob_limit',
+      'review_file_limit',
+      'review_content_limit',
+      'review_integration_overflow',
+    ]) {
       expect(REVIEW_SIZE_LIMIT_CODES).toContain(code);
     }
+  });
+
+  it('logs integration overflow on a sweep and exits 1 for one pull request', async () => {
+    const sweep: string[] = [];
+    const scheduled = await runTrustedReviewSweep({
+      pullRequests: [9],
+      scheduled: true,
+      reviewPullRequest: async () => {
+        throw new GitHubAppError('review_integration_overflow');
+      },
+      write: (line) => {
+        sweep.push(line);
+      },
+    });
+    expect(scheduled).toBe(0);
+    expect(reviewSweepExitCode(scheduled)).toBe(0);
+    expect(sweep.join('')).toContain('too large for automated review');
+    const single = await runTrustedReviewSweep({
+      pullRequests: [9],
+      scheduled: false,
+      reviewPullRequest: async () => {
+        throw new GitHubAppError('review_integration_overflow');
+      },
+      write: () => undefined,
+    });
+    expect(single).toBe(1);
+    expect(reviewSweepExitCode(single)).toBe(1);
   });
 
   it('still exits 1 when a scheduled sweep sees any other error', async () => {

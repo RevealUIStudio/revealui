@@ -19,6 +19,20 @@ export const MAX_MODEL_INPUT_BYTES = 512 * 1024;
  */
 export const MAX_REVIEW_CHUNKS = 8;
 
+/** Files at or under this size are sent in full in a Tier B integration pass. Callers cannot raise it. */
+export const INTEGRATION_FULLTEXT_FILE_MAX = 32 * 1024;
+
+/** A larger per-file index fails closed. It is never truncated. Callers cannot raise it. */
+export const INTEGRATION_INDEX_MAX_BYTES = 24 * 1024;
+
+/** Controller constant. Not caller-supplied. */
+export const INDEX_VERSION = 1;
+
+/** Match-centered excerpt cap. The match site is kept. */
+export const INDEX_EXCERPT_BYTES = 240;
+
+export const INDEX_CONTEXT_LINES = 2;
+
 /**
  * Deterministic size failures. A scheduled sweep logs these for a human and
  * does not treat them as an incomplete automated review. A single-PR run still fails.
@@ -26,6 +40,7 @@ export const MAX_REVIEW_CHUNKS = 8;
 export const REVIEW_SIZE_LIMIT_CODES = [
   'review_file_too_large_for_model',
   'review_chunks_not_integrable',
+  'review_integration_overflow',
   'review_diff_too_large_for_chunking',
   'review_blob_limit',
   'review_file_limit',
