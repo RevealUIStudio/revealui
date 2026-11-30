@@ -11,7 +11,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { appMatches, assertBound, closeConclusion, run } from '../publish-check.mjs';
+import {
+  appMatches,
+  assertBound,
+  assertCloseTarget,
+  closeConclusion,
+  run,
+} from '../publish-check.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const workflowsDir = path.join(repoRoot, '.github/workflows');
@@ -276,6 +282,7 @@ describe('publish-check App binding', () => {
  */
 type FakeRun = {
   id: number;
+  name: string;
   app: { id: number };
   head_sha: string;
   status: string;
@@ -293,11 +300,12 @@ function fakeGitHub(appId: number) {
       failNext = false;
       return { ok: false, status: 502, json: async () => ({}) };
     }
-    const body = JSON.parse(init.body);
+    const body = init.body === undefined ? {} : JSON.parse(init.body);
     const match = /\/check-runs(?:\/(\d+))?$/.exec(url);
     if (init.method === 'POST') {
       const created: FakeRun = {
         id: runs.length + 1000,
+        name: body.name,
         app: { id: appId },
         head_sha: body.head_sha,
         status: body.status,
@@ -308,6 +316,9 @@ function fakeGitHub(appId: number) {
     }
     const existing = runs.find((r) => String(r.id) === match?.[1]);
     if (!existing) return { ok: false, status: 404, json: async () => ({}) };
+    if (init.method === 'GET') {
+      return { ok: true, status: 200, json: async () => ({ ...existing }) };
+    }
     existing.status = body.status;
     existing.conclusion = body.conclusion;
     return { ok: true, status: 200, json: async () => existing };
@@ -424,6 +435,126 @@ describe('same-head re-evaluation never lets a prior App PASS stand', () => {
     // Nothing can write as the App, so the newest App check is the old PASS.
     // Design 5.1 and the owner steps treat a red App job as a stop.
     expect(gh.context(HEAD)).toBe('success');
+  });
+});
+
+describe('App close by id validates the target check run before any PATCH', () => {
+  const HEAD = 'd'.repeat(40);
+  const APP = 4242;
+  const ID = '777';
+  const env = {
+    GH_TOKEN: 'app-token',
+    EXPECT_APP_ID: String(APP),
+    GITHUB_REPOSITORY: 'o/r',
+    GITHUB_RUN_ID: '1',
+  };
+  const argv = [
+    'close',
+    '--name',
+    'Security review gate',
+    '--sha',
+    HEAD,
+    '--outcome',
+    'success',
+    '--opened',
+    'success',
+    '--id',
+    ID,
+  ];
+  const openRun = () => ({
+    id: Number(ID),
+    name: 'Security review gate',
+    app: { id: APP },
+    head_sha: HEAD,
+    status: 'in_progress',
+    conclusion: null,
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  /** Stub the Checks API with one existing check run; count every call by method. */
+  function stub(existing: Record<string, unknown>) {
+    const calls: { method: string; url: string }[] = [];
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    vi.stubGlobal('fetch', async (url: string, init: { method: string; body?: string }) => {
+      calls.push({ method: init.method, url });
+      if (init.method === 'GET') return { ok: true, status: 200, json: async () => existing };
+      const body = init.body === undefined ? {} : JSON.parse(init.body);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ ...existing, status: body.status, conclusion: body.conclusion }),
+      };
+    });
+    return {
+      calls,
+      patches: () => calls.filter((c) => c.method === 'PATCH').length,
+      writes: () => calls.filter((c) => c.method !== 'GET').length,
+    };
+  }
+
+  it('positive: the App own open gate check on the exact head is read once, then patched once', async () => {
+    const api = stub(openRun());
+    const result = await run(argv, env);
+    expect(result).toEqual({ mode: 'close', id: Number(ID), conclusion: 'success' });
+    expect(api.calls.map((c) => c.method)).toEqual(['GET', 'PATCH']);
+    expect(api.calls[0]?.url).toBe(`https://api.github.com/repos/o/r/check-runs/${ID}`);
+  });
+
+  it.each([
+    ['mismatched head', { head_sha: 'e'.repeat(40) }, /not on the expected head/],
+    ['foreign app', { app: { id: 15368 } }, /unexpected app/],
+    ['wrong name', { name: 'Trusted gate judge' }, /not the Security review gate/],
+    ['already completed', { status: 'completed', conclusion: 'success' }, /already completed/],
+  ])('%s: throws with zero PATCH calls', async (_label, change, message) => {
+    const api = stub({ ...openRun(), ...change });
+    await expect(run(argv, env)).rejects.toThrow(message);
+    expect(api.patches()).toBe(0);
+    expect(api.writes()).toBe(0);
+    expect(api.calls.map((c) => c.method)).toEqual(['GET']);
+  });
+
+  it('a GET for another id, a missing status or a failed read writes nothing', async () => {
+    const other = stub({ ...openRun(), id: 778 });
+    await expect(run(argv, env)).rejects.toThrow(/does not match --id/);
+    expect(other.writes()).toBe(0);
+    vi.unstubAllGlobals();
+    const noStatus = stub({ ...openRun(), status: undefined });
+    await expect(run(argv, env)).rejects.toThrow(/already completed or has no status/);
+    expect(noStatus.writes()).toBe(0);
+    vi.unstubAllGlobals();
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: { method: string }) => {
+      calls.push(init.method);
+      return { ok: false, status: 404, json: async () => ({}) };
+    });
+    await expect(run(argv, env)).rejects.toThrow(/github api returned 404/);
+    expect(calls).toEqual(['GET']);
+  });
+
+  it('an App close by id for any other gate name is refused before any call', async () => {
+    const api = stub(openRun());
+    const judge = [...argv];
+    judge[2] = 'Trusted gate judge';
+    await expect(run(judge, env)).rejects.toThrow(/only for the Security review gate/);
+    expect(api.calls).toEqual([]);
+  });
+
+  it('without EXPECT_APP_ID the GitHub Actions close by id is unchanged: one PATCH, no GET', async () => {
+    const api = stub({ ...openRun(), app: { id: 15368 } });
+    const { EXPECT_APP_ID: _unused, ...actionsEnv } = env;
+    await run(argv, actionsEnv);
+    expect(api.calls.map((c) => c.method)).toEqual(['PATCH']);
+  });
+
+  it('assertCloseTarget needs an expected app id and accepts only the exact open gate check', () => {
+    expect(() => assertCloseTarget(openRun(), String(APP), HEAD, ID)).not.toThrow();
+    expect(() => assertCloseTarget(openRun(), '', HEAD, ID)).toThrow(/expected app id/);
+    expect(() => assertCloseTarget(openRun(), String(APP), HEAD, '778')).toThrow(/--id/);
+    expect(() => assertCloseTarget(undefined, String(APP), HEAD, ID)).toThrow();
   });
 });
 

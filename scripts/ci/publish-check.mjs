@@ -22,6 +22,9 @@
  * Optional EXPECT_APP_ID: when set (gate publisher App leg), every check run
  * the API returns must belong to that App id and to the exact --sha, or the
  * script fails. Unset, the behavior is unchanged (GitHub Actions publish).
+ * With EXPECT_APP_ID set, a close by --id first reads the check run and
+ * refuses, before any write, unless it is the App's own open "Security review
+ * gate" check run on the exact --sha.
  */
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -31,6 +34,7 @@ const SHA_RE = /^[0-9a-f]{40}$/;
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const ALLOWED_NAMES = new Set(['Security review gate', 'Trusted gate judge']);
 const SUMMARY_MAX = 60000;
+const APP_GATE_NAME = 'Security review gate';
 
 /**
  * @param {string} outcome
@@ -109,24 +113,49 @@ export function assertBound(checkRun, expected, sha) {
 }
 
 /**
+ * App leg close by id: before any PATCH, the existing check run must be the
+ * one this App opened for the gate on the exact head, and still open. A
+ * mismatch throws, so nothing is written to another App's, another head's,
+ * another check's, or an already completed check run.
+ * @param {any} checkRun
+ * @param {string} expected
+ * @param {string} sha
+ * @param {string} id
+ */
+export function assertCloseTarget(checkRun, expected, sha, id) {
+  if (!expected) throw new Error('close target check needs an expected app id');
+  if (!appMatches(checkRun, expected)) throw new Error('check run belongs to an unexpected app');
+  if (checkRun?.head_sha !== sha) throw new Error('check run is not on the expected head');
+  if (typeof checkRun?.id !== 'number' || String(checkRun.id) !== id) {
+    throw new Error('check run id does not match --id');
+  }
+  if (checkRun?.name !== APP_GATE_NAME) throw new Error('check run is not the Security review gate');
+  if (typeof checkRun?.status !== 'string' || checkRun.status === 'completed') {
+    throw new Error('check run is already completed or has no status');
+  }
+}
+
+/**
  * @param {string} method
  * @param {string} url
  * @param {string} token
- * @param {unknown} body
+ * @param {unknown} [body]
  */
 async function send(method, url, token, body) {
-  const response = await fetch(url, {
-    method,
-    redirect: 'error',
-    headers: {
-      Accept: 'application/vnd.github+json',
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      'User-Agent': 'revealui-gate-publisher',
-      'X-GitHub-Api-Version': '2022-11-28',
-    },
-    body: JSON.stringify(body),
-  });
+  /** @type {Record<string, string>} */
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    Authorization: `Bearer ${token}`,
+    'User-Agent': 'revealui-gate-publisher',
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+  /** @type {{ method: string, redirect: 'error', headers: Record<string, string>, body?: string }} */
+  const init = { method, redirect: 'error', headers };
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    init.body = JSON.stringify(body);
+  }
+  const response = await fetch(url, init);
   if (!response.ok) throw new Error(`github api returned ${response.status}`);
   return response.json();
 }
@@ -167,6 +196,10 @@ export async function run(argv, env = process.env) {
   const summary = readSummary(args['summary-file'] ?? '') || `Gate step outcome: ${args.outcome || 'none'}.`;
   const output = { title: `${args.name}: ${conclusion}`, summary: `\`\`\`\n${summary}\n\`\`\`` };
   const body = { status: 'completed', conclusion, output, details_url: detailsUrl, external_id: runId };
+  if (args.id && expected) {
+    if (args.name !== APP_GATE_NAME) throw new Error('App close by id is only for the Security review gate');
+    assertCloseTarget(await send('GET', `${api}/${args.id}`, token), expected, args.sha, args.id);
+  }
   const closed = args.id
     ? await send('PATCH', `${api}/${args.id}`, token, body)
     : await send('POST', api, token, { name: args.name, head_sha: args.sha, ...body });
