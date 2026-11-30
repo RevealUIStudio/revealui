@@ -147,3 +147,236 @@ jobs:
         run: |
           node scripts/ci/publish-check.mjs close --name "Security review gate" --sha "$HEAD_SHA" \
             --outcome "$OUTCOME" --id "$CHECK_ID" --summary-file "$RUNNER_TEMP/gate.log"
+
+  # Option A, stage 2: the gate publisher App leg.
+  #
+  # Everything above these two jobs is unchanged: the GitHub Actions (15368)
+  # publish of "Security review gate" stays exactly as it was and is still the
+  # source the ruleset requires. These jobs add a second "Security review gate"
+  # check run on the same head, created by the dedicated gate publisher App,
+  # which gets its own check suite. The owner moves the ruleset context to the
+  # App id only after a green App check has been seen on a real pull request
+  # head, including a same-head re-run that goes pending first.
+  #
+  # Open early, close always: security-review-gate-app-open has no needs, so
+  # it posts the App check as in_progress as soon as the run starts, in
+  # parallel with the evaluation. From then on the newest App check on the
+  # head is not success, so a previous App PASS on the same head (for example
+  # before a receipt was revoked) no longer counts. security-review-gate-app
+  # needs both jobs, runs always, and completes that same check run by id
+  # (the response must belong to the App and the head). It is success only
+  # when the opener and the gate job both succeeded. If the opener failed it
+  # posts a completed failure instead. If the closer never runs, fails, or the
+  # run is cancelled, the in_progress check stays pending and blocks.
+  #
+  # Key isolation: these two jobs are the only ones that reference the
+  # security-gate-publisher environment and its SECURITY_GATE_APP_PRIVATE_KEY
+  # secret. They install no dependencies, hold no other secret, give
+  # GITHUB_TOKEN no permissions, and run only publish-check.mjs from
+  # github.workflow_sha. The environment's deployment branch policy is test
+  # only (the default branch, which every workflow_run job runs from).
+  #
+  # Independence from the 15368 leg: neither job is needed by the gate job,
+  # and the closer reads only job results, so a missing setting or an App
+  # failure turns these jobs red without touching the 15368 check.
+  #
+  # The App has no webhook, so "Re-run" on its check run does nothing. To
+  # re-evaluate, re-run the pull request's PR Event Relay run.
+  security-review-gate-app-open:
+    name: security-review-gate-app-open
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: security-gate-publisher
+    permissions: {}
+    steps:
+      - name: Confirm the environment admitted this run from test
+        env:
+          RUN_REF: ${{ github.ref }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          set -euo pipefail
+          # Reaching this step proves the environment did not refuse the job.
+          # The policy allows only test; anything else is a stop, never a
+          # reason to widen the policy.
+          echo "ref=$RUN_REF"
+          echo "workflow_ref=$WORKFLOW_REF"
+          if [ "$RUN_REF" != "refs/heads/test" ]; then
+            echo "::error::gate App job ran from $RUN_REF, expected refs/heads/test; stop and report"
+            exit 1
+          fi
+
+      - name: Require gate publisher configuration
+        env:
+          APP_ID: ${{ vars.SECURITY_GATE_APP_ID }}
+          APP_KEY: ${{ secrets.SECURITY_GATE_APP_PRIVATE_KEY }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          fail=0
+          if ! [[ "$APP_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::repository variable SECURITY_GATE_APP_ID must be the numeric gate App id"
+            fail=1
+          fi
+          if [ -z "$APP_KEY" ]; then
+            echo "::error::environment secret SECURITY_GATE_APP_PRIVATE_KEY is empty or missing in security-gate-publisher"
+            fail=1
+          fi
+          if ! [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::workflow_run head_sha is not a full sha"
+            fail=1
+          fi
+          if ! [[ "$WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::workflow_sha is not a full sha"
+            fail=1
+          fi
+          exit "$fail"
+
+      - name: Fetch publish-check.mjs from workflow_sha without credentials
+        env:
+          REPO: ${{ github.repository }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          # Script code only, from the default-branch commit that supplied
+          # this workflow. Never the pull request. No actions/checkout: its
+          # token input is required (token: '' fails), and this job's
+          # GITHUB_TOKEN has no contents permission. The public repository is
+          # fetched unauthenticated by exact commit; one file is checked out.
+          export GIT_TERMINAL_PROMPT=0
+          git init -q .
+          git remote add origin "https://github.com/$REPO.git"
+          git -c credential.helper= fetch -q --depth 1 --filter=blob:none --no-tags origin "$WORKFLOW_SHA"
+          fetched="$(git rev-parse 'FETCH_HEAD^{commit}')"
+          echo "fetched=$fetched"
+          if [ "$fetched" != "$WORKFLOW_SHA" ]; then
+            echo "::error::fetched commit $fetched does not equal workflow_sha $WORKFLOW_SHA"
+            exit 1
+          fi
+          git -c credential.helper= checkout -q FETCH_HEAD -- scripts/ci/publish-check.mjs
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: '24'
+
+      - name: Mint gate publisher App token (this repository, checks write only)
+        id: app-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          app-id: ${{ vars.SECURITY_GATE_APP_ID }}
+          private-key: ${{ secrets.SECURITY_GATE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-checks: write
+
+      - name: Open Security review gate as the App on the exact head
+        id: open
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          EXPECT_APP_ID: ${{ vars.SECURITY_GATE_APP_ID }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node scripts/ci/publish-check.mjs open --name "Security review gate" --sha "$HEAD_SHA"
+    outputs:
+      check_id: ${{ steps.open.outputs.check_id }}
+
+  security-review-gate-app:
+    name: security-review-gate-app-publisher
+    needs: [security-review-gate, security-review-gate-app-open]
+    if: always() && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: security-gate-publisher
+    permissions: {}
+    steps:
+      - name: Confirm the environment admitted this run from test
+        env:
+          RUN_REF: ${{ github.ref }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          set -euo pipefail
+          # Reaching this step proves the environment did not refuse the job.
+          # The policy allows only test; anything else is a stop, never a
+          # reason to widen the policy.
+          echo "ref=$RUN_REF"
+          echo "workflow_ref=$WORKFLOW_REF"
+          if [ "$RUN_REF" != "refs/heads/test" ]; then
+            echo "::error::gate App job ran from $RUN_REF, expected refs/heads/test; stop and report"
+            exit 1
+          fi
+
+      - name: Require gate publisher configuration
+        env:
+          APP_ID: ${{ vars.SECURITY_GATE_APP_ID }}
+          APP_KEY: ${{ secrets.SECURITY_GATE_APP_PRIVATE_KEY }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          fail=0
+          if ! [[ "$APP_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::repository variable SECURITY_GATE_APP_ID must be the numeric gate App id"
+            fail=1
+          fi
+          if [ -z "$APP_KEY" ]; then
+            echo "::error::environment secret SECURITY_GATE_APP_PRIVATE_KEY is empty or missing in security-gate-publisher"
+            fail=1
+          fi
+          if ! [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::workflow_run head_sha is not a full sha"
+            fail=1
+          fi
+          if ! [[ "$WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::workflow_sha is not a full sha"
+            fail=1
+          fi
+          exit "$fail"
+
+      - name: Fetch publish-check.mjs from workflow_sha without credentials
+        env:
+          REPO: ${{ github.repository }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          # Script code only, from the default-branch commit that supplied
+          # this workflow. Never the pull request. No actions/checkout: its
+          # token input is required (token: '' fails), and this job's
+          # GITHUB_TOKEN has no contents permission. The public repository is
+          # fetched unauthenticated by exact commit; one file is checked out.
+          export GIT_TERMINAL_PROMPT=0
+          git init -q .
+          git remote add origin "https://github.com/$REPO.git"
+          git -c credential.helper= fetch -q --depth 1 --filter=blob:none --no-tags origin "$WORKFLOW_SHA"
+          fetched="$(git rev-parse 'FETCH_HEAD^{commit}')"
+          echo "fetched=$fetched"
+          if [ "$fetched" != "$WORKFLOW_SHA" ]; then
+            echo "::error::fetched commit $fetched does not equal workflow_sha $WORKFLOW_SHA"
+            exit 1
+          fi
+          git -c credential.helper= checkout -q FETCH_HEAD -- scripts/ci/publish-check.mjs
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: '24'
+
+      - name: Mint gate publisher App token (this repository, checks write only)
+        id: app-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          app-id: ${{ vars.SECURITY_GATE_APP_ID }}
+          private-key: ${{ secrets.SECURITY_GATE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-checks: write
+
+      - name: Close Security review gate as the App on the exact head
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          EXPECT_APP_ID: ${{ vars.SECURITY_GATE_APP_ID }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          GATE_RESULT: ${{ needs.security-review-gate.result }}
+          OPEN_RESULT: ${{ needs.security-review-gate-app-open.result }}
+          CHECK_ID: ${{ needs.security-review-gate-app-open.outputs.check_id }}
+        run: |
+          node scripts/ci/publish-check.mjs close --name "Security review gate" --sha "$HEAD_SHA" \
+            --outcome "$GATE_RESULT" --opened "$OPEN_RESULT" --id "$CHECK_ID"
