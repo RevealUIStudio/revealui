@@ -569,6 +569,65 @@ describe('trusted reviewer', () => {
     expect(hunked.coverage?.files).toEqual(['docs/edited.md']);
   });
 
+  it('keeps script text for an oversized mode-only or rename-only change', () => {
+    const script = `MODE_SCRIPT_SENTINEL\n${'p'.repeat(80)}\n`.repeat(3_500);
+    const modeOnly = fileSnapshot([
+      {
+        path: 'bin/run.sh',
+        base: script,
+        head: script,
+        baseMode: '100644',
+        headMode: '100755',
+      },
+    ]);
+    const modePlan = planReviewChunks({
+      snapshot: modeOnly,
+      binding: trustedReviewBinding(modeOnly, 'review-policy-1', 'gpt-6-astra'),
+    });
+    const modePayload = modePlan.chunks.map((chunk) => chunk.input).join('\n');
+    expect(modePayload).toContain('MODE_SCRIPT_SENTINEL');
+    expect(modePayload).toContain('100644');
+    expect(modePayload).toContain('100755');
+    expect(modePayload).not.toContain('"representation":"unchanged"');
+    const renamed = fileSnapshot([
+      {
+        path: 'bin/run.sh',
+        previousPath: 'scripts/run.sh',
+        base: script,
+        head: script,
+      },
+    ]);
+    const renamePlan = planReviewChunks({
+      snapshot: renamed,
+      binding: trustedReviewBinding(renamed, 'review-policy-1', 'gpt-6-astra'),
+    });
+    const renamePayload = renamePlan.chunks.map((chunk) => chunk.input).join('\n');
+    expect(renamePayload).toContain('MODE_SCRIPT_SENTINEL');
+    expect(renamePayload).toContain('scripts/run.sh');
+    expect(renamePayload).toContain('bin/run.sh');
+    expect(renamePayload).not.toContain('"representation":"unchanged"');
+    const tooLarge = `BIG\n${'q'.repeat(100)}\n`.repeat(7_000);
+    const oversizedMode = fileSnapshot([
+      {
+        path: 'bin/huge.sh',
+        base: tooLarge,
+        head: tooLarge,
+        baseMode: '100644',
+        headMode: '100755',
+      },
+    ]);
+    let code = '';
+    try {
+      planReviewChunks({
+        snapshot: oversizedMode,
+        binding: trustedReviewBinding(oversizedMode, 'review-policy-1', 'gpt-6-astra'),
+      });
+    } catch (error) {
+      code = error instanceof Error && 'code' in error ? String(error.code) : '';
+    }
+    expect(['review_chunks_not_integrable', 'review_diff_too_large_for_chunking']).toContain(code);
+  });
+
   it('fails closed when one line cannot fit in a chunk', async () => {
     const fetchImpl = vi.fn(async () => modelDecision('approve')) as unknown as typeof fetch;
     await expect(
@@ -686,24 +745,36 @@ function paddedLines(prefix: string, count: number): string {
 }
 
 function fileSnapshot(
-  entries: Array<{ path: string; head: string; base?: string }>,
+  entries: Array<{
+    path: string;
+    head: string;
+    base?: string;
+    previousPath?: string;
+    baseMode?: '100644' | '100755';
+    headMode?: '100644' | '100755';
+  }>,
 ): PullRequestSnapshot {
   const manifestFiles: ManifestFile[] = entries
     .map((entry) => ({
       path: entry.path,
-      status: entry.base === undefined ? ('added' as const) : ('modified' as const),
+      ...(entry.previousPath ? { previousPath: entry.previousPath } : {}),
+      status: entry.previousPath
+        ? ('renamed' as const)
+        : entry.base === undefined
+          ? ('added' as const)
+          : ('modified' as const),
       ...(entry.base === undefined
         ? {}
         : {
             base: {
-              mode: '100644' as const,
+              mode: entry.baseMode ?? ('100644' as const),
               type: 'blob' as const,
               sha: 'a'.repeat(40),
               size: Buffer.byteLength(entry.base),
             },
           }),
       head: {
-        mode: '100644' as const,
+        mode: entry.headMode ?? ('100644' as const),
         type: 'blob' as const,
         sha: 'b'.repeat(40),
         size: Buffer.byteLength(entry.head),
@@ -718,7 +789,7 @@ function fileSnapshot(
       const rows: ChangedFileContent[] = [];
       if (entry.base !== undefined) {
         rows.push({
-          path: entry.path,
+          path: entry.previousPath ?? entry.path,
           side: 'base',
           blobSha: 'a'.repeat(40),
           sha256: createHash('sha256').update(entry.base, 'utf8').digest('hex'),

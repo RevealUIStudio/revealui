@@ -232,21 +232,7 @@ function changePiecesForFile(
       ...(head ? { head: head.sha256 } : {}),
     },
   };
-  if (baseText === headText) {
-    const unchanged: Piece = {
-      path: file.path,
-      payload: {
-        ...identity,
-        representation: 'unchanged',
-        baseLineCount: splitLines(baseText).length,
-        headLineCount: splitLines(headText).length,
-      },
-    };
-    if (chunkBytes(binding, [unchanged.payload], limits, 'integration') > limits.maxInputBytes) {
-      throw new GitHubAppError('review_diff_too_large_for_chunking');
-    }
-    return [unchanged];
-  }
+  if (baseText === headText) return identicalTextPieces(baseText, identity, binding, limits);
   const groups = hunkGroups(tagEdits(diffLines(splitLines(baseText), splitLines(headText))));
   const slices = groups.flatMap((group) => splitHunk(group, binding, limits, identity));
   if (slices.length === 0) throw new GitHubAppError('review_chunk_coverage_mismatch');
@@ -260,6 +246,63 @@ function changePiecesForFile(
       hunk: { lines },
     },
   }));
+}
+
+function identicalTextPieces(
+  text: string,
+  identity: Record<string, unknown>,
+  binding: TrustedReviewBinding,
+  limits: ReviewChunkLimits,
+): Piece[] {
+  const path = typeof identity.path === 'string' ? identity.path : '';
+  if (!path) throw new GitHubAppError('review_chunk_coverage_mismatch');
+  const lines = splitLines(text);
+  const piece = (slice: readonly string[], index: number, count: number): Piece => ({
+    path,
+    payload: {
+      ...identity,
+      representation: 'identical',
+      partIndex: index,
+      partCount: count,
+      lines: slice,
+    },
+  });
+  const overhead = chunkBytes(
+    binding,
+    [piece([], lines.length, lines.length).payload],
+    limits,
+    'content',
+  );
+  if (
+    chunkBytes(binding, [piece(lines, 1, 1).payload], limits, 'content') <= limits.maxInputBytes
+  ) {
+    return [piece(lines, 1, 1)];
+  }
+  const groups: string[][] = [];
+  let current: string[] = [];
+  let bytes = overhead;
+  for (const line of lines) {
+    const size = Buffer.byteLength(JSON.stringify(line), 'utf8') + 1;
+    if (overhead + size > limits.maxInputBytes) {
+      throw new GitHubAppError('review_diff_too_large_for_chunking');
+    }
+    if (current.length > 0 && bytes + size > limits.maxInputBytes) {
+      groups.push(current);
+      current = [];
+      bytes = overhead;
+    }
+    current.push(line);
+    bytes += size;
+  }
+  if (current.length > 0) groups.push(current);
+  if (groups.length === 0) throw new GitHubAppError('review_chunk_coverage_mismatch');
+  return groups.map((group, index) => {
+    const part = piece(group, index + 1, groups.length);
+    if (chunkBytes(binding, [part.payload], limits, 'content') > limits.maxInputBytes) {
+      throw new GitHubAppError('review_diff_too_large_for_chunking');
+    }
+    return part;
+  });
 }
 
 function contentRows(
