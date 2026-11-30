@@ -399,7 +399,7 @@ export const REVSKILLS_REPO: EvidenceRef = {
 export const ROADMAP: EvidenceRef = {
   kind: 'url',
   ref: 'https://revealui.com/roadmap',
-  note: 'RevMarket is Planned; third-party publishing is roadmap-only, not yet shipped',
+  note: 'Third-party publishing is roadmap-only, not yet shipped',
 };
 
 // ── claims-ratchet 2026-07-12 evidence (narrative funnel cluster) ─────────────
