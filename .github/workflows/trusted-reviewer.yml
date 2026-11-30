@@ -2,10 +2,14 @@
 # PR content is fetched as data through the narrowly scoped reviewer App.
 name: Trusted Reviewer
 
+# Pull request events arrive through the unprivileged PR Event Relay as
+# workflow_run, which runs this file from the default branch. Each run sweeps
+# the open pull requests into test; pull requests that already carry a review
+# bound to their exact head are skipped.
 on:
-  pull_request_target:
-    branches: [test]
-    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_run:
+    workflows: [PR Event Relay]
+    types: [completed]
   schedule:
     - cron: '17,47 * * * *'
 
@@ -21,13 +25,13 @@ jobs:
     if: >-
       vars.REVEALFLEET_REVIEWER_APP_ID != '' &&
       (github.event_name == 'schedule' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
+       github.event.workflow_run.event == 'pull_request')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          ref: ${{ github.workflow_sha }}
           persist-credentials: false
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
@@ -46,7 +50,6 @@ jobs:
           GITHUB_REVIEWER_BOT_LOGIN: ${{ vars.REVEALFLEET_REVIEWER_BOT_LOGIN }}
           GITHUB_REPOSITORY_ID: ${{ github.event.repository.id }}
           GITHUB_REPOSITORY_FULL_NAME: ${{ github.repository }}
-          REVIEW_PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
           OPENAI_REVIEW_MODEL: ${{ vars.REVEALFLEET_REVIEW_MODEL }}
           OPENAI_REVIEW_POLICY_VERSION: ${{ vars.REVEALFLEET_REVIEW_POLICY_VERSION }}
           GITHUB_APP_PRIVATE_KEY: ${{ secrets.REVEALFLEET_REVIEWER_APP_PRIVATE_KEY }}
