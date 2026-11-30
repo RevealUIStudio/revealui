@@ -14,6 +14,8 @@ const ANCHOR_GAP_LINE_LIMIT = 800;
 const HUNK_CONTEXT_LINES = 3;
 /** Stop Myers before its trace can grow with the full edit distance. */
 const MAX_MYERS_DEPTH = 256;
+/** Stop building pieces once a review would exceed this many per allowed chunk. */
+const MAX_PLAN_PIECES_PER_CHUNK = 32;
 
 export interface ReviewCoverage {
   chunkCount: number;
@@ -94,9 +96,15 @@ export function planReviewChunks(input: {
       coverage: coverageFor([fullInput], changedFiles),
     };
   }
-  const pieces = input.snapshot.manifest.files.flatMap((file) =>
-    piecesForFile(file, input.snapshot.content, input.binding, limits),
-  );
+  const maxPieces = limits.maxChunks * MAX_PLAN_PIECES_PER_CHUNK;
+  const pieces: Piece[] = [];
+  for (const file of input.snapshot.manifest.files) {
+    const next = piecesForFile(file, input.snapshot.content, input.binding, limits);
+    if (pieces.length + next.length > maxPieces) {
+      throw new GitHubAppError('review_diff_too_large_for_chunking');
+    }
+    pieces.push(...next);
+  }
   const groups = packPieces(pieces, input.binding, limits);
   const needsIntegration = groups.length > 1;
   const total = groups.length + (needsIntegration ? 1 : 0);
@@ -232,12 +240,29 @@ function changePiecesForFile(
       ...(head ? { head: head.sha256 } : {}),
     },
   };
+  if (needsCompleteText(file))
+    return completeTextPieces(baseText, headText, identity, binding, limits);
   if (baseText === headText) return identicalTextPieces(baseText, identity, binding, limits);
+  return hunkPieces(baseText, headText, identity, binding, limits);
+}
+
+function hunkPieces(
+  baseText: string,
+  headText: string,
+  identity: Record<string, unknown>,
+  binding: TrustedReviewBinding,
+  limits: ReviewChunkLimits,
+): Piece[] {
+  const path = typeof identity.path === 'string' ? identity.path : '';
+  if (!path) throw new GitHubAppError('review_chunk_coverage_mismatch');
   const groups = hunkGroups(tagEdits(diffLines(splitLines(baseText), splitLines(headText))));
   const slices = groups.flatMap((group) => splitHunk(group, binding, limits, identity));
   if (slices.length === 0) throw new GitHubAppError('review_chunk_coverage_mismatch');
+  if (slices.length > limits.maxChunks * MAX_PLAN_PIECES_PER_CHUNK) {
+    throw new GitHubAppError('review_diff_too_large_for_chunking');
+  }
   return slices.map((lines, index) => ({
-    path: file.path,
+    path,
     payload: {
       ...identity,
       representation: 'hunks',
@@ -246,6 +271,29 @@ function changePiecesForFile(
       hunk: { lines },
     },
   }));
+}
+
+function needsCompleteText(file: ManifestFile): boolean {
+  if (file.previousPath) return true;
+  return Boolean(file.base?.mode && file.head?.mode && file.base.mode !== file.head.mode);
+}
+
+function completeTextPieces(
+  baseText: string,
+  headText: string,
+  identity: Record<string, unknown>,
+  binding: TrustedReviewBinding,
+  limits: ReviewChunkLimits,
+): Piece[] {
+  const resulting = headText || baseText;
+  const textPieces = identicalTextPieces(
+    resulting,
+    { ...identity, side: headText ? 'head' : 'base' },
+    binding,
+    limits,
+  );
+  if (baseText === headText) return textPieces;
+  return [...textPieces, ...hunkPieces(baseText, headText, identity, binding, limits)];
 }
 
 function identicalTextPieces(
@@ -296,6 +344,9 @@ function identicalTextPieces(
   }
   if (current.length > 0) groups.push(current);
   if (groups.length === 0) throw new GitHubAppError('review_chunk_coverage_mismatch');
+  if (groups.length > limits.maxChunks * MAX_PLAN_PIECES_PER_CHUNK) {
+    throw new GitHubAppError('review_diff_too_large_for_chunking');
+  }
   return groups.map((group, index) => {
     const part = piece(group, index + 1, groups.length);
     if (chunkBytes(binding, [part.payload], limits, 'content') > limits.maxInputBytes) {
@@ -326,9 +377,7 @@ function splitHunk(
   limits: ReviewChunkLimits,
   identity: Record<string, unknown>,
 ): HunkLine[][] {
-  const groups: HunkLine[][] = [];
-  let current: HunkLine[] = [];
-  const fits = (slice: readonly HunkLine[]): boolean =>
+  const overhead =
     chunkBytes(
       binding,
       [
@@ -337,23 +386,35 @@ function splitHunk(
           representation: 'hunks',
           hunkIndex: lines.length,
           hunkCount: lines.length,
-          hunk: { lines: slice },
+          hunk: { lines: [] },
         },
       ],
       limits,
-    ) <= limits.maxInputBytes;
+    ) + 64;
+  const groups: HunkLine[][] = [];
+  let current: HunkLine[] = [];
+  let bytes = overhead;
   for (const line of lines) {
-    const trial = [...current, line];
-    if (fits(trial)) {
-      current = trial;
-      continue;
+    const size = Buffer.byteLength(JSON.stringify(line), 'utf8') + 1;
+    if (overhead + size > limits.maxInputBytes) {
+      throw new GitHubAppError('review_diff_too_large_for_chunking');
     }
-    if (current.length > 0) groups.push(current);
-    if (!fits([line])) throw new GitHubAppError('review_diff_too_large_for_chunking');
-    current = [line];
+    if (current.length > 0 && bytes + size > limits.maxInputBytes) {
+      groups.push(current);
+      if (groups.length > limits.maxChunks * MAX_PLAN_PIECES_PER_CHUNK) {
+        throw new GitHubAppError('review_diff_too_large_for_chunking');
+      }
+      current = [];
+      bytes = overhead;
+    }
+    current.push(line);
+    bytes += size;
   }
   if (current.length > 0) groups.push(current);
   if (groups.length === 0) throw new GitHubAppError('review_chunk_coverage_mismatch');
+  if (groups.length > limits.maxChunks * MAX_PLAN_PIECES_PER_CHUNK) {
+    throw new GitHubAppError('review_diff_too_large_for_chunking');
+  }
   return groups;
 }
 

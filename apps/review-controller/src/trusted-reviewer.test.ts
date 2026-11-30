@@ -628,6 +628,44 @@ describe('trusted reviewer', () => {
     expect(['review_chunks_not_integrable', 'review_diff_too_large_for_chunking']).toContain(code);
   });
 
+  it('keeps the rest of a script when a mode or rename change also edits text', () => {
+    const lines = Array.from({ length: 3_200 }, (_, index) => {
+      if (index === 4) return 'BASE_COMMENT';
+      if (index === 3_000) return 'UNCHANGED_BODY_SENTINEL';
+      return `stmt-${index}-${'x'.repeat(70)}`;
+    });
+    const base = lines.join('\n');
+    const head = lines.map((line) => (line === 'BASE_COMMENT' ? 'HEAD_COMMENT' : line)).join('\n');
+    const modeSnapshot = fileSnapshot([
+      { path: 'bin/run.sh', base, head, baseMode: '100644', headMode: '100755' },
+    ]);
+    const modeReview = planReviewChunks({
+      snapshot: modeSnapshot,
+      binding: trustedReviewBinding(modeSnapshot, 'review-policy-1', 'gpt-6-astra'),
+    });
+    const modeAssessed =
+      modeReview.chunks.find((chunk) => chunk.role === 'integration')?.input ??
+      modeReview.chunks[0]?.input ??
+      '';
+    expect(modeAssessed).toContain('UNCHANGED_BODY_SENTINEL');
+    expect(modeAssessed).toContain('HEAD_COMMENT');
+    expect(modeAssessed).toContain('100755');
+    const renameSnapshot = fileSnapshot([
+      { path: 'bin/run.sh', previousPath: 'scripts/run.sh', base, head },
+    ]);
+    const renameReview = planReviewChunks({
+      snapshot: renameSnapshot,
+      binding: trustedReviewBinding(renameSnapshot, 'review-policy-1', 'gpt-6-astra'),
+    });
+    const renameAssessed =
+      renameReview.chunks.find((chunk) => chunk.role === 'integration')?.input ??
+      renameReview.chunks[0]?.input ??
+      '';
+    expect(renameAssessed).toContain('UNCHANGED_BODY_SENTINEL');
+    expect(renameAssessed).toContain('scripts/run.sh');
+    expect(renameAssessed).toContain('HEAD_COMMENT');
+  });
+
   it('fails closed when one line cannot fit in a chunk', async () => {
     const fetchImpl = vi.fn(async () => modelDecision('approve')) as unknown as typeof fetch;
     await expect(
