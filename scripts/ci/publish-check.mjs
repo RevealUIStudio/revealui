@@ -8,7 +8,7 @@
  *         Creates an in_progress check run and writes check_id=<id> to
  *         $GITHUB_OUTPUT.
  *   close --name <check name> --sha <head sha> --outcome <step outcome>
- *         [--id <check id>] [--summary-file <path>]
+ *         [--id <check id>] [--summary-file <path>] [--opened <job result>]
  *         Completes the check run. The conclusion is success only when the
  *         outcome is exactly "success"; anything else (failure, skipped,
  *         cancelled, empty) is failure. Without an id it creates a completed
@@ -16,6 +16,12 @@
  *         standing as the latest result.
  *
  * Env: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_SERVER_URL.
+ *         With --opened (gate publisher App leg), the conclusion is success
+ *         only when the opener job result is also exactly "success".
+ *
+ * Optional EXPECT_APP_ID: when set (gate publisher App leg), every check run
+ * the API returns must belong to that App id and to the exact --sha, or the
+ * script fails. Unset, the behavior is unchanged (GitHub Actions publish).
  */
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -32,6 +38,18 @@ const SUMMARY_MAX = 60000;
  */
 export function conclusionFor(outcome) {
   return outcome === 'success' ? 'success' : 'failure';
+}
+
+/**
+ * App leg close: success only when both the opener job and the gate job
+ * succeeded. Without --opened the GitHub Actions mapping is unchanged.
+ * @param {string} outcome
+ * @param {string | undefined} opened
+ * @returns {'success' | 'failure'}
+ */
+export function closeConclusion(outcome, opened) {
+  if (opened !== undefined && opened !== 'success') return 'failure';
+  return conclusionFor(outcome);
 }
 
 /**
@@ -65,6 +83,32 @@ export function readSummary(file) {
 }
 
 /**
+ * True when no App is expected, or when the check run belongs to exactly the
+ * expected App id.
+ * @param {any} checkRun
+ * @param {string} expected
+ */
+export function appMatches(checkRun, expected) {
+  if (!expected) return true;
+  if (!/^[0-9]+$/.test(expected)) return false;
+  const id = checkRun?.app?.id;
+  return typeof id === 'number' && String(id) === expected;
+}
+
+/**
+ * When an App is expected, the returned check run must belong to it and to
+ * the exact head, so a close by id can never complete another App's or
+ * another head's check run.
+ * @param {any} checkRun
+ * @param {string} expected
+ * @param {string} sha
+ */
+export function assertBound(checkRun, expected, sha) {
+  if (!appMatches(checkRun, expected)) throw new Error('check run belongs to an unexpected app');
+  if (expected && checkRun?.head_sha !== sha) throw new Error('check run is not on the expected head');
+}
+
+/**
  * @param {string} method
  * @param {string} url
  * @param {string} token
@@ -87,12 +131,18 @@ async function send(method, url, token, body) {
   return response.json();
 }
 
-async function main() {
-  const args = parseArgs(process.argv.slice(2));
-  const token = process.env.GH_TOKEN ?? '';
-  const repo = process.env.GITHUB_REPOSITORY ?? '';
-  const runId = process.env.GITHUB_RUN_ID ?? '';
-  const server = process.env.GITHUB_SERVER_URL ?? 'https://github.com';
+/**
+ * @param {string[]} argv
+ * @param {Record<string, string | undefined>} env
+ * @returns {Promise<{ mode: string, id: number, conclusion?: 'success' | 'failure' }>}
+ */
+export async function run(argv, env = process.env) {
+  const args = parseArgs(argv);
+  const expected = env.EXPECT_APP_ID ?? '';
+  const token = env.GH_TOKEN ?? '';
+  const repo = env.GITHUB_REPOSITORY ?? '';
+  const runId = env.GITHUB_RUN_ID ?? '';
+  const server = env.GITHUB_SERVER_URL ?? 'https://github.com';
   if (!token || !REPO_RE.test(repo) || !/^[0-9]+$/.test(runId)) {
     throw new Error('missing GH_TOKEN, GITHUB_REPOSITORY or GITHUB_RUN_ID');
   }
@@ -106,23 +156,28 @@ async function main() {
       external_id: runId,
       details_url: detailsUrl,
     });
+    assertBound(created, expected, args.sha);
     const id = created && typeof created.id === 'number' ? created.id : 0;
     if (!id) throw new Error('check run was not created');
-    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `check_id=${id}\n`);
+    if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `check_id=${id}\n`);
     process.stdout.write(`opened ${args.name} on ${args.sha}\n`);
-    return;
+    return { mode: 'open', id };
   }
-  const conclusion = conclusionFor(args.outcome ?? '');
+  const conclusion = closeConclusion(args.outcome ?? '', args.opened);
   const summary = readSummary(args['summary-file'] ?? '') || `Gate step outcome: ${args.outcome || 'none'}.`;
   const output = { title: `${args.name}: ${conclusion}`, summary: `\`\`\`\n${summary}\n\`\`\`` };
   const body = { status: 'completed', conclusion, output, details_url: detailsUrl, external_id: runId };
-  if (args.id) {
-    await send('PATCH', `${api}/${args.id}`, token, body);
-  } else {
-    await send('POST', api, token, { name: args.name, head_sha: args.sha, ...body });
-  }
+  const closed = args.id
+    ? await send('PATCH', `${api}/${args.id}`, token, body)
+    : await send('POST', api, token, { name: args.name, head_sha: args.sha, ...body });
+  assertBound(closed, expected, args.sha);
   process.stdout.write(`closed ${args.name} on ${args.sha}: ${conclusion}\n`);
-  if (conclusion !== 'success') process.exitCode = 1;
+  return { mode: 'close', id: closed && typeof closed.id === 'number' ? closed.id : 0, conclusion };
+}
+
+async function main() {
+  const result = await run(process.argv.slice(2));
+  if (result.conclusion && result.conclusion !== 'success') process.exitCode = 1;
 }
 
 const thisFile = fileURLToPath(import.meta.url);
