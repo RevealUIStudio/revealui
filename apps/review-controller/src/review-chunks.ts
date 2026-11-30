@@ -12,6 +12,8 @@ import type { TrustedReviewBinding } from './trusted-review-binding.js';
 const MYERS_LINE_LIMIT = 1_500;
 const ANCHOR_GAP_LINE_LIMIT = 800;
 const HUNK_CONTEXT_LINES = 3;
+/** Stop Myers before its trace can grow with the full edit distance. */
+const MAX_MYERS_DEPTH = 256;
 
 export interface ReviewCoverage {
   chunkCount: number;
@@ -23,6 +25,7 @@ export interface ReviewChunk {
   index: number;
   input: string;
   files: string[];
+  role: 'content' | 'integration';
 }
 
 export interface ReviewChunkPlan {
@@ -87,7 +90,7 @@ export function planReviewChunks(input: {
   if (Buffer.byteLength(fullInput, 'utf8') <= limits.maxInputBytes) {
     return {
       mode: 'single',
-      chunks: [{ index: 1, input: fullInput, files: changedFiles }],
+      chunks: [{ index: 1, input: fullInput, files: changedFiles, role: 'content' }],
       coverage: coverageFor([fullInput], changedFiles),
     };
   }
@@ -95,20 +98,51 @@ export function planReviewChunks(input: {
     piecesForFile(file, input.snapshot.content, input.binding, limits),
   );
   const groups = packPieces(pieces, input.binding, limits);
-  const chunks = groups.map((group, index) => {
+  const needsIntegration = groups.length > 1;
+  const total = groups.length + (needsIntegration ? 1 : 0);
+  if (total > limits.maxChunks) throw new GitHubAppError('review_diff_too_large_for_chunking');
+  const chunks: ReviewChunk[] = groups.map((group, index) => {
     const files = uniquePaths(group.map((piece) => piece.path));
     const body = encodeChunk(
       input.binding,
       group.map((piece) => piece.payload),
       index + 1,
-      groups.length,
+      total,
+      'content',
     );
     if (Buffer.byteLength(body, 'utf8') > limits.maxInputBytes) {
       throw new GitHubAppError('review_diff_too_large_for_chunking');
     }
-    return { index: index + 1, input: body, files };
+    return { index: index + 1, input: body, files, role: 'content' };
   });
-  const covered = uniquePaths(chunks.flatMap((chunk) => chunk.files));
+  if (needsIntegration) {
+    const integrationPieces = input.snapshot.manifest.files.flatMap((file) =>
+      changePiecesForFile(file, input.snapshot.content, input.binding, limits),
+    );
+    const integrationFiles = uniquePaths(integrationPieces.map((piece) => piece.path));
+    if (!samePaths(integrationFiles, changedFiles)) {
+      throw new GitHubAppError('review_chunk_coverage_mismatch');
+    }
+    const integration = encodeChunk(
+      input.binding,
+      integrationPieces.map((piece) => piece.payload),
+      total,
+      total,
+      'integration',
+    );
+    if (Buffer.byteLength(integration, 'utf8') > limits.maxInputBytes) {
+      throw new GitHubAppError('review_chunks_not_integrable');
+    }
+    chunks.push({
+      index: total,
+      input: integration,
+      files: integrationFiles,
+      role: 'integration',
+    });
+  }
+  const covered = uniquePaths(
+    chunks.filter((chunk) => chunk.role === 'content').flatMap((chunk) => chunk.files),
+  );
   if (!samePaths(covered, changedFiles)) throw new GitHubAppError('review_chunk_coverage_mismatch');
   return {
     mode: 'chunked',
@@ -173,7 +207,17 @@ function piecesForFile(
       content: rows,
     },
   };
-  if (chunkBytes(binding, [full.payload], limits) <= limits.maxInputBytes) return [full];
+  if (chunkBytes(binding, [full.payload], limits, 'content') <= limits.maxInputBytes) return [full];
+  return changePiecesForFile(file, rows, binding, limits);
+}
+
+function changePiecesForFile(
+  file: ManifestFile,
+  content: readonly ChangedFileContent[],
+  binding: TrustedReviewBinding,
+  limits: ReviewChunkLimits,
+): Piece[] {
+  const rows = contentRows(file, content);
   const base = rows.find((row) => row.side === 'base');
   const head = rows.find((row) => row.side === 'head');
   const baseText = base?.text ?? '';
@@ -198,7 +242,7 @@ function piecesForFile(
         headLineCount: splitLines(headText).length,
       },
     };
-    if (chunkBytes(binding, [unchanged.payload], limits) > limits.maxInputBytes) {
+    if (chunkBytes(binding, [unchanged.payload], limits, 'integration') > limits.maxInputBytes) {
       throw new GitHubAppError('review_diff_too_large_for_chunking');
     }
     return [unchanged];
@@ -312,8 +356,12 @@ function chunkBytes(
   binding: TrustedReviewBinding,
   parts: readonly unknown[],
   limits: ReviewChunkLimits,
+  role: 'content' | 'integration' = 'content',
 ): number {
-  return Buffer.byteLength(encodeChunk(binding, parts, limits.maxChunks, limits.maxChunks), 'utf8');
+  return Buffer.byteLength(
+    encodeChunk(binding, parts, limits.maxChunks, limits.maxChunks, role),
+    'utf8',
+  );
 }
 
 function encodeChunk(
@@ -321,6 +369,7 @@ function encodeChunk(
   parts: readonly unknown[],
   index: number,
   count: number,
+  role: 'content' | 'integration',
 ): string {
   const files: string[] = [];
   for (const part of parts) {
@@ -331,7 +380,7 @@ function encodeChunk(
   }
   return JSON.stringify({
     binding,
-    chunk: { index, count, files },
+    chunk: { index, count, files, role },
     parts,
   });
 }
@@ -355,23 +404,33 @@ export function splitLines(text: string): string[] {
   let start = 0;
   for (let index = 0; index <= text.length; index += 1) {
     if (index === text.length || text.charCodeAt(index) === 10) {
-      let end = index;
-      if (end > start && text.charCodeAt(end - 1) === 13) end -= 1;
-      lines.push(text.slice(start, end));
+      lines.push(text.slice(start, index));
       start = index + 1;
     }
   }
   return lines;
 }
 
+export function diffReviewLines(base: string, head: string): LineEdit[] {
+  return diffLines(splitLines(base), splitLines(head));
+}
+
 function diffLines(base: readonly string[], head: readonly string[]): LineEdit[] {
-  if (base.length <= MYERS_LINE_LIMIT && head.length <= MYERS_LINE_LIMIT)
-    return myersDiff(base, head);
+  if (base.length <= MYERS_LINE_LIMIT && head.length <= MYERS_LINE_LIMIT) {
+    return myersDiff(base, head) ?? linearEdits(base, head);
+  }
   return anchorDiff(base, head);
 }
 
-function myersDiff(base: readonly string[], head: readonly string[]): LineEdit[] {
-  const max = base.length + head.length;
+function linearEdits(base: readonly string[], head: readonly string[]): LineEdit[] {
+  return [
+    ...base.map((text) => ({ op: 'delete' as const, text })),
+    ...head.map((text) => ({ op: 'insert' as const, text })),
+  ];
+}
+
+function myersDiff(base: readonly string[], head: readonly string[]): LineEdit[] | null {
+  const max = Math.min(base.length + head.length, MAX_MYERS_DEPTH);
   const trace: Array<Map<number, number>> = [];
   const scores = new Map<number, number>([[1, 0]]);
   for (let depth = 0; depth <= max; depth += 1) {
@@ -390,7 +449,7 @@ function myersDiff(base: readonly string[], head: readonly string[]): LineEdit[]
       if (x >= base.length && y >= head.length) return backtrackMyers(trace, base, head);
     }
   }
-  throw new GitHubAppError('review_diff_too_large_for_chunking');
+  return null;
 }
 
 function backtrackMyers(
@@ -472,12 +531,10 @@ function diffGap(
   const left = base.slice(baseStart, baseEnd);
   const right = head.slice(headStart, headEnd);
   if (left.length <= ANCHOR_GAP_LINE_LIMIT && right.length <= ANCHOR_GAP_LINE_LIMIT) {
-    return myersDiff(left, right);
+    const myers = myersDiff(left, right);
+    if (myers) return myers;
   }
-  return [
-    ...left.map((text) => ({ op: 'delete' as const, text })),
-    ...right.map((text) => ({ op: 'insert' as const, text })),
-  ];
+  return linearEdits(left, right);
 }
 
 function uniqueLineIndexes(lines: readonly string[]): Map<string, number> {
