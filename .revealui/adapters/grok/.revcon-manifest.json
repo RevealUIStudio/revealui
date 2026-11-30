@@ -6,11 +6,11 @@
       "source": "profiles/revealfleet/adapters/grok/hooks/cap-tool-output.json"
     },
     "hooks/dirty-checkout.json": {
-      "sha256": "c925f16207352a6a74b381b44677b9559765542eedab230f78d312cc56aaa697",
+      "sha256": "902f285300b3a90a4c37604a29d2cc1317ed1c1db4f26ba13b30855725d00666",
       "source": "profiles/revealfleet/adapters/grok/hooks/dirty-checkout.json"
     },
     "hooks/nonukes.json": {
-      "sha256": "0fc3aa118284ba14537d24636395ea23cf9992a81295ec93a497339bf182ddb0",
+      "sha256": "9932ba7b0a1d536722e41292f8405adf97f72ad13f7b180c7bf99a599c146ff2",
       "source": "profiles/revealfleet/adapters/grok/hooks/nonukes.json"
     }
   },

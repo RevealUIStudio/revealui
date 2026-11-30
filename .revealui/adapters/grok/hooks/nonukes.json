@@ -7,7 +7,7 @@
           {
             "type": "command",
             "command": "[ -x /usr/local/lib/revkit/hooks/revkit-guard ] || { printf '%s\\n' 'BLOCKED by the nonukes guard: /usr/local/lib/revkit/hooks/revkit-guard is missing or not executable. The RevKit root installer must install it. Shell commands stay blocked until this is fixed.' >&2; exit 2; }; /usr/local/lib/revkit/hooks/revkit-guard nonukes || exit 2",
-            "timeout": 10
+            "timeout": 15
           }
         ]
       }
