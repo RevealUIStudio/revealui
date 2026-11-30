@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { GitHubAppClient, GitTreeEntry, PullRequestFile } from './github-app.js';
 import { diffReviewLines, planReviewChunks, splitLines } from './review-chunks.js';
 import type { ChangedFileContent, ManifestFile, PullRequestSnapshot } from './snapshot.js';
-import { matchesTrustedReviewBinding, trustedReviewBinding } from './trusted-review-binding.js';
+import { trustedReviewBinding } from './trusted-review-binding.js';
 import {
   buildTrustedReviewBody,
   requestStructuredReview,
@@ -257,102 +257,40 @@ describe('trusted reviewer', () => {
     );
   });
 
-  it('approves an oversized diff only after every chunk approves and records coverage', async () => {
+  it('fails closed when full file context cannot be assessed together', async () => {
+    const lines = Array.from({ length: 6_000 }, (_, index) =>
+      index === 5_900 ? 'FAR_CONTEXT_SENTINEL' : `stmt-${index}-${'x'.repeat(70)}`,
+    );
+    lines[4] = 'EDITED_CONSTANT';
+    const oversized = fileSnapshot([
+      {
+        path: 'src/auth.ts',
+        base: lines.join('\n'),
+        head: lines.join('\n').replace('EDITED_CONSTANT', 'EDITED_CONSTANT_NEXT'),
+      },
+    ]);
+    const fetchImpl = vi.fn(async () => modelDecision('approve')) as unknown as typeof fetch;
+    await expect(
+      requestStructuredReview({
+        snapshot: oversized,
+        apiKey: 'test-key',
+        model: 'gpt-6-astra',
+        policyVersion: 'review-policy-1',
+        fetchImpl,
+      }),
+    ).rejects.toMatchObject({ code: 'review_chunks_not_integrable' });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(() =>
+      planReviewChunks({
+        snapshot: oversized,
+        binding: trustedReviewBinding(oversized, 'review-policy-1', 'gpt-6-astra'),
+      }),
+    ).toThrow(expect.objectContaining({ code: 'review_chunks_not_integrable' }));
+  });
+
+  it('does not call the model when a reduced hunk would hide file context', async () => {
     const oversized = reviewableOversized();
     const fetchImpl = vi.fn(async () => modelDecision('approve')) as unknown as typeof fetch;
-    const decision = await requestStructuredReview({
-      snapshot: oversized,
-      apiKey: 'test-key',
-      model: 'gpt-6-astra',
-      policyVersion: 'review-policy-1',
-      fetchImpl,
-    });
-    const plan = planReviewChunks({
-      snapshot: oversized,
-      binding: trustedReviewBinding(oversized, 'review-policy-1', 'gpt-6-astra'),
-    });
-    expect(plan.mode).toBe('chunked');
-    expect(plan.chunks.length).toBeGreaterThan(1);
-    expect(fetchImpl).toHaveBeenCalledTimes(plan.chunks.length);
-    expect(decision).toMatchObject({
-      verdict: 'approve',
-      findings: [],
-      coverage: {
-        chunkCount: plan.chunks.length,
-        files: ['docs/a.md', 'docs/b.md'],
-        diffSha256: plan.coverage.diffSha256,
-      },
-    });
-    const covered = new Set<string>();
-    const roles: string[] = [];
-    for (const call of vi.mocked(fetchImpl).mock.calls) {
-      const request = JSON.parse(String(call[1]?.body));
-      expect(request.tools).toBeUndefined();
-      expect(request.store).toBe(false);
-      expect(Buffer.byteLength(request.input, 'utf8')).toBeLessThanOrEqual(512 * 1024);
-      const chunk = JSON.parse(request.input) as {
-        chunk: { files: string[]; role: string };
-      };
-      roles.push(chunk.chunk.role);
-      if (chunk.chunk.role === 'integration') {
-        expect([...chunk.chunk.files].sort()).toEqual(['docs/a.md', 'docs/b.md']);
-      }
-      for (const file of chunk.chunk.files) covered.add(file);
-    }
-    expect(roles).toContain('integration');
-    expect([...covered].sort()).toEqual(['docs/a.md', 'docs/b.md']);
-    const body = JSON.parse(
-      buildTrustedReviewBody({
-        snapshot: oversized,
-        policyVersion: 'review-policy-1',
-        model: 'gpt-6-astra',
-        decision,
-      }),
-    );
-    expect(body.binding.headSha).toBe(headSha);
-    expect(body.coverage).toEqual(decision.coverage);
-    expect(
-      matchesTrustedReviewBinding(
-        JSON.stringify(body),
-        oversized,
-        'review-policy-1',
-        'gpt-6-astra',
-      ),
-    ).toBe(true);
-  });
-
-  it('does not approve when one chunk requests changes', async () => {
-    const oversized = reviewableOversized();
-    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
-      const input = JSON.parse(JSON.parse(String(init?.body)).input) as {
-        chunk: { index: number; role: string };
-      };
-      if (input.chunk.role === 'content' && input.chunk.index === 1) {
-        return modelDecision('request_changes', ['blocking issue']);
-      }
-      return modelDecision('approve');
-    }) as unknown as typeof fetch;
-    const decision = await requestStructuredReview({
-      snapshot: oversized,
-      apiKey: 'test-key',
-      model: 'gpt-6-astra',
-      policyVersion: 'review-policy-1',
-      fetchImpl,
-    });
-    expect(decision.verdict).toBe('request_changes');
-    expect(decision.findings).toContain('blocking issue');
-    expect(decision.coverage?.files).toEqual(['docs/a.md', 'docs/b.md']);
-  });
-
-  it('fails closed when one chunk errors, is refused, or cannot be parsed', async () => {
-    const oversized = reviewableOversized();
-    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
-      const input = JSON.parse(JSON.parse(String(init?.body)).input) as {
-        chunk: { index: number };
-      };
-      if (input.chunk.index === 2) return new Response('no', { status: 500 });
-      return modelDecision('approve');
-    }) as unknown as typeof fetch;
     await expect(
       requestStructuredReview({
         snapshot: oversized,
@@ -361,66 +299,8 @@ describe('trusted reviewer', () => {
         policyVersion: 'review-policy-1',
         fetchImpl,
       }),
-    ).rejects.toMatchObject({ code: 'review_model_http_500' });
-    vi.mocked(fetchImpl).mockImplementation(async (_url: string, init?: RequestInit) => {
-      const input = JSON.parse(JSON.parse(String(init?.body)).input) as {
-        chunk: { index: number };
-      };
-      if (input.chunk.index === 2) {
-        return Response.json({
-          status: 'completed',
-          output: [{ type: 'message', content: [{ type: 'refusal', refusal: 'no' }] }],
-        });
-      }
-      return modelDecision('approve');
-    });
-    await expect(
-      requestStructuredReview({
-        snapshot: oversized,
-        apiKey: 'test-key',
-        model: 'gpt-6-astra',
-        policyVersion: 'review-policy-1',
-        fetchImpl,
-      }),
-    ).rejects.toMatchObject({ code: 'model_review_refused' });
-    vi.mocked(fetchImpl).mockImplementation(async (_url: string, init?: RequestInit) => {
-      const input = JSON.parse(JSON.parse(String(init?.body)).input) as {
-        chunk: { index: number };
-      };
-      if (input.chunk.index === 2) {
-        return Response.json({
-          status: 'completed',
-          output: [{ type: 'message', content: [{ type: 'output_text', text: 'not-json' }] }],
-        });
-      }
-      return modelDecision('approve');
-    });
-    await expect(
-      requestStructuredReview({
-        snapshot: oversized,
-        apiKey: 'test-key',
-        model: 'gpt-6-astra',
-        policyVersion: 'review-policy-1',
-        fetchImpl,
-      }),
-    ).rejects.toMatchObject({ code: 'invalid_model_response' });
-    let timedOut = false;
-    vi.mocked(fetchImpl).mockImplementation(async () => {
-      if (!timedOut) {
-        timedOut = true;
-        throw new Error('timed out');
-      }
-      return modelDecision('approve');
-    });
-    await expect(
-      requestStructuredReview({
-        snapshot: oversized,
-        apiKey: 'test-key',
-        model: 'gpt-6-astra',
-        policyVersion: 'review-policy-1',
-        fetchImpl,
-      }),
-    ).rejects.toMatchObject({ code: 'review_model_unavailable' });
+    ).rejects.toMatchObject({ code: 'review_chunks_not_integrable' });
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it('fails closed when chunking would pass the hard cap', async () => {
@@ -435,7 +315,7 @@ describe('trusted reviewer', () => {
         fetchImpl,
         limits: { maxChunks: 1 },
       }),
-    ).rejects.toMatchObject({ code: 'review_diff_too_large_for_chunking' });
+    ).rejects.toMatchObject({ code: 'review_chunks_not_integrable' });
     expect(fetchImpl).not.toHaveBeenCalled();
     expect(() =>
       planReviewChunks({
@@ -447,33 +327,26 @@ describe('trusted reviewer', () => {
   });
 
   it('fails closed when covered files do not equal the changed files', () => {
-    const oversized = reviewableOversized();
-    const plan = planReviewChunks({
-      snapshot: oversized,
-      binding: trustedReviewBinding(oversized, 'review-policy-1', 'gpt-6-astra'),
-    });
     expect(() =>
       buildTrustedReviewBody({
-        snapshot: oversized,
+        snapshot,
         policyVersion: 'review-policy-1',
         model: 'gpt-6-astra',
         decision: {
           verdict: 'approve',
           summary: 'No blocking findings.',
           findings: [],
-          coverage: { ...plan.coverage, files: ['docs/a.md'] },
+          coverage: { chunkCount: 1, files: ['missing.ts'], diffSha256: 'ab'.repeat(32) },
         },
       }),
-    ).toThrowError(expect.objectContaining({ code: 'review_chunk_coverage_mismatch' }));
-    const body = JSON.stringify({
-      binding: trustedReviewBinding(oversized, 'review-policy-1', 'gpt-6-astra'),
-      summary: 'No blocking findings.',
-      findings: [],
-      coverage: { ...plan.coverage, files: ['docs/a.md'] },
-    });
-    expect(matchesTrustedReviewBinding(body, oversized, 'review-policy-1', 'gpt-6-astra')).toBe(
-      false,
-    );
+    ).toThrow(expect.objectContaining({ code: 'review_chunk_coverage_mismatch' }));
+    const oversized = reviewableOversized();
+    expect(() =>
+      planReviewChunks({
+        snapshot: oversized,
+        binding: trustedReviewBinding(oversized, 'review-policy-1', 'gpt-6-astra'),
+      }),
+    ).toThrow(expect.objectContaining({ code: 'review_chunks_not_integrable' }));
   });
 
   it('keeps every line of a disjoint diff and fails closed when the parts cannot be reviewed together', () => {
@@ -498,12 +371,8 @@ describe('trusted reviewer', () => {
     ).toThrow(expect.objectContaining({ code: 'review_chunks_not_integrable' }));
   });
 
-  it('preserves carriage returns in a chunked diff', async () => {
-    const base = Array.from({ length: 80 }, (_, index) => `line-${index}-${'p'.repeat(40)}`).join(
-      '\n',
-    );
-    const head = base.replace('line-3-', 'line-3-EDITED-').replace('line-8-', 'line-8-\r');
-    const changed = fileSnapshot([{ path: 'docs/endings.md', base, head }]);
+  it('preserves carriage returns in a full review input', async () => {
+    const changed = fileSnapshot([{ path: 'docs/endings.md', base: 'exit\n', head: 'exit\r\n' }]);
     const fetchImpl = vi.fn(async () => modelDecision('approve')) as unknown as typeof fetch;
     const decision = await requestStructuredReview({
       snapshot: changed,
@@ -511,37 +380,32 @@ describe('trusted reviewer', () => {
       model: 'gpt-6-astra',
       policyVersion: 'review-policy-1',
       fetchImpl,
-      limits: { maxInputBytes: 4_096 },
     });
-    const texts = chunkTexts(fetchImpl);
-    expect(texts.some((text) => text.includes('EDITED'))).toBe(true);
-    expect(texts.some((text) => text.includes('\r'))).toBe(true);
-    expect(decision.coverage?.files).toEqual(['docs/endings.md']);
+    const request = JSON.parse(String(vi.mocked(fetchImpl).mock.calls[0]?.[1]?.body));
+    const payload = JSON.parse(request.input) as { content: Array<{ text: string }> };
+    expect(payload.content.some((row) => row.text.includes('\r'))).toBe(true);
+    expect(decision.coverage).toBeUndefined();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it('does not approve when the integration review requests changes', async () => {
+  it('does not approve an oversized diff from partial chunks', async () => {
     const oversized = reviewableOversized();
-    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
-      const input = JSON.parse(JSON.parse(String(init?.body)).input) as {
-        chunk: { role: string };
-      };
-      if (input.chunk.role === 'integration') {
-        return modelDecision('request_changes', ['cross-file bypass']);
-      }
-      return modelDecision('approve');
-    }) as unknown as typeof fetch;
-    const decision = await requestStructuredReview({
-      snapshot: oversized,
-      apiKey: 'test-key',
-      model: 'gpt-6-astra',
-      policyVersion: 'review-policy-1',
-      fetchImpl,
-    });
-    expect(decision.verdict).toBe('request_changes');
-    expect(decision.findings).toContain('cross-file bypass');
+    const fetchImpl = vi.fn(async () =>
+      modelDecision('request_changes', ['cross-file bypass']),
+    ) as unknown as typeof fetch;
+    await expect(
+      requestStructuredReview({
+        snapshot: oversized,
+        apiKey: 'test-key',
+        model: 'gpt-6-astra',
+        policyVersion: 'review-policy-1',
+        fetchImpl,
+      }),
+    ).rejects.toMatchObject({ code: 'review_chunks_not_integrable' });
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it('splits one oversized file by hunks without dropping the changed lines', async () => {
+  it('does not approve one oversized file from nearby hunks', async () => {
     const changed = fileSnapshot([
       {
         path: 'docs/edited.md',
@@ -551,81 +415,31 @@ describe('trusted reviewer', () => {
           .join(`CHANGED_SENTINEL-${'p'.repeat(80)}`),
       },
     ]);
-    const hunkFetch = vi.fn(async () => modelDecision('approve')) as unknown as typeof fetch;
-    const hunked = await requestStructuredReview({
-      snapshot: changed,
-      apiKey: 'test-key',
-      model: 'gpt-6-astra',
-      policyVersion: 'review-policy-1',
-      fetchImpl: hunkFetch,
-      limits: { maxInputBytes: 4_096 },
-    });
-    const hunkInputs = vi
-      .mocked(hunkFetch)
-      .mock.calls.map((call) => String(JSON.parse(String(call[1]?.body)).input))
-      .join('\n');
-    expect(hunkInputs).toContain('CHANGED_SENTINEL');
-    expect(hunkInputs).toContain(`base-20-${'p'.repeat(80)}`);
-    expect(hunked.coverage?.files).toEqual(['docs/edited.md']);
+    const fetchImpl = vi.fn(async () => modelDecision('approve')) as unknown as typeof fetch;
+    await expect(
+      requestStructuredReview({
+        snapshot: changed,
+        apiKey: 'test-key',
+        model: 'gpt-6-astra',
+        policyVersion: 'review-policy-1',
+        fetchImpl,
+        limits: { maxInputBytes: 4_096 },
+      }),
+    ).rejects.toMatchObject({ code: 'review_chunks_not_integrable' });
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it('keeps script text for an oversized mode-only or rename-only change', () => {
+  it('fails closed for an oversized mode-only change instead of dropping the script', () => {
     const script = `MODE_SCRIPT_SENTINEL\n${'p'.repeat(80)}\n`.repeat(3_500);
     const modeOnly = fileSnapshot([
-      {
-        path: 'bin/run.sh',
-        base: script,
-        head: script,
-        baseMode: '100644',
-        headMode: '100755',
-      },
+      { path: 'bin/run.sh', base: script, head: script, baseMode: '100644', headMode: '100755' },
     ]);
-    const modePlan = planReviewChunks({
-      snapshot: modeOnly,
-      binding: trustedReviewBinding(modeOnly, 'review-policy-1', 'gpt-6-astra'),
-    });
-    const modePayload = modePlan.chunks.map((chunk) => chunk.input).join('\n');
-    expect(modePayload).toContain('MODE_SCRIPT_SENTINEL');
-    expect(modePayload).toContain('100644');
-    expect(modePayload).toContain('100755');
-    expect(modePayload).not.toContain('"representation":"unchanged"');
-    const renamed = fileSnapshot([
-      {
-        path: 'bin/run.sh',
-        previousPath: 'scripts/run.sh',
-        base: script,
-        head: script,
-      },
-    ]);
-    const renamePlan = planReviewChunks({
-      snapshot: renamed,
-      binding: trustedReviewBinding(renamed, 'review-policy-1', 'gpt-6-astra'),
-    });
-    const renamePayload = renamePlan.chunks.map((chunk) => chunk.input).join('\n');
-    expect(renamePayload).toContain('MODE_SCRIPT_SENTINEL');
-    expect(renamePayload).toContain('scripts/run.sh');
-    expect(renamePayload).toContain('bin/run.sh');
-    expect(renamePayload).not.toContain('"representation":"unchanged"');
-    const tooLarge = `BIG\n${'q'.repeat(100)}\n`.repeat(7_000);
-    const oversizedMode = fileSnapshot([
-      {
-        path: 'bin/huge.sh',
-        base: tooLarge,
-        head: tooLarge,
-        baseMode: '100644',
-        headMode: '100755',
-      },
-    ]);
-    let code = '';
-    try {
+    expect(() =>
       planReviewChunks({
-        snapshot: oversizedMode,
-        binding: trustedReviewBinding(oversizedMode, 'review-policy-1', 'gpt-6-astra'),
-      });
-    } catch (error) {
-      code = error instanceof Error && 'code' in error ? String(error.code) : '';
-    }
-    expect(['review_chunks_not_integrable', 'review_diff_too_large_for_chunking']).toContain(code);
+        snapshot: modeOnly,
+        binding: trustedReviewBinding(modeOnly, 'review-policy-1', 'gpt-6-astra'),
+      }),
+    ).toThrow(expect.objectContaining({ code: 'review_chunks_not_integrable' }));
   });
 
   it('keeps the rest of a script when a mode or rename change also edits text', () => {
@@ -677,24 +491,12 @@ describe('trusted reviewer', () => {
         fetchImpl,
         limits: { maxInputBytes: 1_024 },
       }),
-    ).rejects.toMatchObject({ code: 'review_diff_too_large_for_chunking' });
+    ).rejects.toMatchObject({ code: 'review_chunks_not_integrable' });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it('submits chunk coverage bound to the exact head and refuses a coverage mismatch', async () => {
+  it('does not submit an approval when full file context cannot be assessed', async () => {
     const client = oversizedClient();
-    const review = vi.fn(async (current: PullRequestSnapshot) => {
-      const plan = planReviewChunks({
-        snapshot: current,
-        binding: trustedReviewBinding(current, 'review-policy-1', 'gpt-6-astra'),
-      });
-      return {
-        verdict: 'approve' as const,
-        summary: 'No blocking findings.',
-        findings: [],
-        coverage: plan.coverage,
-      };
-    });
     const handler = new TrustedReviewerWebhookHandler(
       client,
       {
@@ -703,41 +505,16 @@ describe('trusted reviewer', () => {
         policyVersion: 'review-policy-1',
         model: 'gpt-6-astra',
       },
-      review,
+      async () => ({ verdict: 'approve', summary: 'No blocking findings.', findings: [] }),
     );
-    await handler.reviewPullRequest(7);
-    const submitted = vi.mocked(client.submitPullRequestReview).mock.calls[0]?.[0];
-    expect(submitted?.commitId).toBe(headSha);
-    expect(submitted?.event).toBe('APPROVE');
-    const body = JSON.parse(String(submitted?.body)) as {
-      binding: { headSha: string };
-      coverage: { files: string[]; chunkCount: number; diffSha256: string };
-    };
-    expect(body.binding.headSha).toBe(headSha);
-    expect(body.coverage.files).toEqual(['docs/a.md', 'docs/b.md']);
-    expect(body.coverage.chunkCount).toBeGreaterThan(1);
-    expect(body.coverage.diffSha256).toHaveLength(64);
-    vi.mocked(client.submitPullRequestReview).mockClear();
-    review.mockImplementation(async (current: PullRequestSnapshot) => {
-      const plan = planReviewChunks({
-        snapshot: current,
-        binding: trustedReviewBinding(current, 'review-policy-1', 'gpt-6-astra'),
-      });
-      return {
-        verdict: 'approve' as const,
-        summary: 'No blocking findings.',
-        findings: [],
-        coverage: { ...plan.coverage, files: ['docs/a.md'] },
-      };
-    });
     await expect(handler.reviewPullRequest(7)).rejects.toMatchObject({
-      code: 'review_chunk_coverage_mismatch',
+      code: 'review_chunks_not_integrable',
     });
     expect(client.submitPullRequestReview).not.toHaveBeenCalled();
   });
 });
 
-function chunkTexts(fetchImpl: typeof fetch): string[] {
+function _chunkTexts(fetchImpl: typeof fetch): string[] {
   const texts: string[] = [];
   for (const call of vi.mocked(fetchImpl).mock.calls) {
     const request = JSON.parse(String(call[1]?.body));
