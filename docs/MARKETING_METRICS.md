@@ -77,11 +77,16 @@ Server fallback (when Stripe unreachable): `apps/server/src/routes/pricing.ts:50
 
 | Service | Price | Notes |
 |---|---|---|
-| Consultation | $300 | revealuistudio.com only. Tax $0. Path A default, Path B if asked. |
-| Pilot | $3,997 | One site and one receipted action they operate. Includes 1 Adapter. Stage B is included. 100% credit to Launch within 45 days of Pilot start. The $1,500 list is retired. |
+| Consultation | $300/hr | revealuistudio.com only. Tax $0. Path A default, Path B if asked. |
+| Pilot | $3,997 | One site and one receipted action they operate. Includes 1 Adapter and Domain add-on. 100% credit to Launch within 45 days of Pilot start. The $1,500 list is retired. |
 | Launch | $14,500 | Architecture stays inside Launch, with a runbook and 30 days of async stabilization. Up to 3 Adapters included. The $7,500 list is retired. |
+| Care | $1,997/mo | Ongoing care after Launch. |
+| Adapter | $2,497 | One tool category with a runbook that proves the action. Never sold alone. |
+| Domain add-on | $297 | Included in Pilot; also a standalone add-on. |
 
 **Status:** Studio SKUs stay on revealuistudio.com only. Do not copy them onto revealui.com. Live `/pricing` CTA is `Book an intro` → Google Calendar appointments. Do not write "Talk to founder" or "Buy now."
+
+Current studio ladder: Consultation $300/hr, Pilot $3,997 (includes 1 Adapter, with Launch credit), Launch $14,500 (up to 3 Adapters), Care $1,997/mo, Adapter $2,497 (never sold alone), and Domain add-on $297.
 
 ## 3. Status claims (per locked owner answer Q3: 3-state vocabulary)
 
