@@ -1,4 +1,4 @@
-import { coverageMatchesPlan, planReviewChunks } from './review-chunks.js';
+import { coverageMatchesPlan, type IntegrationReport, planReviewChunks } from './review-chunks.js';
 import type { PullRequestSnapshot } from './snapshot.js';
 
 export interface TrustedReviewBinding {
@@ -55,8 +55,10 @@ export function matchesTrustedReviewBinding(
   if (
     keys !==
       (plan.mode === 'chunked'
-        ? 'binding,coverage,findings,summary'
+        ? 'binding,coverage,findings,integration,summary'
         : 'binding,findings,summary') ||
+    (plan.mode === 'chunked' &&
+      !(plan.integration && integrationReportMatches(container.integration, plan.integration))) ||
     typeof container.summary !== 'string' ||
     container.summary.length > 2000 ||
     !Array.isArray(container.findings) ||
@@ -73,4 +75,26 @@ export function matchesTrustedReviewBinding(
     Object.keys(value).length === Object.keys(expected).length &&
     Object.entries(expected).every(([key, item]) => value[key] === item)
   );
+}
+
+function integrationReportMatches(value: unknown, expected: IntegrationReport): boolean {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const report = value as Record<string, unknown>;
+  const keys = Object.keys(report);
+  if (
+    keys.length !== 3 ||
+    !keys.includes('tier') ||
+    !keys.includes('indexedPaths') ||
+    !keys.includes('indexVersion')
+  ) {
+    return false;
+  }
+  if (report.tier !== expected.tier || report.indexVersion !== expected.indexVersion) return false;
+  if (
+    !Array.isArray(report.indexedPaths) ||
+    report.indexedPaths.length !== expected.indexedPaths.length
+  ) {
+    return false;
+  }
+  return report.indexedPaths.every((path, index) => path === expected.indexedPaths[index]);
 }
