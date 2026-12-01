@@ -1,7 +1,7 @@
 ---
 visibility: internal
 status: verified
-title: "Marketing Metrics — Pinned Truth"
+title: "Marketing Metrics: Pinned Truth"
 description: "Single source of truth for every metric, count, and status claim used in the marketing app and public-facing copy. Updated when the code changes; validated by claim-drift CI gate."
 category: internal
 audience: maintainer
@@ -9,7 +9,7 @@ last-verified: 2026-09-30
 verified-via: pnpm tsx scripts/validate/claim-drift.ts
 ---
 
-# Marketing Metrics — Pinned Truth
+# Marketing Metrics: Pinned Truth
 
 This doc is the **single source of truth** for every metric, count, package name, license string, and status label that appears in the marketing app (`apps/marketing/`) and in customer-facing copy (`README.md`, `docs/PRO.md`, `packages/mcp/README.md`).
 
@@ -27,26 +27,26 @@ Current schema and test-file measurements were reconciled on 2026-09-30 for auth
 
 | Metric | Canonical value | Source of truth (script ref) | Notes |
 |---|---|---|---|
-| Packages in `packages/` | **33** | `countPackages()` — `.ts`-bearing dir | Includes `@revealui/secrets` (GAP-182). |
+| Packages in `packages/` | **33** | `countPackages()`: `.ts`-bearing dir | Includes `@revealui/secrets` (GAP-182). |
 | Apps in `apps/` | **6** | `countApps()` | admin / server / docs / marketing / license-signer / rsc-poc (GAP-194 T0 harness). |
 | Workspaces (monorepo total) | **40** | `countWorkspaces()` (= 33 packages + 7 apps) | |
 | Test files | **1470** | `countTestFiles()`, `*.test.ts` / `*.spec.ts` walking | Marketing copy should say "900+ tests" or quote the exact ground-truth number, never "20,000+" (the stale claim). claim-drift allows site.ts METRICS.testFiles within tolerance 100. |
 | UI components in `packages/presentation/` | **68** | `countUIComponents()` | Marketing copy says "68 native React components" or similar. |
-| **MCP servers** | **14** | `countMCPServers()` — `.ts` files in `packages/mcp/src/servers/` excluding `_`-prefixed | Includes `adapter.ts` (BaseAdapter + Vercel/Stripe/Neon subclasses) and the knowledge-graph stdio launcher. |
+| **MCP servers** | **14** | `countMCPServers()`: `.ts` files in `packages/mcp/src/servers/` excluding `_`-prefixed | Includes `adapter.ts` (BaseAdapter + Vercel/Stripe/Neon subclasses) and the knowledge-graph stdio launcher. |
 | DB tables (Drizzle pgTable) | **124** | `countDbTables()`: `pgTable(` declarations in the product-facing `packages/db/src/schema` tree (excluding `schema/internal`, used by isolated services) | Was 86 (2026-06-22); 93 after GAP-300; 96 on 2026-07-22; 97 after GAP-355 S4-1 `audit_anchors` (2026-07-23); 98 after GAP-260 P4-5 `license_jti_revocations` (2026-07-31); 101 after GAP-448 `kit_fulfillments` (2026-08-02; was 100 after GAP-464 SSO tables); **104** after GAP-256 PR-1 `margin_snapshots` + `account_margin_daily` + `admission_waitlist` (2026-08-09); **114** after the publisher payout and earnings ledger (2026-09-23); **117** after payment attempts, USDC refunds, and disputes (2026-09-23); **120** after governed MCP approval tables (2026-09-24); **123** after scoped budget policies, ledgers, and incidents (2026-09-25); **124** after authenticated license operation receipts (2026-09-30). `site.ts` METRICS.dbTables is gate-enforced by claim-drift. |
-| Access-control enforcement tests | **60** | `countEnforcementTests()` — `it(`/`test(` in `packages/core/src/__tests__/auth/` + `collections/operations/__tests__/access-enforcement.test.ts` | Quoted by the blog, both security attestations (`INFORMATION_SECURITY_POLICY`, `ASSET_INVENTORY`), `LAUNCH-CHECKLIST`, and marketing primitives. Gate-enforced so all surfaces move together. |
+| Access-control enforcement tests | **60** | `countEnforcementTests()`: `it(`/`test(` in `packages/core/src/__tests__/auth/` + `collections/operations/__tests__/access-enforcement.test.ts` | Quoted by the blog, both security attestations (`INFORMATION_SECURITY_POLICY`, `ASSET_INVENTORY`), `LAUNCH-CHECKLIST`, and marketing primitives. Gate-enforced so all surfaces move together. |
 | License: MIT packages | **26** | `licenseSplit.mit` | Includes `@revealui/secrets`. |
 | License: FSL-1.1-MIT packages | **5** | `licenseSplit.fsl` | @revealui/ai, @revealui/engines, @revealui/harnesses, @revealui/mcp, @revealui/services |
 | License: internal/none | **2** | `licenseSplit.internal` | `@revealui/scripts` and `@revealui/apify-actor-governed-run` (private, no public license field). MIT total includes private `@revealui/ts-strada` (Strada Compiler API bridge). |
 
-**Marketing copy rule:** when a number appears, quote it as the canonical value. When a phrase says "more than N" or "N+", use the validated number as N. Don't round, don't approximate, don't add bonus framing like "(plus the adapter)" — the validator enforces the bare integer.
+**Marketing copy rule:** when a number appears, quote it as the canonical value. When a phrase says "more than N" or "N+", use the validated number as N. Don't round, don't approximate, don't add bonus framing like "(plus the adapter)". The validator enforces the bare integer.
 
 ## 2. Pricing canonical source
 
 Canonical: `packages/contracts/src/pricing.ts`.
 Server fallback (when Stripe unreachable): `apps/server/src/routes/pricing.ts:50-82`. Phase 2.6 adds a vitest that asserts both stay in sync.
 
-### Track A — Subscriptions (monthly)
+### Track A: Subscriptions (monthly)
 
 | Tier | Price | Sites | Users | Agent tasks/mo | API rate (req/min) |
 |---|---|---|---|---|---|
@@ -55,7 +55,7 @@ Server fallback (when Stripe unreachable): `apps/server/src/routes/pricing.ts:50
 | Max | $99 | 15 | 100 | 50,000 | 600 |
 | Enterprise | Contact sales / inquire | unlimited | unlimited | unlimited | 1,000 |
 
-### Track B — Agent task credits (one-time)
+### Track B: Agent task credits (one-time)
 
 | Tier | Tasks | Price | Cost per task |
 |---|---|---|---|
@@ -63,7 +63,7 @@ Server fallback (when Stripe unreachable): `apps/server/src/routes/pricing.ts:50
 | Standard | 60,000 | $50 one-time | $0.00083/task (17% off Starter) |
 | Scale | 350,000 | $250 one-time | $0.00071/task (29% off Starter) |
 
-### Track C — Perpetual licenses (one-time + support)
+### Track C: Perpetual licenses (one-time + support)
 
 | Tier | Price | Annual support renewal |
 |---|---|---|
@@ -73,7 +73,7 @@ Server fallback (when Stripe unreachable): `apps/server/src/routes/pricing.ts:50
 
 **Status:** `comingSoon: false` in `packages/contracts/src/pricing.ts` (all three Track C tiers; asserted by `apps/server/src/routes/__tests__/pricing-accuracy.test.ts`). Marketing must NOT label Track C "Coming soon" and must NOT blank the Track C row. Public doors: Pro Perpetual keeps Buy. Agency Perpetual is not a public catalog SKU (studio SKU on revealuistudio.com). Enterprise subscription and Enterprise Perpetual public CTAs are Contact sales / inquire, not a published monthly Enterprise price or Agency catalog SKU. Zero sales is not a hide reason. Live catalog rides the 2026-06-26 Stripe live flip (see §3).
 
-### Track D — Professional Services
+### Track D: Professional Services
 
 | Service | Price | Notes |
 |---|---|---|
@@ -88,12 +88,12 @@ Server fallback (when Stripe unreachable): `apps/server/src/routes/pricing.ts:50
 
 Current studio ladder: Consultation $300/hr, Pilot $3,997 (includes 1 Adapter, with Launch credit), Launch $14,500 (up to 3 Adapters), Care $1,997/mo, Adapter $2,497 (never sold alone), and Domain add-on $297.
 
-## 3. Status claims (per locked owner answer Q3 — 3-state vocabulary)
+## 3. Status claims (per locked owner answer Q3: 3-state vocabulary)
 
 | Surface | Allowed labels |
 |---|---|
 | Marketing site (every page) | `Shipped` / `In flight` / `Planned` |
-| Per-product READMEs | Maturity terms OK (`Alpha` / `Beta` / `GA`) — separate axis from shipping status |
+| Per-product READMEs | Maturity terms OK (`Alpha` / `Beta` / `GA`), a separate axis from shipping status |
 
 ### Status of marketing-relevant systems (2026-08-19)
 
@@ -115,25 +115,25 @@ Current studio ladder: Consultation $300/hr, Pilot $3,997 (includes 1 Adapter, w
 
 | Surface | Value |
 |---|---|
-| Primary brand color (`--rvui-brand`) | `oklch(0.58 0.150 240)` (cobalt-300, dark mode default — AA-lifted 2026-05-19) |
+| Primary brand color (`--rvui-brand`) | `oklch(0.58 0.150 240)` (cobalt-300, dark mode default, AA-lifted 2026-05-19) |
 | Light mode brand | `oklch(0.36 0.190 240)` |
 | Source-of-truth file | `packages/presentation/src/tokens.css:109-116` (dark) + `:198-206` (light) |
 | Memory | `project_fleet_brand_emerald_convergence` (to be renamed post-merge: cobalt landed 2026-05-19) |
 
-Marketing copy may say "cobalt" (or "Electric Verdigris") descriptively but the token name is `--rvui-brand`. Do NOT introduce new color variables in marketing CSS — consume the token via Tailwind config + `@revealui/presentation` import.
+Marketing copy may say "cobalt" (or "Electric Verdigris") descriptively but the token name is `--rvui-brand`. Do NOT introduce new color variables in marketing CSS. Consume the token via Tailwind config + `@revealui/presentation` import.
 
 ## 5. Fleet product roster (per locked Q3 vocabulary)
 
 | Product | Marketing-site label | Per-product maturity (READMEs) | Notes for marketing |
 |---|---|---|---|
-| RevealUI | Shipped | Beta — no paying users yet | The core runtime |
+| RevealUI | Shipped | Beta (no paying users yet) | The core runtime |
 | RevDev | Shipped (Studio + Console + Daemon all shipping) | Alpha | Dev harness; dogfooded via studio-dogfood lane |
 | RevVault | Shipped | Beta (MIT CLI + Pro desktop app) | Secret management |
-| RevForge | In flight | Alpha (operator-only stamping tool, private preview) | No public GitHub — `https://github.com/RevealUIStudio/revforge` 404s (verified 2026-08-19). Customer runtime is in-tree `docker-compose.forge.yml` + GHCR. `COPY-DEP-FLEET-DOCKER-IMAGES` still `waiting`. |
+| RevForge | In flight | Alpha (operator-only stamping tool, private preview) | No public GitHub: `https://github.com/RevealUIStudio/revforge` 404s (verified 2026-08-19). Customer runtime is in-tree `docker-compose.forge.yml` + GHCR. `COPY-DEP-FLEET-DOCKER-IMAGES` still `waiting`. |
 | RevCon | Shipped | Alpha (MIT) | Editor config sync |
 | RevSkills | Shipped | Active (MIT) | Agent Skills library (Claude, Grok, Cursor, OpenCode, VS Code) |
 
-Customer-stamped Fleet kits are NOT fleet products — they are per-customer brand instances produced via RevForge.
+Customer-stamped Fleet kits are NOT fleet products. They are per-customer brand instances produced via RevForge.
 
 ## 6. Open-weight inference defaults (per memory)
 
@@ -147,13 +147,13 @@ Canonical defaults (when "open-model AI" is mentioned in marketing): Nemotron-3-
 - **RevealFleet** = the umbrella product family (8 active products).
 - **`RevForge`** = the stamping tool (NOT bare `Forge`).
 - **"Studio"** alone is ambiguous (collides with RevDev Studio app + RevealUI Studio agency); always qualify as "RevealUI Studio" or "RevDev Studio."
-- **Positioning (Q1 lock-in):** `shifts.md` primary + secondary —
+- **Positioning (Q1 lock-in):** `shifts.md` primary + secondary:
   - "The OSS business runtime where your agents are first-class users."
-  - "Auth, billing, content, and AI primitives — governed by one policy, audited by hash-chained logs, owned by you. From `npx create-revealui` to first paying customer in a weekend."
+  - "Auth, billing, content, and AI primitives, governed by one policy, audited by hash-chained logs, owned by you. From `npx create-revealui` to first paying customer in a weekend."
 
 ## 8. Voice rules (defined in the private coordination hub)
 
-Five testable rules — Phase 5 audits every page against these:
+Five testable rules. Phase 5 audits every page against these:
 
 1. **Lead with what ships today.** Every page's first sentence under H1 names a capability with a verifiable artifact.
 2. **Specifics over adjectives.** "Fast" → "14 first-party MCP servers." "Secure" → "Ed25519-signed license JWTs."
@@ -164,9 +164,9 @@ Five testable rules — Phase 5 audits every page against these:
 ## 9. How to update this doc
 
 1. Make the underlying code change (add a package, ship an MCP server, etc.).
-2. Run `pnpm tsx scripts/validate/claim-drift.ts` — confirm the new actual values.
+2. Run `pnpm tsx scripts/validate/claim-drift.ts`: confirm the new actual values.
 3. Update this doc with the new canonical numbers.
-4. Run the validator again — confirm `Claims scanned: N, Mismatches: 0`.
+4. Run the validator again: confirm `Claims scanned: N, Mismatches: 0`.
 5. If marketing copy needs updating, do so in a follow-up commit on the same PR (mechanical find-and-replace).
 6. Update `last-verified` field in frontmatter.
 
