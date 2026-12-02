@@ -1242,7 +1242,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.1',
-    text: 'We call the family RevealFleet. RevealUI is the flagship: the agentic business runtime that gives you People, Content, Offers, Payments, and Agents pre-wired into one deployable system. The other five products are the tools we built to operate it, and we ship every one of them.',
+    text: 'We call the family RevealFleet. RevealUI is the flagship: the agentic business runtime that gives you People, Content, Offers, Payments, and Agents pre-wired into one deployable system. The other four products are the tools we built to operate it, and we ship every one of them.',
     evidence: [
       {
         kind: 'code',
@@ -1429,7 +1429,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.12',
-    text: '**RevForge** (Beta) is a white-label operator tool. It generates branded, domain-locked RevealUI trial kits as self-hosted runtime instances, so an agency or platform can hand a customer their own deployment without forking anything by hand.',
+    text: '**RevDev** (Alpha) is a multi-agent IDE harness: a desktop Studio, a terminal Console, and a Node daemon that coordinate AI coding agents across a multi-repo workspace. It speaks to an AI model provider and AI code editors through a shared coordination layer. Alpha means it works and we use it, not that it is bulletproof yet.',
     evidence: [
       {
         kind: 'code',
@@ -1446,7 +1446,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.13',
-    text: '**RevDev** (Alpha) is a multi-agent IDE harness: a desktop Studio, a terminal Console, and a Node daemon that coordinate AI coding agents across a multi-repo workspace. It speaks to an AI model provider and AI code editors through a shared coordination layer. Alpha means it works and we use it, not that it is bulletproof yet.',
+    text: '**RevCon** (Alpha) is editor config sync. One source of truth for code editor settings, symlinked into every project, so you edit a config once and it propagates fleet-wide.',
     evidence: [
       {
         kind: 'code',
@@ -1463,7 +1463,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.14',
-    text: '**RevCon** (Alpha) is editor config sync. One source of truth for code editor settings, symlinked into every project, so you edit a config once and it propagates fleet-wide.',
+    text: '**RevSkills** (Active, MIT) is a library of Agent Skills: auth flows, schema patterns, test scaffolds, and more, ready to drop into any agent. Free, open, importable.',
     evidence: [
       {
         kind: 'code',
@@ -1480,7 +1480,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.15',
-    text: '**RevSkills** (Active, MIT) is a library of Agent Skills: auth flows, schema patterns, test scaffolds, and more, ready to drop into any agent. Free, open, importable.',
+    text: 'Why a fleet instead of one big product',
     evidence: [
       {
         kind: 'code',
@@ -1497,7 +1497,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.16',
-    text: 'Why a fleet instead of one big product',
+    text: 'The temptation, building this, was to fold everything into one monolith and call it a platform. We did the opposite on purpose.',
     evidence: [
       {
         kind: 'code',
@@ -1514,7 +1514,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.17',
-    text: 'The temptation, building this, was to fold everything into one monolith and call it a platform. We did the opposite on purpose.',
+    text: 'Each product is useful on its own. RevVault secures secrets for any project, RevealUI runtime or not. RevSkills drops into any Agent Skills setup. Bundling them would have made each one worse, locked behind a runtime you may not want yet.',
     evidence: [
       {
         kind: 'code',
@@ -1531,7 +1531,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.18',
-    text: 'Each product is useful on its own. RevVault secures secrets for any project, RevealUI runtime or not. RevSkills drops into any Agent Skills setup. Bundling them would have made each one worse, locked behind a runtime you may not want yet.',
+    text: 'So they compose instead of couple. You can take exactly the piece you need today, and the rest is there when you need it. One foundation, five products, no all-or-nothing.',
     evidence: [
       {
         kind: 'code',
@@ -1548,29 +1548,12 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.19',
-    text: 'So they compose instead of couple. You can take exactly the piece you need today, and the rest is there when you need it. One foundation, six products, no all-or-nothing.',
-    evidence: [
-      {
-        kind: 'code',
-        ref: 'docs/blog/11-revealfleet-product-family.md',
-        note: 'body source paragraph 19',
-      },
-      {
-        kind: 'test',
-        ref: 'apps/marketing/app/lib/__tests__/blog-body.test.ts#body prose units match extractor',
-        note: 'extractor lockstep for blog body corpus',
-      },
-    ],
-  },
-  {
-    file: 'blog/revealfleet-product-family',
-    exportPath: 'body.20',
     text: '*RevealUI is the open runtime for businesses that run their own AI. See the whole RevealFleet lineup and current status at [revealui.com/products](https://revealui.com/products), or start with the runtime: `npx create-revealui`.*',
     evidence: [
       {
         kind: 'code',
         ref: 'docs/blog/11-revealfleet-product-family.md',
-        note: 'body source paragraph 20',
+        note: 'body source paragraph 19',
       },
       {
         kind: 'test',
@@ -4376,7 +4359,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/getting-started',
     exportPath: 'body.80',
-    text: 'RevealUI ships with 12 launchable MCP (Model Context Protocol) servers (including Stripe, Neon, Vercel, Playwright, Code Validator, and Next.js DevTools). See the full list in [`packages/mcp/src/servers/`](https://github.com/RevealUIStudio/revealui/tree/main/packages/mcp/src/servers). Let your AI agents interact directly with your business infrastructure.',
+    text: 'RevealUI ships with 12 launchable MCP (Model Context Protocol) servers, covering payments, database, hosting, browser testing and framework dev tools. See the full list in [`packages/mcp/src/servers/`](https://github.com/RevealUIStudio/revealui/tree/main/packages/mcp/src/servers). Let your AI agents interact directly with your business infrastructure.',
     evidence: [
       { kind: 'code', ref: 'docs/blog/08-getting-started.md', note: 'body source paragraph 80' },
       {
@@ -4811,7 +4794,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/agent-first-future',
     exportPath: 'body.21',
-    text: '| Protocol | Created by | Governed by | Purpose | RevealUI implementation | |---|---|---|---|---| | **A2A** (Agent-to-Agent) | Google | Linux Foundation (Agentic AI Foundation) | Agents discover and delegate work to other agents | Agent Cards at `/.well-known/agent.json`. `POST /a2a` advertises `tasks/send`; the handler currently chats or stubs rather than a full task lifecycle | | **MCP** (Model Context Protocol) | Anthropic | Open standard | Agents use tools exposed by MCP servers | 12 launchable MCP servers: Stripe, Neon, Vercel, Code Validator, Playwright, Next.js DevTools, plus the RevealUI-internal Content / Email / Memory / Stripe / Docs servers, the contracts introspection server | | **x402** (HTTP 402 Payment Required) | Coinbase | Open standard | Internet-native micropayments for machine-to-machine commerce | Per-call USDC payments on Base, Coinbase facilitator verification, marketplace payment proxy | | **OpenAPI** | OpenAPI Initiative | Linux Foundation | Machine-readable API descriptions | Auto-generated from Hono route definitions with Zod schemas |',
+    text: '| Protocol | Created by | Governed by | Purpose | RevealUI implementation | |---|---|---|---|---| | **A2A** (Agent-to-Agent) | Google | Linux Foundation (Agentic AI Foundation) | Agents discover and delegate work to other agents | Agent Cards at `/.well-known/agent.json`. `POST /a2a` advertises `tasks/send`; the handler currently chats or stubs rather than a full task lifecycle | | **MCP** (Model Context Protocol) | Anthropic | Open standard | Agents use tools exposed by MCP servers | 12 launchable MCP servers (payments, database, hosting, browser testing and framework dev tools, plus RevealUI content, email, memory, payments, docs, knowledge graph and contracts servers) | | **x402** (HTTP 402 Payment Required) | Coinbase | Open standard | Internet-native micropayments for machine-to-machine commerce | Per-call USDC payments on Base, Coinbase facilitator verification, marketplace payment proxy | | **OpenAPI** | OpenAPI Initiative | Linux Foundation | Machine-readable API descriptions | Auto-generated from Hono route definitions with Zod schemas |',
     evidence: [
       {
         kind: 'code',
@@ -9006,7 +8989,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/local-first-ai-stack',
     exportPath: 'body.31',
-    text: '**MCP integrations**  -  12 launchable MCP servers (Stripe, Neon, Vercel, Playwright, Code Validator, Next.js DevTools, plus RevealUI-internal Content / Email / Memory / Stripe / Docs servers, the contracts introspection server)',
+    text: '**MCP integrations**  -  12 launchable MCP servers (payments, database, hosting, browser testing and framework dev tools, plus RevealUI content, email, memory, payments, docs, knowledge graph and contracts servers)',
     evidence: [
       {
         kind: 'code',

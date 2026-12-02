@@ -73,7 +73,7 @@ Source of truth for gates: `packages/core/src/features.ts` (`featureTierMap`). `
 | White-label branding | | | | Planned ([#515](https://github.com/RevealUIStudio/revealui/issues/515)) |
 | Enterprise SSO | | | | Operator preview ([#449](https://github.com/RevealUIStudio/revealui/issues/449)) |
 
-Support response is not a feature flag. Email support: replies within 1 business day (Care, Owner Edition while renewed). Care clients get priority support during business hours. See [support terms](./SLA.md).
+Support response is not a feature flag. Email support: replies within 1 business day. Care clients get priority support during business hours. See [support terms](./SLA.md).
 
 ---
 

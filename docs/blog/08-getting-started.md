@@ -617,7 +617,7 @@ export REVEALUI_LICENSE_KEY=<your-pro-license-key>
 
 ### Connect MCP servers
 
-RevealUI ships with 12 launchable MCP (Model Context Protocol) servers (including Stripe, Neon, Vercel, Playwright, Code Validator, and Next.js DevTools). See the full list in [`packages/mcp/src/servers/`](https://github.com/RevealUIStudio/revealui/tree/main/packages/mcp/src/servers). Let your AI agents interact directly with your business infrastructure.
+RevealUI ships with 12 launchable MCP (Model Context Protocol) servers, covering payments, database, hosting, browser testing and framework dev tools. See the full list in [`packages/mcp/src/servers/`](https://github.com/RevealUIStudio/revealui/tree/main/packages/mcp/src/servers). Let your AI agents interact directly with your business infrastructure.
 
 ### Add more collections
 

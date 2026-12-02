@@ -85,7 +85,7 @@ export const SUPPORT_SECTIONS: readonly LegalSection[] = [
   {
     heading: '7. Premium support',
     paragraphs: [
-      `Email support: replies within 1 business day (Care, Owner Edition while renewed). ${PAID_SUPPORT_POLICY.priorityResponse} We do not offer a Slack on-call rotation, and we would rather tell you that plainly than promise something we cannot staff as a solo operator. ${PAID_SUPPORT_POLICY.transition}`,
+      `${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.priorityResponse} We do not offer a chat on-call rotation, and we would rather tell you that plainly than promise something we cannot staff as a solo operator. ${PAID_SUPPORT_POLICY.transition}`,
       'Enterprise customers who need a dedicated Slack channel, a named technical contact, or scheduled architecture reviews should contact us before purchase to confirm scope and timeline.',
     ],
   },

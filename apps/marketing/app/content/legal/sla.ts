@@ -25,7 +25,7 @@ export const SLA_SECTIONS: readonly LegalSection[] = [
     heading: '1. Support response times',
     listItems: [PAID_SUPPORT_POLICY.emailResponse, PAID_SUPPORT_POLICY.priorityResponse],
     paragraphs: [
-      `These terms apply to email sent to ${SITE.emails.support}. Email support: replies within 1 business day (Care, Owner Edition while renewed). ${PAID_SUPPORT_POLICY.priorityResponse} There is no Slack on-call rotation.`,
+      `These terms apply to email sent to ${SITE.emails.support}. ${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.priorityResponse} There is no chat on-call rotation.`,
       PAID_SUPPORT_POLICY.applicability,
       PAID_SUPPORT_POLICY.transition,
     ],

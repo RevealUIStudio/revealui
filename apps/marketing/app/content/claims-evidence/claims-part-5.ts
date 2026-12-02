@@ -683,7 +683,7 @@ export const claimsPart5: readonly ClaimEntry[] = [
   {
     file: 'legal/support.ts',
     exportPath: 'SUPPORT_SECTIONS[6].paragraphs[0]',
-    text: `Email support: replies within 1 business day (Care, Owner Edition while renewed). ${PAID_SUPPORT_POLICY.priorityResponse} We do not offer a Slack on-call rotation, and we would rather tell you that plainly than promise something we cannot staff as a solo operator. ${PAID_SUPPORT_POLICY.transition}`,
+    text: `${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.priorityResponse} We do not offer a chat on-call rotation, and we would rather tell you that plainly than promise something we cannot staff as a solo operator. ${PAID_SUPPORT_POLICY.transition}`,
     evidence: [
       PAID_SUPPORT_POLICY_CONTENT,
       PAID_SUPPORT_POLICY_RENDERED_TEST,
