@@ -1,6 +1,6 @@
 // Public product catalog: Free / Pro / Max subscription + Enterprise as a
-// license + Pro Perpetual as a license. Studio SKUs live on revealuistudio.com.
-// Done-for-you, Starter Kit, Agency Founding Kit, and the rented-stack
+// license + a one-time license. Studio SKUs live on revealuistudio.com.
+// Done-for-you, Starter Kit, kit packages, and the rented-stack
 // calculator are not part of this catalog.
 
 export {
@@ -41,7 +41,7 @@ export const PRICING_HERO_SUBTEXT = {
 
 export const PRICING_HERO_NAV_ANCHORS = [
   { label: 'Subscription', href: '#subscriptions' },
-  { label: 'Perpetual', href: '#perpetual' },
+  { label: 'One-time license', href: '#perpetual' },
 ] as const;
 
 export const PRICING_TRACK_A_SECTION = {
@@ -67,9 +67,9 @@ export const PRICING_TRIAL_NOTE =
   'Pro and Max include a 7-day free trial. Cancel during the trial and you pay nothing. First purchase, including annual, has a 14-day refund. No prorate after 14 days.' as const;
 
 export const PRICING_TRACK_C_SECTION = {
-  eyebrow: 'Perpetual',
-  heading: 'Perpetual Licenses',
-  body: 'Pro Perpetual lets you keep using your licensed version without a monthly subscription. Review the included update and support period before buying.',
+  eyebrow: 'One-time license',
+  heading: 'One-time licenses',
+  body: 'A one-time license lets you keep using your licensed version without a monthly subscription. Review the included update and support period before buying.',
 } as const;
 
 export const PRICING_AGENTS_SECTION = {

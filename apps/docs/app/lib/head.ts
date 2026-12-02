@@ -12,7 +12,7 @@ const SITE_TITLE = 'RevealUI Documentation';
 
 /** Mirrors the static default in index.html; keep the two in sync. */
 const DEFAULT_DESCRIPTION =
-  'Your self-hosted AI agent runtime, on your own domain. Start with a Consultation, prove it with a Pilot, own it with Launch. Existing tools report in, you keep the stack. Agents leave receipts; catalog matches checkout (Free / Pro $49 / Max $99/mo · $799/yr).';
+  'Your self-hosted AI agent runtime, on your own domain. Start with a Consultation, prove it with a Pilot, own it with Launch. Existing tools report in, you keep the stack. Agents leave receipts; catalog matches checkout (Free / Pro $49/mo or $470/yr / Max $99/mo or $950/yr).';
 
 const OG_BASE_URL = `${
   import.meta.env.VITE_API_URL ??

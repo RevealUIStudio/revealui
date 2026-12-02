@@ -157,12 +157,6 @@ export const claimsPart2: readonly ClaimEntry[] = [
   },
   {
     file: 'pricing.ts',
-    exportPath: 'SUBSCRIPTION_TIERS[1].features[14]',
-    text: PAID_SUPPORT_POLICY.emailResponse,
-    evidence: [PAID_SUPPORT_POLICY_CONTENT, PAID_SUPPORT_POLICY_RENDERED_TEST, SLA_PAGE],
-  },
-  {
-    file: 'pricing.ts',
     exportPath: 'SUBSCRIPTION_TIERS[1].cta',
     text: 'Start your 7-day free trial',
     evidence: [TRIAL],
@@ -212,12 +206,6 @@ export const claimsPart2: readonly ClaimEntry[] = [
     exportPath: 'SUBSCRIPTION_TIERS[2].features[4]',
     text: '50,000 agent tasks/month included',
     evidence: [TIER_LIMITS],
-  },
-  {
-    file: 'pricing.ts',
-    exportPath: 'SUBSCRIPTION_TIERS[2].features[5]',
-    text: PAID_SUPPORT_POLICY.emailResponse,
-    evidence: [PAID_SUPPORT_POLICY_CONTENT, PAID_SUPPORT_POLICY_RENDERED_TEST, SLA_PAGE],
   },
   {
     file: 'pricing.ts',
@@ -390,15 +378,25 @@ export const claimsPart2: readonly ClaimEntry[] = [
   {
     file: 'pricing-faq.ts',
     exportPath: 'PRICING_FAQS[8].answer',
-    text: 'Enterprise is a license. Contact us to inquire. See /sla for support terms. (interpolated: SITE.emails.support)',
+    text: 'Enterprise is a license. Contact us to inquire. See /support-terms for support terms. (interpolated: SITE.emails.support)',
     match: 'path',
     evidence: [COMMERCIAL_POLICY, SLA_PAGE],
   },
   {
     file: 'pricing-faq.ts',
     exportPath: 'PRICING_FAQS[9].answer',
-    text: 'RevealUI Studio ships RevealFleet. RevealUI is the lead product and the buyable runtime on this site. RevealFleet sits with the tools you already use: payments, database, hosting, git, calendar, mail, and a BYO model. The catalog is Free, Pro at $49, Max at $99, Enterprise by inquiry, and Pro Perpetual at $1,499. RevVault is encrypted secret management inside Pro. It is not a separate paid SKU.',
-    evidence: [REPO, COMMERCIAL_POLICY, PRICING_FALLBACKS, REVVAULT_REPO],
+    text: 'RevealUI Studio ships RevealFleet. RevealUI is the lead product and the buyable runtime on this site. RevealFleet sits with the tools you already use: payments, database, hosting, git, calendar, mail, and a BYO model. The catalog is Free, Pro at $49/mo or $470/yr, Max at $99/mo or $950/yr, and Owner Edition at $1,900 one-time, then $380/yr renewal. Enterprise is by inquiry. RevVault is encrypted secret management inside Pro. It is not a separate paid SKU.',
+    evidence: [
+      REPO,
+      COMMERCIAL_POLICY,
+      PRICING_FALLBACKS,
+      REVVAULT_REPO,
+      {
+        kind: 'test',
+        ref: 'apps/marketing/app/content/__tests__/pricing-faq.test.ts#matches studio honesty: family name, buyable RevealUI catalog, RevVault inside Pro',
+        note: 'locks the RevealFleet FAQ answer: catalog prices, Owner Edition, and RevVault inside Pro',
+      },
+    ],
   },
   {
     file: 'pricing-faq.ts',

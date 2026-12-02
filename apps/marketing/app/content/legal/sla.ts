@@ -1,4 +1,4 @@
-// Service level commitments page content. Schema reused from LegalSection for
+// Support terms page content. Schema reused from LegalSection for
 // layout consistency with Terms, Privacy, Security, and Support.
 //
 // Support policy comes from the public catalog; the 48-hour maintenance notice
@@ -9,7 +9,7 @@ import { SITE } from '../site';
 import type { LegalSection } from './privacy';
 
 export const SLA_META = {
-  title: 'Service Level Commitments',
+  title: 'Support Terms',
   lastUpdated: 'December 1, 2026',
   intro:
     'RevealUI Studio is a solo-operated company. This page states our support terms, who they cover, and how to report an issue.',
@@ -25,7 +25,7 @@ export const SLA_SECTIONS: readonly LegalSection[] = [
     heading: '1. Support response times',
     listItems: [PAID_SUPPORT_POLICY.emailResponse, PAID_SUPPORT_POLICY.priorityResponse],
     paragraphs: [
-      `These terms apply to email sent to ${SITE.emails.support}. ${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.priorityResponse} There is no chat on-call rotation.`,
+      `These terms apply to email sent to ${SITE.emails.support}. ${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.priorityResponse}`,
       PAID_SUPPORT_POLICY.applicability,
       PAID_SUPPORT_POLICY.transition,
     ],
@@ -47,7 +47,7 @@ export const SLA_SECTIONS: readonly LegalSection[] = [
   {
     heading: '4. What happens if our license service is down',
     paragraphs: [
-      'If license validation or a hosted service fails, contact support with the error and affected deployment. Availability depends on the configured deployment and service providers. Our Terms explain subscription cancellation and continued use of acquired perpetual versions.',
+      'If license validation or a hosted service fails, contact support with the error and affected deployment. Availability depends on the configured deployment and service providers. Our Terms explain subscription cancellation and continued use of versions you have already received.',
     ],
   },
   {

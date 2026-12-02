@@ -1,7 +1,7 @@
 ---
 visibility: public
 status: verified
-title: "Service level commitments"
+title: "Support terms"
 description: "Published RevealUI Studio support terms."
 category: legal
 audience: user
@@ -13,7 +13,7 @@ Support policy revision: **2026-12-01**, maintained in `PAID_SUPPORT_POLICY` in 
 
 Public copy last updated: 1 December 2026.
 
-RevealUI Studio is a solo-operated company with no backup support staff or on-call rotation. Email support: replies within 1 business day.
+RevealUI Studio is a solo-operated company with no backup support staff or on-call rotation. Email support: replies within 1 business day for Care and for Owner Edition while renewed.
 
 This support policy (revision 2026-12-01) applies to new purchases made after it is published. Agreements accepted before publication retain their stated support commitments; this policy does not reduce them.
 
@@ -21,16 +21,16 @@ This support policy (revision 2026-12-01) applies to new purchases made after it
 
 ## The short version
 
-Email support: replies within 1 business day. Care clients get priority support during business hours. You run it on your infrastructure. Care includes monitoring and incident help. Live status: [revealui.com/status](https://revealui.com/status).
+Email support: replies within 1 business day for Care and for Owner Edition while renewed. Care clients get priority support during business hours. You run it on your infrastructure. Care includes monitoring and incident help. Live status: [revealui.com/status](https://revealui.com/status).
 
 ---
 
 ## Support response times
 
-- Email support: replies within 1 business day.
+- Email support: replies within 1 business day for Care and for Owner Edition while renewed.
 - Care clients get priority support during business hours.
 
-These terms apply to email sent to support@revealui.com. Email support: replies within 1 business day. Care clients get priority support during business hours. There is no chat on-call rotation. Earlier accepted agreements retain their stated response commitments.
+These terms apply to email sent to support@revealui.com. Email support: replies within 1 business day for Care and for Owner Edition while renewed. Care clients get priority support during business hours. Earlier accepted agreements retain their stated response commitments.
 
 If you signed before this change, your current terms apply until renewal.
 
@@ -58,7 +58,7 @@ The API middleware can retain previously verified status for the exact signed
 license grant for up to seven days during an authority outage. This evidence is
 currently held in process memory: a restart loses it, and a grant without prior
 verification fails closed. Restart-safe continuity is not part of this published
-commitment. The Terms describe continued use of acquired perpetual versions and
+commitment. The Terms describe continued use of versions you have already received and
 the limits of support coverage.
 
 ---
@@ -66,9 +66,9 @@ the limits of support coverage.
 ## What this is not
 
 - Not an uptime percentage promise.
-- Not an Enterprise-only term. Email support: replies within 1 business day. Care clients get priority support during business hours.
+- Not an Enterprise-only term. Email support: replies within 1 business day for Care and for Owner Edition while renewed. Care clients get priority support during business hours.
 - Not a credit schedule. Service credits are not published as a formula on this page.
-- Not a claim about your self-hosted collab WebSocket, Neon project, or object store.
+- Not a claim about your self-hosted collab WebSocket, database project, or object store.
 
 ---
 

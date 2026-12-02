@@ -289,7 +289,7 @@ export const claimsPart5: readonly ClaimEntry[] = [
   {
     file: 'legal/sla.ts',
     exportPath: 'SLA_SECTIONS[3].paragraphs[0]',
-    text: 'If license validation or a hosted service fails, contact support with the error and affected deployment. Availability depends on the configured deployment and service providers. Our Terms explain subscription cancellation and continued use of acquired perpetual versions.',
+    text: 'If license validation or a hosted service fails, contact support with the error and affected deployment. Availability depends on the configured deployment and service providers. Our Terms explain subscription cancellation and continued use of versions you have already received.',
     evidence: [LEGAL_SLA_CONTENT],
   },
   {
@@ -491,7 +491,7 @@ export const claimsPart5: readonly ClaimEntry[] = [
   {
     file: 'legal/support.ts',
     exportPath: 'SUPPORT_SECTIONS[1].paragraphs[0]',
-    text: `${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.priorityResponse} Complex issues may need multiple rounds of correspondence after that first response. ${PAID_SUPPORT_POLICY.transition} Full detail is at https://revealui.com/sla.`,
+    text: `${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.priorityResponse} Complex issues may need multiple rounds of correspondence after that first response. ${PAID_SUPPORT_POLICY.transition} Full detail is at https://revealui.com/support-terms.`,
     evidence: [
       PAID_SUPPORT_POLICY_CONTENT,
       PAID_SUPPORT_POLICY_RENDERED_TEST,
@@ -683,7 +683,7 @@ export const claimsPart5: readonly ClaimEntry[] = [
   {
     file: 'legal/support.ts',
     exportPath: 'SUPPORT_SECTIONS[6].paragraphs[0]',
-    text: `${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.priorityResponse} We do not offer a chat on-call rotation, and we would rather tell you that plainly than promise something we cannot staff as a solo operator. ${PAID_SUPPORT_POLICY.transition}`,
+    text: `${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.priorityResponse} ${PAID_SUPPORT_POLICY.transition}`,
     evidence: [
       PAID_SUPPORT_POLICY_CONTENT,
       PAID_SUPPORT_POLICY_RENDERED_TEST,
@@ -694,7 +694,7 @@ export const claimsPart5: readonly ClaimEntry[] = [
   {
     file: 'legal/support.ts',
     exportPath: 'SUPPORT_SECTIONS[6].paragraphs[1]',
-    text: 'Enterprise customers who need a dedicated Slack channel, a named technical contact, or scheduled architecture reviews should contact us before purchase to confirm scope and timeline.',
+    text: 'Enterprise customers who need a named technical contact or scheduled architecture reviews should contact us before purchase to confirm scope and timeline.',
     evidence: [LEGAL_SUPPORT_CONTENT, LEGAL_SLA_CONTENT],
   },
   {
@@ -828,7 +828,7 @@ export const claimsPart5: readonly ClaimEntry[] = [
   {
     file: 'legal/terms.ts',
     exportPath: 'TERMS_SECTIONS[3].subsections[5].paragraph',
-    text: `${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.coverage} ${PAID_SUPPORT_POLICY.applicability} See https://revealui.com/support and https://revealui.com/sla for hours, scope, and contact details.`,
+    text: `${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.coverage} ${PAID_SUPPORT_POLICY.applicability} See https://revealui.com/support and https://revealui.com/support-terms for hours, scope, and contact details.`,
     evidence: [PAID_SUPPORT_POLICY_CONTENT, PAID_SUPPORT_POLICY_RENDERED_TEST, LEGAL_TERMS_CONTENT],
   },
   {

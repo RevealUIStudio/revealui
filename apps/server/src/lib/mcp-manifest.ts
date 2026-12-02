@@ -124,7 +124,7 @@ export const MCP_SERVERS: readonly McpServerEntry[] = [
     id: 'revealui-content',
     name: 'RevealUI Content',
     description:
-      'Manage RevealUI content collections (sites, pages, posts) via MCP. Backed by Drizzle on Neon.',
+      'Manage RevealUI content collections (sites, pages, posts) via MCP. Backed by the primary database.',
     category: 'platform',
     transport: 'stdio',
     modulePath: '@revealui/mcp/dist/servers/revealui-content.js',
@@ -169,9 +169,9 @@ export const MCP_SERVERS: readonly McpServerEntry[] = [
   },
   {
     id: 'revealui-stripe',
-    name: 'RevealUI Stripe',
+    name: 'RevealUI Billing',
     description:
-      'RevealUI-native billing operations layered on Stripe (subscriptions, customers, invoices, dunning).',
+      'RevealUI-native billing operations layered on the payments processor (subscriptions, customers, invoices, dunning).',
     category: 'platform',
     transport: 'stdio',
     modulePath: '@revealui/mcp/dist/servers/revealui-stripe.js',
@@ -181,8 +181,8 @@ export const MCP_SERVERS: readonly McpServerEntry[] = [
   },
   {
     id: 'neon',
-    name: 'Neon',
-    description: 'Neon (Postgres) database operations and SQL queries.',
+    name: 'Database',
+    description: 'Postgres database operations and SQL queries.',
     category: 'integration',
     transport: 'stdio',
     modulePath: '@revealui/mcp/dist/servers/neon.js',
@@ -192,9 +192,9 @@ export const MCP_SERVERS: readonly McpServerEntry[] = [
   },
   {
     id: 'stripe',
-    name: 'Stripe',
+    name: 'Payments',
     description:
-      'Direct Stripe API operations — payments, subscriptions, products, prices, webhooks.',
+      'Direct payments API operations: payments, subscriptions, products, prices, webhooks.',
     category: 'integration',
     transport: 'stdio',
     modulePath: '@revealui/mcp/dist/servers/stripe.js',
@@ -204,8 +204,8 @@ export const MCP_SERVERS: readonly McpServerEntry[] = [
   },
   {
     id: 'vercel',
-    name: 'Vercel',
-    description: 'Deploy and manage Vercel projects, domains, and environment variables.',
+    name: 'App hosting',
+    description: 'Deploy and manage app hosting projects, domains, and environment variables.',
     category: 'integration',
     transport: 'stdio',
     modulePath: '@revealui/mcp/dist/servers/vercel.js',
@@ -215,8 +215,8 @@ export const MCP_SERVERS: readonly McpServerEntry[] = [
   },
   {
     id: 'next-devtools',
-    name: 'Next.js DevTools',
-    description: 'Next.js 16+ runtime diagnostics and automation.',
+    name: 'Web framework tooling',
+    description: 'Runtime diagnostics and automation for current web framework versions.',
     category: 'development',
     transport: 'stdio',
     modulePath: '@revealui/mcp/dist/servers/next-devtools.js',
@@ -226,7 +226,7 @@ export const MCP_SERVERS: readonly McpServerEntry[] = [
   },
   {
     id: 'playwright',
-    name: 'Playwright',
+    name: 'Browser testing',
     description: 'Browser automation, end-to-end testing, and web scraping.',
     category: 'development',
     transport: 'stdio',

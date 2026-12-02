@@ -21,7 +21,7 @@ That paragraph is the product definition. Supporting facts:
 
 - You start from `npx create-revealui` or this monorepo, not from a hosted black box.
 - The five primitives are the product surface. They are not a slogan layered on an empty framework.
-- There are no paying external customers yet. Stripe live mode is on. That is a billing-rail fact, not a sales claim.
+- There are no paying external customers yet. Payments live mode is on. That is a billing-rail fact, not a sales claim.
 - Studio does not operate a dedicated customer VM on `revealui.com` infrastructure. Customers self-host.
 
 ---
@@ -33,7 +33,7 @@ Public and code names are the same four strings. Do not use retired aliases (`Fo
 | Public name | Code string | What it is |
 |-------------|-------------|------------|
 | **Free (OSS)** | `free` | MIT core. Local AI inference. Community support. |
-| **Pro** | `pro` | Account-level commercial layer: AI agents, AI memory, signed audit receipts with downloadable Merkle roots, MCP, Stripe, RevVault desktop + rotation. |
+| **Pro** | `pro` | Account-level commercial layer: AI agents, AI memory, signed audit receipts with downloadable Merkle roots, MCP, payments, RevVault desktop + rotation. |
 | **Max** | `max` | Pro plus unattended inference, higher limits. |
 | **Enterprise** | `enterprise` | License + studio support. Customer self-hosts. Domain lock. SSO is an operator preview ([#449](https://github.com/RevealUIStudio/revealui/issues/449)), not a customer-walked feature. |
 
@@ -44,8 +44,8 @@ Limits and prices are pinned in `packages/contracts/src/pricing.ts` and restated
 | Tier | Price | Sites | Users | Agent tasks/mo | API req/min |
 |------|-------|-------|-------|----------------|-------------|
 | Free | $0 | 1 | 3 | Local AI | 200 |
-| Pro | $49/mo | 5 | 25 | 10,000 | 300 |
-| Max | $99/mo · $799/yr | 15 | 100 | 50,000 | 600 |
+| Pro | $49/mo or $470/yr | 5 | 25 | 10,000 | 300 |
+| Max | $99/mo or $950/yr | 15 | 100 | 50,000 | 600 |
 | Enterprise | inquire / Contact sales | unlimited | unlimited | unlimited | 1,000 |
 
 ---
@@ -56,10 +56,10 @@ Source of truth for gates: `packages/core/src/features.ts` (`featureTierMap`). `
 
 | Feature | Free | Pro | Max | Enterprise |
 |---------|------|-----|-----|------------|
-| Local AI (Inference Snaps / Ollama) | Yes | Yes | Yes | Yes |
+| Local AI (open-model runtimes) | Yes | Yes | Yes | Yes |
 | AI agents | | Yes | Yes | Yes |
 | MCP framework | | Yes | Yes | Yes |
-| Stripe payments | | Yes | Yes | Yes |
+| Payments | | Yes | Yes | Yes |
 | Advanced real-time sync | | Yes | Yes | Yes |
 | Monitoring dashboard | | Yes | Yes | Yes |
 | Custom domain mapping | | Yes | Yes | Yes |
@@ -73,7 +73,7 @@ Source of truth for gates: `packages/core/src/features.ts` (`featureTierMap`). `
 | White-label branding | | | | Planned ([#515](https://github.com/RevealUIStudio/revealui/issues/515)) |
 | Enterprise SSO | | | | Operator preview ([#449](https://github.com/RevealUIStudio/revealui/issues/449)) |
 
-Support response is not a feature flag. Email support: replies within 1 business day. Care clients get priority support during business hours. See [support terms](./SLA.md).
+Support response is not a feature flag. Email support: replies within 1 business day for Care and for Owner Edition while renewed. Care clients get priority support during business hours. See [support terms](./SLA.md).
 
 ---
 
@@ -81,7 +81,7 @@ Support response is not a feature flag. Email support: replies within 1 business
 
 RevealFleet (`/docs/REVEALFLEET`) is the family name for RevealUI Studio software. It is **not** a catalog SKU. **RevealUI** is the lead product and the buyable runtime.
 
-The public catalog is Free, Pro ($49/mo), Max ($99/mo · $799/yr), Enterprise (inquire / Contact sales), and Pro Perpetual ($1,499). RevVault (separate product) is encrypted secret management inside Pro, not a separate paid SKU. Studio cash ladder (Consultation / Pilot / Launch) is not sold on this catalog. Knowledge Graph is runtime surface, not a fourth Studio SKU.
+The public catalog is Free, Pro ($49/mo or $470/yr), Max ($99/mo or $950/yr), and Owner Edition ($1,900 one-time, first year updates and email support included, then $380/yr renewal). Enterprise: inquire. RevVault (separate product) is encrypted secret management inside Pro, not a separate paid SKU. Studio cash ladder (Consultation / Pilot / Launch) is not sold on this catalog. Knowledge Graph is runtime surface, not a fourth Studio SKU.
 
 Get started on [Quick Start](./QUICK_START.md). Maturity labels for this runtime live in [ROADMAP.md](./ROADMAP.md).
 
@@ -100,4 +100,4 @@ Get started on [Quick Start](./QUICK_START.md). Maturity labels for this runtime
 - [Enterprise](./ENTERPRISE.md)
 - [RevealFleet](./REVEALFLEET.md)
 - [What Works Today](./WHAT_WORKS_TODAY.md)
-- [SLA](./SLA.md)
+- [Support terms](./SLA.md)

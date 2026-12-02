@@ -62,15 +62,24 @@ export interface PricingResponse {
 }
 
 /**
+ * Locked email support line. It is scoped: Care clients and Owner Edition while
+ * renewed. Do not restate a bare "replies within 1 business day" anywhere else.
+ */
+export const SCOPED_EMAIL_SUPPORT =
+  'Email support: replies within 1 business day for Care and for Owner Edition while renewed.' as const;
+
+/**
  * Prospective paid-support policy, shared by catalog and published policy pages.
  * The revision identifies the text; publication, not this date, starts its scope.
  * It does not rewrite commitments in an earlier accepted agreement.
  */
 export const PAID_SUPPORT_POLICY = {
   revision: '2026-12-01',
-  summary: 'Support response time: replies within 1 business day.',
-  standardResponse: 'Support response time: replies within 1 business day.',
-  emailResponse: 'Email support: replies within 1 business day.',
+  summary:
+    'Support response time: replies within 1 business day for Care and for Owner Edition while renewed.',
+  standardResponse:
+    'Support response time: replies within 1 business day for Care and for Owner Edition while renewed.',
+  emailResponse: SCOPED_EMAIL_SUPPORT,
   priorityResponse: 'Care clients get priority support during business hours.',
   infrastructure: 'You run it on your infrastructure. Care includes monitoring and incident help.',
   transition: 'If you signed before this change, your current terms apply until renewal.',
@@ -80,7 +89,7 @@ export const PAID_SUPPORT_POLICY = {
     'This support policy (revision 2026-12-01) applies to new purchases made after it is published. Agreements accepted before publication retain their stated support commitments; this policy does not reduce them.',
 } as const;
 
-/** Paid subscription cards use the email-channel line. Care adds priority support during business hours. */
+/** Scoped email-channel line. Pro and Max cards do not use it; they list community support. Care adds priority support during business hours. */
 export const PAID_TIER_SUPPORT = PAID_SUPPORT_POLICY.emailResponse;
 
 export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
@@ -121,7 +130,7 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
       '10,000 agent tasks/month included',
       'RevVault desktop app (encrypted secret management)',
       'RevVault rotation engine (automated credential lifecycle)',
-      PAID_TIER_SUPPORT,
+      'Community support',
       'Full source code access',
     ],
     cta: 'Start your 7-day free trial',
@@ -138,7 +147,7 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
       'Up to 100 users/editors',
       'Unattended inference (open-model inference configuration)',
       '50,000 agent tasks/month included',
-      PAID_TIER_SUPPORT,
+      'Community support',
       'Full source code access',
     ],
     cta: 'Start your 7-day free trial',

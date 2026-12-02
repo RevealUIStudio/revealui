@@ -31,17 +31,17 @@ Complete guide for setting up and using Model Context Protocol (MCP) servers in 
 
 RevealUI includes 12 MCP servers for enhanced AI capabilities (ground-truth count enforced by `pnpm validate:claims`):
 
-- **Contracts Introspection MCP** — Read-only catalog of every `@revealui/contracts` category as MCP resources + per-category `validate_*` tools (F8 Phase 1 of the protocol-pyramid ADR; not Pro-gated)
-- **Knowledge Graph MCP** — Fleet knowledge graph search, neighbors, paths, and additive episode ingest
-- **Neon MCP** — NeonDB database operations and SQL queries
-- **Next.js DevTools MCP** — Next.js 16+ runtime diagnostics and automation
-- **Playwright MCP** — Browser automation and web scraping
-- **RevealUI Content MCP** — Content collection CRUD through RevealUI's own API
-- **RevealUI Email MCP** — Transactional email send + template management
-- **RevealUI Memory MCP** — Agent memory store reads/writes
-- **RevealUI Stripe MCP** — RevealUI-specific Stripe ops (billing portal, webhooks, tier enforcement)
-- **Stripe MCP** — Generic Stripe payment / subscription / invoice ops
-- **Vercel MCP** — Vercel deploy, env var, log inspection
+- **Contracts Introspection MCP**: Read-only catalog of every `@revealui/contracts` category as MCP resources + per-category `validate_*` tools (F8 Phase 1 of the protocol-pyramid ADR; not Pro-gated)
+- **Knowledge Graph MCP**: Fleet knowledge graph search, neighbors, paths, and additive episode ingest
+- **Database MCP**: database operations and SQL queries (launcher key `neon`)
+- **Web framework tooling MCP**: runtime diagnostics and automation (launcher key `next-devtools`)
+- **Browser testing MCP**: browser automation and web scraping (launcher key `playwright`)
+- **RevealUI Content MCP**: Content collection CRUD through RevealUI's own API
+- **RevealUI Email MCP**: Transactional email send + template management
+- **RevealUI Memory MCP**: Agent memory store reads/writes
+- **RevealUI Billing MCP**: billing portal, webhooks, and tier enforcement (launcher key `revealui-stripe`)
+- **Payments MCP**: payment, subscription, and invoice operations (launcher key `stripe`)
+- **App hosting MCP**: deploys, env vars, and log inspection (launcher key `vercel`)
 
 All servers are **free** and run locally as npm packages.
 

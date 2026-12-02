@@ -40,7 +40,9 @@ describe('refund and support leftover catalog copy', () => {
     expect(text).toContain('RevealUI does not publish an uptime target');
     expect(text).not.toContain('99%');
     expect(text).toContain('at least 48 hours of advance notice');
-    expect(text).toContain('Email support: replies within 1 business day.');
+    expect(text).toContain(
+      'Email support: replies within 1 business day for Care and for Owner Edition while renewed.',
+    );
     expect(text).toContain('Care clients get priority support during business hours.');
     expect(text).toContain(
       'You run it on your infrastructure. Care includes monitoring and incident help.',

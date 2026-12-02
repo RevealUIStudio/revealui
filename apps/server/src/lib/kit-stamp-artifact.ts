@@ -91,9 +91,9 @@ export function buildAgencyKitArtifact(input: BuildAgencyKitArtifactInput): KitF
   const { branding, licenseId, livemode } = input;
   const packageFormat = input.packageFormat ?? 'text';
   const startHereMarkdown = [
-    `# RevealUI Agency Founding Kit — ${branding.company}`,
+    `# RevealUI kit package for ${branding.company}`,
     '',
-    'Thank you for purchasing the **Agency Founding Kit** (Agency Perpetual).',
+    'Thank you for purchasing your RevealUI kit license.',
     '',
     '## What you already have',
     '',
@@ -106,19 +106,19 @@ export function buildAgencyKitArtifact(input: BuildAgencyKitArtifactInput): KitF
     'export REVEALUI_LICENSE_KEY="<paste-jwt-from-email-or-license-page>"',
     '```',
     '',
-    'Or pass the key into `initializeLicense(key)` at boot. The key is Max-tier, perpetual,',
+    'Or pass the key into `initializeLicense(key)` at boot. The key is Max-tier',
     'and embeds **maxSites 10** (client deployments) plus seat caps.',
     '',
     '## Build a Fleet kit (operator / advanced)',
     '',
-    'From an operator machine with the private RevForge operator tool and revvault (operator-only; there is no public RevealUIStudio/revforge repo):',
+    'From an operator machine with the private operator tool and revvault (operator-only):',
     '',
     '```bash',
     './stamp.sh --config revforge.json',
     '```',
     '',
     'The included `revforge.json` is pre-filled for your branding. `maxSites: 10` is the',
-    'Agency perpetual default when using `--license-tier max --license-perpetual`.',
+    'default when using `--license-tier max --license-perpetual`.',
     '',
     packageFormat === 'tar.gz'
       ? 'This download is a **.tar.gz** archive (START-HERE.md, revforge.json, manifest.json).'
@@ -173,7 +173,7 @@ export function buildAgencyKitArtifact(input: BuildAgencyKitArtifactInput): KitF
 export function serializeKitArtifactForDownload(artifact: KitFulfillmentArtifact): string {
   const sep = '\n---FILE---\n';
   return [
-    `# RevealUI Agency Founding Kit package (${artifact.manifest.templateVersion})`,
+    `# RevealUI kit package (${artifact.manifest.templateVersion})`,
     '',
     '## files',
     '',

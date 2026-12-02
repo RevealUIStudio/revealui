@@ -178,7 +178,7 @@ export async function sendPerpetualLicenseActivatedEmail(
   const licenseUrl = `${adminUrl()}/account/license`;
   // Agency Founding Kit (GAP-448) = Agency Perpetual (max tier) productized pack.
   const isAgencyKit = tier === 'max';
-  const productName = isAgencyKit ? 'Agency Founding Kit (Agency Perpetual)' : `${label} Perpetual`;
+  const productName = isAgencyKit ? 'Max kit license' : `${label} Perpetual`;
   const keyBlock = licenseKey
     ? `<div style="margin: 20px 0; padding: 16px; background: #f4f4f5; border-radius: 8px;">
   <p style="margin: 0 0 8px 0; font-size: 12px; color: #71717a; text-transform: uppercase; letter-spacing: 0.05em;">Your License Key</p>
@@ -187,17 +187,17 @@ export async function sendPerpetualLicenseActivatedEmail(
 <p style="font-size: 14px; color: #666;">Add this to your project's <code>.env</code> file as <code>REVEALUI_LICENSE_KEY=your-key</code>, or pass it via <code>initializeLicense(key)</code> at startup.</p>`
     : '';
   const agencyKitBlock = isAgencyKit
-    ? `<p>This is your <strong>Agency Founding Kit</strong> license: Max-tier features, up to <strong>10 client deployments</strong>, and a key that never expires.</p>
+    ? `<p>This kit license includes Max-tier features for up to <strong>10 client deployments</strong>.</p>
 <p style="font-size: 14px; color: #666;">A thin kit package (START-HERE + kit config) is prepared automatically after purchase and emailed with a download link. You can also open your license page any time to copy the key.</p>`
     : '';
   await sendEmail({
     to,
     subject: isAgencyKit
-      ? 'Your RevealUI Agency Founding Kit license is ready'
+      ? 'Your RevealUI kit license is ready'
       : `Your RevealUI ${label} Perpetual License is ready`,
     html: emailShell(
-      isAgencyKit ? 'Agency Founding Kit Ready' : 'Perpetual License Activated',
-      `<h1 style="color: #2563eb;">${isAgencyKit ? 'Your Agency Founding Kit License is Active' : 'Your Perpetual License is Active'}</h1>
+      isAgencyKit ? 'Kit License Ready' : 'Perpetual License Activated',
+      `<h1 style="color: #2563eb;">${isAgencyKit ? 'Your Kit License is Active' : 'Your Perpetual License is Active'}</h1>
 <p>Thank you for purchasing RevealUI <strong>${escapeHtml(productName)}</strong>. Your license never expires.</p>
 ${agencyKitBlock}
 ${keyBlock}
@@ -206,7 +206,7 @@ ${ctaButton(licenseUrl, 'View Your License')}
 ${supportFooter('Questions? Reply to this email or contact')}`,
     ),
     text: isAgencyKit
-      ? `Your RevealUI Agency Founding Kit license is now active (Agency Perpetual / Max, up to 10 client deployments).${licenseKey ? ` License key: ${licenseKey}` : ''} The license never expires. Support runs until ${supportExpiry}. View your license at ${licenseUrl}.`
+      ? `Your RevealUI kit license is now active (Max, up to 10 client deployments).${licenseKey ? ` License key: ${licenseKey}` : ''} The license never expires. Support runs until ${supportExpiry}. View your license at ${licenseUrl}.`
       : `Your RevealUI ${label} Perpetual License is now active.${licenseKey ? ` License key: ${licenseKey}` : ''} The license never expires. Your 1-year support contract runs until ${supportExpiry}. View your license at ${licenseUrl}.`,
   });
 }
@@ -226,18 +226,18 @@ export async function sendAgencyKitPackageEmail(
   const { company, downloadUrl, licensePageUrl } = params;
   await sendEmail({
     to,
-    subject: 'Your Agency Founding Kit package is ready',
+    subject: 'Your kit package is ready',
     html: emailShell(
       'Kit Package Ready',
-      `<h1 style="color: #2563eb;">Your Agency Founding Kit package is ready</h1>
-<p>We prepared a thin kit package for <strong>${escapeHtml(company)}</strong>: START-HERE.md, revforge.json, and a manifest (maxSites 10, perpetual Max).</p>
+      `<h1 style="color: #2563eb;">Your kit package is ready</h1>
+<p>We prepared a thin kit package for <strong>${escapeHtml(company)}</strong>: START-HERE.md, revforge.json, and a manifest (maxSites 10).</p>
 <p>Your <strong>license key</strong> was sent in the previous email and stays on your account license page. This download does not re-send the JWT.</p>
 ${ctaButton(downloadUrl, 'Download kit package')}
 <p style="font-size: 14px; color: #666;">The link expires in 48 hours. After that, contact support or open your license page for next steps.</p>
 ${ctaButton(licensePageUrl, 'View license page')}
 ${supportFooter('Questions? Reply to this email or contact')}`,
     ),
-    text: `Your Agency Founding Kit package for ${company} is ready. Download (48h): ${downloadUrl}. License page: ${licensePageUrl}. The JWT was emailed separately.`,
+    text: `Your kit package for ${company} is ready. Download (48h): ${downloadUrl}. License page: ${licensePageUrl}. The JWT was emailed separately.`,
   });
 }
 

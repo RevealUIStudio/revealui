@@ -33,7 +33,7 @@ export const SUPPORT_SECTIONS: readonly LegalSection[] = [
   {
     heading: '2. Response targets and earlier agreements',
     paragraphs: [
-      `${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.priorityResponse} Complex issues may need multiple rounds of correspondence after that first response. ${PAID_SUPPORT_POLICY.transition} Full detail is at https://revealui.com/sla.`,
+      `${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.priorityResponse} Complex issues may need multiple rounds of correspondence after that first response. ${PAID_SUPPORT_POLICY.transition} Full detail is at https://revealui.com/support-terms.`,
       PAID_SUPPORT_POLICY.coverage,
       PAID_SUPPORT_POLICY.applicability,
       'GitHub Issues and Discussions: best-effort. We read them, but we may not respond instantly. If something is urgent, email is the right channel.',
@@ -85,8 +85,8 @@ export const SUPPORT_SECTIONS: readonly LegalSection[] = [
   {
     heading: '7. Premium support',
     paragraphs: [
-      `${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.priorityResponse} We do not offer a chat on-call rotation, and we would rather tell you that plainly than promise something we cannot staff as a solo operator. ${PAID_SUPPORT_POLICY.transition}`,
-      'Enterprise customers who need a dedicated Slack channel, a named technical contact, or scheduled architecture reviews should contact us before purchase to confirm scope and timeline.',
+      `${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.priorityResponse} ${PAID_SUPPORT_POLICY.transition}`,
+      'Enterprise customers who need a named technical contact or scheduled architecture reviews should contact us before purchase to confirm scope and timeline.',
     ],
   },
   {

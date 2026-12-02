@@ -27,7 +27,7 @@ I understand that risk. I accept it. Here's why.
 
 RevealUI is an open runtime for businesses that run their own AI. The open-core business primitives, People, Content, Offers, and Payments, are MIT licensed and will stay MIT forever. These are table stakes. Every business needs auth, a content system, a product catalog, and payment processing. Making these proprietary would limit adoption without meaningfully protecting revenue. The value isn't in the code; it's in the integration, the maintenance, and the roadmap.
 
-The MCP framework is the one piece worth naming carefully: `@revealui/mcp` (the hypervisor, the 12 launchable servers) is one of the five Pro packages, Fair Source under FSL-1.1-MIT, not MIT. It's source-visible and converts to MIT two years after each release, but MCP integration is a paid capability today. I'd rather state that plainly than imply the AI tooling is free when it isn't.
+The MCP framework is the one piece worth naming carefully: `@revealui/mcp` (the hypervisor, the 12 launchable servers) is one of the five Pro packages, Fair Source under FSL-1.1-MIT, not MIT. It's source-visible. The 1.x line converts to the MIT license on April 8, 2028. MCP integration is a paid capability today. I'd rather state that plainly than imply the AI tooling is free when it isn't.
 
 What MIT means practically: you can take RevealUI, strip the branding, deploy it on your own infrastructure, and run your entire business on it without ever creating an account with us. You don't owe us attribution, revenue share, or even a thank-you. The code is yours.
 
@@ -83,7 +83,7 @@ Pro packages are published to npm as compiled distributions. You can install the
 | **Custom domains** | -- | Yes | Yes | Yes |
 | **Multi-tenant** | -- | -- | -- | Yes |
 | **White-label** | -- | -- | -- | Yes (planned, [#515](https://github.com/RevealUIStudio/revealui/issues/515)) |
-| **Support** | Community | Reply within 1 business day | Reply within 1 business day | Reply within 1 business day |
+| **Support** | Community | Community | Community | By inquiry |
 | **Source code** | Full | Full | Full | Full |
 
 A few things worth noting about this table.

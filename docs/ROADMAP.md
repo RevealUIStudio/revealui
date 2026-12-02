@@ -29,7 +29,6 @@ Labels match the `/products` page.
 | **RevDev** | Alpha | Studio (Tauri) + Console (Go TUI) + local daemon. Ships in [RevDev](https://github.com/RevealUIStudio/revdev). Public binaries are not a GA release. |
 | **RevCon** | Active (MIT) | Editor config sync. Released library, no SLA. |
 | **RevSkills** | Active (MIT) | Agent skills library on GitHub. |
-| **RevForge** | Alpha | Operator kit tool. Private preview. |
 
 **Labels:** Production = real external users + a stable contract. Beta = production-ready code, deployed and dogfooded, pre-revenue. Alpha = works and ships, may break. Active (MIT) = released library, no SLA. Planned = not shipped to users.
 

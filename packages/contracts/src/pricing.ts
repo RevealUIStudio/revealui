@@ -227,12 +227,11 @@ export const FOUNDER_SERVICE_OFFERINGS: ServiceOffering[] = [
     name: 'Pilot',
     price: PILOT_PRICE,
     description:
-      'One site and one receipted action you operate. Includes 1 Adapter and the Domain add-on. Credits 100% to Launch if you start Launch within 45 days of Pilot start.',
+      'One site and one receipted action you operate. Includes 1 Adapter. Credits 100% to Launch if you start Launch within 45 days of Pilot start.',
     includes: [
       'One site',
       'One receipted action you operate',
       '1 Adapter included',
-      'Domain add-on included',
       'Full credit toward Launch if you start Launch within 45 days of Pilot start',
     ],
     deliverable: 'A working site and one receipted action on your accounts',
@@ -279,7 +278,7 @@ export const PERPETUAL_TIERS: PerpetualTier[] = [
   {
     name: 'Agency Perpetual',
     description:
-      'Perpetual Max-tier license for agencies: up to ten client deployments. License plus a thin kit, not an unattended RevForge Fleet stamp.',
+      'Max-tier license for agencies: up to ten client deployments. License plus a thin kit, not an unattended Fleet stamp.',
     features: [
       'All Max tier features',
       'License key never expires',

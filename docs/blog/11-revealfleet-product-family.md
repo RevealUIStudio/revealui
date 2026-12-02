@@ -9,7 +9,7 @@ author: Joshua Vaughn
 
 Most tools sell you a library. You install it, wire it into one corner of your app, and move on. RevealUI is built the other way around. It is a runtime that an entire family of products sits on top of, each one solving a problem you hit the moment you start running software for real.
 
-We call the family RevealFleet. RevealUI is the flagship: the agentic business runtime that gives you People, Content, Offers, Payments, and Agents pre-wired into one deployable system. The other four products are the tools we built to operate it, and we ship every one of them.
+We call the family RevealFleet. RevealUI is the flagship: the self-hosted AI agent runtime that gives you People, Content, Offers, Payments, and Agents pre-wired into one deployable system. The other four products are the tools we built to operate it, and we ship every one of them.
 
 This post is the map. It is also honest about where each product is, because "shipping" means different things at different stages, and you deserve to know which is which before you build on it.
 

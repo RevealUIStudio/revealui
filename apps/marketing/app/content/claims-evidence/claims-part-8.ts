@@ -34,7 +34,7 @@ export const claimsPart8: readonly ClaimEntry[] = [
   {
     file: 'nav.ts',
     exportPath: 'FOOTER_SOLO_OPERATOR_NOTE',
-    text: 'Built by one engineer in Tennessee. See our SLA for response times.',
+    text: 'Built by one engineer in Tennessee. See our support terms for response times.',
     evidence: [NAV_CONTENT, LEGAL_SLA_CONTENT],
   },
   {

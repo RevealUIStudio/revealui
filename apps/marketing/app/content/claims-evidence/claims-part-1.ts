@@ -921,7 +921,7 @@ export const claimsPart1: readonly ClaimEntry[] = [
   {
     file: 'pricing.ts',
     exportPath: 'PRICING_TRACK_C_SECTION.body',
-    text: 'Pro Perpetual lets you keep using your licensed version without a monthly subscription. Review the included update and support period before buying.',
+    text: 'A one-time license lets you keep using your licensed version without a monthly subscription. Review the included update and support period before buying.',
     evidence: [PERPETUAL, COMMERCIAL_POLICY],
   },
 ];
