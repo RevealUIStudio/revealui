@@ -31,11 +31,12 @@ export const METRICS = {
   /** UI components in `packages/presentation/`. Source: claim-drift countUIComponents. */
   uiComponents: 68,
   /**
-   * MCP servers in `packages/mcp/src/servers/*.ts` (excluding underscore-prefixed
-   * utilities). Includes `adapter.ts` (BaseAdapter + Vercel/Stripe/Neon concrete
-   * adapter subclasses). Source: claim-drift countMCPServers.
+   * MCP servers the product launches via revealui-mcp. Source: claim-drift
+   * countMCPServers, which counts keys in packages/mcp/src/cli.ts SERVERS.
+   * code-validator is repo-only and is not in the launcher. adapter.ts is a
+   * base class, not a server.
    */
-  mcpServers: 14,
+  mcpServers: 12,
   /** Drizzle pgTable declarations across packages/db/src/schema/. Source: claim-drift countDbTables. */
   dbTables: 124,
   /** License split. Source: claim-drift licenseSplit. */

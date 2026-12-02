@@ -9,10 +9,9 @@
  * affordances") at the discovery layer; complement to the /llms.txt prose
  * layer (revealui#720) and the existing /.well-known/agent.json A2A layer.
  *
- * Source of truth: `packages/mcp/README.md` ("14 MCP Servers" — enforced
- * by `pnpm validate:claims`). This manifest mirrors that list 1:1 and
- * MUST be updated alongside any addition or removal in
- * `packages/mcp/src/servers/`.
+ * Source of truth: the `SERVERS` map in `packages/mcp/src/cli.ts` (the
+ * servers `revealui-mcp` actually launches). This manifest mirrors that
+ * list and MUST be updated alongside any addition or removal there.
  *
  * License model: every server is FSL-1.1-MIT (Fair Source — per @revealui/mcp's
  * package.json). The `proGated` field reflects whether the server's
@@ -215,18 +214,6 @@ export const MCP_SERVERS: readonly McpServerEntry[] = [
     requiresCredentials: true,
   },
   {
-    id: 'code-validator',
-    name: 'Code Validator',
-    description:
-      'Validates code patterns and prevents AI-generated technical debt before code is written.',
-    category: 'development',
-    transport: 'stdio',
-    modulePath: '@revealui/mcp/dist/servers/code-validator.js',
-    license: 'FSL-1.1-MIT',
-    proGated: true,
-    requiresCredentials: false,
-  },
-  {
     id: 'next-devtools',
     name: 'Next.js DevTools',
     description: 'Next.js 16+ runtime diagnostics and automation.',
@@ -247,18 +234,6 @@ export const MCP_SERVERS: readonly McpServerEntry[] = [
     license: 'FSL-1.1-MIT',
     proGated: true,
     requiresCredentials: false,
-  },
-  {
-    id: 'email-provider',
-    name: 'Email Provider',
-    description:
-      'Internal helper for resolving email provider credentials and routing decisions across RevealFleet.',
-    category: 'helper',
-    transport: 'stdio',
-    modulePath: '@revealui/mcp/dist/servers/_email-provider.js',
-    license: 'FSL-1.1-MIT',
-    proGated: true,
-    requiresCredentials: true,
   },
 ];
 

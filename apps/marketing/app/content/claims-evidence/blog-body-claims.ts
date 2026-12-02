@@ -46,7 +46,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/open-runtime-for-fde-work',
     exportPath: 'body.2',
-    text: "A hosted product and a customer-controlled deployment offer different handoffs. RevealUI is the self-hosted runtime built for a different handoff. Your business and the agents that run it live under one roof. The design goal is agents governed through the same business system as your team. Actual permissions and recording depend on the configured workflow. Studio's job is the forward-deployed practice on that runtime: stamp, wire, hand over, leave the keys.",
+    text: "A hosted product and a customer-controlled deployment offer different handoffs. RevealUI is the self-hosted runtime built for a different handoff. Your business and the agents that run it live under one roof. The design goal is agents governed through the same business system as your team. Actual permissions and recording depend on the configured workflow. Studio's job is the forward-deployed practice on that runtime: set up, wire, hand over, leave the keys.",
     evidence: [
       {
         kind: 'code',
@@ -692,7 +692,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/shareable-upside',
     exportPath: 'body.17',
-    text: "**You can be left with it.** RevealUI Studio's job, when you hire us, is forward-deployed in spirit: stamp, wire, train, hand over. You keep the runtime. I spent a decade training people in retail. I know what unfinished training looks like. I do not want to sell unfinished training with a prettier UI.",
+    text: "**You can be left with it.** RevealUI Studio's job, when you hire us, is forward-deployed in spirit: set up, wire, train, hand over. You keep the runtime. I spent a decade training people in retail. I know what unfinished training looks like. I do not want to sell unfinished training with a prettier UI.",
     evidence: [
       { kind: 'code', ref: 'docs/blog/17-shareable-upside.md', note: 'body source paragraph 17' },
       {
@@ -1429,7 +1429,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/revealfleet-product-family',
     exportPath: 'body.12',
-    text: '**RevForge** (Beta) is a white-label stamping tool for operators. It generates branded, domain-locked RevealUI trial kits as self-hosted runtime instances, so an agency or platform can hand a customer their own deployment without forking anything by hand.',
+    text: '**RevForge** (Beta) is a white-label operator tool. It generates branded, domain-locked RevealUI trial kits as self-hosted runtime instances, so an agency or platform can hand a customer their own deployment without forking anything by hand.',
     evidence: [
       {
         kind: 'code',
@@ -4376,7 +4376,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/getting-started',
     exportPath: 'body.80',
-    text: 'RevealUI ships with 14 first-party MCP (Model Context Protocol) servers (including Stripe, Neon, Vercel, Playwright, Code Validator, and Next.js DevTools). See the full list in [`packages/mcp/src/servers/`](https://github.com/RevealUIStudio/revealui/tree/main/packages/mcp/src/servers). Let your AI agents interact directly with your business infrastructure.',
+    text: 'RevealUI ships with 12 launchable MCP (Model Context Protocol) servers (including Stripe, Neon, Vercel, Playwright, Code Validator, and Next.js DevTools). See the full list in [`packages/mcp/src/servers/`](https://github.com/RevealUIStudio/revealui/tree/main/packages/mcp/src/servers). Let your AI agents interact directly with your business infrastructure.',
     evidence: [
       { kind: 'code', ref: 'docs/blog/08-getting-started.md', note: 'body source paragraph 80' },
       {
@@ -4471,7 +4471,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/agent-first-future',
     exportPath: 'body.1',
-    text: '**Status note (updated 2026-05-18):** This post discusses the **agent-first future** RevealUI is building toward. Specifically: x402 micropayments (USDC on Base) (coming soon, [#93](https://github.com/RevealUIStudio/revealui/issues/93)) and the per-call MCP server marketplace (coming soon, [#526](https://github.com/RevealUIStudio/revealui/issues/526)) are **designed but not transactable today**. The x402 endpoints are code-complete behind `X402_ENABLED=false`; the marketplace ships its first-party catalog (14 MCP servers) but third-party publishing, payment proxying, and per-call billing are unbuilt. The Agent Card endpoint (`/.well-known/agent.json`) ships today; `payment-methods.json` ships with an `X402_ENABLED=false` empty-payments shape. See [What Works Today](../WHAT_WORKS_TODAY.md) for current shipping status of every system mentioned below.',
+    text: '**Status note (updated 2026-05-18):** This post discusses the **agent-first future** RevealUI is building toward. Specifically: x402 micropayments (USDC on Base) (coming soon, [#93](https://github.com/RevealUIStudio/revealui/issues/93)) and the per-call MCP server marketplace (coming soon, [#526](https://github.com/RevealUIStudio/revealui/issues/526)) are **designed but not transactable today**. The x402 endpoints are code-complete behind `X402_ENABLED=false`; the marketplace ships its first-party catalog (12 MCP servers) but third-party publishing, payment proxying, and per-call billing are unbuilt. The Agent Card endpoint (`/.well-known/agent.json`) ships today; `payment-methods.json` ships with an `X402_ENABLED=false` empty-payments shape. See [What Works Today](../WHAT_WORKS_TODAY.md) for current shipping status of every system mentioned below.',
     evidence: [
       {
         kind: 'code',
@@ -4811,7 +4811,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/agent-first-future',
     exportPath: 'body.21',
-    text: '| Protocol | Created by | Governed by | Purpose | RevealUI implementation | |---|---|---|---|---| | **A2A** (Agent-to-Agent) | Google | Linux Foundation (Agentic AI Foundation) | Agents discover and delegate work to other agents | Agent Cards at `/.well-known/agent.json`. `POST /a2a` advertises `tasks/send`; the handler currently chats or stubs rather than a full task lifecycle | | **MCP** (Model Context Protocol) | Anthropic | Open standard | Agents use tools exposed by MCP servers | 14 first-party MCP servers: Stripe, Neon, Vercel, Code Validator, Playwright, Next.js DevTools, plus the RevealUI-internal Content / Email / Memory / Stripe / Docs servers, the contracts introspection server, and the adapter base class | | **x402** (HTTP 402 Payment Required) | Coinbase | Open standard | Internet-native micropayments for machine-to-machine commerce | Per-call USDC payments on Base, Coinbase facilitator verification, marketplace payment proxy | | **OpenAPI** | OpenAPI Initiative | Linux Foundation | Machine-readable API descriptions | Auto-generated from Hono route definitions with Zod schemas |',
+    text: '| Protocol | Created by | Governed by | Purpose | RevealUI implementation | |---|---|---|---|---| | **A2A** (Agent-to-Agent) | Google | Linux Foundation (Agentic AI Foundation) | Agents discover and delegate work to other agents | Agent Cards at `/.well-known/agent.json`. `POST /a2a` advertises `tasks/send`; the handler currently chats or stubs rather than a full task lifecycle | | **MCP** (Model Context Protocol) | Anthropic | Open standard | Agents use tools exposed by MCP servers | 12 launchable MCP servers: Stripe, Neon, Vercel, Code Validator, Playwright, Next.js DevTools, plus the RevealUI-internal Content / Email / Memory / Stripe / Docs servers, the contracts introspection server | | **x402** (HTTP 402 Payment Required) | Coinbase | Open standard | Internet-native micropayments for machine-to-machine commerce | Per-call USDC payments on Base, Coinbase facilitator verification, marketplace payment proxy | | **OpenAPI** | OpenAPI Initiative | Linux Foundation | Machine-readable API descriptions | Auto-generated from Hono route definitions with Zod schemas |',
     evidence: [
       {
         kind: 'code',
@@ -5015,7 +5015,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/agent-first-future',
     exportPath: 'body.33',
-    text: 'RevealUI ships with 14 first-party MCP servers (full list in [`packages/mcp/src/servers/`](https://github.com/RevealUIStudio/revealui/tree/main/packages/mcp/src/servers)). The six that cover the core infrastructure stack:',
+    text: 'RevealUI ships with 12 launchable MCP servers (full list in [`packages/mcp/src/servers/`](https://github.com/RevealUIStudio/revealui/tree/main/packages/mcp/src/servers)). The six that cover the core infrastructure stack:',
     evidence: [
       {
         kind: 'code',
@@ -5919,7 +5919,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/open-source-and-pro',
     exportPath: 'body.8',
-    text: "The MCP framework is the one piece worth naming carefully: `@revealui/mcp` (the hypervisor, the 14 first-party servers, and the adapter base class) is one of the five Pro packages, Fair Source under FSL-1.1-MIT, not MIT. It's source-visible and converts to MIT two years after each release, but MCP integration is a paid capability today. I'd rather state that plainly than imply the AI tooling is free when it isn't.",
+    text: "The MCP framework is the one piece worth naming carefully: `@revealui/mcp` (the hypervisor, the 12 launchable servers) is one of the five Pro packages, Fair Source under FSL-1.1-MIT, not MIT. It's source-visible and converts to MIT two years after each release, but MCP integration is a paid capability today. I'd rather state that plainly than imply the AI tooling is free when it isn't.",
     evidence: [
       { kind: 'code', ref: 'docs/blog/06-open-source-and-pro.md', note: 'body source paragraph 8' },
       {
@@ -6047,7 +6047,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/open-source-and-pro',
     exportPath: 'body.16',
-    text: '**MCP framework** -- the hypervisor, 14 first-party servers, and the adapter base class that connect agents to tools',
+    text: '**MCP framework** -- the hypervisor and the 12 launchable servers that connect agents to tools',
     evidence: [
       {
         kind: 'code',
@@ -6166,7 +6166,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/open-source-and-pro',
     exportPath: 'body.23',
-    text: '| | Free (OSS) | Pro | Max | Enterprise | |---|---|---|---|---| | **Price** | Free forever | $49/month | $99/month | Contact sales / inquire | | **Sites** | 1 | 5 | 15 | Unlimited | | **Users/editors** | 3 | 25 | 100 | Unlimited | | **Agent tasks/mo** | Local AI | 10,000 | 50,000 | Unlimited | | **API rate limit** | 200 req/min | 300 req/min | 600 req/min | 1,000 req/min | | **Auth** | Session + OAuth (GitHub / Google / Vercel) | Same | Same | Session + OAuth + Enterprise SSO (OIDC/SAML SP-initiated, [#449](https://github.com/RevealUIStudio/revealui/issues/449)) | | **admin collections** | Unlimited | Unlimited | Unlimited | Unlimited | | **Real-time sync** | Basic | Full | Full | Full | | **Local AI inference (Snaps / Ollama)** | Yes | Yes | Yes | Yes | | **AI agents (orchestration)** | -- | Yes | Yes | Yes | | **AI memory** | -- | Full (working + episodic + vector) | Full | Full | | **Advanced inference config** | -- | -- | Yes | Yes | | **Stripe payments** | -- | Built-in | Built-in | Built-in | | **Monitoring dashboard** | -- | Yes | Yes | Yes | | **Custom domains** | -- | Yes | Yes | Yes | | **Multi-tenant** | -- | -- | -- | Yes | | **White-label** | -- | -- | -- | Yes (planned, [#515](https://github.com/RevealUIStudio/revealui/issues/515)) | | **Support** | Community | 24h U.S. business hours (4h critical) | 24h U.S. business hours (4h critical) | 24h U.S. business hours (4h critical) | | **Source code** | Full | Full | Full | Full |',
+    text: '| | Free (OSS) | Pro | Max | Enterprise | |---|---|---|---|---| | **Price** | Free forever | $49/month | $99/month | Contact sales / inquire | | **Sites** | 1 | 5 | 15 | Unlimited | | **Users/editors** | 3 | 25 | 100 | Unlimited | | **Agent tasks/mo** | Local AI | 10,000 | 50,000 | Unlimited | | **API rate limit** | 200 req/min | 300 req/min | 600 req/min | 1,000 req/min | | **Auth** | Session + OAuth (GitHub / Google / Vercel) | Same | Same | Session + OAuth + Enterprise SSO (OIDC/SAML SP-initiated, [#449](https://github.com/RevealUIStudio/revealui/issues/449)) | | **admin collections** | Unlimited | Unlimited | Unlimited | Unlimited | | **Real-time sync** | Basic | Full | Full | Full | | **Local AI inference (Snaps / Ollama)** | Yes | Yes | Yes | Yes | | **AI agents (orchestration)** | -- | Yes | Yes | Yes | | **AI memory** | -- | Full (working + episodic + vector) | Full | Full | | **Advanced inference config** | -- | -- | Yes | Yes | | **Stripe payments** | -- | Built-in | Built-in | Built-in | | **Monitoring dashboard** | -- | Yes | Yes | Yes | | **Custom domains** | -- | Yes | Yes | Yes | | **Multi-tenant** | -- | -- | -- | Yes | | **White-label** | -- | -- | -- | Yes (planned, [#515](https://github.com/RevealUIStudio/revealui/issues/515)) | | **Support** | Community | Reply within 1 business day | Reply within 1 business day | Reply within 1 business day | | **Source code** | Full | Full | Full | Full |',
     evidence: [
       {
         kind: 'code',
@@ -8138,7 +8138,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/five-primitives',
     exportPath: 'body.75',
-    text: 'RevealUI ships **14 first-party MCP (Model Context Protocol) servers** in `@revealui/mcp` (Fair Source, FSL-1.1-MIT, source-visible, converts to MIT two years after release). The most commonly used:',
+    text: 'RevealUI ships **12 launchable MCP (Model Context Protocol) servers** in `@revealui/mcp` (Fair Source, FSL-1.1-MIT, source-visible, converts to MIT two years after release). The most commonly used:',
     evidence: [
       {
         kind: 'code',
@@ -9006,7 +9006,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/local-first-ai-stack',
     exportPath: 'body.31',
-    text: '**MCP integrations**  -  14 first-party MCP servers (Stripe, Neon, Vercel, Playwright, Code Validator, Next.js DevTools, plus RevealUI-internal Content / Email / Memory / Stripe / Docs servers, the contracts introspection server, and the adapter base class)',
+    text: '**MCP integrations**  -  12 launchable MCP servers (Stripe, Neon, Vercel, Playwright, Code Validator, Next.js DevTools, plus RevealUI-internal Content / Email / Memory / Stripe / Docs servers, the contracts introspection server)',
     evidence: [
       {
         kind: 'code',
@@ -10505,7 +10505,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/why-we-built-revealui',
     exportPath: 'body.11',
-    text: 'The "modern stack" answer is to stitch together a dozen SaaS tools. Clerk for auth. Stripe for payments. Contentful or Sanity for content. An admin framework like Retool or AdminJS. Maybe a hosted AI API for the intelligence layer. Each tool has its own API, its own billing, its own breaking changes, and its own vendor lock-in.',
+    text: 'The "modern stack" answer is to stitch together a dozen SaaS tools. A hosted service for auth. Another for payments. Another for content. An admin framework on top. Maybe a hosted AI API for the intelligence layer. Each tool has its own API, its own billing, its own breaking changes, and its own vendor lock-in.',
     evidence: [
       {
         kind: 'code',
@@ -10539,7 +10539,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/why-we-built-revealui',
     exportPath: 'body.13',
-    text: "I've watched teams burn entire quarters just getting Clerk sessions to propagate correctly to their Payload admin instance while Stripe webhooks fire into a custom endpoint that has to manually reconcile user IDs across three different systems. That's not building a product. That's plumbing.",
+    text: "I've watched teams burn entire quarters just getting auth sessions to propagate correctly to their admin instance while payments processor webhooks fire into a custom endpoint that has to manually reconcile user IDs across three different systems. That's not building a product. That's plumbing.",
     evidence: [
       {
         kind: 'code',
@@ -11219,7 +11219,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/why-we-built-revealui',
     exportPath: 'body.53',
-    text: '**14 first-party MCP servers** in `@revealui/mcp`',
+    text: '**12 launchable MCP servers** in `@revealui/mcp`',
     evidence: [
       {
         kind: 'code',

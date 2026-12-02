@@ -19,7 +19,7 @@ Centralized MCP server infrastructure, configuration, and documentation for Reve
 
 This package contains everything MCP-related:
 
-- **14 MCP Servers** - Code Validator, Contracts Introspection, RevealUI Docs, Knowledge Graph, Neon, Next.js DevTools, Playwright, RevealUI Content, RevealUI Email, RevealUI Memory, RevealUI Stripe, Stripe, Vercel, and the Adapter base (BaseAdapter with retry and idempotency, plus the Vercel/Stripe/Neon adapter subclasses). This roster matches the CI counter in `scripts/validate/claim-drift.ts` (adapter counted, the underscore-prefixed email-provider and kg-principal utilities not); the count is enforced by `pnpm validate:claims`. Of the 14, nine are RevealUI-authored and five are first-party launchers that start vendor MCP server packages.
+- **12 MCP Servers** - the servers `revealui-mcp` actually launches, from the `SERVERS` map in `packages/mcp/src/cli.ts`: contracts, docs, knowledge-graph, neon, next-devtools, playwright, revealui-content, revealui-email, revealui-memory, revealui-stripe, stripe, and vercel. `code-validator` is repo-only (tsx, excluded from the build) and is not in the launcher. `adapter.ts` is a base class, not a server. The count is enforced by `pnpm validate:claims` via `countMCPServers()`. Six are RevealUI-authored stdio servers; five are launchers that start an upstream MCP package; knowledge-graph is a first-party launcher.
 - **MCPHypervisor (incubating)** - Multi-server process manager in source (`src/hypervisor.ts`). Not started by apps at boot today (ADR-007). Use `revealui-mcp` / per-server launchers for day-to-day attach.
 - **Configuration Templates** - For Claude Code / Claude Desktop
 - **Utilities** - Config management, database adapters
@@ -259,5 +259,5 @@ FSL-1.1-MIT (Fair Source — converts to MIT after 2 years). See [LICENSE](../..
 ---
 
 **Status:** ✅ Consolidated and Active
-**Servers:** 13 available (ground truth: `pnpm validate:claims` — source of truth is `packages/mcp/src/servers/`)
+**Servers:** 12 available (ground truth: the `SERVERS` map in `packages/mcp/src/cli.ts`, which is what `revealui-mcp` launches).
 **Last Updated:** 2026-05-03

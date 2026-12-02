@@ -15,7 +15,7 @@ This page is the canonical external wording for RevealUI. Other surfaces should 
 
 ## What is RevealUI?
 
-RevealUI is the agentic business runtime startups operate on their own domain. Existing tools report in; you keep the stack. It ships five primitives — people, content, offers, payments, and agents — pre-wired in one deployable system so humans and agents share the same permissions, API, and data model. “Content” here means offers and pages you already ship, **not** a live Contents/Videos CMS SKU. OSS packages are MIT. Pro packages are Fair Source (FSL-1.1-MIT) and convert to MIT two years after each release. RevealUI is the runtime at the center of RevealFleet. The Knowledge Graph (`@revealui/knowledge-graph`) is a first-class Electric+CRDT contract surface in the runtime — not a fourth Studio SKU.
+Your self-hosted AI agent runtime, on your own domain. Start with a Consultation, prove it with a Pilot, own it with Launch. Existing tools report in; you keep the stack. It ships five primitives (people, content, offers, payments, and agents) pre-wired in one deployable system so humans and agents share the same permissions, API, and data model. "Content" here means offers and pages you already ship, **not** a live Contents/Videos CMS SKU. OSS packages are MIT. The 1.x line converts to the MIT license on April 8, 2028. RevealUI is the runtime at the center of RevealFleet. The Knowledge Graph (`@revealui/knowledge-graph`) is a first-class Electric+CRDT contract surface in the runtime, not a fourth Studio SKU.
 
 That paragraph is the product definition. Supporting facts:
 
@@ -73,7 +73,7 @@ Source of truth for gates: `packages/core/src/features.ts` (`featureTierMap`). `
 | White-label branding | | | | Planned ([#515](https://github.com/RevealUIStudio/revealui/issues/515)) |
 | Enterprise SSO | | | | Operator preview ([#449](https://github.com/RevealUIStudio/revealui/issues/449)) |
 
-Support response is not a feature flag. The published commitment is the same for every paid tier: 24 hours during U.S. business hours, 4 hours for a critical issue. See [SLA](./SLA.md). Some older pricing strings still say "48h" for Pro or "Slack (4h)" for Enterprise. Those strings are stale relative to the published SLA.
+Support response is not a feature flag. Email support: replies within 1 business day (Care, Owner Edition while renewed). Care clients get priority support during business hours. See [support terms](./SLA.md).
 
 ---
 

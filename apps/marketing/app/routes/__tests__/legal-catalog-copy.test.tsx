@@ -21,15 +21,15 @@ describe('refund and support leftover catalog copy', () => {
     (_name, Page) => {
       const { container } = render(<Page />);
       const text = container.textContent ?? '';
-      expect(text).toContain('2026-10-04');
+      expect(text).toContain('2026-12-01');
       expect(text).toContain('new purchases made after it is published');
       expect(text).toContain(
         'Agreements accepted before publication retain their stated support commitments',
       );
       expect(text).toContain('not guaranteed response times or guaranteed coverage');
       expect(text).toContain('no backup support staff or on-call rotation');
-      expect(text).toContain('24');
-      expect(text).toContain('4');
+      expect(text).toContain('1 business day');
+      expect(text).not.toMatch(/4 hours|24 hours|99%/);
       expect(text).not.toContain('48 business hours');
     },
   );
@@ -37,10 +37,14 @@ describe('refund and support leftover catalog copy', () => {
   it('keeps the infrastructure and maintenance commitments separate from best-effort support', () => {
     const { container } = render(<SlaPage />);
     const text = container.textContent ?? '';
-    expect(text).toContain('99% uptime, measured monthly');
+    expect(text).toContain('RevealUI does not publish an uptime target');
+    expect(text).not.toContain('99%');
     expect(text).toContain('at least 48 hours of advance notice');
-    expect(text).toContain('within 24 hours for requests received on weekdays');
-    expect(text).toContain('9am to 5pm U.S. Central Time');
+    expect(text).toContain('Email support: replies within 1 business day.');
+    expect(text).toContain('Care clients get priority support during business hours.');
+    expect(text).toContain(
+      'You run it on your infrastructure. Care includes monitoring and incident help.',
+    );
     expect(text).not.toContain('actual uptime is typically');
     expect(text).not.toContain('We often beat');
   });

@@ -33,7 +33,7 @@ pnpm add @revealui/ai
 Install a model via Ubuntu Inference Snaps (canonical default — install + run yourself today; Studio lifecycle pending):
 
 ```bash
-sudo snap install gemma3             # default — Google US-origin; 270m fits 4GB WSL
+sudo snap install gemma3             # default: Google US-origin; 270m fits 4GB WSL
 # or: sudo snap install gemma4                 # Google US-origin general + vision + tools
 # or: sudo snap install nemotron-3-nano        # NVIDIA US-origin heavy / capable hosts
 # or: sudo snap install nemotron-3-nano-omni   # NVIDIA multimodal
@@ -119,7 +119,7 @@ Install: `sudo snap install <name>`. Each snap serves an OpenAI-compatible API a
 **Muse Glimmer** is an Ollama- / OpenAI-compatible local inference endpoint.
 It is **not** a Meta model SKU and **not** a RevealUI product SKU.
 The product US-origin Inference Snap allowlist remains Canonical Ubuntu snaps only
-(`gemma3`, `gemma4`, `nemotron-3-nano`, `nemotron-3-nano-omni`) —
+(`gemma3`, `gemma4`, `nemotron-3-nano`, `nemotron-3-nano-omni`).
 SSOT: `packages/ai/src/llm/providers/us-origin-snaps.ts`.
 Point RevealUI at Glimmer the same way as any OpenAI-compatible / Ollama base URL;
 do not add it to the Ubuntu snap catalog.

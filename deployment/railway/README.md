@@ -15,8 +15,8 @@ running-but-unusable deployment.
 
 ## Who this is for
 
-RevealUI's self-hosted runtime enforces a real license at boot for RevForge-
-stamped Fleet kits (this is by design, not a bug we're working around, and it
+RevealUI's self-hosted runtime enforces a real license at boot for RevForge
+Fleet kits (this is by design, not a bug we're working around, and it
 does not change here). As of GAP-436 (owner-ruled 2026-07-26), a **plain**
 self-hosted boot — this template included — can instead run at Free (OSS)
 tier with no license at all: set `REVEALUI_ALLOW_UNLICENSED_SELF_HOST=true` on

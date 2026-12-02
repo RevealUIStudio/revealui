@@ -48,7 +48,7 @@ You have:
 - **Billing:** Stripe checkout, subscriptions, trials, webhooks, grace periods, and a billing portal
 - **Admin dashboard:** manage users, content, billing, and settings out of the box
 - **68 UI components:** built with Tailwind CSS v4, zero external UI dependencies
-- **14 MCP servers:** agents discover and use your business data through the same API humans use
+- **12 MCP servers:** agents discover and use your business data through the same API humans use
 - **Type-safe throughout:** Zod schemas shared between client, server, database, and agent tools
 
 No assembly required. Define your data once. Humans manage it through the dashboard, agents operate on it through MCP. Same permissions, same audit trail.
@@ -61,7 +61,7 @@ No assembly required. Define your data once. Humans manage it through the dashbo
 | **Content**      | Collections, rich text (Lexical), media, draft/live, REST API    | Collections auto-exposed as MCP tools. No integration step.  |
 | **Offers**       | Product catalog, pricing tiers, usage tracking                   | Feature gates control which agent capabilities unlock.       |
 | **Payments**     | Stripe checkout, subscriptions, webhooks, billing portal         | Same Stripe primitives, available to agents.                 |
-| **Agents**       | AI agents, open-model inference, task history _(Pro)_            | A2A protocol, CRDT memory, 14 MCP servers.                   |
+| **Agents**       | AI agents, open-model inference, task history _(Pro)_            | A2A protocol, CRDT memory, 12 MCP servers.                   |
 
 ## Open-model first
 
@@ -340,7 +340,7 @@ RevealUI is MIT-licensed and free to use. Sponsorship funds development, documen
 This repository is dual-licensed:
 
 - **OSS packages** (most of the repo, including every `@revealui/*` package without its own in-package `LICENSE` file): MIT. See [LICENSE](LICENSE).
-- **Pro packages** (`@revealui/ai`, `@revealui/engines`, `@revealui/harnesses`, `@revealui/mcp`, `@revealui/services`): Functional Source License v1.1 with MIT Future License (FSL-1.1-MIT). Source-available for non-competing use, automatically converts to MIT on each package's Change Date (~2 years from first FSL publish). See [LICENSE.commercial](LICENSE.commercial) for the dual-license explainer and each Pro package's `LICENSE` file for canonical terms.
+- **Pro packages** (`@revealui/ai`, `@revealui/engines`, `@revealui/harnesses`, `@revealui/mcp`, `@revealui/services`): Functional Source License v1.1 with MIT Future License (FSL-1.1-MIT). Source-available for non-competing use. The 1.x line converts to the MIT license on April 8, 2028. See [LICENSE.commercial](LICENSE.commercial) for the dual-license explainer and each Pro package's `LICENSE` file for canonical terms.
 
 For commercial licensing alternatives or licensing questions: founder@revealui.com.
 

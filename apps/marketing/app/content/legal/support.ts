@@ -7,13 +7,13 @@ import type { LegalSection } from './privacy';
 
 export const SUPPORT_META = {
   title: 'Support',
-  lastUpdated: 'October 4, 2026',
+  lastUpdated: 'December 1, 2026',
   intro:
     'RevealUI Studio is a solo-operator company. We want to help you succeed with RevealUI, and we want to be honest about what kind of help we can offer, on what timeline, and through which channels. This page covers all three.',
   notice: {
     variant: 'info' as const,
     title: 'One channel for direct support, three for community + docs',
-    body: `For account-specific issues, billing, or anything sensitive, email support. ${PAID_SUPPORT_POLICY.summary}. Full detail, including protection for earlier agreements, is on our SLA page.`,
+    body: `For account-specific issues, billing, or anything sensitive, email support. ${PAID_SUPPORT_POLICY.emailResponse} Full detail, including protection for earlier agreements, is on our support terms page.`,
   },
 } as const;
 
@@ -33,7 +33,7 @@ export const SUPPORT_SECTIONS: readonly LegalSection[] = [
   {
     heading: '2. Response targets and earlier agreements',
     paragraphs: [
-      `Email ${SITE.emails.support}. ${PAID_SUPPORT_POLICY.standardResponse} ${PAID_SUPPORT_POLICY.criticalResponse} Complex issues may need multiple rounds of correspondence after that first response. Full detail is on our SLA page at https://revealui.com/sla.`,
+      `${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.priorityResponse} Complex issues may need multiple rounds of correspondence after that first response. ${PAID_SUPPORT_POLICY.transition} Full detail is at https://revealui.com/sla.`,
       PAID_SUPPORT_POLICY.coverage,
       PAID_SUPPORT_POLICY.applicability,
       'GitHub Issues and Discussions: best-effort. We read them, but we may not respond instantly. If something is urgent, email is the right channel.',
@@ -85,7 +85,7 @@ export const SUPPORT_SECTIONS: readonly LegalSection[] = [
   {
     heading: '7. Premium support',
     paragraphs: [
-      `Every paid tier has the same prospective response targets: ${PAID_SUPPORT_POLICY.summary}. We do not offer a faster staffed tier. Earlier agreements retain their stated support commitments.`,
+      `Email support: replies within 1 business day (Care, Owner Edition while renewed). ${PAID_SUPPORT_POLICY.priorityResponse} We do not offer a Slack on-call rotation, and we would rather tell you that plainly than promise something we cannot staff as a solo operator. ${PAID_SUPPORT_POLICY.transition}`,
       'Enterprise customers who need a dedicated Slack channel, a named technical contact, or scheduled architecture reviews should contact us before purchase to confirm scope and timeline.',
     ],
   },

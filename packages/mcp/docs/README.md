@@ -29,9 +29,8 @@ Complete guide for setting up and using Model Context Protocol (MCP) servers in 
 
 ## Overview
 
-RevealUI includes 14 MCP servers for enhanced AI capabilities (ground-truth count enforced by `pnpm validate:claims`):
+RevealUI includes 12 MCP servers for enhanced AI capabilities (ground-truth count enforced by `pnpm validate:claims`):
 
-- **Code Validator MCP** — Static analysis and code quality checks
 - **Contracts Introspection MCP** — Read-only catalog of every `@revealui/contracts` category as MCP resources + per-category `validate_*` tools (F8 Phase 1 of the protocol-pyramid ADR; not Pro-gated)
 - **Knowledge Graph MCP** — Fleet knowledge graph search, neighbors, paths, and additive episode ingest
 - **Neon MCP** — NeonDB database operations and SQL queries
@@ -43,7 +42,6 @@ RevealUI includes 14 MCP servers for enhanced AI capabilities (ground-truth coun
 - **RevealUI Stripe MCP** — RevealUI-specific Stripe ops (billing portal, webhooks, tier enforcement)
 - **Stripe MCP** — Generic Stripe payment / subscription / invoice ops
 - **Vercel MCP** — Vercel deploy, env var, log inspection
-- **Email Provider** — shared helper surface for other email-capable servers
 
 All servers are **free** and run locally as npm packages.
 

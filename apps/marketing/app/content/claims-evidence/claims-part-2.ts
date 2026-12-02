@@ -67,13 +67,13 @@ export const claimsPart2: readonly ClaimEntry[] = [
   {
     file: 'pricing.ts',
     exportPath: 'PRICING_AGENT_X402.body',
-    text: 'The HTTP 402 (x402) payment rail ships in the code and stays off by default. Built on the open x402 standard, with a Coinbase-compatible facilitator implemented. It is not included today: X402_ENABLED is off, and this is not a live payments product until an operator turns the flag on.',
+    text: 'The HTTP 402 (x402) payment rail ships in the code and stays off by default. Built on the open x402 standard, with a standards-compatible payment facilitator implemented. It is not included today: X402_ENABLED is off, and this is not a live payments product until an operator turns the flag on.',
     evidence: [X402, X402_FACILITATOR],
   },
   {
     file: 'pricing.ts',
     exportPath: 'PRICING_AGENT_MCP.body',
-    text: 'N production MCP servers for any MCP-capable IDE (Cursor, Claude Code, Copilot, Zed, and others), including Stripe, Neon, Vercel, Playwright, Next.js DevTools, pages and offers, and email. First-party servers ship today. Discovery via marketplace.json and the servers list is a preview; the third-party catalog, charging, and payouts are not open. (interpolated: N from METRICS.mcpServers)',
+    text: 'N production MCP servers for any MCP-capable IDE or coding assistant, including servers for coding tools, payments, databases, app hosting, browser testing, email, and docs. First-party servers ship today. Discovery via marketplace.json and the servers list is a preview; the third-party catalog, charging, and payouts are not open. (interpolated: N from METRICS.mcpServers)',
     match: 'path',
     evidence: [MCP_SERVERS],
   },
@@ -116,7 +116,7 @@ export const claimsPart2: readonly ClaimEntry[] = [
   {
     file: 'pricing.ts',
     exportPath: 'SUBSCRIPTION_TIERS[0].features[5]',
-    text: 'Local AI inference (Inference Snaps / Ollama)',
+    text: 'Local AI inference (open-model runtimes)',
     evidence: [OPEN_WEIGHT],
   },
   {
@@ -158,7 +158,7 @@ export const claimsPart2: readonly ClaimEntry[] = [
   {
     file: 'pricing.ts',
     exportPath: 'SUBSCRIPTION_TIERS[1].features[14]',
-    text: PAID_SUPPORT_POLICY.summary,
+    text: PAID_SUPPORT_POLICY.emailResponse,
     evidence: [PAID_SUPPORT_POLICY_CONTENT, PAID_SUPPORT_POLICY_RENDERED_TEST, SLA_PAGE],
   },
   {
@@ -187,6 +187,13 @@ export const claimsPart2: readonly ClaimEntry[] = [
   },
   {
     file: 'pricing.ts',
+    exportPath: 'SUBSCRIPTION_TIERS[1].features[7]',
+    proofGrade: 'behavior',
+    text: 'Built-in payments processor integration',
+    evidence: [BILLING, TIER_GATES],
+  },
+  {
+    file: 'pricing.ts',
     exportPath: 'SUBSCRIPTION_TIERS[1].features[6]',
     text: 'Signed audit log plus downloadable Merkle roots you verify offline',
     evidence: [
@@ -209,7 +216,7 @@ export const claimsPart2: readonly ClaimEntry[] = [
   {
     file: 'pricing.ts',
     exportPath: 'SUBSCRIPTION_TIERS[2].features[5]',
-    text: PAID_SUPPORT_POLICY.summary,
+    text: PAID_SUPPORT_POLICY.emailResponse,
     evidence: [PAID_SUPPORT_POLICY_CONTENT, PAID_SUPPORT_POLICY_RENDERED_TEST, SLA_PAGE],
   },
   {
@@ -239,7 +246,7 @@ export const claimsPart2: readonly ClaimEntry[] = [
   {
     file: 'pricing.ts',
     exportPath: 'SUBSCRIPTION_TIERS[3].features[6]',
-    text: PAID_SUPPORT_POLICY.summary,
+    text: PAID_SUPPORT_POLICY.emailResponse,
     evidence: [PAID_SUPPORT_POLICY_CONTENT, PAID_SUPPORT_POLICY_RENDERED_TEST, SLA_PAGE],
   },
   {
@@ -263,7 +270,7 @@ export const claimsPart2: readonly ClaimEntry[] = [
   {
     file: 'pricing.ts',
     exportPath: 'PUBLIC_PERPETUAL_TIERS[0].features[3]',
-    text: PAID_SUPPORT_POLICY.summary,
+    text: PAID_SUPPORT_POLICY.emailResponse,
     evidence: [PAID_SUPPORT_POLICY_CONTENT, PAID_SUPPORT_POLICY_RENDERED_TEST, SLA_PAGE],
   },
   {
@@ -383,14 +390,14 @@ export const claimsPart2: readonly ClaimEntry[] = [
   {
     file: 'pricing-faq.ts',
     exportPath: 'PRICING_FAQS[8].answer',
-    text: 'Enterprise is a license. Contact us to inquire. See /sla for support and uptime commitments. (interpolated: SITE.emails.support)',
+    text: 'Enterprise is a license. Contact us to inquire. See /sla for support terms. (interpolated: SITE.emails.support)',
     match: 'path',
     evidence: [COMMERCIAL_POLICY, SLA_PAGE],
   },
   {
     file: 'pricing-faq.ts',
     exportPath: 'PRICING_FAQS[9].answer',
-    text: 'RevealUI Studio ships RevealFleet. RevealUI is the lead product and the buyable runtime on this site. RevealFleet sits with the tools you already use: Stripe, Neon, Vercel, GitHub, Google Calendar, Gmail, and a BYO model. The catalog is Free, Pro at $49, Max at $99, Enterprise by inquiry, and Pro Perpetual at $1,499. RevVault is encrypted secret management inside Pro. It is not a separate paid SKU.',
+    text: 'RevealUI Studio ships RevealFleet. RevealUI is the lead product and the buyable runtime on this site. RevealFleet sits with the tools you already use: payments, database, hosting, git, calendar, mail, and a BYO model. The catalog is Free, Pro at $49, Max at $99, Enterprise by inquiry, and Pro Perpetual at $1,499. RevVault is encrypted secret management inside Pro. It is not a separate paid SKU.',
     evidence: [REPO, COMMERCIAL_POLICY, PRICING_FALLBACKS, REVVAULT_REPO],
   },
   {

@@ -368,7 +368,7 @@ Automatic health-check sweep with auto-suspend (3 consecutive failures, 5-minute
 
 ## Disputes and refunds (planned)
 
-A `POST /api/marketplace/disputes` endpoint and an automatic-refund policy (HTTP 5xx, timeouts, proxy failures) are on the marketplace roadmap. Until that work lands, billing disputes are handled manually — contact [support@revealui.com](mailto:support@revealui.com).
+A `POST /api/marketplace/disputes` endpoint and an automatic-refund policy (HTTP 5xx, timeouts, proxy failures) are on the marketplace roadmap. Until that work lands, billing disputes are handled manually. Contact [support@revealui.com](mailto:support@revealui.com).
 
 ---
 

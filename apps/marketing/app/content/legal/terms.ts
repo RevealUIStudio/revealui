@@ -75,7 +75,7 @@ export const TERMS_SECTIONS: readonly LegalSection[] = [
       },
       {
         heading: 'Support response policy',
-        paragraph: `${PAID_SUPPORT_POLICY.summary}. ${PAID_SUPPORT_POLICY.coverage} ${PAID_SUPPORT_POLICY.applicability} See https://revealui.com/support and https://revealui.com/sla for hours, scope, and contact details.`,
+        paragraph: `${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.coverage} ${PAID_SUPPORT_POLICY.applicability} See https://revealui.com/support and https://revealui.com/sla for hours, scope, and contact details.`,
       },
     ],
   },

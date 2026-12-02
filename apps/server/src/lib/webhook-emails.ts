@@ -188,7 +188,7 @@ export async function sendPerpetualLicenseActivatedEmail(
     : '';
   const agencyKitBlock = isAgencyKit
     ? `<p>This is your <strong>Agency Founding Kit</strong> license: Max-tier features, up to <strong>10 client deployments</strong>, and a key that never expires.</p>
-<p style="font-size: 14px; color: #666;">A thin kit package (START-HERE + stamp config) is prepared automatically after purchase and emailed with a download link. You can also open your license page any time to copy the key.</p>`
+<p style="font-size: 14px; color: #666;">A thin kit package (START-HERE + kit config) is prepared automatically after purchase and emailed with a download link. You can also open your license page any time to copy the key.</p>`
     : '';
   await sendEmail({
     to,
@@ -230,7 +230,7 @@ export async function sendAgencyKitPackageEmail(
     html: emailShell(
       'Kit Package Ready',
       `<h1 style="color: #2563eb;">Your Agency Founding Kit package is ready</h1>
-<p>We prepared a thin stamp package for <strong>${escapeHtml(company)}</strong>: START-HERE.md, revforge.json, and a manifest (maxSites 10, perpetual Max).</p>
+<p>We prepared a thin kit package for <strong>${escapeHtml(company)}</strong>: START-HERE.md, revforge.json, and a manifest (maxSites 10, perpetual Max).</p>
 <p>Your <strong>license key</strong> was sent in the previous email and stays on your account license page. This download does not re-send the JWT.</p>
 ${ctaButton(downloadUrl, 'Download kit package')}
 <p style="font-size: 14px; color: #666;">The link expires in 48 hours. After that, contact support or open your license page for next steps.</p>

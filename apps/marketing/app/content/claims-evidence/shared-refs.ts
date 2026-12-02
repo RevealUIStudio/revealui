@@ -630,7 +630,7 @@ export const LICENSE_RUNTIME_GATE_TEST: EvidenceRef = {
 export const PAID_SUPPORT_POLICY_CONTENT: EvidenceRef = {
   kind: 'code',
   ref: 'packages/contracts/src/public-catalog.ts',
-  note: 'PAID_SUPPORT_POLICY revision 2026-10-04: prospective best-effort targets and protection for earlier accepted agreements',
+  note: 'PAID_SUPPORT_POLICY revision 2026-12-01: prospective best-effort targets and protection for earlier accepted agreements',
 };
 
 export const PAID_SUPPORT_POLICY_RENDERED_TEST: EvidenceRef = {

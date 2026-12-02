@@ -55,7 +55,7 @@ export const PRICING_VALUE_BAND = {
   body: 'Build on shared accounts, content, offers, and billing. Add the agent layer when you need it. Your license covers RevealUI; hosting, your database, and model usage are separate costs.',
   points: [
     'One runtime, not five separate SaaS subscriptions',
-    'Self-host on Vercel, Cloudflare, Fly, Hetzner, or your own metal',
+    'Self-host on a cloud host, an edge platform, a VPS provider, or your own metal',
     'Full source code access on every tier',
     'You provide model access and pay your infrastructure or provider costs',
   ],
@@ -92,12 +92,12 @@ export const PRICING_AGENT_A2A = {
 export const PRICING_AGENT_X402 = {
   heading: 'x402-Native Payments',
   badge: 'Off by default',
-  body: 'The HTTP 402 (x402) payment rail ships in the code and stays off by default. Built on the open x402 standard, with a Coinbase-compatible facilitator implemented. It is not included today: X402_ENABLED is off, and this is not a live payments product until an operator turns the flag on.',
+  body: 'The HTTP 402 (x402) payment rail ships in the code and stays off by default. Built on the open x402 standard, with a standards-compatible payment facilitator implemented. It is not included today: X402_ENABLED is off, and this is not a live payments product until an operator turns the flag on.',
 } as const;
 
 export const PRICING_AGENT_MCP = {
   heading: 'MCP Servers',
-  body: `${METRICS.mcpServers} production MCP servers for any MCP-capable IDE (Cursor, Claude Code, Copilot, Zed, and others), including Stripe, Neon, Vercel, Playwright, Next.js DevTools, pages and offers, and email. First-party servers ship today. Discovery via marketplace.json and the servers list is a preview; the third-party catalog, charging, and payouts are not open.`,
+  body: `${METRICS.mcpServers} production MCP servers for any MCP-capable IDE or coding assistant, including servers for coding tools, payments, databases, app hosting, browser testing, email, and docs. First-party servers ship today. Discovery via marketplace.json and the servers list is a preview; the third-party catalog, charging, and payouts are not open.`,
   docsLink: {
     label: 'MCP docs →',
     href: SITE.urls.docsMcp,

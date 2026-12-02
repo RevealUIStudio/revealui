@@ -67,22 +67,21 @@ export interface PricingResponse {
  * It does not rewrite commitments in an earlier accepted agreement.
  */
 export const PAID_SUPPORT_POLICY = {
-  revision: '2026-10-04',
-  standardResponseHours: 24,
-  criticalResponseHours: 4,
-  summary: 'Email support (best-effort targets: 24h weekdays / 4h critical)',
-  standardResponse:
-    'We aim to reply within 24 hours for requests received on weekdays. Support hours are Monday through Friday, 9am to 5pm U.S. Central Time, excluding U.S. federal holidays. Requests received outside those hours may take longer.',
-  criticalResponse:
-    'Critical issues have a best-effort response target of 4 hours, any day. A critical issue is one where your data is at risk or you cannot use the product you purchased at all.',
+  revision: '2026-12-01',
+  summary: 'Support response time: replies within 1 business day.',
+  standardResponse: 'Support response time: replies within 1 business day.',
+  emailResponse: 'Email support: replies within 1 business day.',
+  priorityResponse: 'Care clients get priority support during business hours.',
+  infrastructure: 'You run it on your infrastructure. Care includes monitoring and incident help.',
+  transition: 'If you signed before this change, your current terms apply until renewal.',
   coverage:
     'RevealUI Studio is operated by one person, with no backup support staff or on-call rotation. These response times are targets, not guaranteed response times or guaranteed coverage.',
   applicability:
-    'This support policy (revision 2026-10-04) applies to new purchases made after it is published. Agreements accepted before publication retain their stated support commitments; this policy does not reduce them.',
+    'This support policy (revision 2026-12-01) applies to new purchases made after it is published. Agreements accepted before publication retain their stated support commitments; this policy does not reduce them.',
 } as const;
 
-/** Same prospective email targets for every paid tier; no faster staffed tier. */
-export const PAID_TIER_SUPPORT = PAID_SUPPORT_POLICY.summary;
+/** Paid subscription cards use the email-channel line. Care adds priority support during business hours. */
+export const PAID_TIER_SUPPORT = PAID_SUPPORT_POLICY.emailResponse;
 
 export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
   {
@@ -95,7 +94,7 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
       'Up to 3 users/editors',
       'Session-based auth',
       'Basic real-time sync',
-      'Local AI inference (Inference Snaps / Ollama)',
+      'Local AI inference (open-model runtimes)',
       'Community support',
       'Full source code access',
     ],
@@ -115,7 +114,7 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
       'AI agents (local + cloud via RevealUI harness)',
       'Full AI memory (working + episodic + vector)',
       'Signed audit log plus downloadable Merkle roots you verify offline',
-      'Built-in Stripe payments',
+      'Built-in payments processor integration',
       'Full real-time sync',
       'Monitoring dashboard',
       'Custom domain mapping',
