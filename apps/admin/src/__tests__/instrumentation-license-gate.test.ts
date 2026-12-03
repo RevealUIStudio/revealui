@@ -101,7 +101,7 @@ describe('instrumentation.ts register() — Forge boot license enforcement (GAP-
 
     expect(exitSpy).toHaveBeenCalledWith(1);
     expect(stderrSpy).toHaveBeenCalledWith(
-      expect.stringContaining('REVEALUI_LICENSE_KEY is required for RevForge'),
+      expect.stringContaining('REVEALUI_LICENSE_KEY is required for Fleet kit deployments'),
     );
   });
 

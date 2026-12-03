@@ -7,7 +7,7 @@ category: planning
 audience: developer
 ---
 
-> Agentic business runtime. Build your business, not your boilerplate.
+> Your self-hosted AI agent runtime. Build your business, not your boilerplate.
 
 This roadmap is an honesty document. It names what ships today, what is in flight, and what is planned. It is not a sales forecast.
 
@@ -29,7 +29,6 @@ Labels match the `/products` page.
 | **RevDev** | Alpha | Studio (Tauri) + Console (Go TUI) + local daemon. Ships in [RevDev](https://github.com/RevealUIStudio/revdev). Public binaries are not a GA release. |
 | **RevCon** | Active (MIT) | Editor config sync. Released library, no SLA. |
 | **RevSkills** | Active (MIT) | Agent skills library on GitHub. |
-| **RevForge** | Alpha | Operator stamping tool. Private preview. |
 
 **Labels:** Production = real external users + a stable contract. Beta = production-ready code, deployed and dogfooded, pre-revenue. Alpha = works and ships, may break. Active (MIT) = released library, no SLA. Planned = not shipped to users.
 
@@ -47,7 +46,7 @@ Labels match the `/products` page.
 - **Database.** 104 Postgres tables via Drizzle on Neon. ElectricSQL is an optional sync layer (off by default)
 - **CLI.** `npx create-revealui@latest my-app` plus public GitHub templates (starter, basic-blog, portfolio, e-commerce)
 - **Agents.** A2A, CRDT memory, open-model default, streaming, tool execution. Hosted runs use the account's saved provider key (BYOK) or a local model. RevealUI does not host a shared frontier key as the product default. An entitled Pro account walked save-key plus Send Task plus Watch live on production (2026-08-18). That is one operator walk, not a paying-customer load test.
-- **MCP.** 14 first-party servers under `packages/mcp/src/servers/` (includes the adapter module)
+- **MCP.** 12 launchable servers from the `SERVERS` map in `packages/mcp/src/cli.ts` (does not include the adapter module or repo-only `code-validator.ts`)
 - **Audit receipts.** Signed audit log. Pro can download Merkle roots
 - **Docs + marketing.** docs.revealui.com and revealui.com, including `/support`, `/status`, `/claims`, and `/roadmap`
 
@@ -55,7 +54,7 @@ Labels match the `/products` page.
 
 - Public GitHub repo (MIT for OSS packages, FSL-1.1-MIT for Pro)
 - Production deploys: admin, API, marketing, docs
-- GHCR images `ghcr.io/revealuistudio/revealui-{api,admin,migrate}` build and push from CI. A stamped kit still needs a license JWT and operator env
+- GHCR images `ghcr.io/revealuistudio/revealui-{api,admin,migrate}` build and push from CI. A kit still needs a license JWT and operator env
 
 ---
 

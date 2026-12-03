@@ -32,7 +32,7 @@ Current schema and test-file measurements were reconciled on 2026-09-30 for auth
 | Workspaces (monorepo total) | **40** | `countWorkspaces()` (= 33 packages + 7 apps) | |
 | Test files | **1571** | `countTestFiles()`, `*.test.ts` / `*.spec.ts` walking | Marketing copy should say "900+ tests" or quote the exact ground-truth number, never "20,000+" (the stale claim). claim-drift allows site.ts METRICS.testFiles within tolerance 100. |
 | UI components in `packages/presentation/` | **68** | `countUIComponents()` | Marketing copy says "68 native React components" or similar. |
-| **MCP servers** | **14** | `countMCPServers()`: `.ts` files in `packages/mcp/src/servers/` excluding `_`-prefixed | Includes `adapter.ts` (BaseAdapter + Vercel/Stripe/Neon subclasses) and the knowledge-graph stdio launcher. |
+| **MCP servers** | **12** | `countMCPServers()`: keys in the `SERVERS` map in `packages/mcp/src/cli.ts` (what `revealui-mcp` launches) | Does not count `adapter.ts` (a base class) or `code-validator.ts` (repo-only, not in the launcher). `server.json` lists 11 and omits knowledge-graph; the launcher is the source of truth. |
 | DB tables (Drizzle pgTable) | **124** | `countDbTables()`: `pgTable(` declarations in the product-facing `packages/db/src/schema` tree (excluding `schema/internal`, used by isolated services) | Was 86 (2026-06-22); 93 after GAP-300; 96 on 2026-07-22; 97 after GAP-355 S4-1 `audit_anchors` (2026-07-23); 98 after GAP-260 P4-5 `license_jti_revocations` (2026-07-31); 101 after GAP-448 `kit_fulfillments` (2026-08-02; was 100 after GAP-464 SSO tables); **104** after GAP-256 PR-1 `margin_snapshots` + `account_margin_daily` + `admission_waitlist` (2026-08-09); **114** after the publisher payout and earnings ledger (2026-09-23); **117** after payment attempts, USDC refunds, and disputes (2026-09-23); **120** after governed MCP approval tables (2026-09-24); **123** after scoped budget policies, ledgers, and incidents (2026-09-25); **124** after authenticated license operation receipts (2026-09-30). `site.ts` METRICS.dbTables is gate-enforced by claim-drift. |
 | Access-control enforcement tests | **60** | `countEnforcementTests()`: `it(`/`test(` in `packages/core/src/__tests__/auth/` + `collections/operations/__tests__/access-enforcement.test.ts` | Quoted by the blog, both security attestations (`INFORMATION_SECURITY_POLICY`, `ASSET_INVENTORY`), `LAUNCH-CHECKLIST`, and marketing primitives. Gate-enforced so all surfaces move together. |
 | License: MIT packages | **26** | `licenseSplit.mit` | Includes `@revealui/secrets`. |
@@ -129,11 +129,11 @@ Marketing copy may say "cobalt" (or "Electric Verdigris") descriptively but the 
 | RevealUI | Shipped | Beta (no paying users yet) | The core runtime |
 | RevDev | Shipped (Studio + Console + Daemon all shipping) | Alpha | Dev harness; dogfooded via studio-dogfood lane |
 | RevVault | Shipped | Beta (MIT CLI + Pro desktop app) | Secret management |
-| RevForge | In flight | Alpha (operator-only stamping tool, private preview) | No public GitHub: `https://github.com/RevealUIStudio/revforge` 404s (verified 2026-08-19). Customer runtime is in-tree `docker-compose.forge.yml` + GHCR. `COPY-DEP-FLEET-DOCKER-IMAGES` still `waiting`. |
+| RevForge | In flight | Alpha (operator-only kit tool, private preview) | No public GitHub: `https://github.com/RevealUIStudio/revforge` 404s (verified 2026-08-19). Customer runtime is in-tree `docker-compose.forge.yml` + GHCR. `COPY-DEP-FLEET-DOCKER-IMAGES` still `waiting`. |
 | RevCon | Shipped | Alpha (MIT) | Editor config sync |
 | RevSkills | Shipped | Active (MIT) | Agent Skills library (Claude, Grok, Cursor, OpenCode, VS Code) |
 
-Customer-stamped Fleet kits are NOT fleet products. They are per-customer brand instances produced via RevForge.
+Customer Fleet kits are NOT fleet products. They are per-customer instances produced via RevForge.
 
 ## 6. Open-weight inference defaults (per memory)
 
@@ -145,7 +145,7 @@ Canonical defaults (when "open-model AI" is mentioned in marketing): Nemotron-3-
 
 - **RevealUI** = the framework/runtime (customer-facing).
 - **RevealFleet** = the umbrella product family (8 active products).
-- **`RevForge`** = the stamping tool (NOT bare `Forge`).
+- **`RevForge`** = the operator kit tool (NOT bare `Forge`).
 - **"Studio"** alone is ambiguous (collides with RevDev Studio app + RevealUI Studio agency); always qualify as "RevealUI Studio" or "RevDev Studio."
 - **Positioning (Q1 lock-in):** `shifts.md` primary + secondary:
   - "The OSS business runtime where your agents are first-class users."
@@ -156,7 +156,7 @@ Canonical defaults (when "open-model AI" is mentioned in marketing): Nemotron-3-
 Five testable rules. Phase 5 audits every page against these:
 
 1. **Lead with what ships today.** Every page's first sentence under H1 names a capability with a verifiable artifact.
-2. **Specifics over adjectives.** "Fast" → "14 first-party MCP servers." "Secure" → "Ed25519-signed license JWTs."
+2. **Specifics over adjectives.** "Fast" → "12 launchable MCP servers." "Secure" → "Ed25519-signed license JWTs."
 3. **Identify the reader by their stack, not job title.**
 4. **Surface the trade-off, don't bury it.** "Three yeses and one no" pattern.
 5. **No marketing-speak, no emojis, no exclamation points.** Banned adjective table in `voice-and-headline-rules.md` §1.

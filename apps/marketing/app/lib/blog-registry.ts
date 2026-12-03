@@ -44,9 +44,9 @@ export const BLOG_POST_METADATA: readonly BlogPostMeta[] = [
   },
   {
     slug: 'revealfleet-product-family',
-    title: 'One Runtime, Six Products: The RevealFleet Family',
+    title: 'One Runtime, Five Products: The RevealFleet Family',
     excerpt:
-      'You do not adopt a framework, you adopt a fleet. RevealUI is the flagship runtime, and five sister products extend it, from an encrypted secret vault to an agent skills library.',
+      'You do not adopt a framework, you adopt a fleet. RevealUI is the flagship runtime, and four sister products extend it, from an encrypted secret vault to an agent skills library.',
     publishedAt: '2026-06-18T12:00:00.000Z',
     author: 'RevealUI Team',
     file: '11-revealfleet-product-family.md',
