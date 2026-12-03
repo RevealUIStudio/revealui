@@ -287,7 +287,7 @@ export const FEATURES_MATRIX: EvidenceRef = {
 export const X402_FACILITATOR: EvidenceRef = {
   kind: 'code',
   ref: 'packages/paywall/src/x402',
-  note: 'Coinbase-compatible USDC-on-Base facilitator; gated behind X402_ENABLED, default off',
+  note: 'x402-compatible USDC-on-Base facilitator; gated behind X402_ENABLED, default off',
 };
 export const COMMERCIAL_POLICY: EvidenceRef = {
   kind: 'url',

@@ -618,7 +618,7 @@ export const claimsPart5: readonly ClaimEntry[] = [
   {
     file: 'legal/support.ts',
     exportPath: 'SUPPORT_SECTIONS[3].listItems[5]',
-    text: 'We do not provide live phone or video support at the Pro tier. Email-and-async only.',
+    text: 'We do not provide live phone or video support. Pro and Max include community support; email support covers Care and Owner Edition while renewed.',
     evidence: [LEGAL_SUPPORT_CONTENT],
   },
   {

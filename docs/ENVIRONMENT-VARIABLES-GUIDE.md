@@ -316,7 +316,7 @@ Phase 5.2. Enables per-task USDC micropayments when agent task quota is exceeded
 | `X402_RECEIVING_ADDRESS` | When x402 enabled | None | Your USDC wallet address on Base that receives micropayments. | MEDIUM | api |
 | `X402_NETWORK` | No | `evm:base` | Base network: `evm:base` (mainnet) or `evm:base-sepolia` (testnet). | LOW | api |
 | `X402_PRICE_PER_TASK` | No | `0.001` | USDC price per agent task (human-readable, e.g., `0.001` = $0.001). | LOW | api |
-| `X402_FACILITATOR_URL` | No | `https://x402.org/facilitator` | Coinbase x402 facilitator URL. | LOW | api |
+| `X402_FACILITATOR_URL` | No | `https://x402.org/facilitator` | x402 payments facilitator URL. | LOW | api |
 
 ---
 

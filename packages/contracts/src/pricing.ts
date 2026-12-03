@@ -278,7 +278,7 @@ export const PERPETUAL_TIERS: PerpetualTier[] = [
   {
     name: 'Agency Perpetual',
     description:
-      'Max-tier license for agencies: up to ten client deployments. License plus a thin kit, not an unattended Fleet stamp.',
+      'Max-tier license for agencies: up to ten client deployments. License plus a thin kit.',
     features: [
       'All Max tier features',
       'License key never expires',

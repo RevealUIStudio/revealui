@@ -231,7 +231,7 @@ X-PAYMENT-PAYLOAD: <base64 signed payment proof>
 
 The response is the raw JSON-RPC response from the server.
 
-#### Using the Coinbase x402 SDK
+#### Using the x402 SDK
 
 ```typescript
 import { withPaymentInterceptor } from "@coinbase/x402/fetch";
@@ -407,4 +407,4 @@ A developer-dashboard analytics surface (`GET /api/marketplace/servers/:id/analy
 - [AI agents](./AI.md)
 - [Environment Variables Guide](./ENVIRONMENT-VARIABLES-GUIDE.md)
 - [x402 protocol](https://x402.org)
-- [Coinbase x402 SDK](https://github.com/coinbase/x402)
+- [x402 SDK](https://github.com/coinbase/x402)

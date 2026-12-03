@@ -63,7 +63,7 @@ export const SUPPORT_SECTIONS: readonly LegalSection[] = [
       'We do not debug deployments to specific hosting environments (Kubernetes clusters, exotic Docker setups, customer VPNs) beyond the documented Vercel / Fly / Hetzner / Docker paths.',
       'We cannot recover data from a self-hosted instance that has been lost. We do not have access to your database. Always maintain your own backups.',
       'For architecture or implementation work beyond product support, discuss a scoped engagement with RevealUI Studio at https://revealuistudio.com/contact.',
-      'We do not provide live phone or video support at the Pro tier. Email-and-async only.',
+      'We do not provide live phone or video support. Pro and Max include community support; email support covers Care and Owner Edition while renewed.',
     ],
   },
   {

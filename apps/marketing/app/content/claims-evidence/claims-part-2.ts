@@ -234,8 +234,8 @@ export const claimsPart2: readonly ClaimEntry[] = [
   {
     file: 'pricing.ts',
     exportPath: 'SUBSCRIPTION_TIERS[3].features[6]',
-    text: PAID_SUPPORT_POLICY.emailResponse,
-    evidence: [PAID_SUPPORT_POLICY_CONTENT, PAID_SUPPORT_POLICY_RENDERED_TEST, SLA_PAGE],
+    text: 'Support scope agreed before purchase',
+    evidence: [PAID_SUPPORT_POLICY_CONTENT, SLA_PAGE],
   },
   {
     file: 'pricing.ts',

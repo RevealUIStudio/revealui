@@ -97,7 +97,7 @@ export function buildAgencyKitArtifact(input: BuildAgencyKitArtifactInput): KitF
     '',
     '## What you already have',
     '',
-    '1. **License key** — emailed at purchase and available at Admin → Account → License.',
+    '1. **License key**: emailed at purchase and available at Admin → Account → License.',
     '2. **This package**: kit config so you (or Studio ops) can produce a Fleet kit.',
     '',
     '## Activate the license on a self-host',

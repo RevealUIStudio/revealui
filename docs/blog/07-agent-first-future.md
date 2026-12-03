@@ -121,7 +121,7 @@ Four protocols converge to create the agent-first web. Each solves a different p
 |---|---|---|---|
 | **A2A** (Agent-to-Agent) | Linux Foundation | Agents discover and delegate work to other agents | Agent Cards at `/.well-known/agent.json`. `POST /a2a` advertises `tasks/send`; the handler currently chats or stubs rather than a full task lifecycle |
 | **MCP** (Model Context Protocol) | Open standard | Agents use tools exposed by MCP servers | 12 launchable MCP servers: payments, database, app hosting, browser testing, and web framework tooling, plus first-party content, email, memory, billing, and docs servers, the contracts introspection server, and the knowledge graph server |
-| **x402** (HTTP 402 Payment Required) | Open standard | Internet-native micropayments for machine-to-machine commerce | Per-call USDC payments on Base, Coinbase facilitator verification, marketplace payment proxy |
+| **x402** (HTTP 402 Payment Required) | Open standard | Internet-native micropayments for machine-to-machine commerce | Per-call USDC payments on Base, public facilitator verification, marketplace payment proxy |
 | **OpenAPI** | Linux Foundation | Machine-readable API descriptions | Auto-generated from Hono route definitions with Zod schemas |
 
 ### A2A: How agents find and talk to each other
@@ -179,7 +179,7 @@ These servers are open source (MIT licensed). Anyone can run them, fork them, or
 
 This is the piece most people have not seen yet, and it is the one that makes the economics work.
 
-HTTP status code 402 -- Payment Required -- has been reserved since 1997 but never had a standard implementation. Coinbase's x402 protocol fills that gap. When an agent makes a request and the server requires payment, it returns HTTP 402 with an `X-PAYMENT-REQUIRED` header containing the price and payment details. The agent pays in USDC on Base (an Ethereum L2), then retries with a signed payment proof in the `X-PAYMENT-PAYLOAD` header.
+HTTP status code 402 -- Payment Required -- has been reserved since 1997 but never had a standard implementation. The open x402 protocol fills that gap. When an agent makes a request and the server requires payment, it returns HTTP 402 with an `X-PAYMENT-REQUIRED` header containing the price and payment details. The agent pays in USDC on Base (an Ethereum L2), then retries with a signed payment proof in the `X-PAYMENT-PAYLOAD` header.
 
 Here is what the flow looks like in practice when an agent invokes a marketplace MCP server:
 
@@ -208,7 +208,7 @@ Agent                          RevealUI Marketplace             MCP Server
   | <-------------------------------- |                            |
 ```
 
-The payment is verified by Coinbase's public facilitator at `x402.org/facilitator`. No API key required for verification. The entire flow is stateless from the agent's perspective -- pay, prove, get access.
+The payment is verified by a public stablecoin payments facilitator at `x402.org/facilitator`. No API key required for verification. The entire flow is stateless from the agent's perspective -- pay, prove, get access.
 
 RevealUI's marketplace will use x402 as the payment rail for all per-call MCP server invocations (coming soon, [#526](https://github.com/RevealUIStudio/revealui/issues/526)). The default price will be $0.001 USDC per call, but each server sets its own price.
 

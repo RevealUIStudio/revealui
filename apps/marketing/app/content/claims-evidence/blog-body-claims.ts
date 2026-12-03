@@ -4794,7 +4794,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/agent-first-future',
     exportPath: 'body.21',
-    text: '| Protocol | Governed by | Purpose | RevealUI implementation | |---|---|---|---| | **A2A** (Agent-to-Agent) | Linux Foundation | Agents discover and delegate work to other agents | Agent Cards at `/.well-known/agent.json`. `POST /a2a` advertises `tasks/send`; the handler currently chats or stubs rather than a full task lifecycle | | **MCP** (Model Context Protocol) | Open standard | Agents use tools exposed by MCP servers | 12 launchable MCP servers: payments, database, app hosting, browser testing, and web framework tooling, plus first-party content, email, memory, billing, and docs servers, the contracts introspection server, and the knowledge graph server | | **x402** (HTTP 402 Payment Required) | Open standard | Internet-native micropayments for machine-to-machine commerce | Per-call USDC payments on Base, Coinbase facilitator verification, marketplace payment proxy | | **OpenAPI** | Linux Foundation | Machine-readable API descriptions | Auto-generated from Hono route definitions with Zod schemas |',
+    text: '| Protocol | Governed by | Purpose | RevealUI implementation | |---|---|---|---| | **A2A** (Agent-to-Agent) | Linux Foundation | Agents discover and delegate work to other agents | Agent Cards at `/.well-known/agent.json`. `POST /a2a` advertises `tasks/send`; the handler currently chats or stubs rather than a full task lifecycle | | **MCP** (Model Context Protocol) | Open standard | Agents use tools exposed by MCP servers | 12 launchable MCP servers: payments, database, app hosting, browser testing, and web framework tooling, plus first-party content, email, memory, billing, and docs servers, the contracts introspection server, and the knowledge graph server | | **x402** (HTTP 402 Payment Required) | Open standard | Internet-native micropayments for machine-to-machine commerce | Per-call USDC payments on Base, public facilitator verification, marketplace payment proxy | | **OpenAPI** | Linux Foundation | Machine-readable API descriptions | Auto-generated from Hono route definitions with Zod schemas |',
     evidence: [
       {
         kind: 'code',
@@ -5134,7 +5134,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/agent-first-future',
     exportPath: 'body.41',
-    text: "HTTP status code 402 -- Payment Required -- has been reserved since 1997 but never had a standard implementation. Coinbase's x402 protocol fills that gap. When an agent makes a request and the server requires payment, it returns HTTP 402 with an `X-PAYMENT-REQUIRED` header containing the price and payment details. The agent pays in USDC on Base (an Ethereum L2), then retries with a signed payment proof in the `X-PAYMENT-PAYLOAD` header.",
+    text: 'HTTP status code 402 -- Payment Required -- has been reserved since 1997 but never had a standard implementation. The open x402 protocol fills that gap. When an agent makes a request and the server requires payment, it returns HTTP 402 with an `X-PAYMENT-REQUIRED` header containing the price and payment details. The agent pays in USDC on Base (an Ethereum L2), then retries with a signed payment proof in the `X-PAYMENT-PAYLOAD` header.',
     evidence: [
       {
         kind: 'code',
@@ -5168,7 +5168,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/agent-first-future',
     exportPath: 'body.43',
-    text: "The payment is verified by Coinbase's public facilitator at `x402.org/facilitator`. No API key required for verification. The entire flow is stateless from the agent's perspective -- pay, prove, get access.",
+    text: "The payment is verified by a public stablecoin payments facilitator at `x402.org/facilitator`. No API key required for verification. The entire flow is stateless from the agent's perspective -- pay, prove, get access.",
     evidence: [
       {
         kind: 'code',
@@ -9012,7 +9012,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/local-first-ai-stack',
     exportPath: 'body.31',
-    text: '**MCP integrations**  -  12 launchable MCP servers (payments, database, hosting, browser testing and framework dev tools, plus RevealUI content, email, memory, payments, docs, knowledge graph and contracts servers)',
+    text: '**MCP integrations**  -  12 launchable MCP servers (payments, database, hosting, browser testing and framework dev tools, plus RevealUI content, email, memory, billing, docs, knowledge graph and contracts servers)',
     evidence: [
       {
         kind: 'code',

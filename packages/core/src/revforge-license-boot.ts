@@ -83,7 +83,7 @@ export async function validateForgeLicenseAtStartup(
       return;
     }
     throw new Error(
-      'LICENSE VALIDATION FAILED: REVEALUI_LICENSE_KEY is required for RevForge deployments. ' +
+      'LICENSE VALIDATION FAILED: REVEALUI_LICENSE_KEY is required for Fleet kit deployments. ' +
         'Run bin/revvault-bootstrap.sh to materialize docker/.env from revvault, ' +
         'or contact the operator who issued this kit. A plain self-host deployment that ' +
         `intends to run without a license should set ${ALLOW_UNLICENSED_SELF_HOST_ENV}=true to ` +
@@ -92,7 +92,7 @@ export async function validateForgeLicenseAtStartup(
   }
   if (!env.REVEALUI_LICENSE_PUBLIC_KEY) {
     throw new Error(
-      'LICENSE VALIDATION FAILED: REVEALUI_LICENSE_PUBLIC_KEY is required for RevForge deployments. ' +
+      'LICENSE VALIDATION FAILED: REVEALUI_LICENSE_PUBLIC_KEY is required for Fleet kit deployments. ' +
         'Fleet kits embed this value in docker/.env.example; check that it survived the bootstrap step.',
     );
   }

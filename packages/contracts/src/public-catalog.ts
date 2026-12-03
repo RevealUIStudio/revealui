@@ -165,7 +165,7 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
       'Session-based auth + OAuth',
       'Supported open-model configurations',
       'Unlimited agent tasks',
-      PAID_TIER_SUPPORT,
+      'Support scope agreed before purchase',
       'Annual pricing available',
       'Full source code access',
     ],

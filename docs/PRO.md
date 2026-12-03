@@ -1131,7 +1131,7 @@ HTTP/1.1 402 Payment Required
 X-PAYMENT-REQUIRED: <base64 PaymentRequired>
 ```
 
-The caller pays the required USDC amount on-chain, then retries with the payment proof in `X-PAYMENT-PAYLOAD`. The API verifies the payment via the Coinbase x402 facilitator and processes the request.
+The caller pays the required USDC amount on-chain, then retries with the payment proof in `X-PAYMENT-PAYLOAD`. The API verifies the payment via a public x402 payments facilitator and processes the request.
 
 ## Metered endpoints
 
@@ -1192,7 +1192,7 @@ The SDK handles the full 402 → payment → retry cycle automatically.
 
 - [MCP Marketplace](./MARKETPLACE.md)  -  per-server x402 pricing for community MCP servers
 - [AI agents](./AI.md)  -  A2A task dispatch with payment gating
-- [Coinbase x402 SDK](https://github.com/coinbase/x402)
+- [x402 SDK](https://github.com/coinbase/x402)
 
 ---
 
@@ -1265,7 +1265,7 @@ See **[MARKETPLACE.md](./MARKETPLACE.md)** for the complete guide, including:
 - Category and pricing guidelines
 - Stripe Connect onboarding for payouts
 - Discovering and invoking servers as a caller
-- x402 payment flow with the Coinbase SDK
+- x402 payment flow with the x402 SDK
 - SSRF protection and server requirements
 - Rate limits
 

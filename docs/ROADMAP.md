@@ -7,7 +7,7 @@ category: planning
 audience: developer
 ---
 
-> Agentic business runtime. Build your business, not your boilerplate.
+> Your self-hosted AI agent runtime. Build your business, not your boilerplate.
 
 This roadmap is an honesty document. It names what ships today, what is in flight, and what is planned. It is not a sales forecast.
 

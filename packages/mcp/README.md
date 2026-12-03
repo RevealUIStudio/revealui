@@ -254,7 +254,7 @@ This package consolidates MCP code from multiple locations:
 
 ## License
 
-FSL-1.1-MIT (Fair Source — converts to MIT after 2 years). See [LICENSE](../../LICENSE).
+FSL-1.1-MIT (Fair Source). The 1.x line converts to the MIT license on April 8, 2028. See [LICENSE](../../LICENSE).
 
 ---
 
