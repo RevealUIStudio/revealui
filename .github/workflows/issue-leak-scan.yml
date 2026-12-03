@@ -1,16 +1,21 @@
 name: Issue + PR Body Leak Scan
 
-# Thin caller — logic in org-shared reusable workflow:
+# Thin caller. Logic in org-shared reusable workflow:
 #   RevealUIStudio/.github/.github/workflows/issue-leak-scan-reusable.yml
 # Requires .gitleaks.issues.toml on this repo's default branch.
+# PR bodies arrive through workflow_run of the unprivileged PR Event Relay (a
+# base-loaded PR trigger is blocked by default from Dec 2, 2026). The reusable
+# resolves the open PR at the relay run's exact head and reads its body as data.
+# Pass only the one secret the reusable needs; never inherit.
 
 on:
   issues:
     types: [opened, edited]
-  pull_request_target:
-    types: [opened, edited]
   issue_comment:
     types: [created, edited]
+  workflow_run:
+    workflows: [PR Event Relay]
+    types: [completed]
 
 permissions:
   issues: write
@@ -18,10 +23,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: leak-scan-${{ github.event.issue.number || github.event.pull_request.number }}-${{ github.event.action }}
+  group: leak-scan-${{ github.event.issue.number || github.event.workflow_run.head_sha }}-${{ github.event.action }}
   cancel-in-progress: false
 
 jobs:
   scan:
-    uses: RevealUIStudio/.github/.github/workflows/issue-leak-scan-reusable.yml@8ea1ca5697dfc1f2041aac1368a9dd6d241121ab
-    secrets: inherit
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'
+    uses: RevealUIStudio/.github/.github/workflows/issue-leak-scan-reusable.yml@8356d2302384836e6d37ebb67918fe9d69af9886 # .github#28 relay resolution
+    secrets:
+      client_leak_patterns: ${{ secrets.CLIENT_LEAK_PATTERNS }}

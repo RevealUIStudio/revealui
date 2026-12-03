@@ -44,7 +44,7 @@ Shareable is not a feeling. It is a set of choices.
 
 **You can choose the model.** Closed APIs are adapters. The business runtime should not die when a vendor changes a price or a policy.
 
-**You can be left with it.** RevealUI Studio's job, when you hire us, is forward-deployed in spirit: stamp, wire, train, hand over. You keep the runtime. I spent a decade training people in retail. I know what unfinished training looks like. I do not want to sell unfinished training with a prettier UI.
+**You can be left with it.** RevealUI Studio's job, when you hire us, is forward-deployed in spirit: set up, wire, train, hand over. You keep the runtime. I spent a decade training people in retail. I know what unfinished training looks like. I do not want to sell unfinished training with a prettier UI.
 
 **Agents are not a side script.** They are users of the same business system, with policy and a trail you can check. That is the only way "AI runs part of the business" stays something a human can supervise.
 
