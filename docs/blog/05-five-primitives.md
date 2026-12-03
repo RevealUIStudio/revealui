@@ -251,7 +251,7 @@ const featureTierMap: Record<keyof FeatureFlags, LicenseTier> = {
   auditLog: 'pro',
   devkitProfiles: 'max',
   multiTenant: 'enterprise',
-  whiteLabel: 'enterprise', // managed setup via RevForge
+  whiteLabel: 'enterprise', // managed setup
   sso: 'enterprise',        // OIDC + SAML SP-initiated under the sso gate
 };
 
@@ -449,21 +449,20 @@ Memory operations use CRDTs (Conflict-free Replicated Data Types) for conflict r
 
 ### MCP servers
 
-RevealUI ships **14 first-party MCP (Model Context Protocol) servers** in `@revealui/mcp` (Fair Source, FSL-1.1-MIT, source-visible, converts to MIT two years after release). The most commonly used:
+RevealUI ships **12 launchable MCP (Model Context Protocol) servers** in `@revealui/mcp` (Fair Source, FSL-1.1-MIT, source-visible). The 1.x line converts to the MIT license on April 8, 2028. The most commonly used:
 
 | Server | Purpose |
 |--------|---------|
-| Stripe | Query customers, invoices, subscriptions from AI agents |
-| Neon | Run SQL queries, manage database branches (remote endpoint at `mcp.neon.tech`), and store embeddings on pgvector |
+| Payments | Query customers, invoices, subscriptions from AI agents |
+| Database | Run SQL queries, manage database branches, and store embeddings on pgvector |
 | Knowledge graph | Opt-in MCP for fleet graph queries (`knowledge-graph`; not a default spawn) |
-| Vercel | Deploy, inspect deployments, manage environment variables |
-| Code Validator | Static analysis and lint checking within agent workflows |
-| Playwright | Browser automation for testing and scraping |
-| Next.js DevTools | Next.js 16+ runtime diagnostics and automation |
+| App hosting | Deploy, inspect deployments, manage environment variables |
+| Browser testing | Browser automation for testing and scraping |
+| Web framework tooling | Runtime diagnostics and automation for current web framework versions |
 
-In addition to those seven, RevealUI ships first-party servers (`revealui-content`, `revealui-email`, `revealui-memory`, `revealui-stripe`) and the shared `adapter` base class, all under [`packages/mcp/src/servers/`](https://github.com/RevealUIStudio/revealui/tree/main/packages/mcp/src/servers). The knowledge-graph server is allowlisted for hypervisor spawn and is not a default spawn.
+In addition to those six, RevealUI ships first-party servers (`revealui-content`, `revealui-email`, `revealui-memory`, `revealui-stripe`) and the shared `adapter` base class, all under [`packages/mcp/src/servers/`](https://github.com/RevealUIStudio/revealui/tree/main/packages/mcp/src/servers). The knowledge-graph server is allowlisted for hypervisor spawn and is not a default spawn.
 
-These servers are tools that agents can invoke during task execution. An agent can query your Stripe dashboard, check your deployment status, and run your test suite without you writing integration code.
+These servers are tools that agents can invoke during task execution. An agent can query your payment data, check your deployment status, and run your test suite without you writing integration code.
 
 ### A2A protocol
 

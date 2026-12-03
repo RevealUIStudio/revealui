@@ -64,7 +64,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
     links: [
       { label: 'Status', href: '/status' },
       { label: 'Support', href: '/support' },
-      { label: 'SLA', href: '/sla' },
+      { label: 'Support terms', href: '/support-terms' },
       { label: 'Security', href: '/security' },
       { label: 'Subprocessors', href: '/legal/subprocessors' },
       { label: 'Cookies', href: '/cookies' },
@@ -77,7 +77,7 @@ export const FOOTER_TAGLINE =
   'RevealUI is a self-hosted business runtime with an MIT-licensed core and source-available Pro packages.' as const;
 
 export const FOOTER_SOLO_OPERATOR_NOTE =
-  'Built by one engineer in Tennessee. See our SLA for response times.' as const;
+  'Built by one engineer in Tennessee. See our support terms for response times.' as const;
 
 export interface FooterServiceLink {
   readonly prefix: string;

@@ -16,6 +16,7 @@ import { PrivacyPage } from './routes/PrivacyPage';
 import { ProductsPage } from './routes/ProductsPage';
 import { RefundPolicyPage } from './routes/RefundPolicyPage';
 import { SecurityPage } from './routes/SecurityPage';
+import { SlaPage } from './routes/SlaPage';
 import { StatusPage } from './routes/StatusPage';
 import { SupportPage } from './routes/SupportPage';
 import { TemplatesPage } from './routes/TemplatesPage';
@@ -38,7 +39,7 @@ const MovedManaged = moved(`${DOCS}/roadmap`);
 const MovedBlog = moved(PRODUCT_BLOG_HOPS.index);
 const MovedFairSource = moved(`${DOCS}/fair-source`);
 const MovedRoadmap = moved(`${DOCS}/roadmap`);
-const MovedSla = moved(`${DOCS}/sla`);
+const MovedSla = moved('/support-terms');
 function MovedHipaa() {
   return (
     <MovedPage
@@ -197,6 +198,15 @@ export function App() {
           title: 'Support | RevealUI',
           description:
             'How to get RevealUI product support, published response commitments, and scope.',
+        },
+      },
+      {
+        path: '/support-terms',
+        component: SlaPage,
+        meta: {
+          title: 'Support Terms | RevealUI',
+          description:
+            'RevealUI support terms: email support response times, who they cover, and the limits of support coverage.',
         },
       },
       { path: '/sla', component: MovedSla, meta: { title: 'Moved | RevealUI' } },
