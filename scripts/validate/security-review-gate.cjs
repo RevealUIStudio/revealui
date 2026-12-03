@@ -18,6 +18,8 @@
 //   --pr <N>        Inspect PR #N via `gh` (files + labels + reviewDecision).
 //   --repo <o/r>    Target repo for --pr; defaults to the repo inferred from
 //                   the current directory.
+//   --expect-head <sha>  With --pr: hold unless the PR head is this sha at
+//                   the start and at the end of the evaluation.
 //   --diff <base>   Offline: classify the current branch's changed files vs
 //                   <base> (git only; cannot see review state).
 //   (default)       --diff origin/test.
@@ -418,10 +420,16 @@ function buildPromoteCoverage(prNumber, repo, ghImpl, options = {}) {
   return coverage;
 }
 
-function runPrMode(prNumber, repo) {
+function runPrMode(prNumber, repo, expectHead = '') {
+  let target = repo;
   try {
-    const target = repo || gh(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']).trim();
+    target = repo || gh(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']).trim();
     const data = JSON.parse(gh(['pr', 'view', prNumber, '--repo', target, '--json', 'labels,title,author,headRefOid,baseRefName,headRefName,isCrossRepository']));
+    if (expectHead && data.headRefOid !== expectHead) {
+      process.stderr.write(`HOLD: PR #${prNumber} head is not the expected head ${expectHead}; re-evaluate on the current head.\n`);
+      process.exitCode = 1;
+      return;
+    }
     const hits = hitsForFiles(fetchPrFiles(prNumber, target));
     if (hits.length === 0) {
       process.stdout.write(`PR #${prNumber}: no security-sensitive files touched — no review gate.\n`);
@@ -454,7 +462,34 @@ function runPrMode(prNumber, repo) {
   } catch (error) {
     process.stderr.write(`HOLD — security review evidence unavailable: ${error instanceof Error ? error.message : 'unknown failure'}.\n`);
     process.exitCode = 1;
+  } finally {
+    // A clear result binds to the head it was computed for. If the head moved
+    // while the gate ran, the result is withdrawn and a newer run decides.
+    if (expectHead && process.exitCode === 0 && !headStillMatches(prNumber, target, expectHead)) {
+      process.stderr.write(`HOLD: PR #${prNumber} head moved during evaluation; re-evaluate on the current head.\n`);
+      process.exitCode = 1;
+    }
   }
+}
+
+function headStillMatches(prNumber, target, expectHead, ghImpl = gh) {
+  try {
+    const head = ghImpl(['pr', 'view', String(prNumber), '--repo', target, '--json', 'headRefOid', '--jq', '.headRefOid']).trim();
+    return head === expectHead;
+  } catch {
+    return false;
+  }
+}
+
+function parseExpectHead(argv) {
+  const idx = argv.indexOf('--expect-head');
+  if (idx === -1) return '';
+  const value = argv[idx + 1] || '';
+  if (!/^[0-9a-f]{40}$/.test(value)) {
+    process.stderr.write('security-review-gate: --expect-head needs a full 40 character sha.\n');
+    process.exit(2);
+  }
+  return value;
 }
 
 function runDiffMode(base) {
@@ -491,7 +526,7 @@ function main() {
   const repo = repoIdx !== -1 ? argv[repoIdx + 1] || '' : '';
   const prIdx = argv.indexOf('--pr');
   if (prIdx !== -1) {
-    runPrMode(argv[prIdx + 1] || '', repo);
+    runPrMode(argv[prIdx + 1] || '', repo, parseExpectHead(argv));
     return;
   }
   const diffIdx = argv.indexOf('--diff');
@@ -522,6 +557,8 @@ module.exports = {
   fetchPrCommitShas,
   fetchPrFiles,
   hitsForFiles,
+  headStillMatches,
+  parseExpectHead,
   // exposed for integration tests / CI dry-runs
   buildPromoteCoverage,
 };

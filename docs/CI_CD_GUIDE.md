@@ -446,7 +446,7 @@ This job runs every migration against a fresh Postgres. Catches DDL errors PGlit
 
 ## Why no Kubernetes manifests in this repo
 
-RevealUI ships two deployment paths and only two: Vercel for hosted SaaS (via [`deploy.yml`](../.github/workflows/deploy.yml)) and Fleet self-hosted Docker images via [`docker.yml`](../.github/workflows/docker.yml) → GHCR for enterprise customers (consumed by [`docker-compose.forge.yml`](../docker-compose.forge.yml); filename keeps the `forge` prefix because RevForge is the operator-side stamping tool that produces the Fleet kit). Vercel and Cloudflare are friendly deploy targets — RevealUI runs on both. Kubernetes is not a supported target.
+RevealUI ships two deployment paths and only two: Vercel for hosted SaaS (via [`deploy.yml`](../.github/workflows/deploy.yml)) and Fleet self-hosted Docker images via [`docker.yml`](../.github/workflows/docker.yml) → GHCR for enterprise customers (consumed by [`docker-compose.forge.yml`](../docker-compose.forge.yml); filename keeps the `forge` prefix because RevForge is the operator-side kit tool that produces the Fleet kit). Vercel and Cloudflare are friendly deploy targets. RevealUI runs on both. Kubernetes is not a supported target.
 
 Earlier scaffolding under `infrastructure/k8s/`, `scripts/{deploy,rollback}.sh`, `infrastructure/docker-compose/production.yml`, and `infrastructure/scripts/deployment/staging-deploy.sh` was aspirational and never wired to production. It was removed alongside this guide's shrink — see [`docs/decisions/2026-05-08-deployment-target-vercel-not-k8s.md`](./decisions/2026-05-08-deployment-target-vercel-not-k8s.md) for the full decision record, including the recovery path if a future Kubernetes pivot becomes necessary.
 
