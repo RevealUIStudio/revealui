@@ -58,7 +58,7 @@ RevealUI uses **session-based authentication** (no JWTs). Sign in via `POST /aut
 - [maintenance](#maintenance)
 - [marketplace](#marketplace)
 - [pricing](#pricing)
-- [revmarket](#revmarket)
+- [Tool catalog](#tool-catalog)
 - [Collaboration](#collaboration)
 - [Agent Collaboration](#agent-collaboration)
 
@@ -7571,7 +7571,7 @@ Returns subscription tiers, credit bundles, and perpetual license pricing. Price
 
 ---
 
-## revmarket
+## Tool catalog
 
 ### `GET` `/api/revmarket/agents`
 
