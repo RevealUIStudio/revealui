@@ -5,7 +5,16 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -33,6 +42,219 @@ export const HEAD_OWNED_PATHS = [
   'scripts/sync/secret-paths.ts',
   'scripts/validate/raw-sql-allowlist.json',
 ];
+
+/**
+ * Content definitions are data the scan tree owns. The base generator code
+ * renders them, so content diff --check compares the scan tree output with
+ * base code applied to scan tree data. A definition file is taken from the
+ * scan tree only when it is plain data: const declarations built from
+ * literals and references, imports that stay inside packages/harnesses/src,
+ * and type declarations. Calls, functions, classes and computed keys are not
+ * plain data. Such a file keeps the base copy, so a change to it shows up as
+ * drift and the check fails.
+ */
+export const HEAD_DEFINITIONS_DIR = 'packages/harnesses/src/content/definitions';
+const HARNESSES_SRC_PREFIX = 'packages/harnesses/src/';
+
+/**
+ * @param {string} scanRoot
+ * @returns {any}
+ */
+function loadTypeScript(scanRoot) {
+  const bases = [path.join(scanRoot, 'package.json'), fileURLToPath(import.meta.url)];
+  for (const base of bases) {
+    try {
+      return createRequire(base)('typescript');
+    } catch {
+      // try the next resolution base
+    }
+  }
+  throw new Error('typescript is not installed; cannot check head content definitions');
+}
+
+/**
+ * @param {string} rel posix path of the importing file
+ * @param {string} specifier
+ * @returns {boolean}
+ */
+function importStaysInHarnesses(rel, specifier) {
+  if (!specifier.startsWith('./') && !specifier.startsWith('../')) return false;
+  const target = path.posix.normalize(path.posix.join(path.posix.dirname(rel), specifier));
+  return target.startsWith(HARNESSES_SRC_PREFIX);
+}
+
+/**
+ * @param {any} ts
+ * @param {any} node
+ * @returns {boolean}
+ */
+function isReference(ts, node) {
+  if (ts.isIdentifier(node)) return true;
+  if (ts.isPropertyAccessExpression(node)) {
+    return ts.isIdentifier(node.name) && isReference(ts, node.expression);
+  }
+  return false;
+}
+
+/**
+ * @param {any} ts
+ * @param {any} node
+ * @returns {boolean}
+ */
+function isPlainData(ts, node) {
+  if (
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isSatisfiesExpression(node) ||
+    ts.isTypeAssertionExpression(node)
+  ) {
+    return isPlainData(ts, node.expression);
+  }
+  switch (node.kind) {
+    case ts.SyntaxKind.StringLiteral:
+    case ts.SyntaxKind.NoSubstitutionTemplateLiteral:
+    case ts.SyntaxKind.NumericLiteral:
+    case ts.SyntaxKind.TrueKeyword:
+    case ts.SyntaxKind.FalseKeyword:
+    case ts.SyntaxKind.NullKeyword:
+      return true;
+    default:
+      break;
+  }
+  if (ts.isPrefixUnaryExpression(node)) {
+    return node.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(node.operand);
+  }
+  if (ts.isTemplateExpression(node)) {
+    return node.templateSpans.every((span) => isReference(ts, span.expression));
+  }
+  if (isReference(ts, node)) return true;
+  if (ts.isArrayLiteralExpression(node)) {
+    return node.elements.every((el) =>
+      ts.isSpreadElement(el) ? isReference(ts, el.expression) : isPlainData(ts, el),
+    );
+  }
+  if (ts.isObjectLiteralExpression(node)) {
+    return node.properties.every((prop) => {
+      if (ts.isSpreadAssignment(prop)) return isReference(ts, prop.expression);
+      if (ts.isShorthandPropertyAssignment(prop)) return !prop.objectAssignmentInitializer;
+      if (!ts.isPropertyAssignment(prop)) return false;
+      const name = prop.name;
+      if (!ts.isIdentifier(name) && !ts.isStringLiteral(name) && !ts.isNumericLiteral(name)) {
+        return false;
+      }
+      if (name.text === '__proto__') return false;
+      return isPlainData(ts, prop.initializer);
+    });
+  }
+  return false;
+}
+
+/**
+ * Why a definition file is not plain data. Empty when it is.
+ * @param {any} ts
+ * @param {string} rel posix path from the repo root
+ * @param {string} source
+ * @returns {string[]}
+ */
+export function definitionDataProblems(ts, rel, source) {
+  const sf = ts.createSourceFile(rel, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  /** @type {string[]} */
+  const problems = [];
+  if ((sf.parseDiagnostics ?? []).length > 0) problems.push('does not parse');
+  for (const stmt of sf.statements) {
+    const kind = ts.SyntaxKind[stmt.kind];
+    if (ts.isImportDeclaration(stmt)) {
+      const clause = stmt.importClause;
+      const spec = ts.isStringLiteral(stmt.moduleSpecifier) ? stmt.moduleSpecifier.text : '';
+      if (!clause) problems.push('side-effect import');
+      else if (stmt.attributes) problems.push('import attributes');
+      else if (!importStaysInHarnesses(rel, spec)) problems.push(`import outside harnesses src: ${spec}`);
+      else if (!clause.isTypeOnly) {
+        if (clause.name) problems.push('default import');
+        if (clause.namedBindings && !ts.isNamedImports(clause.namedBindings)) {
+          problems.push('namespace import');
+        }
+      }
+      continue;
+    }
+    if (ts.isExportDeclaration(stmt)) {
+      if (!stmt.exportClause || !ts.isNamedExports(stmt.exportClause)) {
+        problems.push('star export');
+      } else if (stmt.moduleSpecifier) {
+        const spec = ts.isStringLiteral(stmt.moduleSpecifier) ? stmt.moduleSpecifier.text : '';
+        if (!importStaysInHarnesses(rel, spec)) problems.push(`export outside harnesses src: ${spec}`);
+      }
+      continue;
+    }
+    if (ts.isTypeAliasDeclaration(stmt) || ts.isInterfaceDeclaration(stmt)) continue;
+    if (ts.isEmptyStatement(stmt)) continue;
+    if (ts.isVariableStatement(stmt)) {
+      const mods = stmt.modifiers ?? [];
+      if (mods.some((m) => m.kind !== ts.SyntaxKind.ExportKeyword)) {
+        problems.push('modifier other than export');
+      }
+      if ((stmt.declarationList.flags & ts.NodeFlags.Const) === 0) problems.push('not const');
+      for (const decl of stmt.declarationList.declarations) {
+        if (!ts.isIdentifier(decl.name)) problems.push('destructuring declaration');
+        else if (!decl.initializer || !isPlainData(ts, decl.initializer)) {
+          problems.push(`${decl.name.text} is not plain data`);
+        }
+      }
+      continue;
+    }
+    problems.push(`statement ${kind}`);
+  }
+  return problems;
+}
+
+/**
+ * @param {string} dir
+ * @param {string} prefix
+ * @param {string[]} out
+ * @returns {string[]}
+ */
+function listFiles(dir, prefix, out) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules') continue;
+    const rel = `${prefix}/${entry.name}`;
+    if (entry.isDirectory()) listFiles(path.join(dir, entry.name), rel, out);
+    else if (entry.isFile()) out.push(rel);
+  }
+  return out;
+}
+
+/**
+ * Read the scan tree definition files that are plain data, before the base
+ * copy replaces them. Files that are not plain data are reported and left to
+ * the base copy.
+ * @param {string} judgeRoot
+ * @param {string} scanRoot
+ * @returns {Map<string, Buffer>}
+ */
+export function collectHeadDefinitions(judgeRoot, scanRoot) {
+  /** @type {Map<string, Buffer>} */
+  const kept = new Map();
+  const headDir = path.join(scanRoot, HEAD_DEFINITIONS_DIR);
+  if (!existsSync(headDir)) return kept;
+  const ts = loadTypeScript(scanRoot);
+  for (const rel of listFiles(headDir, HEAD_DEFINITIONS_DIR, [])) {
+    if (!rel.endsWith('.ts')) continue;
+    const bytes = readFileSync(path.join(scanRoot, rel));
+    const problems = definitionDataProblems(ts, rel, bytes.toString('utf8'));
+    if (problems.length === 0) {
+      kept.set(rel, bytes);
+      continue;
+    }
+    const baseFile = path.join(judgeRoot, rel);
+    const sameAsBase = existsSync(baseFile) && readFileSync(baseFile).equals(bytes);
+    if (!sameAsBase) {
+      process.stdout.write(
+        `definition kept from base (not plain data): ${rel}: ${problems.join('; ')}\n`,
+      );
+    }
+  }
+  return kept;
+}
 
 /**
  * Validator entrypoints. Each item is an argv array, without a shell.
@@ -116,6 +338,7 @@ export function copyJudgeTree(judgeRoot, scanRoot) {
     const abs = path.join(scan, rel);
     if (existsSync(abs)) preserved.set(rel, readFileSync(abs));
   }
+  const definitions = collectHeadDefinitions(judge, scan);
   for (const rel of JUDGE_PATHS) {
     const src = path.join(judge, rel);
     if (!existsSync(src)) {
@@ -130,6 +353,11 @@ export function copyJudgeTree(judgeRoot, scanRoot) {
   }
   for (const [rel, bytes] of preserved) {
     writeFileSync(path.join(scan, rel), bytes);
+  }
+  for (const [rel, bytes] of definitions) {
+    const dest = path.join(scan, rel);
+    mkdirSync(path.dirname(dest), { recursive: true });
+    writeFileSync(dest, bytes);
   }
 }
 
