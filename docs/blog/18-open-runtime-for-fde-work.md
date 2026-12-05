@@ -12,7 +12,7 @@ Most agent software is easy to demo and hard to leave behind. The customer has a
 
 Palantir coined the title for the people who answer that in the field. The rest of the industry caught up. OpenAI, Anthropic, Google, Databricks, Salesforce, and a long line of vertical AI companies hire forward deployed engineers because demos do not deploy themselves. a16z called the same motion the hottest job in startups for a reason: complex AI needs implementation.
 
-A hosted product and a customer-controlled deployment offer different handoffs. RevealUI is the self-hosted runtime built for a different handoff. Your business and the agents that run it live under one roof. The design goal is agents governed through the same business system as your team. Actual permissions and recording depend on the configured workflow. Studio's job is the forward-deployed practice on that runtime: stamp, wire, hand over, leave the keys.
+A hosted product and a customer-controlled deployment offer different handoffs. RevealUI is the self-hosted runtime built for a different handoff. Your business and the agents that run it live under one roof. The design goal is agents governed through the same business system as your team. Actual permissions and recording depend on the configured workflow. Studio's job is the forward-deployed practice on that runtime: set up, wire, hand over, leave the keys.
 
 ## The job is bigger than one company
 

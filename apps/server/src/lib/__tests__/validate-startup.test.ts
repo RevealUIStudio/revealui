@@ -529,7 +529,7 @@ describe('validateLicenseAtStartup', () => {
         // No REVEALUI_LICENSE_PRIVATE_KEY → Forge mode
         // No REVEALUI_LICENSE_KEY → should throw
       }),
-    ).rejects.toThrow(/REVEALUI_LICENSE_KEY is required for RevForge/);
+    ).rejects.toThrow(/REVEALUI_LICENSE_KEY is required for Fleet kit deployments/);
   });
 
   it('throws in Forge mode when REVEALUI_LICENSE_PUBLIC_KEY is missing', async () => {
@@ -537,7 +537,7 @@ describe('validateLicenseAtStartup', () => {
       validateLicenseAtStartup({
         REVEALUI_LICENSE_KEY: 'doesnt-matter-no-pubkey-to-verify',
       }),
-    ).rejects.toThrow(/REVEALUI_LICENSE_PUBLIC_KEY is required for RevForge/);
+    ).rejects.toThrow(/REVEALUI_LICENSE_PUBLIC_KEY is required for Fleet kit deployments/);
   });
 
   it('throws when the JWT is malformed', async () => {
@@ -712,7 +712,7 @@ describe('validateLicenseAtStartup', () => {
         validateLicenseAtStartup({
           REVEALUI_LICENSE_PUBLIC_KEY: testPublicKey,
         }),
-      ).rejects.toThrow(/REVEALUI_LICENSE_KEY is required for RevForge/);
+      ).rejects.toThrow(/REVEALUI_LICENSE_KEY is required for Fleet kit deployments/);
     });
 
     it('REGRESSION GUARD: the flag does not bypass verification of a key that IS supplied', async () => {
@@ -732,7 +732,7 @@ describe('validateLicenseAtStartup', () => {
         validateLicenseAtStartup({
           REVEALUI_ALLOW_UNLICENSED_SELF_HOST: '1',
         }),
-      ).rejects.toThrow(/REVEALUI_LICENSE_KEY is required for RevForge/);
+      ).rejects.toThrow(/REVEALUI_LICENSE_KEY is required for Fleet kit deployments/);
     });
 
     it('is a no-op in hosted mode regardless of the flag', async () => {

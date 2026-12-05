@@ -3609,7 +3609,7 @@
                   "acceptedSupportPolicyRevision": {
                     "type": "string",
                     "enum": [
-                      "2026-10-04"
+                      "2026-12-01"
                     ]
                   }
                 },
@@ -25214,7 +25214,7 @@
                   "acceptedSupportPolicyRevision": {
                     "type": "string",
                     "enum": [
-                      "2026-10-04"
+                      "2026-12-01"
                     ]
                   }
                 },

@@ -1,0 +1,146 @@
+# Compares the pull request's required result jobs and classifier to the
+# trusted scripts. workflow_run always runs this file from the default branch
+# after the unprivileged PR Event Relay completes, so a pull request cannot
+# rewrite the comparison. The job checks out github.workflow_sha, the
+# default-branch commit that supplied this file. Head file text is read
+# through the API and is not executed.
+#
+# A locked path that differs from base clears only when the pull request
+# carries the review-controller receipt the security review gate already
+# verifies for this exact head. Comment signatures are not that receipt.
+#
+# The result is published as a check run named "Trusted gate judge" on the
+# exact head sha. Like the previous base-loaded PR version, it runs for
+# pull requests into test only (main never carried this workflow).
+
+name: Trusted gate judge
+
+on:
+  workflow_run:
+    workflows: [PR Event Relay]
+    types: [completed]
+
+concurrency:
+  group: trusted-gate-judge-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: write
+
+jobs:
+  trusted-gate-judge:
+    name: trusted-gate-judge-publisher
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Log judge provenance
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RELAY_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          echo "event_name=${{ github.event_name }}"
+          echo "head_sha=$HEAD_SHA"
+          echo "relay_run=$RELAY_RUN"
+          echo "workflow_sha=${{ github.workflow_sha }}"
+          echo "workflow_ref=${{ github.workflow_ref }}"
+
+      - name: Checkout base judge
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: |
+            scripts/ci/resolve-relay-pr.mjs
+            scripts/ci/publish-check.mjs
+            scripts/ci/trusted-gate-judge.mjs
+            scripts/ci/expensive-suite.mjs
+            scripts/ci/required-check-result.mjs
+            scripts/validate/security-review-gate.cjs
+            scripts/validate/guardrail2-verdict.cjs
+            scripts/validate/gates-resolver.cjs
+            scripts/validate/security-paths.shared.json
+            .github/workflows/ci.yml
+            .github/workflows/docker.yml
+            .github/workflows/ds.yml
+            .github/workflows/security.yml
+            .github/workflows/check-client-leaks.yml
+            .github/workflows/backflow-merge-method-guard.yml
+            .github/workflows/archive-check.yml
+            package.json
+            pnpm-workspace.yaml
+            pnpm-lock.yaml
+            .npmrc
+            packages/*/package.json
+            apps/*/package.json
+            packages/harnesses/
+            packages/dev/
+            packages/security/src/
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: '24'
+
+      - name: Resolve pull request from the relay run
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RELAY_PR_NUMBERS: ${{ join(github.event.workflow_run.pull_requests.*.number, ' ') }}
+          ALLOWED_BASES: test main
+        run: node scripts/ci/resolve-relay-pr.mjs >> "$GITHUB_OUTPUT"
+
+      - name: Open check run on the exact head
+        id: open
+        if: steps.pr.outputs.base == 'test'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node scripts/ci/publish-check.mjs open --name "Trusted gate judge" --sha "$HEAD_SHA"
+
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        if: steps.pr.outputs.base == 'test'
+        with:
+          version: '10.28.2'
+
+      - name: Build the shared owner-signature verifier
+        if: steps.pr.outputs.base == 'test'
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile --filter @revealui/harnesses --filter @revealui/dev
+          pnpm --filter @revealui/harnesses exec tsup --config tsup.gates-cjs.ts
+
+      - name: Compare head result jobs and classifier to base
+        id: judge
+        if: steps.pr.outputs.base == 'test'
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REVEALFLEET_OVERRIDE_SIGNERS: ${{ vars.REVEALFLEET_OVERRIDE_SIGNERS }}
+          REVIEW_RECEIPT_REPO: ${{ vars.REVIEW_RECEIPT_REPO }}
+          REVIEW_RECEIPT_REF: ${{ vars.REVIEW_RECEIPT_REF }}
+          REVIEW_RECEIPT_SIGNERS: ${{ vars.REVIEW_RECEIPT_SIGNERS }}
+          REVIEW_RECEIPT_TOKEN: ${{ secrets.REVIEW_RECEIPT_TOKEN }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/trusted-gate-judge.mjs --base "$GITHUB_WORKSPACE" 2>&1 | tee "$RUNNER_TEMP/judge.log"
+
+      - name: Close check run
+        if: always() && steps.open.conclusion == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CHECK_ID: ${{ steps.open.outputs.check_id }}
+          OUTCOME: ${{ steps.judge.outcome }}
+        run: |
+          node scripts/ci/publish-check.mjs close --name "Trusted gate judge" --sha "$HEAD_SHA" \
+            --outcome "$OUTCOME" --id "$CHECK_ID" --summary-file "$RUNNER_TEMP/judge.log"

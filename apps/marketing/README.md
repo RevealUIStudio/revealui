@@ -1,6 +1,6 @@
 ---
 title: "marketing"
-description: "Public marketing site for RevealUI — homepage, licenses, pricing, templates, claims, contact, support, status, and policies. Lives at `revealui.com` (and the `community.revealui.com` host redirects to GitHub Discu..."
+description: "Public marketing site for RevealUI: homepage, licenses, pricing, templates, claims, contact, support, status, and policies. Lives at `revealui.com` (and the `community.revealui.com` host redirects to GitHub Discu..."
 visibility: internal
 status: verified
 audience: maintainer
@@ -8,7 +8,7 @@ audience: maintainer
 
 # marketing
 
-Public marketing site for RevealUI — homepage, licenses, pricing, templates, claims, contact, support, status, and policies. Lives at `revealui.com` (and the `community.revealui.com` host redirects to GitHub Discussions via `vercel.json`).
+Public marketing site for RevealUI: homepage, licenses, pricing, templates, claims, contact, support, status, and policies. Lives at `revealui.com` (and the `community.revealui.com` host redirects to GitHub Discussions via `vercel.json`).
 
 ## Stack
 
@@ -35,7 +35,7 @@ pnpm --filter marketing preview
 
 ## Deploy
 
-Vercel: push triggers preview, merge to `main` triggers production. Build configured in `vercel.json`. CF Pages-compatible by construction (Vite static + SPA fallback rewrites + redirect rules); CF Pages deployment not wired yet — defer per the existing CF posture.
+Vercel: push triggers preview, merge to `main` triggers production. Build configured in `vercel.json`. CF Pages-compatible by construction (Vite static + SPA fallback rewrites + redirect rules); CF Pages deployment not wired yet. Defer per the existing CF posture.
 
 
 ## Active, moved, and retained content
