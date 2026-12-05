@@ -1,70 +1,56 @@
 name: Database Backup
 
-# Daily backup of production NeonDB.
-# Vercel free tier only allows 1 cron/day, so this runs on GitHub Actions.
+# Manual encrypted backup of the primary Postgres database.
+# Keep this filename. The workflow is manually disabled, and a file change
+# must not be used as a reason to enable it. There is no schedule.
 #
-# Schedule: 02:00 UTC daily (21:00 ET previous day)
-# Manual: workflow_dispatch for on-demand backups
+# Flow:
+#   1. pg_dump custom format, using POSTGRES_URL or DATABASE_URL.
+#   2. age-encrypt to the public recipient before anything is uploaded.
+#   3. Delete the plaintext dump on the runner.
+#   4. Upload the ciphertext to private S3-compatible object storage.
+#
+# The decryption key is not a repository secret and is not available to this job.
+# Objects are named by UTC timestamp. This workflow does not call a lifecycle
+# API and does not delete older objects. The bucket owner sets retention.
+# Runbook: scripts/db-backup/DESIGN.md
 
 on:
-  schedule:
-    - cron: "0 2 * * *"
   workflow_dispatch:
-    inputs:
-      format:
-        description: "Backup format (json or sql)"
-        required: false
-        default: "json"
 
 permissions:
   contents: read
 
-env:
-  NODE_VERSION: "24"
-  PNPM_VERSION: "10.28.2"
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
 
 jobs:
   backup:
-    name: Backup & Verify
+    name: Encrypted backup
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
-        with:
-          version: ${{ env.PNPM_VERSION }}
-
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: "pnpm"
-
-      - run: pnpm install --frozen-lockfile
-
-      # Create backup
-      - name: Create database backup
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          POSTGRES_URL: ${{ secrets.POSTGRES_URL }}
+      - name: Install PostgreSQL 18 client and age
         run: |
-          pnpm tsx scripts/commands/database/backup.ts \
-            --format=${{ inputs.format || 'json' }} \
-            --retain=7
+          sudo apt-get update
+          sudo apt-get install -y age
+          bash scripts/db-backup/install-pg18-client.sh
 
-      # Verify backup integrity
-      - name: Verify backup
-        run: pnpm tsx scripts/commands/database/verify-backup.ts --max-age=1
-
-      # Upload as artifact (retained for 30 days)
-      - name: Upload backup artifact
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: db-backup-${{ github.run_id }}
-          path: .revealui/backups/
-          retention-days: 30
-          if-no-files-found: error
+      - name: Dump, encrypt, and upload
+        env:
+          POSTGRES_URL: ${{ secrets.POSTGRES_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT || vars.BACKUP_AGE_RECIPIENT }}
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+          BACKUP_S3_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          BACKUP_S3_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          BACKUP_S3_PREFIX: ${{ secrets.BACKUP_S3_PREFIX }}
+          BACKUP_S3_REGION: ${{ secrets.BACKUP_S3_REGION }}
+        run: bash scripts/db-backup/backup.sh

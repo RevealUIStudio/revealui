@@ -114,6 +114,18 @@
       "rules": ["sql-file-outside-migrations"],
       "reason": "The review controller owns its own store schema outside packages/db.",
       "migrationPhase": null
+    },
+    {
+      "path": "scripts/db-backup/seed.sql",
+      "rules": ["sql-file-outside-migrations"],
+      "reason": "Synthetic rows for the backup restore rehearsal. Applied with psql to an empty database after migrations. Not a schema migration.",
+      "migrationPhase": null
+    },
+    {
+      "path": "scripts/db-backup/fingerprint.sql",
+      "rules": ["sql-file-outside-migrations"],
+      "reason": "Catalog checksum query for the backup restore rehearsal. Not a schema migration.",
+      "migrationPhase": null
     }
   ]
 }
