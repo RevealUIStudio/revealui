@@ -11,7 +11,7 @@
  * Env: GITHUB_EVENT_PATH, GITHUB_EVENT_NAME, GITHUB_REPOSITORY, GH_TOKEN,
  * LEAK_SCAN_DIR.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isRepoSlug, isTrustedAssociation } from './issue-leak-scan.mjs';
@@ -92,6 +92,7 @@ function asNumber(value) {
 function emptyMeta(eventName, repo) {
   return {
     association: '',
+    unresolved: true,
     number: '',
     url: '',
     actor: '',
@@ -99,6 +100,15 @@ function emptyMeta(eventName, repo) {
     repo,
     parts: [],
   };
+}
+
+/**
+ * @param {unknown} value
+ * @returns {{ association: string, unresolved: boolean }}
+ */
+function resolution(value) {
+  const association = asText(value).trim();
+  return { association, unresolved: association === '' };
 }
 
 /**
@@ -162,7 +172,7 @@ export function selectActorItems(items, actor, runIso) {
 function metaFromIssue(event, repo) {
   const issue = event.issue && typeof event.issue === 'object' ? event.issue : {};
   return {
-    association: asText(issue.author_association),
+    ...resolution(issue.author_association),
     number: asNumber(issue.number),
     url: asText(issue.html_url),
     actor: asText(issue.user && issue.user.login),
@@ -185,7 +195,7 @@ function metaFromComment(event, repo) {
   const issue = event.issue && typeof event.issue === 'object' ? event.issue : {};
   if (comment.user && comment.user.type === 'Bot') return emptyMeta('issue_comment', repo);
   return {
-    association: asText(comment.author_association),
+    ...resolution(comment.author_association),
     number: asNumber(issue.number),
     url: asText(comment.html_url) || asText(issue.html_url),
     actor: asText(comment.user && comment.user.login),
@@ -202,7 +212,7 @@ function metaFromComment(event, repo) {
  */
 function metaFromPull(pull, repo) {
   return {
-    association: asText(pull.author_association),
+    ...resolution(pull.author_association),
     number: asNumber(pull.number),
     url: asText(pull.html_url),
     actor: asText(pull.user && pull.user.login),
@@ -234,8 +244,9 @@ function metaFromAuthoredItems(items, field, pull, eventName, repo) {
     if (association === '' && next !== '') association = next;
   }
   const first = items[0] ?? {};
+  const resolved = resolution(association);
   return {
-    association,
+    ...resolved,
     number: asNumber(pull.number),
     url: asText(first.html_url) || asText(pull.html_url),
     actor: asText(first.user && first.user.login),
@@ -416,7 +427,47 @@ async function main() {
   });
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   writePrepared(dir, meta);
+  writeSignalEnv(meta);
   process.stdout.write(`${PREPARED_LINE}\n`);
+}
+
+const SIGNAL_EVENTS = new Set([
+  'issues',
+  'issue_comment',
+  'pull_request',
+  'pull_request_review',
+  'pull_request_review_comment',
+]);
+const SIGNAL_ASSOCIATIONS = new Set([
+  'OWNER',
+  'MEMBER',
+  'COLLABORATOR',
+  'CONTRIBUTOR',
+  'NONE',
+  'FIRST_TIME_CONTRIBUTOR',
+  'FIRST_TIMER',
+  'MANNEQUIN',
+]);
+
+/**
+ * Identifiers only. The post text stays in the scan file and is not copied
+ * into the environment the next step sends on the wire.
+ * @param {object} meta
+ */
+function writeSignalEnv(meta) {
+  const file = process.env.GITHUB_ENV || '';
+  if (file === '') return;
+  const lines = [];
+  const number = asNumber(meta.number);
+  if (number !== '') lines.push(`LEAK_SCAN_NUMBER=${number}`);
+  const eventName = asText(meta.eventName);
+  if (SIGNAL_EVENTS.has(eventName)) lines.push(`LEAK_SCAN_EVENT_NAME=${eventName}`);
+  const association = asText(meta.association).trim();
+  if (SIGNAL_ASSOCIATIONS.has(association)) lines.push(`LEAK_SCAN_ASSOCIATION=${association}`);
+  const actor = asText(meta.actor);
+  if (isLogin(actor)) lines.push(`LEAK_SCAN_ACTOR=${actor}`);
+  if (lines.length === 0) return;
+  appendFileSync(file, `${lines.join('\n')}\n`);
 }
 
 const thisFile = fileURLToPath(import.meta.url);

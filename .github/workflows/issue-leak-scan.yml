@@ -13,11 +13,14 @@ name: Issue + PR Body Leak Scan
 #
 # An author who is not OWNER, MEMBER, or COLLABORATOR always gets a green
 # job: no comment, no label, no artifact, and no log line that depends on
-# whether the text matched. A match is opened as an issue in a private repo
-# when LEAK_SCAN_PRIVATE_REPORT_TOKEN and the repo name are set. The repo
-# name is the LEAK_SCAN_PRIVATE_REPO variable, or that secret if the variable
-# is empty. A missing token or repo name is skipped and the job still
-# succeeds.
+# whether the text matched. When LEAK_SCAN_PRIVATE_REPORT_TOKEN and the repo
+# name are set, every outsider event makes the same repository_dispatch
+# call, match or not. The private repo opens an issue only when the payload
+# says matched. The repo name is the LEAK_SCAN_PRIVATE_REPO variable, or that
+# secret if the variable is empty. A missing token, a public repo, or a
+# failed visibility read skips the report and the job still succeeds.
+# If the author association cannot be resolved, the job fails closed with
+# the same result for a match and a clean post.
 #
 # OWNER, MEMBER, and COLLABORATOR still fail closed, including when
 # CLIENT_LEAK_PATTERNS is empty. Push and pull request code scans stay in
@@ -35,7 +38,7 @@ on:
 permissions:
   contents: read
   issues: write
-  pull-requests: write
+  pull-requests: read
 
 concurrency:
   group: leak-scan-${{ github.event.issue.number || github.event.workflow_run.id || github.run_id }}-${{ github.event.comment.id || github.event.action }}

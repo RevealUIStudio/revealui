@@ -6,11 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { buildMeta, prepareMeta, selectActorItems } from '../issue-leak-event.mjs';
 import {
-  deliverPrivateReport,
+  dispatchBody,
   evaluateScan,
   isTrustedAssociation,
   maskCommands,
   parsePatternLines,
+  signalOutsider,
 } from '../issue-leak-scan.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -124,10 +125,19 @@ describe('outsider public parity', () => {
     expect(publicBody(hit.stdout).toLowerCase().includes('match')).toBe(false);
     expect(publicBody(hit.stdout).toLowerCase().includes('fail')).toBe(false);
 
-    const report = JSON.parse(readFileSync(hitSink, 'utf8')) as { title: string; body: string };
-    expect(JSON.stringify(report).includes('EXAMPLE_NAME_ALPHA')).toBe(false);
-    expect(report.body).toContain('Fields: body');
-    expect(() => readFileSync(missSink, 'utf8')).toThrow();
+    const hitRecord = JSON.parse(readFileSync(hitSink, 'utf8')) as {
+      calls: { method: string; url: string }[];
+      body: string;
+    };
+    const missRecord = JSON.parse(readFileSync(missSink, 'utf8')) as {
+      calls: { method: string; url: string }[];
+      body: string;
+    };
+    expect(hitRecord.calls).toEqual(missRecord.calls);
+    expect(hitRecord.calls).toHaveLength(2);
+    expect(hitRecord.body.length).toBe(missRecord.body.length);
+    expect(hitRecord.body.includes('EXAMPLE_NAME_ALPHA')).toBe(false);
+    expect(missRecord.body.includes('EXAMPLE_NAME_ALPHA')).toBe(false);
   });
 
   it('stays green and silent when the private token or repo is missing', () => {
@@ -144,29 +154,20 @@ describe('outsider public parity', () => {
     expect(() => readFileSync(sink, 'utf8')).toThrow();
   });
 
-  it('does not open an issue in the same public repo', async () => {
-    const decision = evaluateScan({
-      association: 'NONE',
-      patternsRaw: PATTERN,
-      parts: [{ field: 'body', text: HIT }],
-      repo: 'example/public',
-      eventName: 'issues',
-      number: '12',
-      url: 'https://github.com/example/public/issues/12',
-      actor: 'octocat',
-    });
+  it('does not signal the same public repo', async () => {
     const calls: string[] = [];
-    const result = await deliverPrivateReport({
-      report: decision.report,
+    const result = await signalOutsider({
+      matched: true,
       token: 'test-token',
       repo: 'example/public',
       sourceRepo: 'example/public',
       fetchImpl: async (url) => {
         calls.push(String(url));
-        return { ok: true, json: async () => ({ total_count: 0 }) } as Response;
+        return { ok: true, json: async () => ({ private: true }) } as Response;
       },
     });
     expect(result.sent).toBe(false);
+    expect(result.calls).toEqual([]);
     expect(calls).toEqual([]);
   });
 
@@ -202,10 +203,18 @@ describe('outsider public parity', () => {
     expect(hit.output).toBe(miss.output);
     expect(publicBody(hit.stdout).includes('EXAMPLE_NAME_ALPHA')).toBe(false);
     expect(publicBody(hit.stdout).includes('example-rule')).toBe(false);
-    const report = readFileSync(path.join(hitDir, 'private.json'), 'utf8');
-    expect(report.includes('EXAMPLE_NAME_ALPHA')).toBe(false);
-    expect(report.includes('example-rule')).toBe(true);
-    expect(() => readFileSync(path.join(missDir, 'private.json'), 'utf8')).toThrow();
+    const hitRecord = JSON.parse(readFileSync(path.join(hitDir, 'private.json'), 'utf8')) as {
+      calls: unknown[];
+      body: string;
+    };
+    const missRecord = JSON.parse(readFileSync(path.join(missDir, 'private.json'), 'utf8')) as {
+      calls: unknown[];
+      body: string;
+    };
+    expect(hitRecord.calls).toHaveLength(missRecord.calls.length);
+    expect(hitRecord.body.includes('EXAMPLE_NAME_ALPHA')).toBe(false);
+    expect(hitRecord.body.includes('example-rule')).toBe(false);
+    expect(hitRecord.body.includes('gitleaks')).toBe(true);
   });
 });
 
@@ -479,6 +488,48 @@ describe('event text selection', () => {
     expect(decision.report).toBeNull();
   });
 
+  it('fails closed when the relay cannot resolve an author', async () => {
+    const meta = await prepareMeta({
+      eventName: 'workflow_run',
+      repo: 'example/public',
+      token: '',
+      event: { workflow_run: { event: 'pull_request', head_sha: HEAD } },
+    });
+    expect(meta.unresolved).toBe(true);
+    const missingReview = buildMeta(
+      'workflow_run',
+      {
+        workflow_run: {
+          event: 'pull_request_review',
+          created_at: '2026-12-05T00:00:00Z',
+          actor: { login: 'octocat' },
+        },
+      },
+      'example/public',
+      {
+        pull: { number: 7, author_association: 'MEMBER', title: 'title', body: HIT },
+        reviews: [],
+      },
+    );
+    expect(missingReview.unresolved).toBe(true);
+    const hit = evaluateScan({
+      association: '',
+      unresolved: true,
+      patternsRaw: PATTERN,
+      parts: [{ field: 'body', text: HIT }],
+    });
+    const miss = evaluateScan({
+      association: '',
+      unresolved: true,
+      patternsRaw: PATTERN,
+      parts: [{ field: 'body', text: MISS }],
+    });
+    expect(hit.lines).toEqual(miss.lines);
+    expect(hit.conclusion).toBe('failure');
+    expect(hit.report).toBeNull();
+    expect(miss.report).toBeNull();
+  });
+
   it('drops bot review text and items outside the actor window fallback', () => {
     const items = selectActorItems(
       [
@@ -506,71 +557,138 @@ describe('event text selection', () => {
   });
 });
 
-describe('private report delivery', () => {
-  it('opens one issue and skips a duplicate', async () => {
-    const decision = evaluateScan({
-      association: 'NONE',
-      patternsRaw: PATTERN,
-      parts: [{ field: 'comment', text: HIT }],
-      repo: 'example/public',
-      eventName: 'issue_comment',
-      number: '4',
-      url: 'https://github.com/example/public/issues/4',
-      actor: 'octocat',
-    });
-    const calls: { url: string; method: string }[] = [];
-    let posts = 0;
-    const fetchImpl = async (url: string, init?: { method?: string }) => {
-      calls.push({ url: String(url), method: init?.method ?? 'GET' });
-      if (String(url).includes('/search/issues')) {
-        return { ok: true, json: async () => ({ total_count: posts > 0 ? 1 : 0 }) } as Response;
+describe('outsider signal call parity', () => {
+  const shared = {
+    token: 'test-token',
+    repo: 'example/private-ops',
+    sourceRepo: 'example/public',
+    eventName: 'issues',
+    number: '12',
+    actor: 'octocat',
+    association: 'CONTRIBUTOR',
+  };
+
+  function fetchPrivate(calls: { url: string; method: string; body: string }[]) {
+    return async (url: string, init?: { method?: string; body?: string }) => {
+      calls.push({
+        url: String(url),
+        method: init?.method ?? 'GET',
+        body: typeof init?.body === 'string' ? init.body : '',
+      });
+      if (String(url).endsWith('/dispatches')) {
+        return { ok: true, json: async () => ({}) } as Response;
       }
-      posts += 1;
-      return { ok: true, json: async () => ({}) } as Response;
+      return { ok: true, json: async () => ({ private: true }) } as Response;
     };
-    const first = await deliverPrivateReport({
-      report: decision.report,
-      token: 'test-token',
-      repo: 'example/private-ops',
-      sourceRepo: 'example/public',
-      fetchImpl,
+  }
+
+  it('uses the same outbound calls for a match and a clean post', async () => {
+    const hitCalls: { url: string; method: string; body: string }[] = [];
+    const missCalls: { url: string; method: string; body: string }[] = [];
+    const hit = await signalOutsider({
+      ...shared,
+      matched: true,
+      scanner: 'patterns',
+      fetchImpl: fetchPrivate(hitCalls),
     });
-    const second = await deliverPrivateReport({
-      report: decision.report,
-      token: 'test-token',
-      repo: 'example/private-ops',
-      sourceRepo: 'example/public',
-      fetchImpl,
+    const miss = await signalOutsider({
+      ...shared,
+      matched: false,
+      scanner: 'none',
+      fetchImpl: fetchPrivate(missCalls),
     });
-    expect(first.sent).toBe(true);
-    expect(second.sent).toBe(false);
-    expect(posts).toBe(1);
-    expect(
-      calls.some(
-        (call) => call.method === 'POST' && call.url.endsWith('/repos/example/private-ops/issues'),
-      ),
-    ).toBe(true);
-    expect(JSON.stringify(decision.report).includes('EXAMPLE_NAME_ALPHA')).toBe(false);
+    expect(hit.calls.map((call) => `${call.method} ${call.url}`)).toEqual(
+      miss.calls.map((call) => `${call.method} ${call.url}`),
+    );
+    expect(hit.calls).toHaveLength(2);
+    expect(hitCalls.map((call) => call.method)).toEqual(['GET', 'POST']);
+    expect(missCalls.map((call) => call.method)).toEqual(['GET', 'POST']);
+    expect(hitCalls[1]?.body.length).toBe(missCalls[1]?.body.length);
+    expect(hitCalls[1]?.body.includes('EXAMPLE_NAME_ALPHA')).toBe(false);
+    expect(dispatchBody({ ...shared, matched: true, scanner: 'patterns' }).length).toBe(
+      dispatchBody({ ...shared, matched: false, scanner: 'none' }).length,
+    );
   });
 
-  it('swallows a private API failure', async () => {
-    const decision = evaluateScan({
-      association: 'CONTRIBUTOR',
-      patternsRaw: PATTERN,
-      parts: [{ field: 'body', text: HIT }],
-      repo: 'example/public',
-      number: '1',
-    });
-    const result = await deliverPrivateReport({
-      report: decision.report,
-      token: 'test-token',
-      repo: 'example/private-ops',
-      sourceRepo: 'example/public',
-      fetchImpl: async () => {
-        throw new Error('EXAMPLE_NAME_ALPHA down');
+  it('skips the dispatch when the repo is public or the visibility read fails', async () => {
+    const publicCalls: string[] = [];
+    const failedCalls: string[] = [];
+    const visible = await signalOutsider({
+      ...shared,
+      matched: true,
+      scanner: 'patterns',
+      fetchImpl: async (url) => {
+        publicCalls.push(String(url));
+        return { ok: true, json: async () => ({ private: false }) } as Response;
       },
     });
-    expect(result.sent).toBe(false);
+    const failed = await signalOutsider({
+      ...shared,
+      matched: false,
+      scanner: 'none',
+      fetchImpl: async (url) => {
+        failedCalls.push(String(url));
+        return { ok: false, json: async () => ({}) } as Response;
+      },
+    });
+    const matchedFail = await signalOutsider({
+      ...shared,
+      matched: true,
+      scanner: 'patterns',
+      fetchImpl: async () => {
+        throw new Error('down');
+      },
+    });
+    expect(visible.sent).toBe(false);
+    expect(visible.calls).toHaveLength(1);
+    expect(publicCalls.some((url) => url.endsWith('/dispatches'))).toBe(false);
+    expect(failed.calls).toHaveLength(1);
+    expect(failedCalls.some((url) => url.endsWith('/dispatches'))).toBe(false);
+    expect(matchedFail.sent).toBe(false);
+    expect(matchedFail.calls).toHaveLength(1);
+  });
+});
+
+describe('unresolved author association', () => {
+  it('fails closed the same way for a match and a clean post', () => {
+    const hitDir = tempDir();
+    const missDir = tempDir();
+    writeMeta(hitDir, { association: '', text: HIT });
+    writeMeta(missDir, { association: '', text: MISS });
+    const hitMeta = JSON.parse(readFileSync(path.join(hitDir, 'meta.json'), 'utf8')) as {
+      unresolved?: boolean;
+    };
+    hitMeta.unresolved = true;
+    const missMeta = JSON.parse(readFileSync(path.join(missDir, 'meta.json'), 'utf8')) as {
+      unresolved?: boolean;
+    };
+    missMeta.unresolved = true;
+    writeFileSync(path.join(hitDir, 'meta.json'), JSON.stringify(hitMeta));
+    writeFileSync(path.join(missDir, 'meta.json'), JSON.stringify(missMeta));
+    const shared = {
+      CLIENT_LEAK_PATTERNS: PATTERN,
+      LEAK_SCAN_PRIVATE_REPORT_TOKEN: 'test-token',
+      LEAK_SCAN_PRIVATE_REPO: 'example/private-ops',
+    };
+    const hit = runScan(hitDir, {
+      ...shared,
+      LEAK_SCAN_PRIVATE_SINK: path.join(hitDir, 'private.json'),
+    });
+    const miss = runScan(missDir, {
+      ...shared,
+      LEAK_SCAN_PRIVATE_SINK: path.join(missDir, 'private.json'),
+    });
+    expect(hit.status).toBe(2);
+    expect(miss.status).toBe(2);
+    expect(hit.stdout).toBe(miss.stdout);
+    expect(hit.output).toBe(miss.output);
+    expect(hit.output).toContain('conclusion=failure');
+    expect(hit.output).toContain('notify=false');
+    expect(publicBody(hit.stdout)).toContain('author association unresolved. Failing closed.');
+    expect(publicBody(hit.stdout).toLowerCase().includes('match')).toBe(false);
+    expect(publicBody(hit.stdout).includes('EXAMPLE_NAME_ALPHA')).toBe(false);
+    expect(() => readFileSync(path.join(hitDir, 'private.json'), 'utf8')).toThrow();
+    expect(() => readFileSync(path.join(missDir, 'private.json'), 'utf8')).toThrow();
   });
 });
 
@@ -600,6 +718,13 @@ describe('workflow contract', () => {
     );
     expect(workflow).toContain('ref: ${{ github.workflow_sha }}');
     expect(workflow.includes('pull_request_target')).toBe(false);
+    expect(workflow).toContain('pull-requests: read');
+    expect(workflow.includes('pull-requests: write')).toBe(false);
+    const paths = read('scripts/validate/security-paths.shared.json');
+    expect(paths).toContain('.github/workflows/issue-leak-scan');
+    expect(paths).toContain('.github/workflows/pr-review-relay');
+    expect(paths).toContain('scripts/ci/issue-leak-scan');
+    expect(paths).toContain('scripts/ci/issue-leak-event');
   });
 
   it('keeps push and pull request code scans fail closed', () => {

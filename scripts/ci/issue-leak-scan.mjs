@@ -28,7 +28,10 @@ const CLEAN_LINE = '[client-leak] clean.';
 const MATCH_LINE = '[client-leak] matched. Match text withheld.';
 const EMPTY_LINE = '::error::client_leak_patterns is empty. Failing closed.';
 const REPORT_MISSING_LINE = '::error::gitleaks report missing. Failing closed.';
+const UNRESOLVED_LINE = '::error::author association unresolved. Failing closed.';
 const API_ROOT = 'https://api.github.com';
+const DISPATCH_EVENT = 'leak-scan';
+const PAYLOAD_BYTES = 700;
 
 /**
  * @param {unknown} value
@@ -284,6 +287,8 @@ export function buildPrivateReport(input) {
  *   notify: boolean,
  *   marker: string,
  *   lines: string[],
+ *   scanner: 'none' | 'patterns' | 'gitleaks' | 'both',
+ *   kind: 'outsider' | 'trusted' | 'unresolved',
  *   report: { title: string, body: string, marker: string } | null,
  * }}
  */
@@ -307,6 +312,21 @@ export function evaluateScan(input) {
   }
   const hash = contentHash(parts);
   const notice = `<!-- issue-leak-scan:${hash} -->`;
+  const scanner = scannerLabel(patternFields.length > 0, gitleaks.matched);
+
+  if (mode !== 'code' && input.unresolved === true) {
+    return {
+      trusted: false,
+      exitCode: 2,
+      conclusion: 'failure',
+      notify: false,
+      marker: '',
+      scanner: 'none',
+      kind: 'unresolved',
+      lines: [...masks, UNRESOLVED_LINE],
+      report: null,
+    };
+  }
 
   if (!trusted) {
     const matched = patternFields.length > 0 || gitleaks.matched;
@@ -316,6 +336,8 @@ export function evaluateScan(input) {
       conclusion: 'success',
       notify: false,
       marker: '',
+      scanner,
+      kind: 'outsider',
       lines: [...masks, OUTSIDER_LINE],
       report: matched
         ? buildPrivateReport({
@@ -341,6 +363,8 @@ export function evaluateScan(input) {
       conclusion: 'failure',
       notify: false,
       marker: '',
+      scanner: 'none',
+      kind: 'trusted',
       lines: [...masks, EMPTY_LINE],
       report: null,
     };
@@ -353,6 +377,8 @@ export function evaluateScan(input) {
       conclusion: 'failure',
       notify: false,
       marker: '',
+      scanner: 'none',
+      kind: 'trusted',
       lines: [...masks, REPORT_MISSING_LINE],
       report: null,
     };
@@ -365,6 +391,8 @@ export function evaluateScan(input) {
       conclusion: 'failure',
       notify: true,
       marker: notice,
+      scanner,
+      kind: 'trusted',
       lines: [...masks, MATCH_LINE],
       report: null,
     };
@@ -376,9 +404,23 @@ export function evaluateScan(input) {
     conclusion: 'success',
     notify: false,
     marker: '',
+    scanner: 'none',
+    kind: 'trusted',
     lines: [...masks, CLEAN_LINE],
     report: null,
   };
+}
+
+/**
+ * @param {boolean} patternHit
+ * @param {boolean} gitleaksHit
+ * @returns {'none' | 'patterns' | 'gitleaks' | 'both'}
+ */
+function scannerLabel(patternHit, gitleaksHit) {
+  if (patternHit && gitleaksHit) return 'both';
+  if (gitleaksHit) return 'gitleaks';
+  if (patternHit) return 'patterns';
+  return 'none';
 }
 
 /**
@@ -394,27 +436,86 @@ function digitsOnly(value) {
 }
 
 /**
- * Open a private issue, or skip. Never throws. Never writes a public log.
- * Refuses to open the issue in the same repo the event came from.
+ * @param {string} value
+ * @param {number} width
+ * @returns {string}
+ */
+function padField(value, width) {
+  const clean = typeof value === 'string' ? value : '';
+  let out = '';
+  for (const ch of clean) {
+    if (SLUG_CHARS.includes(ch) || ch === ' ') out += ch;
+    if (out.length === width) break;
+  }
+  while (out.length < width) out += ' ';
+  return out;
+}
+
+/**
+ * Same JSON byte length for a match and a clean post. The matched flag is
+ * the only semantic difference, and it is padded so the body size matches.
  * @param {object} input
- * @param {{ title: string, body: string, marker: string } | null} input.report
+ * @returns {string}
+ */
+export function dispatchBody(input) {
+  const payload = {
+    event_type: DISPATCH_EVENT,
+    client_payload: {
+      matched: input.matched === true ? 'yes' : 'no.',
+      repository: padField(input.sourceRepo, 80),
+      event: padField(input.eventName, 32),
+      number: padField(input.number, 12),
+      actor: padField(input.actor, 39),
+      association: padField(input.association, 24),
+      scanner: padField(input.scanner, 8),
+      pad: '',
+    },
+  };
+  let json = JSON.stringify(payload);
+  if (json.length < PAYLOAD_BYTES) {
+    payload.client_payload.pad = 'x'.repeat(PAYLOAD_BYTES - json.length);
+    json = JSON.stringify(payload);
+  }
+  return json;
+}
+
+/**
+ * One visibility read, then one repository_dispatch, for every outsider
+ * event once the token and repo are set. The dispatch is sent for a match
+ * and for a clean post. A public repo, or a failed visibility read, skips
+ * the dispatch and still does that the same way for both outcomes.
+ * The private repo opens an issue only when client_payload.matched is yes.
+ * Never throws. Never writes a public log.
+ * @param {object} input
+ * @param {boolean} input.matched
  * @param {string} input.token
  * @param {string} input.repo
  * @param {string} input.sourceRepo
+ * @param {string} [input.eventName]
+ * @param {string} [input.number]
+ * @param {string} [input.actor]
+ * @param {string} [input.association]
+ * @param {string} [input.scanner]
  * @param {string} [input.sink]
  * @param {typeof fetch} [input.fetchImpl]
  * @param {(file: string, text: string) => void} [input.writeSink]
- * @returns {Promise<{ sent: boolean }>}
+ * @returns {Promise<{ sent: boolean, calls: { method: string, url: string }[] }>}
  */
-export async function deliverPrivateReport(input) {
+export async function signalOutsider(input) {
+  /** @type {{ method: string, url: string }[]} */
+  const calls = [];
   try {
-    if (!input.report) return { sent: false };
-    if (input.token === '' || !isRepoSlug(input.repo)) return { sent: false };
-    if (input.repo === input.sourceRepo) return { sent: false };
+    if (input.token === '' || !isRepoSlug(input.repo)) return { sent: false, calls };
+    if (input.repo === input.sourceRepo) return { sent: false, calls };
+    const body = dispatchBody(input);
+    const repoUrl = `${API_ROOT}/repos/${input.repo}`;
+    const dispatchUrl = `${repoUrl}/dispatches`;
     if (input.sink) {
+      calls.push({ method: 'GET', url: repoUrl });
+      calls.push({ method: 'POST', url: dispatchUrl });
       const write = input.writeSink ?? ((file, text) => appendFileSync(file, text));
-      write(input.sink, `${JSON.stringify(input.report)}\n`);
-      return { sent: true };
+      write(input.sink, `${JSON.stringify({ calls, body })}\n`);
+      return { sent: input.matched === true, calls };
     }
     const fetchImpl = input.fetchImpl ?? fetch;
     const headers = {
@@ -423,26 +524,24 @@ export async function deliverPrivateReport(input) {
       'User-Agent': 'revealui-issue-leak-scan',
       'X-GitHub-Api-Version': '2022-11-28',
     };
-    const query = encodeURIComponent(`repo:${input.repo} ${input.report.marker} in:body`);
-    const found = await fetchImpl(`${API_ROOT}/search/issues?q=${query}`, {
-      redirect: 'error',
-      headers,
-    });
-    if (found.ok) {
-      const data = await found.json();
-      if (data && typeof data.total_count === 'number' && data.total_count > 0) {
-        return { sent: false };
-      }
+    calls.push({ method: 'GET', url: repoUrl });
+    const visibility = await fetchImpl(repoUrl, { method: 'GET', redirect: 'error', headers });
+    let isPrivate = false;
+    if (visibility.ok) {
+      const data = await visibility.json();
+      isPrivate = Boolean(data && data.private === true);
     }
-    const created = await fetchImpl(`${API_ROOT}/repos/${input.repo}/issues`, {
+    if (!isPrivate) return { sent: false, calls };
+    calls.push({ method: 'POST', url: dispatchUrl });
+    await fetchImpl(dispatchUrl, {
       method: 'POST',
       redirect: 'error',
       headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: input.report.title, body: input.report.body }),
+      body,
     });
-    return { sent: created.ok };
+    return { sent: input.matched === true, calls };
   } catch {
-    return { sent: false };
+    return { sent: false, calls };
   }
 }
 
@@ -493,19 +592,20 @@ async function main() {
     findings = null;
     findingsKnown = false;
   }
-  const sourceRepo = process.env.LEAK_SCAN_SOURCE_REPO || process.env.GITHUB_REPOSITORY || meta.repo || '';
+  const sourceRepo = process.env.LEAK_SCAN_SOURCE_REPO || process.env.GITHUB_REPOSITORY || '';
   const decision = evaluateScan({
     association: meta.association,
+    unresolved: meta.unresolved === true,
     mode: process.env.SCAN_MODE === 'code' ? 'code' : 'event',
     patternsRaw: process.env.CLIENT_LEAK_PATTERNS,
     parts,
     gitleaksFindings: findingsKnown ? findings : null,
     gitleaksRequired: process.env.GITLEAKS_REQUIRED === '1',
     repo: sourceRepo,
-    eventName: typeof meta.eventName === 'string' ? meta.eventName : '',
-    number: digitsOnly(typeof meta.number === 'string' ? meta.number : String(meta.number ?? '')),
-    url: typeof meta.url === 'string' ? meta.url : '',
-    actor: typeof meta.actor === 'string' ? meta.actor : '',
+    eventName: process.env.LEAK_SCAN_EVENT_NAME || process.env.GITHUB_EVENT_NAME || '',
+    number: digitsOnly(process.env.LEAK_SCAN_NUMBER || ''),
+    url: '',
+    actor: process.env.LEAK_SCAN_ACTOR || process.env.GITHUB_ACTOR || '',
   });
   const outputFile = process.env.GITHUB_OUTPUT || '';
   if (outputFile !== '') {
@@ -518,13 +618,20 @@ async function main() {
   }
   writeSync(1, `${decision.lines.join('\n')}\n`);
   printedPublic = true;
-  await deliverPrivateReport({
-    report: decision.report,
-    token: process.env.LEAK_SCAN_PRIVATE_REPORT_TOKEN || '',
-    repo: process.env.LEAK_SCAN_PRIVATE_REPO || '',
-    sourceRepo,
-    sink: process.env.LEAK_SCAN_PRIVATE_SINK || '',
-  });
+  if (decision.kind === 'outsider') {
+    await signalOutsider({
+      matched: decision.report !== null,
+      token: process.env.LEAK_SCAN_PRIVATE_REPORT_TOKEN || '',
+      repo: process.env.LEAK_SCAN_PRIVATE_REPO || '',
+      sourceRepo,
+      eventName: process.env.LEAK_SCAN_EVENT_NAME || process.env.GITHUB_EVENT_NAME || '',
+      number: digitsOnly(process.env.LEAK_SCAN_NUMBER || ''),
+      actor: process.env.LEAK_SCAN_ACTOR || process.env.GITHUB_ACTOR || '',
+      association: process.env.LEAK_SCAN_ASSOCIATION || '',
+      scanner: decision.scanner,
+      sink: process.env.LEAK_SCAN_PRIVATE_SINK || '',
+    });
+  }
   process.exit(decision.exitCode);
 }
 
