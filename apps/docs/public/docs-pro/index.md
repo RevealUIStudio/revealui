@@ -10,16 +10,16 @@ RevealUI Pro adds AI agents, MCP integrations, and inference orchestration on to
 
 | Package | License | Description |
 |---------|---------|-------------|
-| [`@revealui/ai`](/pro/ai) | Fair Source (FSL-1.1-MIT, MIT after 2 years) | AI agents, open-model inference, CRDT memory, A2A protocol |
-| [`@revealui/harnesses`](https://github.com/RevealUIStudio/revealui/tree/main/packages/harnesses) | Fair Source (FSL-1.1-MIT, MIT after 2 years) | Harness adapters, workboard coordination |
-| [`@revealui/mcp`](/pro/mcp) | Fair Source (FSL-1.1-MIT, MIT after 2 years) | MCP hypervisor, adapter framework, 14 first-party server launchers |
-| [`@revealui/services`](https://github.com/RevealUIStudio/revealui/tree/main/packages/services) | Fair Source (FSL-1.1-MIT, MIT after 2 years) | Stripe, Solana (RVC), and Vercel integrations |
+| [`@revealui/ai`](/pro/ai) | Fair Source (FSL-1.1-MIT) | AI agents, open-model inference, CRDT memory, A2A protocol |
+| [`@revealui/harnesses`](https://github.com/RevealUIStudio/revealui/tree/main/packages/harnesses) | Fair Source (FSL-1.1-MIT) | Harness adapters, workboard coordination |
+| [`@revealui/mcp`](/pro/mcp) | Fair Source (FSL-1.1-MIT) | MCP hypervisor, adapter framework, 12 launchable servers |
+| [`@revealui/services`](https://github.com/RevealUIStudio/revealui/tree/main/packages/services) | Fair Source (FSL-1.1-MIT) | Stripe, Solana (RVC), and Vercel integrations |
 | [Open-Model Inference](/pro/inference) | — | Default Ollama; Inference Snaps planned; Groq / HuggingFace / OpenAI-compatible opt-in |
 | [Editor Config Sync](/pro/editors) | — | Ships in the separate **RevCon** repo (not in this monorepo); not gated by Pro |
 
 ## License
 
-Five RevealUI packages ship under **Fair Source (FSL-1.1-MIT)** — `@revealui/ai`, `@revealui/engines`, `@revealui/harnesses`, `@revealui/mcp`, and `@revealui/services`. Source is visible in the public repo; the four published packages install from npm (`@revealui/engines` is a private workspace package), and each release converts to plain MIT after 2 years. The non-compete clause is the only restriction. Runtime feature gates on the hosted product verify your Pro / Enterprise / perpetual license via JWT (Ed25519).
+Five RevealUI packages ship under **Fair Source (FSL-1.1-MIT)**: `@revealui/ai`, `@revealui/engines`, `@revealui/harnesses`, `@revealui/mcp`, and `@revealui/services`. Source is visible in the public repo; the four published packages install from npm (`@revealui/engines` is a private workspace package). The 1.x line converts to the MIT license on April 8, 2028. The non-compete clause is the only restriction. Runtime feature gates on the hosted product verify your Pro / Enterprise / perpetual license via JWT (Ed25519).
 
 - [View pricing](https://revealui.com/pricing)
 - [Manage your license](https://admin.revealui.com)
