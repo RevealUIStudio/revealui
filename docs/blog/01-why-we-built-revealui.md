@@ -25,11 +25,11 @@ Every software company needs the same five things on day one:
 
 None of these are your product. All of them are required before your product can exist.
 
-The "modern stack" answer is to stitch together a dozen SaaS tools. Clerk for auth. Stripe for payments. Contentful or Sanity for content. An admin framework like Retool or AdminJS. Maybe a hosted AI API for the intelligence layer. Each tool has its own API, its own billing, its own breaking changes, and its own vendor lock-in.
+The "modern stack" answer is to stitch together a dozen SaaS tools. A hosted service for auth. Another for payments. Another for content. An admin framework on top. Maybe a hosted AI API for the intelligence layer. Each tool has its own API, its own billing, its own breaking changes, and its own vendor lock-in.
 
 You end up spending your first months as a system integrator, not a product builder. You're reading five different sets of docs, managing five different API keys, handling five different webhook formats, and praying that the auth provider's session token format is compatible with whatever your admin expects.
 
-I've watched teams burn entire quarters just getting Clerk sessions to propagate correctly to their Payload admin instance while Stripe webhooks fire into a custom endpoint that has to manually reconcile user IDs across three different systems. That's not building a product. That's plumbing.
+I've watched teams burn entire quarters just getting auth sessions to propagate correctly to their admin instance while payments processor webhooks fire into a custom endpoint that has to manually reconcile user IDs across three different systems. That's not building a product. That's plumbing.
 
 ## Why existing solutions fall short
 
@@ -111,7 +111,7 @@ import { isLicensed } from '@revealui/core/license';
 
 // Gate a feature by tier
 if (isLicensed('pro')) {
-  // User has Pro or higher — enable AI agents, payments, MCP
+  // User has Pro or higher: enable AI agents, payments, MCP
 }
 
 // Gate a specific capability
@@ -174,7 +174,7 @@ GET /api/pricing
         "1 site",
         "Up to 3 users/editors",
         "Session-based auth",
-        "Local AI inference (Inference Snaps / Ollama)",
+        "Local AI inference (open-model runtimes)",
         "Full source code access"
       ]
     },
@@ -186,7 +186,7 @@ GET /api/pricing
         "Up to 5 sites",
         "Up to 25 users/editors",
         "AI agents (local + cloud via the RevealUI harness)",
-        "Built-in Stripe payments",
+        "Built-in payments processor integration",
         "Monitoring dashboard",
         "10,000 agent tasks/month"
       ]
@@ -229,10 +229,10 @@ This is the part that's genuinely hard to replicate by stitching services togeth
 
 Some numbers on what's actually shipped:
 
-- **39 workspaces** across the monorepo (6 apps, 33 packages with 26 MIT, 5 Fair Source, 2 internal)
+- **40 workspaces** across the monorepo (7 apps, 33 packages with 26 MIT, 5 Fair Source, 2 internal)
 - **124 database tables** via Drizzle ORM on NeonDB (Postgres)
 - **68 UI components** in `@revealui/presentation`, with one third-party runtime dependency (`tailwind-merge`), built directly on Tailwind v4 and React, with `cva` and `cn` vendored in-package
-- **14 first-party MCP servers** in `@revealui/mcp`
+- **12 launchable MCP servers** in `@revealui/mcp`
 - **Unit, integration, and E2E tests** across the monorepo (run `pnpm test` for the current count)
 - **Full OpenAPI spec** with Swagger UI at `/docs`
 - **Session auth** with bcrypt, rate limiting, brute force protection, and OAuth
