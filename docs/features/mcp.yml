@@ -2,7 +2,7 @@ feature: mcp
 name: MCP Server Integration Framework
 status: beta
 tier: pro
-last-verified: 2026-03-11
+last-verified: 2026-12-01
 
 strategy:
   commercial-role: "MCP is part of the Pro commercial surface and should align with account-level packaging plus optional metered usage"
@@ -38,21 +38,28 @@ api-surface:
     tested: true
 
 mcp-servers:
+  # 12 launchable servers, from packages/mcp/src/cli.ts SERVERS.
+  # Launchers take no arguments and read configuration from the environment.
+  # There are no service-specific MCPAdapter subclasses.
   stripe:
-    launcher: "pnpm dlx @stripe/mcp"
-    adapter: "StripeAdapter extends MCPAdapter"
+    category: payments
+    launcher: "revealui-mcp stripe (launchStripeMcp(); reads STRIPE_SECRET_KEY)"
   neon:
-    remote: "https://mcp.neon.tech"
-    adapter: "NeonAdapter extends MCPAdapter"
+    category: databases
+    launcher: "revealui-mcp neon (launchNeonMcp(); reads NEON_API_KEY)"
   vercel:
-    launcher: "pnpm dlx vercel-mcp"
-    adapter: "VercelAdapter extends MCPAdapter"
+    category: app hosting
+    launcher: "revealui-mcp vercel (launchVercelMcp(); reads VERCEL_API_KEY or VERCEL_TOKEN)"
   playwright:
-    launcher: "pnpm dlx playwright MCP"
+    category: browser testing
+    launcher: "revealui-mcp playwright (launchPlaywrightMcp(); no arguments)"
   next-devtools:
-    launcher: "pnpm dlx next-devtools-mcp"
-  code-validator:
-    launcher: "Custom code validator MCP server (AI code review)"
+    category: web framework tooling
+    launcher: "revealui-mcp next-devtools (launchNextDevtoolsMcp(); no arguments)"
+  first-party:
+    category: docs, content, email, memory, contracts, knowledge graph
+    launcher: "revealui-mcp <server> for contracts, docs, knowledge-graph, revealui-content, revealui-email, revealui-memory, revealui-stripe"
+  # code-validator is repo-only (tsx, excluded from the build) and is not in the launcher.
 
 package-exports:
   ".": "dist/index.js — license check, re-exports all modules"
