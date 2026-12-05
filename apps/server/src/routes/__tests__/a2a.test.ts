@@ -384,11 +384,11 @@ describe('GET /.well-known/mcp.json', () => {
     expect(Array.isArray(body.servers)).toBe(true);
   });
 
-  it('lists exactly 14 MCP servers (matches packages/mcp/README.md ground truth)', async () => {
+  it('lists exactly 12 MCP servers (matches the revealui-mcp launcher allowlist)', async () => {
     const app = makeWellKnownApp();
     const res = await app.request(get('/mcp.json'));
     const body = (await res.json()) as { servers: unknown[] };
-    expect(body.servers).toHaveLength(14);
+    expect(body.servers).toHaveLength(12);
   });
 
   it('serves the manifest as public — no auth, no Pro license required', async () => {

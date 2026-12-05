@@ -16,7 +16,7 @@ Five RevealUI packages ship under **FSL-1.1-MIT** (Fair Source). Other package l
 | Package | License | Source | npm |
 |---------|---------|--------|-----|
 | `@revealui/ai` | FSL-1.1-MIT | [packages/ai](https://github.com/RevealUIStudio/revealui/tree/main/packages/ai) | [npm](https://www.npmjs.com/package/@revealui/ai) |
-| `@revealui/engines` | FSL-1.1-MIT | [packages/engines](https://github.com/RevealUIStudio/revealui/tree/main/packages/engines) | _private — not published_ |
+| `@revealui/engines` | FSL-1.1-MIT | [packages/engines](https://github.com/RevealUIStudio/revealui/tree/main/packages/engines) | _private, not published_ |
 | `@revealui/harnesses` | FSL-1.1-MIT | [packages/harnesses](https://github.com/RevealUIStudio/revealui/tree/main/packages/harnesses) | [npm](https://www.npmjs.com/package/@revealui/harnesses) |
 | `@revealui/mcp` | FSL-1.1-MIT | [packages/mcp](https://github.com/RevealUIStudio/revealui/tree/main/packages/mcp) | [npm](https://www.npmjs.com/package/@revealui/mcp) |
 | `@revealui/services` | FSL-1.1-MIT | [packages/services](https://github.com/RevealUIStudio/revealui/tree/main/packages/services) | [npm](https://www.npmjs.com/package/@revealui/services) |
@@ -53,9 +53,9 @@ The package LICENSE specifies a Change Date. FSL conversion occurs on that date 
 
 Source visibility ≠ free runtime access. The Pro tier is enforced at runtime via:
 
-- **License JWTs** — Ed25519-signed by the license server (`apps/server/src/routes/license/`). Validated on every Pro entry point.
-- **Per-package feature gates** — each Pro feature checks `isFeatureEnabled('ai' | 'mcp' | 'aiMemory' | ...)` from `@revealui/core/features` before executing.
-- **License validation** — the self-hosted runtime validates the configured signed key. Hosted license-status endpoints also check recorded entitlement status.
+- **License JWTs**: Ed25519-signed by the license server (`apps/server/src/routes/license/`). Validated on every Pro entry point.
+- **Per-package feature gates**: each Pro feature checks `isFeatureEnabled('ai' | 'mcp' | 'aiMemory' | ...)` from `@revealui/core/features` before executing.
+- **License validation**: the self-hosted runtime validates the configured signed key. Hosted license-status endpoints also check recorded entitlement status.
 
 This is documented at [apps/server/src/routes/license/](https://github.com/RevealUIStudio/revealui/tree/main/apps/server/src/routes/license).
 
@@ -79,7 +79,7 @@ Yes. Fork it, patch it, deploy your fork in your own production. The source is y
 
 ### Can I publish my fork to npm as `@my-org/revealui-ai-improved`?
 
-Generally yes — you're modifying source under a license that permits modification. The non-compete clause kicks in if your fork is positioned as a developer platform competing with RevealUI Studio's offering. If your fork is for your own internal use or for a non-competing product, you're fine.
+Generally yes. You're modifying source under a license that permits modification. The non-compete clause kicks in if your fork is positioned as a developer platform competing with RevealUI Studio's offering. If your fork is for your own internal use or for a non-competing product, you're fine.
 
 ### What if I'm building a competing developer platform without using these packages?
 
