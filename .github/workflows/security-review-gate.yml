@@ -1,81 +1,72 @@
-# Security review gate — review-before-merge enforcement (GAP-376 complete).
+# Security review gate: review-before-merge enforcement.
 #
-# Provenance: pull_request_target runs the WORKFLOW DEFINITION from the
-# commit that supplied this file, so a PR cannot rewrite it for its own
-# evaluation. Scripts check out github.workflow_sha, that same commit, so
-# they match the workflow when the pull request's recorded base is stale.
-# The job does not check out PR-head code; it only runs trusted gate scripts
-# and queries the API for files, labels, and reviews. Clearance is a
-# controller receipt for the exact head, not a comment signature.
+# Provenance: workflow_run always runs THIS file from the default branch, with
+# repository secrets, after the unprivileged PR Event Relay completes. A pull
+# request cannot rewrite this file for its own evaluation, and this job never
+# checks out, builds or executes pull request code. Scripts come from
+# github.workflow_sha (the default-branch commit that supplied this file).
+# Changed files, labels, reviews and the review receipt come from the API.
+# Clearance is a controller receipt for the exact head, not a comment
+# signature.
 #
-# Shadow verify (A1–A3) recorded 2026-07-24:
-#   A1 — check-run attaches to PR head SHA (#2110)
-#   A2 — payload/verdict parity with prior pull_request gate (#2110)
-#   A3 — workflow-edit self-pass fails on _target base copy (#2113 closed)
-# Cutover: #2114. Residual pull_request dual-trigger removed in this file.
+# The result is published as a check run named exactly "Security review gate"
+# on the pull request head sha with GITHUB_TOKEN, so it belongs to the GitHub
+# Actions integration that the ruleset requires. The check is opened before any
+# other step and always closed; it is success only when the gate step
+# succeeded for that exact head. A missing relay means a missing check, which
+# keeps the merge blocked.
 #
-# Job name stays "Security review gate" (ruleset required context; rename-
-# in-place). pull_request_review has no _target form — re-eval via labels
-# until org-migration companion (design §Review-trigger).
-#
-# Permissions stay least-privilege: pull_request_target defaults are wider.
+# This replaces the earlier base-loaded PR trigger, which GitHub blocks by default
+# in public repositories from December 2, 2026.
 
 name: Security Review Gate
 
 on:
-  pull_request_target:
-    branches: [test, main]
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+  workflow_run:
+    workflows: [PR Event Relay]
+    types: [completed]
 
 concurrency:
-  # Required check. Labeling retriggers the same PR group; cancelling the
-  # in-flight run leaves CANCELLED on the SHA and blocks merge (#2755).
-  group: security-review-gate-${{ github.event.pull_request.number }}
+  # Required check. Never cancel an in-flight evaluation (#2755).
+  group: security-review-gate-${{ github.event.workflow_run.head_sha }}
   cancel-in-progress: false
 
 permissions:
   contents: read
   pull-requests: read
+  checks: write
 
 jobs:
   security-review-gate:
-    name: Security review gate
+    name: security-review-gate-publisher
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Log gate provenance
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RELAY_RUN: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
           echo "event_name=${{ github.event_name }}"
-          echo "head_sha=${{ github.event.pull_request.head.sha }}"
+          echo "head_sha=$HEAD_SHA"
+          echo "relay_run=$RELAY_RUN"
           echo "workflow_sha=${{ github.workflow_sha }}"
-          echo "pr_number=${{ github.event.pull_request.number }}"
           echo "workflow_ref=${{ github.workflow_ref }}"
 
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
-          # Checkout the commit this workflow file came from. Head edits are
-          # not in this tree. Changed files, labels, and reviews come from
-          # the API. Comment text is read only for a live hold. The checkout
-          # only supplies script code.
+          # Default-branch commit that supplied this workflow. Never the pull
+          # request. The checkout only supplies script code.
           ref: ${{ github.workflow_sha }}
           persist-credentials: false
-          # GAP-404: gate loads SECURITY_PATHS from security-paths.shared.json
-          # at module load. Sparse list must include that JSON or the job
-          # crashes ENOENT before it can classify the PR (revealui#2074).
-          # GAP-408: guardrail2-verdict.cjs is a thin adapter over the
-          # @revealui/harnesses gates module. Builds it from THIS checkout's
-          # own source (packages/harnesses/ + packages/dev/ for the shared
-          # tsconfig, plus every package.json so pnpm can resolve the
-          # workspace filter) rather than installing a published npm artifact
-          # — a pinned-to-a-release dependency would leave every PR (including
-          # the test->main promotion) fail-closed until a manual stable
-          # release publishes a version that doesn't exist yet at merge time.
-          # gates-resolver.cjs's local-dist path picks up the build below with
-          # no further wiring; the resolver's npm-install fallback
-          # (REVEALUI_HARNESSES_DIR) stays in the module for the .jv side,
-          # unused here.
+          # GAP-404 / GAP-408: the gate loads SECURITY_PATHS from
+          # security-paths.shared.json and builds the harnesses gates bundle
+          # from this checkout (see gates-resolver.cjs).
           sparse-checkout: |
+            scripts/ci/resolve-relay-pr.mjs
+            scripts/ci/publish-check.mjs
             scripts/validate/security-review-gate.cjs
             scripts/validate/guardrail2-verdict.cjs
             scripts/validate/gates-resolver.cjs
@@ -91,13 +82,31 @@ jobs:
             packages/security/src/
           sparse-checkout-cone-mode: false
 
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
-        with:
-          version: '10.28.2'
-
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
           node-version: '24'
+
+      - name: Open check run on the exact head
+        id: open
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node scripts/ci/publish-check.mjs open --name "Security review gate" --sha "$HEAD_SHA"
+
+      - name: Resolve pull request from the relay run
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RELAY_PR_NUMBERS: ${{ join(github.event.workflow_run.pull_requests.*.number, ' ') }}
+          ALLOWED_BASES: test main
+        run: node scripts/ci/resolve-relay-pr.mjs >> "$GITHUB_OUTPUT"
+
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        with:
+          version: '10.28.2'
 
       - name: Build @revealui/harnesses gates (CJS for gates-resolver)
         run: |
@@ -107,15 +116,15 @@ jobs:
           #   - install only harnesses + dev (sparse checkout; do not build security)
           #   - packages/security/src is checked out and bundled by tsup.gates-cjs.ts
           #   - emit packages/harnesses/dist/gates/index.cjs via tsup.gates-cjs.ts
-          # Full package DTS needs @revealui/security (GAP-381) and is out of scope here.
-          # tsup.gates-cjs.ts has lived on main and test for the full dual-format era;
-          # never require a tip-only package.json script.
           pnpm install --frozen-lockfile --filter @revealui/harnesses --filter @revealui/dev
           pnpm --filter @revealui/harnesses exec tsup --config tsup.gates-cjs.ts
 
       - name: Evaluate review gate
+        id: gate
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           REVEALFLEET_OVERRIDE_SIGNERS: ${{ vars.REVEALFLEET_OVERRIDE_SIGNERS }}
           REVIEW_RECEIPT_REPO: ${{ vars.REVIEW_RECEIPT_REPO }}
           REVIEW_RECEIPT_REF: ${{ vars.REVIEW_RECEIPT_REF }}
@@ -124,5 +133,250 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/validate/security-review-gate.cjs \
-            --pr "${{ github.event.pull_request.number }}" \
-            --repo "${{ github.repository }}"
+            --pr "$PR_NUMBER" \
+            --repo "${{ github.repository }}" \
+            --expect-head "$HEAD_SHA" 2>&1 | tee "$RUNNER_TEMP/gate.log"
+
+      - name: Close check run
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CHECK_ID: ${{ steps.open.outputs.check_id }}
+          OUTCOME: ${{ steps.gate.outcome }}
+        run: |
+          node scripts/ci/publish-check.mjs close --name "Security review gate" --sha "$HEAD_SHA" \
+            --outcome "$OUTCOME" --id "$CHECK_ID" --summary-file "$RUNNER_TEMP/gate.log"
+
+  # Option A, stage 2: the gate publisher App leg.
+  #
+  # Everything above these two jobs is unchanged: the GitHub Actions (15368)
+  # publish of "Security review gate" stays exactly as it was and is still the
+  # source the ruleset requires. These jobs add a second "Security review gate"
+  # check run on the same head, created by the dedicated gate publisher App,
+  # which gets its own check suite. The owner moves the ruleset context to the
+  # App id only after a green App check has been seen on a real pull request
+  # head, including a same-head re-run that goes pending first.
+  #
+  # Open early, close always: security-review-gate-app-open has no needs, so
+  # it posts the App check as in_progress as soon as the run starts, in
+  # parallel with the evaluation. From then on the newest App check on the
+  # head is not success, so a previous App PASS on the same head (for example
+  # before a receipt was revoked) no longer counts. security-review-gate-app
+  # needs both jobs, runs always, and completes that same check run by id
+  # (the response must belong to the App and the head). It is success only
+  # when the opener and the gate job both succeeded. If the opener failed it
+  # posts a completed failure instead. If the closer never runs, fails, or the
+  # run is cancelled, the in_progress check stays pending and blocks.
+  #
+  # Key isolation: these two jobs are the only ones that reference the
+  # security-gate-publisher environment and its SECURITY_GATE_APP_PRIVATE_KEY
+  # secret. They install no dependencies, hold no other secret, give
+  # GITHUB_TOKEN no permissions, and run only publish-check.mjs from
+  # github.workflow_sha. The environment's deployment branch policy is test
+  # only (the default branch, which every workflow_run job runs from).
+  #
+  # Independence from the 15368 leg: neither job is needed by the gate job,
+  # and the closer reads only job results, so a missing setting or an App
+  # failure turns these jobs red without touching the 15368 check.
+  #
+  # The App has no webhook, so "Re-run" on its check run does nothing. To
+  # re-evaluate, re-run the pull request's PR Event Relay run.
+  security-review-gate-app-open:
+    name: security-review-gate-app-open
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: security-gate-publisher
+    permissions: {}
+    steps:
+      - name: Confirm the environment admitted this run from test
+        env:
+          RUN_REF: ${{ github.ref }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          set -euo pipefail
+          # Reaching this step proves the environment did not refuse the job.
+          # The policy allows only test; anything else is a stop, never a
+          # reason to widen the policy.
+          echo "ref=$RUN_REF"
+          echo "workflow_ref=$WORKFLOW_REF"
+          if [ "$RUN_REF" != "refs/heads/test" ]; then
+            echo "::error::gate App job ran from $RUN_REF, expected refs/heads/test; stop and report"
+            exit 1
+          fi
+
+      - name: Require gate publisher configuration
+        env:
+          APP_ID: ${{ vars.SECURITY_GATE_APP_ID }}
+          APP_KEY: ${{ secrets.SECURITY_GATE_APP_PRIVATE_KEY }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          fail=0
+          if ! [[ "$APP_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::repository variable SECURITY_GATE_APP_ID must be the numeric gate App id"
+            fail=1
+          fi
+          if [ -z "$APP_KEY" ]; then
+            echo "::error::environment secret SECURITY_GATE_APP_PRIVATE_KEY is empty or missing in security-gate-publisher"
+            fail=1
+          fi
+          if ! [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::workflow_run head_sha is not a full sha"
+            fail=1
+          fi
+          if ! [[ "$WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::workflow_sha is not a full sha"
+            fail=1
+          fi
+          exit "$fail"
+
+      - name: Fetch publish-check.mjs from workflow_sha without credentials
+        env:
+          REPO: ${{ github.repository }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          # Script code only, from the default-branch commit that supplied
+          # this workflow. Never the pull request. No actions/checkout: its
+          # token input is required (token: '' fails), and this job's
+          # GITHUB_TOKEN has no contents permission. The public repository is
+          # fetched unauthenticated by exact commit; one file is checked out.
+          export GIT_TERMINAL_PROMPT=0
+          git init -q .
+          git remote add origin "https://github.com/$REPO.git"
+          git -c credential.helper= fetch -q --depth 1 --filter=blob:none --no-tags origin "$WORKFLOW_SHA"
+          fetched="$(git rev-parse 'FETCH_HEAD^{commit}')"
+          echo "fetched=$fetched"
+          if [ "$fetched" != "$WORKFLOW_SHA" ]; then
+            echo "::error::fetched commit $fetched does not equal workflow_sha $WORKFLOW_SHA"
+            exit 1
+          fi
+          git -c credential.helper= checkout -q FETCH_HEAD -- scripts/ci/publish-check.mjs
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: '24'
+
+      - name: Mint gate publisher App token (this repository, checks write only)
+        id: app-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          app-id: ${{ vars.SECURITY_GATE_APP_ID }}
+          private-key: ${{ secrets.SECURITY_GATE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-checks: write
+
+      - name: Open Security review gate as the App on the exact head
+        id: open
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          EXPECT_APP_ID: ${{ vars.SECURITY_GATE_APP_ID }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node scripts/ci/publish-check.mjs open --name "Security review gate" --sha "$HEAD_SHA"
+    outputs:
+      check_id: ${{ steps.open.outputs.check_id }}
+
+  security-review-gate-app:
+    name: security-review-gate-app-publisher
+    needs: [security-review-gate, security-review-gate-app-open]
+    if: always() && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: security-gate-publisher
+    permissions: {}
+    steps:
+      - name: Confirm the environment admitted this run from test
+        env:
+          RUN_REF: ${{ github.ref }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          set -euo pipefail
+          # Reaching this step proves the environment did not refuse the job.
+          # The policy allows only test; anything else is a stop, never a
+          # reason to widen the policy.
+          echo "ref=$RUN_REF"
+          echo "workflow_ref=$WORKFLOW_REF"
+          if [ "$RUN_REF" != "refs/heads/test" ]; then
+            echo "::error::gate App job ran from $RUN_REF, expected refs/heads/test; stop and report"
+            exit 1
+          fi
+
+      - name: Require gate publisher configuration
+        env:
+          APP_ID: ${{ vars.SECURITY_GATE_APP_ID }}
+          APP_KEY: ${{ secrets.SECURITY_GATE_APP_PRIVATE_KEY }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          fail=0
+          if ! [[ "$APP_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::repository variable SECURITY_GATE_APP_ID must be the numeric gate App id"
+            fail=1
+          fi
+          if [ -z "$APP_KEY" ]; then
+            echo "::error::environment secret SECURITY_GATE_APP_PRIVATE_KEY is empty or missing in security-gate-publisher"
+            fail=1
+          fi
+          if ! [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::workflow_run head_sha is not a full sha"
+            fail=1
+          fi
+          if ! [[ "$WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::workflow_sha is not a full sha"
+            fail=1
+          fi
+          exit "$fail"
+
+      - name: Fetch publish-check.mjs from workflow_sha without credentials
+        env:
+          REPO: ${{ github.repository }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          # Script code only, from the default-branch commit that supplied
+          # this workflow. Never the pull request. No actions/checkout: its
+          # token input is required (token: '' fails), and this job's
+          # GITHUB_TOKEN has no contents permission. The public repository is
+          # fetched unauthenticated by exact commit; one file is checked out.
+          export GIT_TERMINAL_PROMPT=0
+          git init -q .
+          git remote add origin "https://github.com/$REPO.git"
+          git -c credential.helper= fetch -q --depth 1 --filter=blob:none --no-tags origin "$WORKFLOW_SHA"
+          fetched="$(git rev-parse 'FETCH_HEAD^{commit}')"
+          echo "fetched=$fetched"
+          if [ "$fetched" != "$WORKFLOW_SHA" ]; then
+            echo "::error::fetched commit $fetched does not equal workflow_sha $WORKFLOW_SHA"
+            exit 1
+          fi
+          git -c credential.helper= checkout -q FETCH_HEAD -- scripts/ci/publish-check.mjs
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: '24'
+
+      - name: Mint gate publisher App token (this repository, checks write only)
+        id: app-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          app-id: ${{ vars.SECURITY_GATE_APP_ID }}
+          private-key: ${{ secrets.SECURITY_GATE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-checks: write
+
+      - name: Close Security review gate as the App on the exact head
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          EXPECT_APP_ID: ${{ vars.SECURITY_GATE_APP_ID }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          GATE_RESULT: ${{ needs.security-review-gate.result }}
+          OPEN_RESULT: ${{ needs.security-review-gate-app-open.result }}
+          CHECK_ID: ${{ needs.security-review-gate-app-open.outputs.check_id }}
+        run: |
+          node scripts/ci/publish-check.mjs close --name "Security review gate" --sha "$HEAD_SHA" \
+            --outcome "$GATE_RESULT" --opened "$OPEN_RESULT" --id "$CHECK_ID"

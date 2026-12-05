@@ -356,12 +356,24 @@ export function countUIComponents(): number {
 }
 
 export function countMCPServers(): number {
-  const serversDir = path.join(scanState.Root, 'packages/mcp/src/servers');
-  if (!fs.existsSync(serversDir)) return 0;
+  // Count servers the product actually launches: keys in the revealui-mcp
+  // allowlist (packages/mcp/src/cli.ts SERVERS). File listings over-count
+  // adapter.ts (a base class) and code-validator.ts (repo-only, not in the CLI).
+  const cliPath = path.join(scanState.Root, 'packages/mcp/src/cli.ts');
+  if (!fs.existsSync(cliPath)) return 0;
   try {
-    return fs
-      .readdirSync(serversDir)
-      .filter((f) => f.endsWith('.ts') && !f.startsWith('index') && !f.startsWith('_')).length;
+    const text = fs.readFileSync(cliPath, 'utf8');
+    const start = text.indexOf('const SERVERS');
+    const open = text.indexOf('{', start);
+    const close = text.indexOf('};', open);
+    if (start < 0 || open < 0 || close < 0) return 0;
+    let count = 0;
+    for (const line of text.slice(open + 1, close).split('\n')) {
+      const trimmed = line.trim();
+      if (trimmed.length === 0 || trimmed.startsWith('//') || trimmed.startsWith('*')) continue;
+      if (trimmed.includes(':') && trimmed.includes('=>')) count++;
+    }
+    return count;
   } catch {
     return 0;
   }
