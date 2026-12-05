@@ -1,5 +1,7 @@
 # RevealUI
 
+> Your self-hosted AI agent runtime, on your own domain. Start with a Consultation, prove it with a Pilot, own it with Launch.
+
 > Build your business on software you can run yourself. Five primitives: People, Content, Offers, Payments, and Agents. Open source (MIT) plus Fair Source (FSL-1.1-MIT) Pro packages. Self-hostable. Your deployment uses accounts and infrastructure you control; paid runtime features use license validation and third-party integrations have their own dependencies.
 
 ## Documentation
