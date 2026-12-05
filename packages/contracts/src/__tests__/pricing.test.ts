@@ -165,13 +165,14 @@ describe('SUBSCRIPTION_TIERS', () => {
     expect(enterprise.features.some((f) => f.includes('Slack'))).toBe(false);
   });
 
-  it('sells the same email SLA on every paid tier and keeps coming-soon off the cards', () => {
+  it('lists community support on Pro and Max, not a response-time promise, and keeps coming-soon off the cards', () => {
     const paid = SUBSCRIPTION_TIERS.filter((tier) => tier.id !== 'free');
     for (const tier of paid) {
-      expect(tier.features).toContain(
-        'Email support (best-effort targets: 24h weekdays / 4h critical)',
-      );
       expect(tier.features.some((feature) => feature.includes('coming soon'))).toBe(false);
+      if (tier.id === 'pro' || tier.id === 'max') {
+        expect(tier.features).toContain('Community support');
+        expect(tier.features.some((feature) => feature.includes('1 business day'))).toBe(false);
+      }
     }
   });
 
@@ -386,16 +387,16 @@ describe('FOUNDER_SERVICE_OFFERINGS', () => {
     expect(byId.consultation?.name).toBe('Consultation');
     expect(byId.consultation?.price).toBe('$300');
     expect(byId.consultation?.description).toContain('Scope a Pilot or Launch');
+    expect(JSON.stringify(FOUNDER_SERVICE_OFFERINGS)).not.toMatch(/Stage [AB]\b/);
     expect(byId.pilot?.name).toBe('Pilot');
     expect(byId.pilot?.price).toBe('$3,997');
     expect(byId.pilot?.description).toBe(
-      'One site and one receipted action you operate. Includes 1 Adapter. Stage B is included. Credits 100% to Launch if you start Launch within 45 days of Pilot start.',
+      'One site and one receipted action you operate. Includes 1 Adapter. Credits 100% to Launch if you start Launch within 45 days of Pilot start.',
     );
     expect(byId.pilot?.includes).toEqual([
       'One site',
       'One receipted action you operate',
       '1 Adapter included',
-      'Stage B included',
       'Full credit toward Launch if you start Launch within 45 days of Pilot start',
     ]);
     expect(byId['launch-package']?.name).toBe('Launch');
