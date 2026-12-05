@@ -1,12 +1,30 @@
 name: Issue + PR Body Leak Scan
 
-# Thin caller. Logic in org-shared reusable workflow:
-#   RevealUIStudio/.github/.github/workflows/issue-leak-scan-reusable.yml
-# Requires .gitleaks.issues.toml on this repo's default branch.
-# PR bodies arrive through workflow_run of the unprivileged PR Event Relay (a
-# base-loaded PR trigger is blocked by default from Dec 2, 2026). The reusable
-# resolves the open PR at the relay run's exact head and reads its body as data.
-# Pass only the one secret the reusable needs; never inherit.
+# Scans issue, comment, review, and pull request text for the private pattern
+# list and for .gitleaks.issues.toml.
+#
+# The pattern list is read in this job. A reusable workflow secrets map is
+# empty on workflow_run, so this file does not call one. Pull request text
+# arrives through workflow_run of the unprivileged PR Event Relay. Review
+# text arrives through the unprivileged PR Review Relay. Neither payload
+# carries a body. scripts/ci/issue-leak-event.mjs reads the text from the
+# API. The checkout is github.workflow_sha, the commit that supplied this
+# file, never the pull request head.
+#
+# An author who is not OWNER, MEMBER, or COLLABORATOR always gets a green
+# job: no comment, no label, no artifact, and no log line that depends on
+# whether the text matched. When LEAK_SCAN_PRIVATE_REPORT_TOKEN and the repo
+# name are set, every outsider event makes the same repository_dispatch
+# call, match or not. The private repo opens an issue only when the payload
+# says matched. The repo name is the LEAK_SCAN_PRIVATE_REPO variable, or that
+# secret if the variable is empty. A missing token, a public repo, or a
+# failed visibility read skips the report and the job still succeeds.
+# If the author association cannot be resolved, the job fails closed with
+# the same result for a match and a clean post.
+#
+# OWNER, MEMBER, and COLLABORATOR still fail closed, including when
+# CLIENT_LEAK_PATTERNS is empty. Push and pull request code scans stay in
+# check-client-leaks.yml under the same job name.
 
 on:
   issues:
@@ -14,21 +32,135 @@ on:
   issue_comment:
     types: [created, edited]
   workflow_run:
-    workflows: [PR Event Relay]
+    workflows: [PR Event Relay, PR Review Relay]
     types: [completed]
 
 permissions:
-  issues: write
-  pull-requests: write
   contents: read
+  issues: write
+  pull-requests: read
 
 concurrency:
-  group: leak-scan-${{ github.event.issue.number || github.event.workflow_run.head_sha }}-${{ github.event.action }}
+  group: leak-scan-${{ github.event.issue.number || github.event.workflow_run.id || github.run_id }}-${{ github.event.comment.id || github.event.action }}
   cancel-in-progress: false
 
 jobs:
   scan:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'
-    uses: RevealUIStudio/.github/.github/workflows/issue-leak-scan-reusable.yml@8356d2302384836e6d37ebb67918fe9d69af9886 # .github#28 relay resolution
-    secrets:
-      client_leak_patterns: ${{ secrets.CLIENT_LEAK_PATTERNS }}
+    name: Client / prospect name leak scan
+    if: >-
+      github.actor != 'github-actions[bot]'
+      && github.actor != 'dependabot[bot]'
+      && github.actor != 'chatgpt-codex-connector[bot]'
+      && (github.event.comment == null || github.event.comment.user.type != 'Bot')
+      && (
+        github.event_name != 'workflow_run'
+        || github.event.workflow_run.event == 'pull_request'
+        || github.event.workflow_run.event == 'pull_request_review'
+        || github.event.workflow_run.event == 'pull_request_review_comment'
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout scanner
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci/issue-leak-event.mjs
+            scripts/ci/issue-leak-scan.mjs
+            scripts/ci/resolve-relay-pr.mjs
+            .gitleaks.issues.toml
+          sparse-checkout-cone-mode: false
+
+      - name: Prepare event text
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/issue-leak-event.mjs
+
+      - name: Install gitleaks
+        continue-on-error: true
+        env:
+          GITLEAKS_VERSION: "8.30.0"
+          GITLEAKS_SHA256: "79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e"
+        run: |
+          set -euo pipefail
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${tarball}" -o "/tmp/${tarball}"
+          echo "${GITLEAKS_SHA256}  /tmp/${tarball}" | sha256sum -c -
+          tar -xzf "/tmp/${tarball}" -C /tmp gitleaks
+          sudo install -m 0755 /tmp/gitleaks /usr/local/bin/gitleaks
+          gitleaks version
+
+      - name: Run gitleaks
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/leak-scan/files
+          if ! gitleaks detect --no-banner --redact --no-git --config .gitleaks.issues.toml --source /tmp/leak-scan/files --report-format json --report-path /tmp/leak-scan/gitleaks.json >/tmp/leak-scan/gitleaks.stdout 2>/tmp/leak-scan/gitleaks.stderr; then
+            true
+          fi
+
+      - name: Scan
+        id: scan
+        env:
+          CLIENT_LEAK_PATTERNS: ${{ secrets.CLIENT_LEAK_PATTERNS }}
+          LEAK_SCAN_PRIVATE_REPORT_TOKEN: ${{ secrets.LEAK_SCAN_PRIVATE_REPORT_TOKEN }}
+          LEAK_SCAN_PRIVATE_REPO: ${{ vars.LEAK_SCAN_PRIVATE_REPO || secrets.LEAK_SCAN_PRIVATE_REPO }}
+          GITLEAKS_REQUIRED: "1"
+        run: node scripts/ci/issue-leak-scan.mjs
+
+      - name: Comment and label a trusted match
+        if: always() && steps.scan.outputs.notify == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          ISSUE_NUMBER: ${{ steps.scan.outputs.number }}
+          NOTICE_MARKER: ${{ steps.scan.outputs.marker }}
+        with:
+          script: |
+            const issueNumber = Number(process.env.ISSUE_NUMBER || '0');
+            const marker = process.env.NOTICE_MARKER || '';
+            if (!issueNumber || !marker) {
+              core.setFailed('Trusted leak scan match is missing an issue number.');
+              return;
+            }
+            const { owner, repo } = context.repo;
+            const prior = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number: issueNumber,
+              per_page: 100,
+            });
+            const alreadyNoted = prior.some((comment) => {
+              return typeof comment.body === 'string' && comment.body.includes(marker);
+            });
+            const commentBody = [
+              marker,
+              '> [!CAUTION]',
+              '> Possible sensitive content was detected in this post.',
+              '',
+              'If this contains a real secret, rotate it. Editing the text does not remove it from edit history.',
+              'Replace the sensitive text with a placeholder. Do not paste the matched text back into the thread.',
+              'After it is cleaned up, remove the `contains-sensitive-content` label.',
+            ].join('\n');
+            if (!alreadyNoted) {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: issueNumber,
+                body: commentBody,
+              });
+            }
+            try {
+              await github.rest.issues.addLabels({
+                owner,
+                repo,
+                issue_number: issueNumber,
+                labels: ['contains-sensitive-content'],
+              });
+            } catch (err) {
+              core.warning(`addLabels failed: ${err.message}`);
+            }
+
+      - name: Fail closed for a trusted author
+        if: always() && steps.scan.outputs.conclusion == 'failure'
+        run: exit 1

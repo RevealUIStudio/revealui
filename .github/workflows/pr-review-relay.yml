@@ -1,0 +1,28 @@
+# Unprivileged relay for pull request reviews.
+#
+# Same rule as PR Event Relay: no token scopes, no secrets, no checkout.
+# issue-leak-scan listens for this workflow with workflow_run so it can read
+# the review from the API using the default-branch workflow, which has the
+# pattern list. Reviews are not filtered by base branch here. The scan keeps
+# pull requests whose base is test or main and ignores the rest. A pull
+# request that edits this file can only stop that scan.
+name: PR Review Relay
+
+on:
+  pull_request_review:
+    types: [submitted, edited]
+  pull_request_review_comment:
+    types: [created, edited]
+
+permissions: {}
+
+jobs:
+  relay:
+    name: pr-review-relay
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Relay event
+        env:
+          ACTION: ${{ github.event.action }}
+        run: echo "relay $ACTION"
