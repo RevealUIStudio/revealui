@@ -25,7 +25,7 @@ describe('applyDocHead', () => {
     applyDocHead({ title: 'Quick Start', description: 'Page-level description.' });
     applyDocHead();
     expect(document.title).toBe('RevealUI Documentation');
-    expect(metaContent('name', 'description') ?? '').toContain('agentic business runtime');
+    expect(metaContent('name', 'description') ?? '').toContain('self-hosted AI agent runtime');
     expect(metaContent('property', 'og:title')).toBe('RevealUI Documentation');
   });
 
@@ -39,7 +39,7 @@ describe('applyDocHead', () => {
   it('treats whitespace-only fields as absent', () => {
     applyDocHead({ title: '   ', description: '  ' });
     expect(document.title).toBe('RevealUI Documentation');
-    expect(metaContent('name', 'description') ?? '').toContain('agentic business runtime');
+    expect(metaContent('name', 'description') ?? '').toContain('self-hosted AI agent runtime');
   });
 });
 
