@@ -347,6 +347,7 @@ const {
   verifyPrOwnerRecord,
   fetchCommitPulls,
   fetchPrCommitShas,
+  buildPromoteCoverage,
   fetchReviewReceipt,
   reviewReceiptObjectPath,
   buildReviewReceiptRequest,
@@ -449,6 +450,140 @@ describe('owner grant evidence adapter', () => {
         Array.from({ length: 250 }, () => featureHead).join('\n'),
       ),
     ).toThrow('API ceiling');
+  });
+});
+
+describe('PR commit list past the 250 ceiling', () => {
+  const base = 'e'.repeat(40);
+  const shaAt = (i: number) => i.toString(16).padStart(40, '0');
+  type Options = {
+    total?: number;
+    prCommits?: (call: number) => number;
+    prHead?: (call: number) => string;
+    compareTotal?: number;
+    pageFails?: number;
+    shortPage?: number;
+    duplicate?: boolean;
+    dropFromCompare?: boolean;
+  };
+  function fixture(n: number, options: Options = {}) {
+    const all = Array.from({ length: n }, (_, i) => shaAt(i + 1));
+    const head = all[n - 1];
+    const calls: string[][] = [];
+    let prReads = 0;
+    const run = (args: string[]) => {
+      calls.push(args);
+      const endpoint = args[1] ?? '';
+      if (endpoint.endsWith('/pulls/91/commits')) return `${all.slice(0, 250).join('\n')}\n`;
+      if (endpoint.endsWith('/pulls/91')) {
+        prReads += 1;
+        return JSON.stringify({
+          base,
+          head: options.prHead ? options.prHead(prReads) : head,
+          commits: options.prCommits ? options.prCommits(prReads) : (options.total ?? n),
+        });
+      }
+      if (endpoint.includes('/compare/')) {
+        expect(endpoint).toContain(`/compare/${base}...${head}?per_page=100&page=`);
+        const page = Number(endpoint.split('&page=')[1]);
+        if (page === options.pageFails) throw new Error('HTTP 502');
+        let shas = all.slice((page - 1) * 100, page * 100);
+        if (page === options.shortPage) shas = shas.slice(1);
+        if (options.duplicate && page === 2) shas = [shas[0], ...shas.slice(0, 99)];
+        if (options.dropFromCompare && page === 1) shas = [shaAt(9999), ...shas.slice(1)];
+        return JSON.stringify({ total: options.compareTotal ?? n, shas });
+      }
+      throw new Error(`unexpected endpoint ${endpoint}`);
+    };
+    return { all, calls, run };
+  }
+
+  it('returns a 249 commit list from the pulls endpoint alone', () => {
+    const all = Array.from({ length: 249 }, (_, i) => shaAt(i + 1));
+    const calls: string[][] = [];
+    const shas = fetchPrCommitShas(91, target, (args: string[]) => {
+      calls.push(args);
+      return `${all.join('\n')}\n`;
+    });
+    expect(shas).toEqual(all);
+    expect(calls).toHaveLength(1);
+  });
+
+  it.each([250, 251, 264, 612])('reads all %i commits through compare paging', (n) => {
+    const { all, calls, run } = fixture(n);
+    expect(fetchPrCommitShas(91, target, run)).toEqual(all);
+    const comparePages = calls.filter((args) => (args[1] ?? '').includes('/compare/'));
+    expect(comparePages).toHaveLength(Math.ceil(n / 100));
+    expect(calls.filter((args) => (args[1] ?? '').endsWith('/pulls/91'))).toHaveLength(2);
+    expect(calls.every((args) => !(args.includes('--method') || args.includes('-X')))).toBe(true);
+  });
+
+  it.each<[string, number, Options]>([
+    ['a compare page fails', 264, { pageFails: 2 }],
+    ['the last compare page fails', 264, { pageFails: 3 }],
+    ['compare total disagrees with the PR count', 264, { compareTotal: 263 }],
+    ['the PR count is understated', 264, { total: 263 }],
+    ['the PR count is below the capped list', 264, { total: 249 }],
+    ['a non-final page is short', 264, { shortPage: 1 }],
+    ['the final page is short', 264, { shortPage: 3 }],
+    ['a sha repeats across pages', 264, { duplicate: true }],
+    ['compare omits a commit the pulls list returned', 264, { dropFromCompare: true }],
+    [
+      'the head moves during the read',
+      264,
+      { prHead: (call) => (call === 1 ? shaAt(264) : 'f'.repeat(40)) },
+    ],
+    [
+      'the commit count moves during the read',
+      264,
+      { prCommits: (call) => (call === 1 ? 264 : 265) },
+    ],
+    ['the PR reports more than the bounded maximum', 264, { total: 5001 }],
+  ])('fails closed when %s', (_name, n, options) => {
+    const { run } = fixture(n, options);
+    expect(() => fetchPrCommitShas(91, target, run)).toThrow('API ceiling');
+  });
+
+  it('fails closed on an invalid pull request record', () => {
+    const run = (args: string[]) =>
+      (args[1] ?? '').endsWith('/commits')
+        ? `${Array.from({ length: 250 }, (_, i) => shaAt(i + 1)).join('\n')}\n`
+        : JSON.stringify({ base: 'main', head: shaAt(250), commits: 264 });
+    expect(() => fetchPrCommitShas(91, target, run)).toThrow('API ceiling');
+  });
+
+  it('fails closed on a malformed compare page', () => {
+    const run = (args: string[]) => {
+      const endpoint = args[1] ?? '';
+      if (endpoint.endsWith('/commits'))
+        return `${Array.from({ length: 250 }, (_, i) => shaAt(i + 1)).join('\n')}\n`;
+      if (endpoint.endsWith('/pulls/91'))
+        return JSON.stringify({ base, head: shaAt(264), commits: 264 });
+      return 'not json';
+    };
+    expect(() => fetchPrCommitShas(91, target, run)).toThrow('API ceiling');
+  });
+
+  it('promotion coverage visits every one of 264 commits', () => {
+    const { all, run } = fixture(264);
+    const visited: string[] = [];
+    const coverage = buildPromoteCoverage(91, target, (args: string[]) => {
+      const endpoint = args[1] ?? '';
+      const marker = `repos/${target}/commits/`;
+      if (endpoint.startsWith(marker)) {
+        // Parent count read: report a merge so coverage skips file reads.
+        visited.push(endpoint.slice(marker.length));
+        return '2';
+      }
+      return run(args);
+    });
+    expect(visited).toEqual(all);
+    expect(coverage).toEqual([]);
+  });
+
+  it('promotion coverage throws (HOLD) when paging past the ceiling fails', () => {
+    const { run } = fixture(264, { pageFails: 3 });
+    expect(() => buildPromoteCoverage(91, target, run)).toThrow('API ceiling');
   });
 });
 

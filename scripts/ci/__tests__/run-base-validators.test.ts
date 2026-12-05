@@ -1,10 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   copyJudgeTree,
+  definitionDataProblems,
+  HEAD_DEFINITIONS_DIR,
   JUDGE_PATHS,
   managerCheckNeeded,
   removeNestedJudgeCheckout,
@@ -194,6 +197,108 @@ describe('copyJudgeTree', () => {
     const scan = tempDir();
     expect(() => copyJudgeTree(judge, scan)).toThrow('base judge missing');
     expect(() => copyJudgeTree(scan, scan)).toThrow('same directory');
+  });
+});
+
+const ts = createRequire(import.meta.url)('typescript');
+/** Keeps template placeholders out of plain string literals. */
+const DOLLAR = '$';
+const RULE = `${HEAD_DEFINITIONS_DIR}/rules/sample.ts`;
+const INDEX = `${HEAD_DEFINITIONS_DIR}/index.ts`;
+
+function writeAt(root: string, rel: string, body: string): void {
+  const full = path.join(root, rel);
+  mkdirSync(path.dirname(full), { recursive: true });
+  writeFileSync(full, body);
+}
+
+function ruleSource(text: string): string {
+  return `import type { Rule } from '../../schemas/rule.js';\nexport const sampleRule: Rule = { id: 'sample', content: \`${text}\` };\n`;
+}
+
+describe('head content definitions', () => {
+  it('accepts literal data, references and imports inside harnesses src', () => {
+    const src = [
+      "import type { Rule } from '../../schemas/rule.js';",
+      "import { TOKEN_BUDGET } from '../../../token-budget.js';",
+      "import { other } from './other.js';",
+      "const local = 'x';",
+      'export const list = [other, ...other];',
+      `export const r: Rule = { id: 'a', n: -1, ok: true, z: null, t: \`${DOLLAR}{TOKEN_BUDGET.window}\`, local, ...other } as const;`,
+      'export { local };',
+      'export type T = string;',
+    ].join('\n');
+    expect(definitionDataProblems(ts, RULE, src)).toEqual([]);
+  });
+
+  it.each([
+    ['call', 'export const a = f();'],
+    ['arrow', 'export const a = () => 1;'],
+    ['function', 'export function a() { return 1; }'],
+    ['class', 'export class A {}'],
+    ['template call', `export const a = \`${DOLLAR}{f()}\`;`],
+    ['tagged template', 'export const a = tag`x`;'],
+    ['getter', 'export const a = { get b() { return 1; } };'],
+    ['method', 'export const a = { b() { return 1; } };'],
+    ['computed key', "export const a = { ['b']: 1 };"],
+    ['proto key', 'export const a = { __proto__: null };'],
+    ['let', 'export let a = 1;'],
+    ['expression statement', 'console.log(1);'],
+    ['side-effect import', "import './x.js';"],
+    ['bare import', "import { a } from 'node:fs';"],
+    ['import outside harnesses', "import { a } from '../../../../../apps/x.js';"],
+    ['default export', 'export default 1;'],
+    ['star export', "export * from './x.js';"],
+    ['binary', 'export const a = 1 + 1;'],
+    ['element access', "export const a = b['c'];"],
+    ['new', 'export const a = new Date();'],
+  ])('rejects %s', (_name, src) => {
+    expect(definitionDataProblems(ts, RULE, src).length).toBeGreaterThan(0);
+  });
+
+  it('keeps plain data definitions from the scan tree and code files from the base', () => {
+    const judge = tempDir();
+    const scan = tempDir();
+    seedJudge(judge);
+    writeAt(judge, RULE, ruleSource('base text'));
+    writeAt(judge, INDEX, 'export function buildManifest() { return 1; }\n');
+    writeAt(scan, RULE, ruleSource('head text'));
+    writeAt(scan, INDEX, 'export function buildManifest() { return 2; }\n');
+    writeAt(scan, `${HEAD_DEFINITIONS_DIR}/rules/added.ts`, "export const added = 'new';\n");
+
+    copyJudgeTree(judge, scan);
+
+    expect(readFileSync(path.join(scan, RULE), 'utf8')).toBe(ruleSource('head text'));
+    expect(readFileSync(path.join(scan, INDEX), 'utf8')).toBe(
+      'export function buildManifest() { return 1; }\n',
+    );
+    expect(readFileSync(path.join(scan, `${HEAD_DEFINITIONS_DIR}/rules/added.ts`), 'utf8')).toBe(
+      "export const added = 'new';\n",
+    );
+  });
+
+  it('keeps the base copy when a head definition turns into code', () => {
+    const judge = tempDir();
+    const scan = tempDir();
+    seedJudge(judge);
+    writeAt(judge, RULE, ruleSource('base text'));
+    writeAt(scan, RULE, "export const sampleRule = { id: 'sample', content: run() };\n");
+
+    copyJudgeTree(judge, scan);
+
+    expect(readFileSync(path.join(scan, RULE), 'utf8')).toBe(ruleSource('base text'));
+  });
+
+  it('copies base definitions unchanged when the scan tree has none', () => {
+    const judge = tempDir();
+    const scan = tempDir();
+    seedJudge(judge);
+    writeAt(judge, RULE, ruleSource('base text'));
+
+    copyJudgeTree(judge, scan);
+
+    expect(readFileSync(path.join(scan, RULE), 'utf8')).toBe(ruleSource('base text'));
+    expect(existsSync(path.join(scan, INDEX))).toBe(false);
   });
 });
 

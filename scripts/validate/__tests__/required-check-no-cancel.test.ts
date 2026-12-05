@@ -33,7 +33,7 @@ describe('required PR checks rerun after a base branch edit', () => {
     '.github/workflows/no-submodules.yml',
     '.github/workflows/check-client-leaks.yml',
     '.github/workflows/backflow-main-into-test.yml',
-    '.github/workflows/trusted-gate-judge.yml',
+    '.github/workflows/pr-event-relay.yml',
   ])('%s includes edited without dropping ordinary PR events', (rel) => {
     const yml = readFileSync(path.join(repoRoot, rel), 'utf8');
     const trigger = yml.match(/ {2}pull_request(?:_target)?:\n(?: {4}[^\n]+\n)+/g)?.[0];

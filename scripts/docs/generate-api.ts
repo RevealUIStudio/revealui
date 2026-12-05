@@ -60,6 +60,23 @@ interface OpenAPISpec {
 
 const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options'] as const;
 
+/**
+ * Public heading for an OpenAPI tag. The tag name itself is an internal
+ * group id and stays unchanged (including `revmarket`). Paths stay
+ * `/api/revmarket/*` and `/api/v1/revmarket/*`.
+ */
+const PUBLIC_TAG_HEADINGS: Readonly<Record<string, string>> = {
+  revmarket: 'Tool catalog',
+};
+
+export function publicApiTagHeading(tagName: string): string {
+  return PUBLIC_TAG_HEADINGS[tagName] ?? tagName;
+}
+
+function publicApiTagAnchor(tagName: string): string {
+  return publicApiTagHeading(tagName).toLowerCase().replace(/\s+/g, '-');
+}
+
 function badge(method: string): string {
   return `\`${method.toUpperCase()}\``;
 }
@@ -128,8 +145,9 @@ function generateMarkdown(spec: OpenAPISpec): string {
   lines.push(`## Endpoints`, ``);
   for (const [tagName, endpoints] of byTag.entries()) {
     if (endpoints.length === 0) continue;
-    const anchor = tagName.toLowerCase().replace(/\s+/g, '-');
-    lines.push(`- [${tagName}](#${anchor})`);
+    const heading = publicApiTagHeading(tagName);
+    const anchor = publicApiTagAnchor(tagName);
+    lines.push(`- [${heading}](#${anchor})`);
   }
   lines.push(``, `---`, ``);
 
@@ -138,7 +156,7 @@ function generateMarkdown(spec: OpenAPISpec): string {
     if (endpoints.length === 0) continue;
 
     const tagMeta = spec.tags?.find((t) => t.name === tagName);
-    lines.push(`## ${tagName}`, ``);
+    lines.push(`## ${publicApiTagHeading(tagName)}`, ``);
     if (tagMeta?.description) lines.push(tagMeta.description, ``);
 
     for (const { method, path, op } of endpoints) {

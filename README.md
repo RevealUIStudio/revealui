@@ -36,8 +36,8 @@ Public get-started paths that are live today:
 
 1. `npx create-revealui@latest`
 2. GitHub templates (Use this template): [starter](https://github.com/RevealUIStudio/revealui-template-starter), [basic-blog](https://github.com/RevealUIStudio/revealui-template-basic-blog), [portfolio](https://github.com/RevealUIStudio/revealui-template-portfolio), [e-commerce](https://github.com/RevealUIStudio/revealui-template-e-commerce)
-3. Apify [governed-agent-run](https://apify.com/revealuistudio/governed-agent-run) — pay-per-event.
-4. Marketing templates page: [revealui.com/templates](https://revealui.com/templates) — Deploy to Vercel for the four Next.js GitHub twins. `starter-native` has no twin. There is no live `vercel.com/templates` listing.
+3. Apify [governed-agent-run](https://apify.com/revealuistudio/governed-agent-run): pay-per-event.
+4. Marketing templates page: [revealui.com/templates](https://revealui.com/templates). Deploy to Vercel for the four Next.js GitHub twins. `starter-native` has no twin. There is no live `vercel.com/templates` listing.
 
 Open [http://localhost:4000/admin](http://localhost:4000/admin).
 
@@ -48,7 +48,7 @@ You have:
 - **Billing:** Stripe checkout, subscriptions, trials, webhooks, grace periods, and a billing portal
 - **Admin dashboard:** manage users, content, billing, and settings out of the box
 - **68 UI components:** built with Tailwind CSS v4, zero external UI dependencies
-- **14 MCP servers:** agents discover and use your business data through the same API humans use
+- **12 MCP servers:** agents discover and use your business data through the same API humans use
 - **Type-safe throughout:** Zod schemas shared between client, server, database, and agent tools
 
 No assembly required. Define your data once. Humans manage it through the dashboard, agents operate on it through MCP. Same permissions, same audit trail.
@@ -61,15 +61,15 @@ No assembly required. Define your data once. Humans manage it through the dashbo
 | **Content**      | Collections, rich text (Lexical), media, draft/live, REST API    | Collections auto-exposed as MCP tools. No integration step.  |
 | **Offers**       | Product catalog, pricing tiers, usage tracking                   | Feature gates control which agent capabilities unlock.       |
 | **Payments**     | Stripe checkout, subscriptions, webhooks, billing portal         | Same Stripe primitives, available to agents.                 |
-| **Agents**       | AI agents, open-model inference, task history _(Pro)_            | A2A protocol, CRDT memory, 14 MCP servers.                   |
+| **Agents**       | AI agents, open-model inference, task history _(Pro)_            | A2A protocol, CRDT memory, 12 MCP servers.                   |
 
 ## Open-model first
 
 The Agents primitive ships with open-model defaults. No proprietary API keys required, no API bill that scales with usage.
 
-- **Ollama** — local model runner; the standard developer-machine path.
-- **Ubuntu Inference Snaps** — US-origin model runtimes for production. `sudo snap install gemma3` (or `gemma4`, `nemotron-3-nano`, `nemotron-3-nano-omni`). Non-US catalog snaps are rejected in product code.
-- **Pluggable provider adapters** — Claude, OpenAI, and others available as opt-in adapters. The fleet runtime never imports any provider SDK by default; you wire whichever model you want.
+- **Ollama:** local model runner; the standard developer-machine path.
+- **Ubuntu Inference Snaps:** US-origin model runtimes for production. `sudo snap install gemma3` (or `gemma4`, `nemotron-3-nano`, `nemotron-3-nano-omni`). Non-US catalog snaps are rejected in product code.
+- **Pluggable provider adapters:** opt-in adapters for the model providers you choose. The fleet runtime never imports any provider SDK by default; you wire whichever model you want.
 
 Verifiable: `git grep -l "@anthropic-ai/sdk" packages/` returns nothing inside `@revealui/*` packages. The runtime is provider-agnostic by contract.
 
@@ -119,9 +119,9 @@ const Products = defineCollection({
 
 The [Pro tier](https://revealui.com/pro) adds AI agents and automation that work on your behalf:
 
-- **AI agent system** _(beta — works in staging, production usage is early)_: build and deploy purpose-built agents for your workflows
+- **AI agent system** _(beta: works in staging, production usage is early)_: build and deploy purpose-built agents for your workflows
 - **MCP framework:** hypervisor, adapter framework, and tool discovery for connecting agents to external services
-- **Open-model inference:** Ubuntu Inference Snaps (canonical default — Studio lifecycle pending), Ollama, and open source models via the RevealUI harness. `sudo snap install gemma3` for US-origin local AI (or `gemma4` / `nemotron-3-nano`). No proprietary APIs, no vendor lock-in, zero API bills
+- **Open-model inference:** Ubuntu Inference Snaps (canonical default, Studio lifecycle pending), Ollama, and open source models via the RevealUI harness. `sudo snap install gemma3` for US-origin local AI (or `gemma4` / `nemotron-3-nano`). No proprietary APIs, no vendor lock-in, zero API bills
 - **Task history:** every agent action logged, auditable, and visible in the dashboard
 - **Editor config sync:** generate and sync settings for Zed, VS Code, Cursor, and Antigravity
 
@@ -134,7 +134,7 @@ Pro packages are source-available under the [Functional Source License (FSL-1.1-
 | **Free**       | Full OSS core: people, content, offers, payments, admin              |
 | **Pro**        | AI agents, AI memory, signed audit receipts, MCP framework, advanced sync, RevVault desktop + rotation engine |
 | **Max**        | Unattended inference, higher limits         |
-| **Enterprise** | License + studio support (you self-host). SSO (operator preview, not customer-walked — [#449](https://github.com/RevealUIStudio/revealui/issues/449)). Domain-locked. Not a Studio-operated customer VM. |
+| **Enterprise** | License + studio support (you self-host). SSO (operator preview, not customer-walked; [#449](https://github.com/RevealUIStudio/revealui/issues/449)). Domain-locked. Not a Studio-operated customer VM. |
 
 ## Apps
 
@@ -147,11 +147,11 @@ Pro packages are source-available under the [Functional Source License (FSL-1.1-
 | `license-signer` | Hono         | Internal license-signing service             |
 | `rsc-poc`    | Next.js          | In-tree RSC experiment (not a customer app)  |
 
-The RevealUI Studio agency site (revealuistudio.com) lives in [RevealUIStudio/agency](https://github.com/RevealUIStudio/agency) — separate repo, consumes `@revealui/{router,presentation,core,contracts}` via npm.
+The RevealUI Studio agency site (revealuistudio.com) lives in [RevealUIStudio/agency](https://github.com/RevealUIStudio/agency): separate repo, consumes `@revealui/{router,presentation,core,contracts}` via npm.
 
 ## Packages
 
-### OSS Packages (MIT) — 26
+### OSS Packages (MIT): 26
 
 | Package                                                 | Purpose                                           |
 | ------------------------------------------------------- | ------------------------------------------------- |
@@ -192,7 +192,7 @@ The RevealUI Studio agency site (revealuistudio.com) lives in [RevealUIStudio/ag
 | [`@revealui/mcp`](packages/mcp)                         | MCP hypervisor, adapter framework, tool discovery |
 | [`@revealui/services`](packages/services)               | Stripe (billing + circuit breaker), transactional email (Gmail API) |
 
-### Internal Packages (no public license, build tooling) — 2
+### Internal Packages (no public license, build tooling): 2
 
 | Package                                                 | Purpose                                           |
 | ------------------------------------------------------- | ------------------------------------------------- |
@@ -352,8 +352,8 @@ RevealUI is MIT-licensed and free to use. Sponsorship funds development, documen
 
 This repository is dual-licensed:
 
-- **OSS packages** (most of the repo, including every `@revealui/*` package without its own in-package `LICENSE` file): MIT — see [LICENSE](LICENSE).
-- **Pro packages** (`@revealui/ai`, `@revealui/engines`, `@revealui/harnesses`, `@revealui/mcp`, `@revealui/services`): Functional Source License v1.1 with MIT Future License (FSL-1.1-MIT) — source-available for non-competing use, automatically converts to MIT on each package's Change Date (~2 years from first FSL publish). See [LICENSE.commercial](LICENSE.commercial) for the dual-license explainer and each Pro package's `LICENSE` file for canonical terms.
+- **OSS packages** (most of the repo, including every `@revealui/*` package without its own in-package `LICENSE` file): MIT. See [LICENSE](LICENSE).
+- **Pro packages** (`@revealui/ai`, `@revealui/engines`, `@revealui/harnesses`, `@revealui/mcp`, `@revealui/services`): Functional Source License v1.1 with MIT Future License (FSL-1.1-MIT). Source-available for non-competing use. The 1.x line converts to the MIT license on April 8, 2028. See [LICENSE.commercial](LICENSE.commercial) for the dual-license explainer and each Pro package's `LICENSE` file for canonical terms.
 
 For commercial licensing alternatives or licensing questions: founder@revealui.com.
 
@@ -361,6 +361,6 @@ For commercial licensing alternatives or licensing questions: founder@revealui.c
 
 <div align="center">
 
-Built by [RevealUI Studio](https://revealuistudio.com) — the agency. Operated by REVEALUI STUDIO L.L.C. (Tennessee).
+Built by [RevealUI Studio](https://revealuistudio.com), the agency. Operated by REVEALUI STUDIO L.L.C. (Tennessee).
 
 </div>

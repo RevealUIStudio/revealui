@@ -107,7 +107,7 @@ export const FOR_OPERATORS_PRICING = {
 export const FOR_OPERATORS_DISCOVERY = {
   eyebrow: 'How the engagement works',
   heading: 'Discovery, scope, ship.',
-  body: "Every engagement starts with a free 30-minute discovery call. We walk through what you're building and whether RevealUI Studio is the right team for it. If we are, we scope with a fixed-bid statement of work. If we're not, we'll point you somewhere that is.",
+  body: "Every engagement starts with a 30-minute intro. We walk through what you're building and whether RevealUI Studio is the right team for it. If we are, we scope with a fixed-bid statement of work. If we're not, we'll point you somewhere that is.",
   link: {
     label: 'Read how the engagement works →',
     href: '/for-operators/how-it-works',
@@ -176,7 +176,7 @@ export const FOR_OPERATORS_FAQ = {
 
 export const FOR_OPERATORS_CLOSING = {
   heading: 'Get on a call.',
-  body: "A free 30-minute discovery call. We walk through what you're building, whether we're the right team for it, and what a scoped engagement would look like.",
+  body: "A 30-minute intro. We walk through what you're building, whether we're the right team for it, and what a scoped engagement would look like.",
   primaryCta: STUDIO_CTA,
   emailFallback: {
     prefix: 'Email ',
