@@ -33,7 +33,7 @@ export const claimsPart3: readonly ClaimEntry[] = [
     file: 'for-operators.ts',
     exportPath: 'FOR_OPERATORS_CLOSING.body',
     proofGrade: 'outcome',
-    text: "A free 30-minute discovery call. We walk through what you're building, whether we're the right team for it, and what a scoped engagement would look like.",
+    text: "A 30-minute intro. We walk through what you're building, whether we're the right team for it, and what a scoped engagement would look like.",
     evidence: [COMMERCIAL_POLICY],
   },
   {
@@ -48,7 +48,7 @@ export const claimsPart3: readonly ClaimEntry[] = [
     file: 'for-operators-how-it-works.ts',
     exportPath: 'FO_HIW_STEPS.steps[0].body',
     proofGrade: 'outcome',
-    text: "30 minutes, free. We walk through what you're building and whether RevealUI Studio is the right team for it. If we are, we move to scope. If we're not, we tell you and point you somewhere that is.",
+    text: "30 minutes. We walk through what you're building and whether RevealUI Studio is the right team for it. If we are, we move to scope. If we're not, we tell you and point you somewhere that is.",
     evidence: [COMMERCIAL_POLICY],
   },
   {
@@ -209,7 +209,7 @@ export const claimsPart3: readonly ClaimEntry[] = [
     file: 'for-operators-how-it-works.ts',
     exportPath: 'FO_HIW_CLOSING.body',
     proofGrade: 'outcome',
-    text: 'Book the discovery call. 30 minutes, free. We walk through your business and decide whether we are the right team for it.',
+    text: 'Book a 30-minute intro. We walk through your business and decide whether we are the right team for it.',
     evidence: [COMMERCIAL_POLICY],
   },
   {
@@ -404,24 +404,10 @@ export const claimsPart3: readonly ClaimEntry[] = [
   },
   {
     file: 'for-operators-managed.ts',
-    exportPath: 'FO_MANAGED_TODAY.heading',
-    proofGrade: 'outcome',
-    text: 'Book the agency engagement.',
-    evidence: [COMMERCIAL_POLICY],
-  },
-  {
-    file: 'for-operators-managed.ts',
     exportPath: 'FO_MANAGED_TODAY.body',
     proofGrade: 'outcome',
-    text: '(operator-lane studio-voice copy; path-pinned so the phrasing stays out of the fleet-voice register scan)',
+    text: 'RevealUI Cloud does not ship. Studio does not operate a customer VM. There is no booking on this page.',
     match: 'path',
-    evidence: [COMMERCIAL_POLICY],
-  },
-  {
-    file: 'for-operators-managed.ts',
-    exportPath: 'FO_MANAGED_TODAY.detailLink.label',
-    proofGrade: 'path',
-    text: 'Read how the engagement works →',
     evidence: [COMMERCIAL_POLICY],
   },
   {
