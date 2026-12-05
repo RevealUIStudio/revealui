@@ -91,7 +91,7 @@ export const claimsPart1: readonly ClaimEntry[] = [
     file: 'pricing-teaser.ts',
     exportPath: 'PRICING_TEASER_TIERS[0].features[2]',
     proofGrade: 'behavior',
-    text: 'Offers and Stripe integration',
+    text: 'Offers and payments processor integration',
     evidence: [BILLING, TIER_GATES],
   },
 
@@ -106,7 +106,7 @@ export const claimsPart1: readonly ClaimEntry[] = [
     file: 'pricing-teaser.ts',
     exportPath: 'PRICING_TEASER_TIERS[0].features[2]',
     proofGrade: 'behavior',
-    text: 'Offers and Stripe integration',
+    text: 'Offers and payments processor integration',
     evidence: [BILLING, TIER_GATES],
   },
 
@@ -772,7 +772,7 @@ export const claimsPart1: readonly ClaimEntry[] = [
     file: 'pricing-teaser.ts',
     exportPath: 'PRICING_TEASER_FOOTER.caption.prefix',
     proofGrade: 'behavior',
-    text: 'Deploys to Vercel, Cloudflare, Fly, Hetzner, or self-host.',
+    text: 'Deploys to a cloud host, an edge platform, a VPS provider, or self-host.',
     evidence: [DEPLOY_TARGETS],
   },
   {
@@ -897,7 +897,7 @@ export const claimsPart1: readonly ClaimEntry[] = [
   {
     file: 'pricing.ts',
     exportPath: 'PRICING_VALUE_BAND.points[1]',
-    text: 'Self-host on Vercel, Cloudflare, Fly, Hetzner, or your own metal',
+    text: 'Self-host on a cloud host, an edge platform, a VPS provider, or your own metal',
     evidence: [DEPLOY_TARGETS],
   },
   {
@@ -921,7 +921,7 @@ export const claimsPart1: readonly ClaimEntry[] = [
   {
     file: 'pricing.ts',
     exportPath: 'PRICING_TRACK_C_SECTION.body',
-    text: 'Pro Perpetual lets you keep using your licensed version without a monthly subscription. Review the included update and support period before buying.',
+    text: 'A one-time license lets you keep using your licensed version without a monthly subscription. Review the included update and support period before buying.',
     evidence: [PERPETUAL, COMMERCIAL_POLICY],
   },
 ];
