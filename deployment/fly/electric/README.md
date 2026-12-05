@@ -7,7 +7,7 @@ Phase 5 of `drop-railway-migrate-to-fly`. Closes **GAP-230** / **GAP-231** when 
 | | |
 |--|--|
 | Fly app | `revealui-electric` |
-| Image | `electricsql/electric:1.0.17` (pin; bump deliberately) |
+| Image | `electricsql/electric:1.8.1@sha256:efb6fa43859d67cb8c73439e0c8bc0f7a3daa467500fb06f2a924bcb2070c139` (pinned by digest; bump only by digest after a branch proof) |
 | Region | `iad` (Neon prod us-east-1) |
 | Volume | `electric_data` → `/var/lib/electric/persistent` |
 | Public URL | `https://revealui-electric.fly.dev` |
@@ -45,7 +45,7 @@ revvault run \
 ```
 
 Neon must have **logical replication** enabled. `revealui/prod/db/postgres-url`
-must be the **direct** endpoint (not `-pooler`). Electric 1.0.17 parses
+must be the **direct** endpoint (not `-pooler`). Electric parses
 `postgres://`; rewrite `postgresql://` if the vault stores that form.
 
 **Do not** run `flyctl secrets set DATABASE_URL="$DATABASE_URL"` as the direct
