@@ -1,5 +1,41 @@
 import { GitHubAppClient, GitHubAppError } from './github-app.js';
+import { isReviewSizeLimitCode } from './review-limits.js';
 import { requestStructuredReview, TrustedReviewerWebhookHandler } from './trusted-reviewer.js';
+
+export function isScheduledReviewSweep(env: Readonly<Record<string, string | undefined>>): boolean {
+  return (env.REVIEW_PULL_REQUEST_NUMBER?.trim() ?? '') === '';
+}
+
+export function reviewSweepExitCode(failures: number): number {
+  if (!Number.isSafeInteger(failures) || failures < 0) return 1;
+  return failures > 0 ? 1 : 0;
+}
+
+export async function runTrustedReviewSweep(input: {
+  pullRequests: readonly number[];
+  scheduled: boolean;
+  reviewPullRequest: (number: number) => Promise<void>;
+  write?: (line: string) => void;
+}): Promise<number> {
+  const write = input.write ?? ((line: string) => process.stderr.write(line));
+  let failures = 0;
+  for (const number of input.pullRequests) {
+    try {
+      await input.reviewPullRequest(number);
+    } catch (error) {
+      const code = error instanceof GitHubAppError ? error.code : 'reviewer_error';
+      if (input.scheduled && isReviewSizeLimitCode(code)) {
+        write(
+          `trusted-reviewer PR #${number} is too large for automated review and needs a human: ${code}\n`,
+        );
+        continue;
+      }
+      failures += 1;
+      write(`trusted-reviewer PR #${number} failed: ${code}\n`);
+    }
+  }
+  return failures;
+}
 
 function required(name: string): string {
   const value = process.env[name]?.trim() ?? '';
@@ -41,27 +77,30 @@ async function main(): Promise<void> {
     { repositoryId, reviewer, policyVersion, model },
     (snapshot) => requestStructuredReview({ snapshot, apiKey, model, policyVersion }),
   );
-  const onePullRequest = process.env.REVIEW_PULL_REQUEST_NUMBER?.trim();
-  const pullRequests = onePullRequest
-    ? [positiveInteger('REVIEW_PULL_REQUEST_NUMBER')]
-    : await github.listOpenPullRequestNumbers('test');
-  let failures = 0;
-  for (const number of pullRequests) {
-    try {
-      await handler.reviewPullRequest(number);
-    } catch (error) {
-      failures += 1;
-      process.stderr.write(
-        `trusted-reviewer PR #${number} failed: ${error instanceof GitHubAppError ? error.code : 'reviewer_error'}\n`,
-      );
-    }
+  const scheduled = isScheduledReviewSweep(process.env);
+  const pullRequests = scheduled
+    ? await github.listOpenPullRequestNumbers('test')
+    : [positiveInteger('REVIEW_PULL_REQUEST_NUMBER')];
+  const failures = await runTrustedReviewSweep({
+    pullRequests,
+    scheduled,
+    reviewPullRequest: (number) => handler.reviewPullRequest(number),
+  });
+  if (reviewSweepExitCode(failures) !== 0) {
+    throw new Error(`${failures} pull request reviews incomplete`);
   }
-  if (failures > 0) throw new Error(`${failures} pull request reviews incomplete`);
 }
 
-main().catch((error: unknown) => {
-  process.stderr.write(
-    `trusted-reviewer failed: ${error instanceof Error ? error.message : 'unknown error'}\n`,
-  );
-  process.exitCode = 1;
-});
+function invokedAsCli(): boolean {
+  const entry = process.argv[1] ?? '';
+  return entry.endsWith('trusted-reviewer-run.ts') || entry.endsWith('trusted-reviewer-run.js');
+}
+
+if (invokedAsCli()) {
+  main().catch((error: unknown) => {
+    process.stderr.write(
+      `trusted-reviewer failed: ${error instanceof Error ? error.message : 'unknown error'}\n`,
+    );
+    process.exitCode = 1;
+  });
+}

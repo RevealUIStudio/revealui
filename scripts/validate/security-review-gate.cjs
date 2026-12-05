@@ -18,6 +18,8 @@
 //   --pr <N>        Inspect PR #N via `gh` (files + labels + reviewDecision).
 //   --repo <o/r>    Target repo for --pr; defaults to the repo inferred from
 //                   the current directory.
+//   --expect-head <sha>  With --pr: hold unless the PR head is this sha at
+//                   the start and at the end of the evaluation.
 //   --diff <base>   Offline: classify the current branch's changed files vs
 //                   <base> (git only; cannot see review state).
 //   (default)       --diff origin/test.
@@ -305,17 +307,79 @@ function prRecordHasVerdict({ merged = false, ...decision }) {
   return merged === true && decideReviewGate(decision).action === 'clear';
 }
 
+/** pulls/{n}/commits returns at most this many commits, even when paginated. */
+const PR_COMMIT_LIST_CEILING = 250;
+/** Upper bound for the compare read past the ceiling. Larger lists hold. */
+const MAX_PR_COMMITS = 5000;
+const COMPARE_PAGE_SIZE = 100;
+
 /**
  * List commit SHAs on a PR (paginated). Injectable ghImpl for tests.
+ * Below the 250 ceiling the pulls list is complete and is returned as is. At
+ * the ceiling the list is re-read from the compare API, which pages past 250,
+ * and is accepted only when it is provably complete (see fetchFullPrCommitShas).
  */
 function fetchPrCommitShas(prNumber, repo, ghImpl) {
   const run =
     ghImpl ||
     ((args) => execFileSync('gh', args, { encoding: 'utf8', timeout: 120000, maxBuffer: 32 * 1024 * 1024 }));
-  const path = `repos/${repo || '{owner}/{repo}'}/pulls/${prNumber}/commits`;
-  const out = run(['api', path, '--paginate', '--jq', '.[].sha']);
+  const target = repo || '{owner}/{repo}';
+  const out = run(['api', `repos/${target}/pulls/${prNumber}/commits`, '--paginate', '--jq', '.[].sha']);
   const shas = out.split('\n').filter((line) => line.length > 0);
-  if (shas.length >= 250) throw new Error('PR commit list reached the API ceiling; signed coverage cannot be established');
+  if (shas.length < PR_COMMIT_LIST_CEILING) return shas;
+  return fetchFullPrCommitShas(prNumber, target, run, shas);
+}
+
+/**
+ * Full commit list for a PR at or past the 250 ceiling. Fails closed (throws)
+ * unless every check holds: the PR reports a base, a head and a commit count;
+ * every compare page parses and reports that same total; every sha is a unique
+ * full sha; the list length equals the PR count and contains the head and all
+ * shas the capped pulls list returned; and the PR base, head and count are
+ * unchanged after the read. A throw is a HOLD in every caller.
+ */
+function fetchFullPrCommitShas(prNumber, target, run, capped) {
+  const fail = (why) => {
+    throw new Error(`PR commit list reached the API ceiling and could not be fully verified (${why}); signed coverage cannot be established`);
+  };
+  const readJson = (args) => {
+    let text;
+    try {
+      text = run(args);
+    } catch {
+      fail('API error');
+    }
+    try {
+      return JSON.parse(text);
+    } catch {
+      return fail('unparseable API response');
+    }
+  };
+  const readPr = () => {
+    const pr = readJson(['api', `repos/${target}/pulls/${prNumber}`, '--jq', '{base: .base.sha, head: .head.sha, commits: .commits}']);
+    if (!pr || !isReceiptHead(pr.base) || !isReceiptHead(pr.head) || !Number.isSafeInteger(pr.commits)) fail('invalid pull request record');
+    return pr;
+  };
+  const pr = readPr();
+  if (pr.commits < capped.length || pr.commits < PR_COMMIT_LIST_CEILING) fail('commit count below the capped list');
+  if (pr.commits > MAX_PR_COMMITS) fail(`more than ${MAX_PR_COMMITS} commits`);
+  const shas = [];
+  const seen = new Set();
+  const pages = Math.ceil(pr.commits / COMPARE_PAGE_SIZE);
+  for (let page = 1; page <= pages; page += 1) {
+    const body = readJson(['api', `repos/${target}/compare/${pr.base}...${pr.head}?per_page=${COMPARE_PAGE_SIZE}&page=${page}`, '--jq', '{total: .total_commits, shas: [.commits[].sha]}']);
+    if (!body || body.total !== pr.commits || !Array.isArray(body.shas)) fail('compare total does not match the pull request');
+    if (page < pages && body.shas.length !== COMPARE_PAGE_SIZE) fail('short compare page');
+    for (const sha of body.shas) {
+      if (!isReceiptHead(sha) || seen.has(sha)) fail('invalid or repeated sha');
+      seen.add(sha);
+      shas.push(sha);
+    }
+  }
+  if (shas.length !== pr.commits || !seen.has(pr.head)) fail('compare list is incomplete');
+  if (capped.some((sha) => !seen.has(sha))) fail('compare list is missing a listed commit');
+  const after = readPr();
+  if (after.base !== pr.base || after.head !== pr.head || after.commits !== pr.commits) fail('pull request moved during the read');
   return shas;
 }
 
@@ -418,10 +482,16 @@ function buildPromoteCoverage(prNumber, repo, ghImpl, options = {}) {
   return coverage;
 }
 
-function runPrMode(prNumber, repo) {
+function runPrMode(prNumber, repo, expectHead = '') {
+  let target = repo;
   try {
-    const target = repo || gh(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']).trim();
+    target = repo || gh(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']).trim();
     const data = JSON.parse(gh(['pr', 'view', prNumber, '--repo', target, '--json', 'labels,title,author,headRefOid,baseRefName,headRefName,isCrossRepository']));
+    if (expectHead && data.headRefOid !== expectHead) {
+      process.stderr.write(`HOLD: PR #${prNumber} head is not the expected head ${expectHead}; re-evaluate on the current head.\n`);
+      process.exitCode = 1;
+      return;
+    }
     const hits = hitsForFiles(fetchPrFiles(prNumber, target));
     if (hits.length === 0) {
       process.stdout.write(`PR #${prNumber}: no security-sensitive files touched — no review gate.\n`);
@@ -454,7 +524,34 @@ function runPrMode(prNumber, repo) {
   } catch (error) {
     process.stderr.write(`HOLD — security review evidence unavailable: ${error instanceof Error ? error.message : 'unknown failure'}.\n`);
     process.exitCode = 1;
+  } finally {
+    // A clear result binds to the head it was computed for. If the head moved
+    // while the gate ran, the result is withdrawn and a newer run decides.
+    if (expectHead && process.exitCode === 0 && !headStillMatches(prNumber, target, expectHead)) {
+      process.stderr.write(`HOLD: PR #${prNumber} head moved during evaluation; re-evaluate on the current head.\n`);
+      process.exitCode = 1;
+    }
   }
+}
+
+function headStillMatches(prNumber, target, expectHead, ghImpl = gh) {
+  try {
+    const head = ghImpl(['pr', 'view', String(prNumber), '--repo', target, '--json', 'headRefOid', '--jq', '.headRefOid']).trim();
+    return head === expectHead;
+  } catch {
+    return false;
+  }
+}
+
+function parseExpectHead(argv) {
+  const idx = argv.indexOf('--expect-head');
+  if (idx === -1) return '';
+  const value = argv[idx + 1] || '';
+  if (!/^[0-9a-f]{40}$/.test(value)) {
+    process.stderr.write('security-review-gate: --expect-head needs a full 40 character sha.\n');
+    process.exit(2);
+  }
+  return value;
 }
 
 function runDiffMode(base) {
@@ -491,7 +588,7 @@ function main() {
   const repo = repoIdx !== -1 ? argv[repoIdx + 1] || '' : '';
   const prIdx = argv.indexOf('--pr');
   if (prIdx !== -1) {
-    runPrMode(argv[prIdx + 1] || '', repo);
+    runPrMode(argv[prIdx + 1] || '', repo, parseExpectHead(argv));
     return;
   }
   const diffIdx = argv.indexOf('--diff');
@@ -520,8 +617,11 @@ module.exports = {
   REVIEW_RECEIPT_MAX_BYTES,
   fetchCommitPulls,
   fetchPrCommitShas,
+  PR_COMMIT_LIST_CEILING,
   fetchPrFiles,
   hitsForFiles,
+  headStillMatches,
+  parseExpectHead,
   // exposed for integration tests / CI dry-runs
   buildPromoteCoverage,
 };

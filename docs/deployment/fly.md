@@ -197,7 +197,7 @@ Config: [`deployment/fly/electric/fly.toml`](../../deployment/fly/electric/fly.t
 | | |
 |--|--|
 | App | `revealui-electric` |
-| Image | `electricsql/electric:1.0.17` |
+| Image | `electricsql/electric:1.8.1@sha256:efb6fa43859d67cb8c73439e0c8bc0f7a3daa467500fb06f2a924bcb2070c139` |
 | Region | `iad` (same Neon us-east-1) |
 | URL | `https://revealui-electric.fly.dev` |
 
