@@ -27,8 +27,11 @@ describe('pricing FAQ RevealFleet honesty', () => {
     expect(answer.includes('$99')).toBe(true);
     expect(answer.includes('Enterprise')).toBe(true);
     expect(answer.toLowerCase().includes('inquir')).toBe(true);
-    expect(answer.includes('Pro Perpetual')).toBe(true);
-    expect(answer.includes('$1,499')).toBe(true);
+    expect(answer.includes('$470/yr')).toBe(true);
+    expect(answer.includes('$950/yr')).toBe(true);
+    expect(answer.includes('Owner Edition at $1,900 one-time, then $380/yr renewal')).toBe(true);
+    expect(answer.includes('$1,499')).toBe(false);
+    expect(answer.includes('Pro Perpetual')).toBe(false);
     expect(answer.includes('RevVault is encrypted secret management inside Pro')).toBe(true);
     expect(answer.includes('not a separate paid SKU')).toBe(true);
   });
