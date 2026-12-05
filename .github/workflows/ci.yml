@@ -234,6 +234,7 @@ jobs:
           node --test scripts/git-hooks/__tests__/push.test.cjs
           pnpm exec vitest run \
             scripts/ci/__tests__/trusted-base-gates.test.ts \
+            scripts/ci/__tests__/issue-leak-scan.test.ts \
             scripts/ci/__tests__/required-check-result.test.ts \
             scripts/ci/__tests__/trusted-gate-judge.test.ts \
             scripts/ci/__tests__/run-base-validators.test.ts \
