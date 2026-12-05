@@ -9,7 +9,7 @@ audience: developer
 
 Commercial guide to RevealUI Pro: packaging, MCP integrations, open-model inference, editors, harnesses, services, x402 payments, marketplace flows, and licensing.
 
-Canonical product definition: [What is RevealUI?](./WHAT_IS.md). Support and license-infra uptime: [SLA](./SLA.md).
+Canonical product definition: [What is RevealUI?](./WHAT_IS.md). Support terms: [published support terms](./SLA.md).
 
 Commercially, RevealUI Pro should not be treated as a simple seat upgrade layered on top of the OSS stack. The intended model is account-level platform access, metered agent execution, explicit commerce fees where RevealUI is in the transaction path, and premium trust or governance controls for approval, audit, and compliance needs.
 
@@ -70,7 +70,7 @@ This is the model the product and billing architecture should converge on from 2
 
 ## What Pro Includes
 
-RevealUI Pro is the commercial layer that runs *inside* the RevealUI runtime — Pro packages, Pro APIs, Pro feature gates. It also unlocks features in *companion products* across RevealFleet.
+RevealUI Pro is the commercial layer that runs *inside* the RevealUI runtime: Pro packages, Pro APIs, Pro feature gates. It also unlocks features in *companion products* across RevealFleet.
 
 **In the RevealUI runtime (this monorepo):**
 
@@ -83,9 +83,9 @@ RevealUI Pro is the commercial layer that runs *inside* the RevealUI runtime —
 
 **Unlocked in companion products (separate repos in [RevealFleet](https://github.com/RevealUIStudio)):**
 
-- **Studio** desktop app (lives in [RevDev](https://github.com/RevealUIStudio/revdev), Tauri) — agent coordination hub, local inference management, visual agent dashboard. Studio talks to your RevealUI runtime; the Pro tier unlocks Studio's commercial features.
-- **RevVault** desktop app (lives in [RevVault](https://github.com/RevealUIStudio/revvault), Tauri) — age-encrypted secret management
-- **RevVault rotation engine** — automated credential lifecycle
+- **Studio** desktop app (lives in [RevDev](https://github.com/RevealUIStudio/revdev), Tauri): agent coordination hub, local inference management, visual agent dashboard. Studio talks to your RevealUI runtime; the Pro tier unlocks Studio's commercial features.
+- **RevVault** desktop app (lives in [RevVault](https://github.com/RevealUIStudio/revvault), Tauri): age-encrypted secret management
+- **RevVault rotation engine**: automated credential lifecycle
 
 ## Ecosystem Features by Tier
 
@@ -105,7 +105,7 @@ The MIT-licensed component (RevVault CLI) is free forever. Commercial features (
 
 RevealUI publishes every package to npm from the same public repo. There are two source licenses in play:
 
-- **OSS packages (MIT):** `@revealui/core`, `@revealui/auth`, `@revealui/db`, `@revealui/contracts`, `@revealui/security`, `@revealui/utils`, `@revealui/config`, `@revealui/cache`, `@revealui/resilience`, `@revealui/openapi`, `@revealui/sync`, `@revealui/paywall`, and the rest of the public infrastructure. Use them however you want — commercial products, forks, SaaS, whatever.
+- **OSS packages (MIT):** `@revealui/core`, `@revealui/auth`, `@revealui/db`, `@revealui/contracts`, `@revealui/security`, `@revealui/utils`, `@revealui/config`, `@revealui/cache`, `@revealui/resilience`, `@revealui/openapi`, `@revealui/sync`, `@revealui/paywall`, and the rest of the public infrastructure. Use them however you want: commercial products, forks, SaaS, whatever.
 - **Pro packages (Fair Source, FSL-1.1-MIT):** `@revealui/ai`, `@revealui/engines`, `@revealui/harnesses`, `@revealui/mcp`, and `@revealui/services` (note: `@revealui/engines` is `"private": true` and not published on npm). Source-visible in the public repo, installable from npm like any other package, with one legal constraint: you can't build a product that competes directly with RevealUI on top of them. Two years after each release the license on that release automatically converts to plain MIT. FSL-1.1 is the same license used by Sentry, GitButler, and Keygen.
 
 **What this means in practice:**
@@ -114,24 +114,22 @@ RevealUI publishes every package to npm from the same public repo. There are two
 - You can use the Pro packages commercially as long as your product isn't a substantially similar developer platform competing with RevealUI. Building a SaaS product on top of the AI primitives, agents, editors, harnesses, or MCP marketplace is fine. Publishing a competing "platform software sold at the account or workspace level" isn't.
 - Every Pro release has a scheduled MIT-conversion date two years out. You can see the history in the package's changelog, and today's FSL source becomes tomorrow's MIT source.
 
-The Pro tier gate isn't enforced by the license — it's enforced at runtime by license validation (`initializeLicense()`, 6-layer middleware, `checkAIFeatureGate()` at every Pro API entry point). The license JWTs are Ed25519-signed; the check can't be bypassed by forking the source. FSL is the legal backstop; runtime enforcement is the real protection.
+The Pro tier gate isn't enforced by the license. It's enforced at runtime by license validation (`initializeLicense()`, 6-layer middleware, `checkAIFeatureGate()` at every Pro API entry point). The license JWTs are Ed25519-signed; the check can't be bypassed by forking the source. FSL is the legal backstop; runtime enforcement is the real protection.
 
 For full decision context: [ADR-003: Fair Source Licensing](./architecture/ADR-003-fair-source-licensing.md). The root `LICENSE` file (MIT) and per-package `LICENSE` files inside `packages/ai/`, `packages/engines/`, `packages/harnesses/`, `packages/mcp/`, and `packages/services/` (FSL-1.1-MIT) describe the terms verbatim.
 
 ## MCP Setup
 
-RevealUI ships **14 MCP servers** under `packages/mcp/src/servers/` for enhanced AI capabilities. Highlights:
+RevealUI ships **12 MCP servers** that `revealui-mcp` can launch (the `SERVERS` map in `packages/mcp/src/cli.ts`). Highlights, by tool category:
 
-- **Code Validator MCP** - Static analysis and code quality checks
-- **Vercel MCP** - Deploy and manage Vercel projects
-- **Stripe MCP** + **RevealUI Stripe MCP** - Payment processing and billing operations
-- **NeonDB MCP** - Database operations and SQL queries (remote endpoint at `mcp.neon.tech`)
-- **Playwright MCP** - Browser automation and web scraping
-- **Next.js DevTools MCP** - Next.js 16+ runtime diagnostics and automation
-- **RevealUI Content MCP** - admin content collections via MCP
-- **RevealUI Email MCP** + **RevealUI Memory MCP** - first-party platform servers
+- **Payments** - billing and payment operations
+- **Databases** - queries, migrations, and branching
+- **App hosting** - deployments, domains, env vars, and logs
+- **Browser testing** - browser automation and screenshots
+- **Web framework tooling** - runtime diagnostics
+- **Docs, content, email, memory, contracts, and knowledge graph** - first-party platform servers
 
-The full list lives at [`packages/mcp/src/servers/`](https://github.com/RevealUIStudio/revealui/tree/main/packages/mcp/src/servers); exports use launcher functions (`launchStripeMcp`, `launchNeonMcp`, etc.).
+The launchable list lives in [`packages/mcp/src/cli.ts`](https://github.com/RevealUIStudio/revealui/blob/main/packages/mcp/src/cli.ts). Launchers take no arguments and read configuration from the environment (for example `STRIPE_SECRET_KEY`, `NEON_API_KEY`, and `VERCEL_API_KEY` or `VERCEL_TOKEN`).
 
 All servers are **free**; most run locally as npm packages (NeonDB MCP is a remote endpoint).
 
@@ -916,7 +914,7 @@ LLM_PROVIDER=ollama
 ## Per-user provider keys
 
 For multi-tenant deployments, individual users can register their own keys for the
-**open-model** provider endpoints supported by RevealUI — HuggingFace, Groq,
+**open-model** provider endpoints supported by RevealUI: HuggingFace, Groq,
 Ollama, and Ubuntu Inference Snaps. Proprietary "bring-your-own-key" paths
 (Anthropic, OpenAI, etc.) were removed on 2026-04-05 in the open-model-only pivot;
 `@revealui/ai` only ships providers for Apache-2.0 / Fair-Source open models.
@@ -937,7 +935,7 @@ User-level inference configuration takes precedence over server defaults.
 
 # RevCon (editor config sync)
 
-Editor configuration sync — recommended extensions, workspace settings, and AI rules for VS Code, Zed, and Cursor — lives in **RevCon**, a sibling repository published separately from this monorepo.
+Editor configuration sync (recommended extensions, workspace settings, and AI rules for VS Code, Zed, and Cursor) lives in **RevCon**, a sibling repository published separately from this monorepo.
 
 - Repo: [`RevealUIStudio/editor-configs`](https://github.com/RevealUIStudio/editor-configs)
 - CLI: `revcon sync`, `revcon diff`, `revcon pull`, `revcon push`
@@ -1133,7 +1131,7 @@ HTTP/1.1 402 Payment Required
 X-PAYMENT-REQUIRED: <base64 PaymentRequired>
 ```
 
-The caller pays the required USDC amount on-chain, then retries with the payment proof in `X-PAYMENT-PAYLOAD`. The API verifies the payment via the Coinbase x402 facilitator and processes the request.
+The caller pays the required USDC amount on-chain, then retries with the payment proof in `X-PAYMENT-PAYLOAD`. The API verifies the payment via a public x402 payments facilitator and processes the request.
 
 ## Metered endpoints
 
@@ -1194,21 +1192,15 @@ The SDK handles the full 402 → payment → retry cycle automatically.
 
 - [MCP Marketplace](./MARKETPLACE.md)  -  per-server x402 pricing for community MCP servers
 - [AI agents](./AI.md)  -  A2A task dispatch with payment gating
-- [Coinbase x402 SDK](https://github.com/coinbase/x402)
+- [x402 SDK](https://github.com/coinbase/x402)
 
 ---
 
 # Professional Services (Track D)
 
-RevealUI Studio’s public menu is Consultation, Pilot, and Launch. Architecture work happens inside Launch.
+Humans buy Studio work at [revealuistudio.com](https://revealuistudio.com). Book an intro there. This product catalog sells install and license tiers. Studio does not operate a customer VM.
 
-| Service | Description | Deliverable |
-|---------|-------------|-------------|
-| **Consultation** | Scoped session with the founder. Tax $0. | Denser living pack and a Stage A share URL |
-| **Pilot** | One site and one receipted action you operate. Includes 1 Adapter. Stage B is included. $3,997. | Working site; 100% credit to Launch within 45 days of Pilot start |
-| **Launch** | Zero to production, including architecture inside Launch. Up to 3 Adapters included. $14,500. | Runbook and 30 days of async stabilization |
-
-Contact: [services@revealui.com](mailto:services@revealui.com)
+Email: [founder@revealui.com](mailto:founder@revealui.com)
 
 ---
 
@@ -1273,7 +1265,7 @@ See **[MARKETPLACE.md](./MARKETPLACE.md)** for the complete guide, including:
 - Category and pricing guidelines
 - Stripe Connect onboarding for payouts
 - Discovering and invoking servers as a caller
-- x402 payment flow with the Coinbase SDK
+- x402 payment flow with the x402 SDK
 - SSRF protection and server requirements
 - Rate limits
 
@@ -1299,9 +1291,9 @@ GET /.well-known/marketplace.json
 
 # Enterprise tier
 
-Customers buy the Enterprise tier of RevealUI as a **license plus studio support** on admin.revealui.com (Contact sales / inquire — not a public monthly SKU). The customer self-hosts. See [Enterprise](./ENTERPRISE.md).
+Customers buy the Enterprise tier of RevealUI as a **license plus studio support** on admin.revealui.com (Contact sales / inquire, not a public monthly SKU). The customer self-hosts. See [Enterprise](./ENTERPRISE.md).
 
-- **License (this tier)** — EdDSA-signed JWT, support, and Enterprise entitlements. Studio does **not** operate a dedicated customer VM on `revealui.com` infrastructure.
-- **Self-host** — You deploy on your own infrastructure. See [Enterprise](./ENTERPRISE.md) and [Deployment](./guides/deployment.md).
+- **License (this tier)**: EdDSA-signed JWT, support, and Enterprise entitlements. Studio does **not** operate a dedicated customer VM on `revealui.com` infrastructure.
+- **Self-host**: You deploy on your own infrastructure. See [Enterprise](./ENTERPRISE.md) and [Deployment](./guides/deployment.md).
 
 Both use the same Enterprise license tier and the same EdDSA-signed JWT format. The difference is how you run the stack, not whether Studio hosts it for you.

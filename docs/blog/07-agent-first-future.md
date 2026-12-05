@@ -12,7 +12,7 @@ author: Joshua Vaughn
 
 ---
 
-> **Status note (updated 2026-05-18):** This post discusses the **agent-first future** RevealUI is building toward. Specifically: x402 micropayments (USDC on Base) (coming soon, [#93](https://github.com/RevealUIStudio/revealui/issues/93)) and the per-call MCP server marketplace (coming soon, [#526](https://github.com/RevealUIStudio/revealui/issues/526)) are **designed but not transactable today**. The x402 endpoints are code-complete behind `X402_ENABLED=false`; the marketplace ships its first-party catalog (14 MCP servers) but third-party publishing, payment proxying, and per-call billing are unbuilt. The Agent Card endpoint (`/.well-known/agent.json`) ships today; `payment-methods.json` ships with an `X402_ENABLED=false` empty-payments shape. See [What Works Today](../WHAT_WORKS_TODAY.md) for current shipping status of every system mentioned below.
+> **Status note (updated 2026-05-18):** This post discusses the **agent-first future** RevealUI is building toward. Specifically: x402 micropayments (USDC on Base) (coming soon, [#93](https://github.com/RevealUIStudio/revealui/issues/93)) and the per-call MCP server marketplace (coming soon, [#526](https://github.com/RevealUIStudio/revealui/issues/526)) are **designed but not transactable today**. The x402 endpoints are code-complete behind `X402_ENABLED=false`; the marketplace ships its first-party catalog (12 MCP servers) but third-party publishing, payment proxying, and per-call billing are unbuilt. The Agent Card endpoint (`/.well-known/agent.json`) ships today; `payment-methods.json` ships with an `X402_ENABLED=false` empty-payments shape. See [What Works Today](../WHAT_WORKS_TODAY.md) for current shipping status of every system mentioned below.
 
 ---
 
@@ -52,7 +52,7 @@ Every RevealUI instance ships with four machine-readable discovery endpoints. Th
 ```json
 {
   "name": "revealui-creator",
-  "description": "RevealUI Business OS agent — manages content, users, products, and billing",
+  "description": "RevealUI Business OS agent: manages content, users, products, and billing",
   "url": "https://api.example.com/a2a",
   "version": "1.0",
   "protocols": ["a2a-1.0", "mcp-1.0"],
@@ -99,7 +99,7 @@ Every RevealUI instance ships with four machine-readable discovery endpoints. Th
   "servers": [
     {
       "id": "mcp_a1b2c3d4e5f6",
-      "name": "Code Validator",
+      "name": "Static analysis server",
       "description": "Static analysis and security scanning for TypeScript projects",
       "category": "coding",
       "pricePerCallUsdc": "0.001",
@@ -117,16 +117,16 @@ These four endpoints *are* your marketing site for agent customers. When an agen
 
 Four protocols converge to create the agent-first web. Each solves a different piece of the puzzle, and RevealUI implements all four.
 
-| Protocol | Created by | Governed by | Purpose | RevealUI implementation |
-|---|---|---|---|---|
-| **A2A** (Agent-to-Agent) | Google | Linux Foundation (Agentic AI Foundation) | Agents discover and delegate work to other agents | Agent Cards at `/.well-known/agent.json`. `POST /a2a` advertises `tasks/send`; the handler currently chats or stubs rather than a full task lifecycle |
-| **MCP** (Model Context Protocol) | Anthropic | Open standard | Agents use tools exposed by MCP servers | 14 first-party MCP servers: Stripe, Neon, Vercel, Code Validator, Playwright, Next.js DevTools, plus the RevealUI-internal Content / Email / Memory / Stripe / Docs servers, the contracts introspection server, and the adapter base class |
-| **x402** (HTTP 402 Payment Required) | Coinbase | Open standard | Internet-native micropayments for machine-to-machine commerce | Per-call USDC payments on Base, Coinbase facilitator verification, marketplace payment proxy |
-| **OpenAPI** | OpenAPI Initiative | Linux Foundation | Machine-readable API descriptions | Auto-generated from Hono route definitions with Zod schemas |
+| Protocol | Governed by | Purpose | RevealUI implementation |
+|---|---|---|---|
+| **A2A** (Agent-to-Agent) | Linux Foundation | Agents discover and delegate work to other agents | Agent Cards at `/.well-known/agent.json`. `POST /a2a` advertises `tasks/send`; the handler currently chats or stubs rather than a full task lifecycle |
+| **MCP** (Model Context Protocol) | Open standard | Agents use tools exposed by MCP servers | 12 launchable MCP servers: payments, database, app hosting, browser testing, and web framework tooling, plus first-party content, email, memory, billing, and docs servers, the contracts introspection server, and the knowledge graph server |
+| **x402** (HTTP 402 Payment Required) | Open standard | Internet-native micropayments for machine-to-machine commerce | Per-call USDC payments on Base, public facilitator verification, marketplace payment proxy |
+| **OpenAPI** | Linux Foundation | Machine-readable API descriptions | Auto-generated from Hono route definitions with Zod schemas |
 
 ### A2A: How agents find and talk to each other
 
-Google's Agent-to-Agent protocol, now stewarded by the Linux Foundation's Agentic AI Foundation, defines how agents discover each other and delegate tasks. The core primitive is the **Agent Card** -- a JSON document at a well-known URL that describes what an agent can do.
+The Agent-to-Agent protocol, now stewarded by the Linux Foundation, defines how agents discover each other and delegate tasks. The core primitive is the **Agent Card** -- a JSON document at a well-known URL that describes what an agent can do.
 
 RevealUI advertises an Agent Card and accepts JSON-RPC at `POST /a2a`. Discovery is public. `tasks/send` is advertised; the handler currently chats or stubs rather than running a full A2A 1.0 lifecycle. An external agent can:
 
@@ -165,14 +165,13 @@ Agents use the host's configured inference path. The `createLLMClientFromEnv()` 
 
 The Model Context Protocol (MCP) defines how agents invoke tools. Where A2A is about agent-to-agent communication, MCP is about agent-to-tool communication. An MCP server exposes a set of tools -- functions that an agent can call with structured inputs and get structured outputs.
 
-RevealUI ships with 14 first-party MCP servers (full list in [`packages/mcp/src/servers/`](https://github.com/RevealUIStudio/revealui/tree/main/packages/mcp/src/servers)). The six that cover the core infrastructure stack:
+RevealUI ships with 12 launchable MCP servers (full list in [`packages/mcp/src/servers/`](https://github.com/RevealUIStudio/revealui/tree/main/packages/mcp/src/servers)). The five that cover the core infrastructure stack:
 
-- **Stripe** -- Create checkout sessions, manage subscriptions, query payment history
-- **Neon / pgvector** -- Database management, connection pooling, branch operations, and vector embeddings on the primary store
-- **Vercel** -- Deployment management, environment variables, domain configuration
-- **Code Validator** -- Static analysis, security scanning, TypeScript type checking
-- **Playwright** -- Browser automation, E2E testing, screenshot capture
-- **Next.js DevTools** -- Route inspection, build analysis, performance profiling
+- **Payments** -- Create checkout sessions, manage subscriptions, query payment history
+- **Database** -- Database management, connection pooling, branch operations, and vector embeddings on the primary store
+- **App hosting** -- Deployment management, environment variables, domain configuration
+- **Browser testing** -- Browser automation, E2E testing, screenshot capture
+- **Web framework tooling** -- Route inspection, build analysis, performance profiling
 
 These servers are open source (MIT licensed). Anyone can run them, fork them, or publish improved versions to the marketplace.
 
@@ -180,7 +179,7 @@ These servers are open source (MIT licensed). Anyone can run them, fork them, or
 
 This is the piece most people have not seen yet, and it is the one that makes the economics work.
 
-HTTP status code 402 -- Payment Required -- has been reserved since 1997 but never had a standard implementation. Coinbase's x402 protocol fills that gap. When an agent makes a request and the server requires payment, it returns HTTP 402 with an `X-PAYMENT-REQUIRED` header containing the price and payment details. The agent pays in USDC on Base (an Ethereum L2), then retries with a signed payment proof in the `X-PAYMENT-PAYLOAD` header.
+HTTP status code 402 -- Payment Required -- has been reserved since 1997 but never had a standard implementation. The open x402 protocol fills that gap. When an agent makes a request and the server requires payment, it returns HTTP 402 with an `X-PAYMENT-REQUIRED` header containing the price and payment details. The agent pays in USDC on Base (an Ethereum L2), then retries with a signed payment proof in the `X-PAYMENT-PAYLOAD` header.
 
 Here is what the flow looks like in practice when an agent invokes a marketplace MCP server:
 
@@ -209,7 +208,7 @@ Agent                          RevealUI Marketplace             MCP Server
   | <-------------------------------- |                            |
 ```
 
-The payment is verified by Coinbase's public facilitator at `x402.org/facilitator`. No API key required for verification. The entire flow is stateless from the agent's perspective -- pay, prove, get access.
+The payment is verified by a public stablecoin payments facilitator at `x402.org/facilitator`. No API key required for verification. The entire flow is stateless from the agent's perspective -- pay, prove, get access.
 
 RevealUI's marketplace will use x402 as the payment rail for all per-call MCP server invocations (coming soon, [#526](https://github.com/RevealUIStudio/revealui/issues/526)). The default price will be $0.001 USDC per call, but each server sets its own price.
 
@@ -290,7 +289,7 @@ curl -s https://your-api.example.com/.well-known/marketplace.json | jq '.servers
 
 **Step 4: Add `AGENTS.md` to your repository.**
 
-The Agentic AI Foundation (the same organization governing A2A) has standardized the `AGENTS.md` file as the equivalent of `README.md` for AI coding agents. It tells agents like Claude Code, Cursor, and Copilot how to work with your codebase -- what the project does, how to build and test it, what conventions to follow.
+The Linux Foundation (the same organization governing A2A) has standardized the `AGENTS.md` file as the equivalent of `README.md` for AI coding agents. It tells agents like Claude Code, Cursor, and Copilot how to work with your codebase -- what the project does, how to build and test it, what conventions to follow.
 
 RevealUI already has a `CLAUDE.md` that serves this purpose. An `AGENTS.md` in your repository root makes the same information available to all coding agents, not just Claude.
 

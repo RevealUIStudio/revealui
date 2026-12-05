@@ -7,7 +7,7 @@ category: guide
 audience: developer
 ---
 
-Run RevealUI's AI inference and secrets layer entirely on your own hardware. Local-first is an **optional path** that swaps cloud LLM providers for Snaps/Ollama and remote secret managers for RevVault — the default RevealUI deployment still uses cloud services (Neon Postgres, Stripe, Cloudflare R2 object storage). Cloud-compatible LLM providers (Groq, HuggingFace, OpenAI-compatible, Anthropic) are pluggable but opt-in via env vars.
+Run RevealUI's AI inference and secrets layer entirely on your own hardware. Local-first is an **optional path** that swaps cloud LLM providers for Snaps/Ollama and remote secret managers for RevVault. The default RevealUI deployment still uses cloud services (Neon Postgres, Stripe, Cloudflare R2 object storage). Cloud-compatible LLM providers (Groq, HuggingFace, OpenAI-compatible, Anthropic) are pluggable but opt-in via env vars.
 
 ## Overview
 
@@ -55,12 +55,12 @@ The Nix flake activates: Node 24, pnpm 10, Biome, and all build dependencies are
 
 ## Step 2  -  Local inference (inference snaps or Ollama)
 
-**Option A: Ubuntu Inference Snaps (canonical default — Studio lifecycle pending)**
+**Option A: Ubuntu Inference Snaps (canonical default, Studio lifecycle pending)**
 
 Inference snaps are the canonical local-AI path for RevealUI. Canonical's snap-packaged model serving provides hardware-aware engine selection, signed packages, and zero configuration. Today, you install + run the snap yourself; Studio lifecycle management (start / stop / health / model discovery) is on the roadmap.
 
 ```bash
-sudo snap install gemma3             # default — Google US-origin; 270m fits 4GB WSL
+sudo snap install gemma3             # default: Google US-origin; 270m fits 4GB WSL
 # or: sudo snap install gemma4                 # Google US-origin general + vision + tools
 # or: sudo snap install nemotron-3-nano        # NVIDIA US-origin heavy / capable hosts
 # or: sudo snap install nemotron-3-nano-omni   # NVIDIA multimodal
@@ -73,7 +73,7 @@ gemma3 status
 
 Each snap serves an OpenAI-compatible API at `http://localhost:<port>/v1`.
 
-**Muse Glimmer (optional local endpoint).** Muse Glimmer is an Ollama- / OpenAI-compatible local inference endpoint. It is **not** a Meta model SKU and **not** a RevealUI product SKU. The product US-origin Inference Snap allowlist remains Canonical Ubuntu snaps only (`gemma3`, `gemma4`, `nemotron-3-nano`, `nemotron-3-nano-omni`) — SSOT: `packages/ai/src/llm/providers/us-origin-snaps.ts`. Point RevealUI at Glimmer the same way as any OpenAI-compatible / Ollama base URL; do not add it to the Ubuntu snap catalog.
+**Muse Glimmer (optional local endpoint).** Muse Glimmer is an Ollama- / OpenAI-compatible local inference endpoint. It is **not** a Meta model SKU and **not** a RevealUI product SKU. The product US-origin Inference Snap allowlist remains Canonical Ubuntu snaps only (`gemma3`, `gemma4`, `nemotron-3-nano`, `nemotron-3-nano-omni`). SSOT: `packages/ai/src/llm/providers/us-origin-snaps.ts`. Point RevealUI at Glimmer the same way as any OpenAI-compatible / Ollama base URL; do not add it to the Ubuntu snap catalog.
 
 **Option B: Ollama (fallback)**
 
