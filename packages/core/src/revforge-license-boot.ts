@@ -83,17 +83,17 @@ export async function validateForgeLicenseAtStartup(
       return;
     }
     throw new Error(
-      'LICENSE VALIDATION FAILED: REVEALUI_LICENSE_KEY is required for RevForge deployments. ' +
+      'LICENSE VALIDATION FAILED: REVEALUI_LICENSE_KEY is required for Fleet kit deployments. ' +
         'Run bin/revvault-bootstrap.sh to materialize docker/.env from revvault, ' +
-        'or contact the operator who stamped this kit. A plain self-host deployment that ' +
+        'or contact the operator who issued this kit. A plain self-host deployment that ' +
         `intends to run without a license should set ${ALLOW_UNLICENSED_SELF_HOST_ENV}=true to ` +
         'boot at Free (OSS) tier instead.',
     );
   }
   if (!env.REVEALUI_LICENSE_PUBLIC_KEY) {
     throw new Error(
-      'LICENSE VALIDATION FAILED: REVEALUI_LICENSE_PUBLIC_KEY is required for RevForge deployments. ' +
-        'Stamped kits embed this value in docker/.env.example; check that it survived the bootstrap step.',
+      'LICENSE VALIDATION FAILED: REVEALUI_LICENSE_PUBLIC_KEY is required for Fleet kit deployments. ' +
+        'Fleet kits embed this value in docker/.env.example; check that it survived the bootstrap step.',
     );
   }
 
@@ -111,9 +111,9 @@ export async function validateForgeLicenseAtStartup(
         throw new Error(
           'LICENSE VALIDATION FAILED: REVEALUI_LICENSE_PUBLIC_KEY does not match the key that ' +
             `signed REVEALUI_LICENSE_KEY (license key id "${tokenKid}", configured public key id ` +
-            `"${expectedKid}"). The stamped kit baked the wrong public key. Re-issue the license ` +
+            `"${expectedKid}"). The kit baked the wrong public key. Re-issue the license ` +
             'with the matching keypair, or bake the public key that pairs with the signing key, ' +
-            'then re-run bin/revvault-bootstrap.sh. Contact the operator who stamped this kit.',
+            'then re-run bin/revvault-bootstrap.sh. Contact the operator who issued this kit.',
         );
       }
     }
@@ -121,7 +121,7 @@ export async function validateForgeLicenseAtStartup(
       'LICENSE VALIDATION FAILED: REVEALUI_LICENSE_KEY is invalid, expired beyond grace, ' +
         'signed with a key that does not match REVEALUI_LICENSE_PUBLIC_KEY, or its ' +
         'customerId does not match REVEALUI_LICENSED_CUSTOMER_ID (if set). ' +
-        'Contact the operator who stamped this kit to re-issue the license.',
+        'Contact the operator who issued this kit to re-issue the license.',
     );
   }
 
@@ -157,7 +157,7 @@ export async function validateForgeLicenseAtStartup(
       'LICENSE VALIDATION FAILED: this license is restricted to ' +
         `[${domains.join(', ')}], but REVEALUI_PUBLIC_SERVER_URL host ` +
         `"${host || '(unparseable)'}" is not among them. Set REVEALUI_PUBLIC_SERVER_URL ` +
-        'to a licensed domain, or contact the operator who stamped this kit.',
+        'to a licensed domain, or contact the operator who issued this kit.',
     );
   }
 }

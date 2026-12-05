@@ -1,0 +1,106 @@
+import { GitHubAppClient, GitHubAppError } from './github-app.js';
+import { isReviewSizeLimitCode } from './review-limits.js';
+import { requestStructuredReview, TrustedReviewerWebhookHandler } from './trusted-reviewer.js';
+
+export function isScheduledReviewSweep(env: Readonly<Record<string, string | undefined>>): boolean {
+  return (env.REVIEW_PULL_REQUEST_NUMBER?.trim() ?? '') === '';
+}
+
+export function reviewSweepExitCode(failures: number): number {
+  if (!Number.isSafeInteger(failures) || failures < 0) return 1;
+  return failures > 0 ? 1 : 0;
+}
+
+export async function runTrustedReviewSweep(input: {
+  pullRequests: readonly number[];
+  scheduled: boolean;
+  reviewPullRequest: (number: number) => Promise<void>;
+  write?: (line: string) => void;
+}): Promise<number> {
+  const write = input.write ?? ((line: string) => process.stderr.write(line));
+  let failures = 0;
+  for (const number of input.pullRequests) {
+    try {
+      await input.reviewPullRequest(number);
+    } catch (error) {
+      const code = error instanceof GitHubAppError ? error.code : 'reviewer_error';
+      if (input.scheduled && isReviewSizeLimitCode(code)) {
+        write(
+          `trusted-reviewer PR #${number} is too large for automated review and needs a human: ${code}\n`,
+        );
+        continue;
+      }
+      failures += 1;
+      write(`trusted-reviewer PR #${number} failed: ${code}\n`);
+    }
+  }
+  return failures;
+}
+
+function required(name: string): string {
+  const value = process.env[name]?.trim() ?? '';
+  if (!value) throw new Error(`${name} is required`);
+  return value;
+}
+
+function positiveInteger(name: string): number {
+  const value = required(name);
+  const parsed = Number(value);
+  if (!(/^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(parsed)))
+    throw new Error(`${name} must be a positive integer`);
+  return parsed;
+}
+
+async function main(): Promise<void> {
+  const repositoryId = positiveInteger('GITHUB_REPOSITORY_ID');
+  const reviewer = {
+    id: positiveInteger('GITHUB_REVIEWER_BOT_ID'),
+    login: required('GITHUB_REVIEWER_BOT_LOGIN'),
+  };
+  if (!/^[A-Za-z0-9-]+\[bot\]$/.test(reviewer.login))
+    throw new Error('GITHUB_REVIEWER_BOT_LOGIN must name a GitHub App bot');
+  const apiKey = required('OPENAI_API_KEY');
+  const model = required('OPENAI_REVIEW_MODEL');
+  const policyVersion = required('OPENAI_REVIEW_POLICY_VERSION');
+  if (!/^[A-Za-z0-9._:-]{1,128}$/.test(policyVersion))
+    throw new Error('invalid OPENAI_REVIEW_POLICY_VERSION');
+  const github = new GitHubAppClient({
+    appId: positiveInteger('GITHUB_APP_ID'),
+    installationId: positiveInteger('GITHUB_INSTALLATION_ID'),
+    repositoryId,
+    repositoryFullName: required('GITHUB_REPOSITORY_FULL_NAME'),
+    privateKey: required('GITHUB_APP_PRIVATE_KEY'),
+    role: 'reviewer',
+  });
+  const handler = new TrustedReviewerWebhookHandler(
+    github,
+    { repositoryId, reviewer, policyVersion, model },
+    (snapshot) => requestStructuredReview({ snapshot, apiKey, model, policyVersion }),
+  );
+  const scheduled = isScheduledReviewSweep(process.env);
+  const pullRequests = scheduled
+    ? await github.listOpenPullRequestNumbers('test')
+    : [positiveInteger('REVIEW_PULL_REQUEST_NUMBER')];
+  const failures = await runTrustedReviewSweep({
+    pullRequests,
+    scheduled,
+    reviewPullRequest: (number) => handler.reviewPullRequest(number),
+  });
+  if (reviewSweepExitCode(failures) !== 0) {
+    throw new Error(`${failures} pull request reviews incomplete`);
+  }
+}
+
+function invokedAsCli(): boolean {
+  const entry = process.argv[1] ?? '';
+  return entry.endsWith('trusted-reviewer-run.ts') || entry.endsWith('trusted-reviewer-run.js');
+}
+
+if (invokedAsCli()) {
+  main().catch((error: unknown) => {
+    process.stderr.write(
+      `trusted-reviewer failed: ${error instanceof Error ? error.message : 'unknown error'}\n`,
+    );
+    process.exitCode = 1;
+  });
+}
