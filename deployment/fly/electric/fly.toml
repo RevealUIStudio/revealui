@@ -20,20 +20,25 @@
 #       DATABASE_URL="$DATABASE_URL" ELECTRIC_SECRET="$ELECTRIC_SECRET"
 #
 # Public URL after first deploy: https://revealui-electric.fly.dev
-# Pin image deliberately (not :latest) — matches monorepo compose 1.0.17.
+# Image pinned by digest. Bump only by digest, after a branch proof;
+# never by tag alone.
 
 app = 'revealui-electric'
 primary_region = 'iad'
 
 [build]
-  image = 'electricsql/electric:1.0.17'
+  image = 'electricsql/electric:1.8.1@sha256:efb6fa43859d67cb8c73439e0c8bc0f7a3daa467500fb06f2a924bcb2070c139'
 
 [env]
-  ELECTRIC_USAGE_REPORTING = 'false'
   ELECTRIC_STORAGE_DIR = '/var/lib/electric/persistent'
   ELECTRIC_LISTEN_ON_IPV6 = 'false'
   # HTTP port Electric binds (image default 3000)
   ELECTRIC_HTTP_PORT = '3000'
+  # TCP keepalive on database connections, so a dead session cannot hold the
+  # replication lock (values proven on a branch before the first deploy)
+  ELECTRIC_DATABASE_TCP_KEEPALIVE_IDLE = '30s'
+  ELECTRIC_DATABASE_TCP_KEEPALIVE_INTERVAL = '10s'
+  ELECTRIC_DATABASE_TCP_KEEPALIVE_COUNT = '3'
 
 [http_service]
   internal_port = 3000

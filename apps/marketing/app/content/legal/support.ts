@@ -7,13 +7,13 @@ import type { LegalSection } from './privacy';
 
 export const SUPPORT_META = {
   title: 'Support',
-  lastUpdated: 'October 4, 2026',
+  lastUpdated: 'December 1, 2026',
   intro:
     'RevealUI Studio is a solo-operator company. We want to help you succeed with RevealUI, and we want to be honest about what kind of help we can offer, on what timeline, and through which channels. This page covers all three.',
   notice: {
     variant: 'info' as const,
     title: 'One channel for direct support, three for community + docs',
-    body: `For account-specific issues, billing, or anything sensitive, email support. ${PAID_SUPPORT_POLICY.summary}. Full detail, including protection for earlier agreements, is on our SLA page.`,
+    body: `For account-specific issues, billing, or anything sensitive, email support. ${PAID_SUPPORT_POLICY.emailResponse} Full detail, including protection for earlier agreements, is on our support terms page.`,
   },
 } as const;
 
@@ -33,7 +33,7 @@ export const SUPPORT_SECTIONS: readonly LegalSection[] = [
   {
     heading: '2. Response targets and earlier agreements',
     paragraphs: [
-      `Email ${SITE.emails.support}. ${PAID_SUPPORT_POLICY.standardResponse} ${PAID_SUPPORT_POLICY.criticalResponse} Complex issues may need multiple rounds of correspondence after that first response. Full detail is on our SLA page at https://revealui.com/sla.`,
+      `${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.priorityResponse} Complex issues may need multiple rounds of correspondence after that first response. ${PAID_SUPPORT_POLICY.transition} Full detail is at https://revealui.com/support-terms.`,
       PAID_SUPPORT_POLICY.coverage,
       PAID_SUPPORT_POLICY.applicability,
       'GitHub Issues and Discussions: best-effort. We read them, but we may not respond instantly. If something is urgent, email is the right channel.',
@@ -63,7 +63,7 @@ export const SUPPORT_SECTIONS: readonly LegalSection[] = [
       'We do not debug deployments to specific hosting environments (Kubernetes clusters, exotic Docker setups, customer VPNs) beyond the documented Vercel / Fly / Hetzner / Docker paths.',
       'We cannot recover data from a self-hosted instance that has been lost. We do not have access to your database. Always maintain your own backups.',
       'For architecture or implementation work beyond product support, discuss a scoped engagement with RevealUI Studio at https://revealuistudio.com/contact.',
-      'We do not provide live phone or video support at the Pro tier. Email-and-async only.',
+      'We do not provide live phone or video support. Pro and Max include community support; email support covers Care and Owner Edition while renewed.',
     ],
   },
   {
@@ -85,8 +85,8 @@ export const SUPPORT_SECTIONS: readonly LegalSection[] = [
   {
     heading: '7. Premium support',
     paragraphs: [
-      `Every paid tier has the same prospective response targets: ${PAID_SUPPORT_POLICY.summary}. We do not offer a faster staffed tier. Earlier agreements retain their stated support commitments.`,
-      'Enterprise customers who need a dedicated Slack channel, a named technical contact, or scheduled architecture reviews should contact us before purchase to confirm scope and timeline.',
+      `${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.priorityResponse} ${PAID_SUPPORT_POLICY.transition}`,
+      'Enterprise customers who need a named technical contact or scheduled architecture reviews should contact us before purchase to confirm scope and timeline.',
     ],
   },
   {
