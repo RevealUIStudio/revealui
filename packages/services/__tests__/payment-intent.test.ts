@@ -196,7 +196,7 @@ describe('createPaymentIntent', () => {
       customer: 'cus_1',
       amount: 600,
       currency: 'usd',
-      payment_method_types: ['card'],
+      allowed_payment_method_types: ['card'],
     });
     expect(call[1].idempotencyKey).toContain('pi-u9-600-');
   });
