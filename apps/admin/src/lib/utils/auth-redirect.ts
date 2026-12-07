@@ -10,12 +10,17 @@ import {
   parseBuyablePerpetualLicenseSku,
   perpetualLicenseCheckoutPath,
 } from '@revealui/contracts/pricing';
+import {
+  appendBillingInterval,
+  type BillingInterval,
+  parseBillingInterval,
+} from '@/lib/utils/billing-interval';
 import { safePostAuthRedirect } from '@/lib/utils/safe-internal-redirect';
 
 /** Known paid-plan deep links. Pro/Max are self-serve checkout; Enterprise is sales-assisted. */
 export type UpgradePlan = 'pro' | 'max' | 'enterprise';
 
-export type { PerpetualLicenseSku };
+export type { BillingInterval, PerpetualLicenseSku };
 
 /** Narrow a raw ?upgrade= / ?plan= value to a known plan, or null. */
 export function parseUpgrade(raw: string | null): UpgradePlan | null {
@@ -26,6 +31,8 @@ export function parseUpgrade(raw: string | null): UpgradePlan | null {
 export function parseLicense(raw: string | null): PerpetualLicenseSku | null {
   return parseBuyablePerpetualLicenseSku(raw);
 }
+
+export { parseBillingInterval };
 
 /** A URLSearchParams-like reader (matches Next's useSearchParams() return). */
 interface ParamReader {
@@ -42,6 +49,7 @@ export function readAuthIntent(searchParams: ParamReader): {
   upgrade: UpgradePlan | null;
   license: PerpetualLicenseSku | null;
   redirect: string | null;
+  interval: BillingInterval | null;
 } {
   return {
     upgrade: parseUpgrade(searchParams.get('upgrade')),
@@ -49,6 +57,7 @@ export function readAuthIntent(searchParams: ParamReader): {
     redirect:
       safePostAuthRedirect(searchParams.get('redirect')) ??
       safePostAuthRedirect(searchParams.get('returnUrl')),
+    interval: parseBillingInterval(searchParams.get('interval')),
   };
 }
 
@@ -66,9 +75,12 @@ export function resolveAuthDest(opts: {
   license?: PerpetualLicenseSku | null;
   redirect: string | null;
   fallback: string;
+  interval?: BillingInterval | null;
 }): string {
   if (opts.license) return perpetualLicenseCheckoutPath(opts.license);
-  if (opts.upgrade) return `/account/billing?upgrade=${opts.upgrade}`;
+  if (opts.upgrade) {
+    return appendBillingInterval(`/account/billing?upgrade=${opts.upgrade}`, opts.interval ?? null);
+  }
   if (opts.redirect) return opts.redirect;
   return opts.fallback;
 }
@@ -82,11 +94,13 @@ export function buildAuthIntentQuery(opts: {
   upgrade: UpgradePlan | null;
   license?: PerpetualLicenseSku | null;
   redirect: string | null;
+  interval?: BillingInterval | null;
 }): string {
   const params = new URLSearchParams();
   if (opts.upgrade) params.set('upgrade', opts.upgrade);
   if (opts.license) params.set('license', opts.license);
   if (opts.redirect) params.set('redirect', opts.redirect);
+  if (opts.interval) params.set('interval', opts.interval);
   const qs = params.toString();
   return qs ? `?${qs}` : '';
 }

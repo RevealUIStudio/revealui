@@ -26,6 +26,7 @@ import { grantSuperAdminRoleById } from '@/lib/auth/roles';
 import { getTosAcceptance } from '@/lib/auth/tos';
 import { sendVerificationEmail } from '@/lib/email/verification';
 import { withRateLimit } from '@/lib/middleware/rate-limit';
+import { parseBillingInterval } from '@/lib/utils/billing-interval';
 import {
   createApplicationErrorResponse,
   createErrorResponse,
@@ -73,6 +74,7 @@ async function signUpHandler(request: NextRequest): Promise<NextResponse> {
     const plan: 'pro' | 'max' | 'enterprise' | null =
       rawPlan === 'pro' || rawPlan === 'max' || rawPlan === 'enterprise' ? rawPlan : null;
     const license = parseBuyablePerpetualLicenseSku(request.nextUrl.searchParams.get('license'));
+    const interval = parseBillingInterval(request.nextUrl.searchParams.get('interval'));
 
     let body: unknown;
     try {
@@ -294,6 +296,7 @@ async function signUpHandler(request: NextRequest): Promise<NextResponse> {
         license ? undefined : (plan ?? undefined),
         license ?? undefined,
         request.nextUrl.origin,
+        license ? null : interval,
       );
       if (!emailResult.success) {
         logger.error('Failed to send verification email', {

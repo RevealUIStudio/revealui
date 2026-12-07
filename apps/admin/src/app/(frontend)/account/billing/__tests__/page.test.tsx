@@ -172,12 +172,54 @@ describe('BillingPage checkout hardening', () => {
     if (!checkoutCall) throw new Error('expected checkout POST');
     const body = JSON.parse(String((checkoutCall[1] as RequestInit).body)) as {
       tier?: string;
+      interval?: string;
       priceId?: string;
     };
-    expect(body).toEqual({ tier: 'max' });
+    expect(body).toEqual({ tier: 'max', interval: 'month' });
     expect(body.priceId).toBeUndefined();
     expect(new URL('https://checkout.stripe.com/session/abc').hostname).toBe('checkout.stripe.com');
   });
+
+  it.each(['year', 'month'] as const)(
+    'auto-checkout posts interval=%s from the signup URL',
+    async (interval) => {
+      searchParams = new URLSearchParams(`upgrade=max&interval=${interval}`);
+      global.fetch = vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/api/billing/subscription')) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ tier: 'free', status: 'active', expiresAt: null }),
+          } as Response);
+        }
+        if (url.includes('/api/billing/checkout')) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ url: 'https://checkout.stripe.com/session/max' }),
+          } as Response);
+        }
+        return Promise.resolve({ ok: false, json: () => Promise.resolve({}) } as Response);
+      });
+
+      render(<BillingPage />);
+
+      await waitFor(() => {
+        expect(mockSafeStripeRedirect).toHaveBeenCalledWith(
+          'https://checkout.stripe.com/session/max',
+        );
+      });
+      const checkoutCall = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.find((call) =>
+        String(call[0]).includes('/api/billing/checkout'),
+      );
+      expect(checkoutCall).toBeDefined();
+      if (!checkoutCall) throw new Error('expected checkout POST');
+      const body = JSON.parse(String((checkoutCall[1] as RequestInit).body)) as {
+        tier?: string;
+        interval?: string;
+      };
+      expect(body).toEqual({ tier: 'max', interval });
+    },
+  );
 
   it('parks ?upgrade=enterprise at Contact sales instead of Stripe checkout', async () => {
     searchParams = new URLSearchParams('upgrade=enterprise');

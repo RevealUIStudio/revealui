@@ -33,6 +33,7 @@ const PaidSignupBodySchema = z.object({
   password: z.string().min(12).max(128),
   name: z.string().min(1).max(100),
   tier: z.enum(['pro', 'max', 'enterprise']),
+  interval: z.enum(['month', 'year']).optional(),
 });
 
 /**
@@ -43,10 +44,16 @@ async function createPaidSignupCheckoutSession(params: {
   userId: string;
   email: string;
   tier: 'pro' | 'max' | 'enterprise';
+  interval: 'month' | 'year';
 }): Promise<string> {
   await assertLiveCatalogComplete();
 
-  const resolvedPriceId = await resolveCatalogPriceId(params.tier, 'subscription');
+  const resolvedPriceId = await resolveCatalogPriceId(
+    params.tier,
+    'subscription',
+    undefined,
+    params.interval,
+  );
   const customerId = await ensureStripeCustomer(params.userId, params.email);
 
   const adminUrl = process.env.ADMIN_URL || process.env.NEXT_PUBLIC_SERVER_URL;
@@ -100,7 +107,7 @@ async function createPaidSignupCheckoutSession(params: {
         cancel_url: `${adminUrl}/account/billing`,
       },
       {
-        idempotencyKey: `paid-signup-${params.userId}-${params.tier}-${idempotencyWindow}`,
+        idempotencyKey: `paid-signup-${params.userId}-${params.tier}-${params.interval}-${idempotencyWindow}`,
       },
     ),
   );
@@ -116,7 +123,8 @@ async function createPaidSignupCheckoutSession(params: {
  * Admit paying intent, create user, paid-pending entitlement, Stripe Checkout URL.
  */
 app.post('/paid-signup', zValidator('json', PaidSignupBodySchema), async (c) => {
-  const { email, password, name, tier } = c.req.valid('json');
+  const { email, password, name, tier, interval } = c.req.valid('json');
+  const resolvedInterval = interval ?? 'month';
   const normalizedEmail = email.trim().toLowerCase();
 
   if (!isSignupAllowed(normalizedEmail)) {
@@ -188,6 +196,7 @@ app.post('/paid-signup', zValidator('json', PaidSignupBodySchema), async (c) => 
       userId,
       email: result.user.email ?? normalizedEmail,
       tier,
+      interval: resolvedInterval,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

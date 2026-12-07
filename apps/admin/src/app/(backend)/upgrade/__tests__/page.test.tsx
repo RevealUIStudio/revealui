@@ -167,8 +167,13 @@ describe('UpgradePage', () => {
     });
 
     const [, init] = mockApiFetch.mock.calls[0] as [string, RequestInit];
-    const body = JSON.parse(String(init.body)) as { tier?: string; priceId?: string };
+    const body = JSON.parse(String(init.body)) as {
+      tier?: string;
+      interval?: string;
+      priceId?: string;
+    };
     expect(body.tier).toBe('pro');
+    expect(body.interval).toBe('month');
     expect(body).not.toHaveProperty('priceId');
     expect(String(mockApiFetch.mock.calls[0]?.[0])).not.toContain('/api/checkout');
     expect(String(mockApiFetch.mock.calls[0]?.[0])).not.toContain('/api/billing/session');
@@ -195,7 +200,7 @@ describe('UpgradePage', () => {
 
     const [, init] = mockApiFetch.mock.calls[0] as [string, RequestInit];
     const body = JSON.parse(String(init.body)) as { tier?: string; priceId?: string };
-    expect(body).toEqual({ tier: 'pro' });
+    expect(body).toEqual({ tier: 'pro', interval: 'month' });
     expect(body.priceId).toBeUndefined();
     expect(mockSafeStripeRedirect).toHaveBeenCalledWith(STRIPE_CHECKOUT_URL);
     expect(new URL(STRIPE_CHECKOUT_URL).hostname).toBe('checkout.stripe.com');
@@ -205,5 +210,30 @@ describe('UpgradePage', () => {
     } else {
       process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID = previous;
     }
+  });
+
+  it('keeps Monthly visible and posts interval=year for the Max button', async () => {
+    mockUseLicense.mockReturnValue({ tier: 'free' });
+    render(<UpgradePage />);
+
+    const monthly = screen.getByRole('button', { name: 'Monthly' });
+    const yearly = screen.getByRole('button', { name: 'Yearly' });
+    expect(monthly).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(yearly);
+    expect(yearly).toHaveAttribute('aria-pressed', 'true');
+    expect(monthly).toHaveAttribute('aria-pressed', 'false');
+
+    const maxCta = within(screen.getByTestId('tier-max')).getByRole('button', {
+      name: 'Start your 7-day free trial',
+    });
+    await act(async () => {
+      fireEvent.click(maxCta);
+    });
+
+    await waitFor(() => {
+      expect(mockApiFetch).toHaveBeenCalled();
+    });
+    const [, init] = mockApiFetch.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({ tier: 'max', interval: 'year' });
   });
 });

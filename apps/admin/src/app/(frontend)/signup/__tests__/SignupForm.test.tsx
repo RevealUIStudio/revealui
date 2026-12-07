@@ -17,6 +17,7 @@ const mockNavigate = vi.fn();
 // Set per-test to simulate the ?plan= / ?license= deep links from marketing.
 let mockPlanParam: string | null = null;
 let mockLicenseParam: string | null = null;
+let mockIntervalParam: string | null = null;
 
 vi.mock('@revealui/auth/react', () => ({
   useSignUp: () => ({ signUp: mockSignUp, isLoading: false }),
@@ -34,6 +35,7 @@ vi.mock('next/navigation', () => ({
     get: (key: string) => {
       if (key === 'plan') return mockPlanParam;
       if (key === 'license') return mockLicenseParam;
+      if (key === 'interval') return mockIntervalParam;
       return null;
     },
   }),
@@ -70,6 +72,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockPlanParam = null;
   mockLicenseParam = null;
+  mockIntervalParam = null;
   // GDPR consent grant is fire-and-forget; stub fetch so jsdom doesn't throw.
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }));
 });
@@ -150,6 +153,58 @@ describe('SignupForm post-signup routing', () => {
       expect(mockPush).not.toHaveBeenCalled();
     },
   );
+
+  it.each(['year', 'month'] as const)(
+    'passes ?plan=max&interval=%s through signup and into billing checkout',
+    async (interval) => {
+      mockPlanParam = 'max';
+      mockIntervalParam = interval;
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ user: { emailVerified: true } }),
+        })
+        .mockResolvedValue({ ok: true, json: async () => ({}) });
+      vi.stubGlobal('fetch', fetchMock);
+
+      render(<SignupForm apiUrl="http://api.test" />);
+      fillAndSubmit();
+
+      await waitFor(() => {
+        expect(mockNavigate).toHaveBeenCalledWith(
+          `/account/billing?upgrade=max&interval=${interval}`,
+        );
+      });
+      const signupCall = fetchMock.mock.calls.find((call) =>
+        String(call[0]).includes('/api/auth/sign-up'),
+      );
+      expect(String(signupCall?.[0])).toContain(`plan=max`);
+      expect(String(signupCall?.[0])).toContain(`interval=${interval}`);
+    },
+  );
+
+  it('ignores an unknown interval and keeps the monthly billing path', async () => {
+    mockPlanParam = 'max';
+    mockIntervalParam = 'week';
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ user: { emailVerified: true } }),
+        })
+        .mockResolvedValue({ ok: true, json: async () => ({}) }),
+    );
+
+    render(<SignupForm apiUrl="http://api.test" />);
+    fillAndSubmit();
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('/account/billing?upgrade=max');
+    });
+  });
 
   it('accepts ?plan=enterprise without promising a trial or billing upgrade', async () => {
     mockPlanParam = 'enterprise';

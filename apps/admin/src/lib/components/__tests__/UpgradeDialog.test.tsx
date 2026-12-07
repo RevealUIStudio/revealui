@@ -241,8 +241,30 @@ describe('UpgradeDialog', () => {
       );
     });
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(String(init.body))).toEqual({ tier: 'pro' });
+    expect(JSON.parse(String(init.body))).toEqual({ tier: 'pro', interval: 'month' });
 
+    vi.unstubAllGlobals();
+  });
+
+  it('posts interval=year when Max is chosen after Yearly', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      json: () => Promise.resolve({ url: 'https://checkout.stripe.com/test' }),
+    });
+    vi.stubGlobal('fetch', mockFetch);
+
+    render(<UpgradeDialog />);
+    await dispatchUpgradeRequired();
+    fireEvent.click(await screen.findByRole('button', { name: 'Yearly' }));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('select-max'));
+    });
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalled();
+    });
+    const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({ tier: 'max', interval: 'year' });
+    expect(screen.getByRole('button', { name: 'Monthly' })).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
 

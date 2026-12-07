@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   PRICING_AGENT_A2A,
@@ -294,6 +294,22 @@ describe('PricingPage product catalog', () => {
       .getAllByRole('link', { name: 'Start your 7-day free trial' })
       .find((link) => card?.contains(link));
     expect(trial?.getAttribute('href')).toBe('https://admin.revealui.com/signup?plan=max');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Annually' }));
+    expect(screen.getByRole('button', { name: 'Monthly' })).toBeInTheDocument();
+    const yearlyTrial = screen
+      .getAllByRole('link', { name: 'Start your 7-day free trial' })
+      .find((link) => link.getAttribute('href')?.includes('plan=max'));
+    expect(yearlyTrial?.getAttribute('href')).toBe(
+      'https://admin.revealui.com/signup?plan=max&interval=year',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Monthly' }));
+    const monthlyTrial = screen
+      .getAllByRole('link', { name: 'Start your 7-day free trial' })
+      .find((link) => link.getAttribute('href')?.includes('plan=max'));
+    expect(monthlyTrial?.getAttribute('href')).toBe('https://admin.revealui.com/signup?plan=max');
+    expect(monthlyTrial?.getAttribute('href')).not.toContain('interval=year');
   });
 
   it('does not sell studio or leftover storefront rungs', async () => {

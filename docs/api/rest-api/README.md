@@ -1102,6 +1102,7 @@ Upgrades an active subscription to a new price/tier mid-cycle. Prorations are cr
 |-------|------|:--------:|-------------|
 | `priceId` | `string` | - |  |
 | `targetTier` | `string` | ✓ |  |
+| `interval` | `string` | - |  |
 
 **Responses**
 
@@ -1437,6 +1438,7 @@ Upgrades an active subscription to a new price/tier mid-cycle. Prorations are cr
 |-------|------|:--------:|-------------|
 | `priceId` | `string` | - |  |
 | `targetTier` | `string` | ✓ |  |
+| `interval` | `string` | - |  |
 
 **Responses**
 

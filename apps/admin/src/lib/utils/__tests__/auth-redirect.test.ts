@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   buildAuthIntentQuery,
+  parseBillingInterval,
   parseLicense,
   parseUpgrade,
   readAuthIntent,
@@ -48,6 +49,16 @@ describe('resolveAuthDest enterprise', () => {
   });
 });
 
+describe('parseBillingInterval', () => {
+  it('accepts month and year and ignores anything else', () => {
+    expect(parseBillingInterval('month')).toBe('month');
+    expect(parseBillingInterval('year')).toBe('year');
+    expect(parseBillingInterval('week')).toBeNull();
+    expect(parseBillingInterval('')).toBeNull();
+    expect(parseBillingInterval(null)).toBeNull();
+  });
+});
+
 describe('parseLicense', () => {
   it('accepts only the buyable Pro Perpetual SKU', () => {
     expect(parseLicense('pro')).toBe('pro');
@@ -76,6 +87,25 @@ describe('resolveAuthDest', () => {
     );
   });
 
+  it('carries interval=year and interval=month onto the billing checkout path', () => {
+    expect(
+      resolveAuthDest({
+        upgrade: 'max',
+        redirect: null,
+        fallback: '/welcome',
+        interval: 'year',
+      }),
+    ).toBe('/account/billing?upgrade=max&interval=year');
+    expect(
+      resolveAuthDest({
+        upgrade: 'max',
+        redirect: null,
+        fallback: '/welcome',
+        interval: 'month',
+      }),
+    ).toBe('/account/billing?upgrade=max&interval=month');
+  });
+
   it('uses the redirect when there is no upgrade', () => {
     expect(resolveAuthDest({ upgrade: null, redirect: '/upgrade', fallback: '/welcome' })).toBe(
       '/upgrade',
@@ -101,6 +131,17 @@ describe('buildAuthIntentQuery', () => {
     expect(parsed.get('redirect')).toBe('/upgrade?ref=email');
   });
 
+  it('encodes a billing interval with the upgrade', () => {
+    const qs = buildAuthIntentQuery({
+      upgrade: 'max',
+      redirect: null,
+      interval: 'year',
+    });
+    const parsed = new URLSearchParams(qs.slice(1));
+    expect(parsed.get('upgrade')).toBe('max');
+    expect(parsed.get('interval')).toBe('year');
+  });
+
   it('encodes a perpetual license SKU', () => {
     const qs = buildAuthIntentQuery({ upgrade: null, license: 'pro', redirect: null });
     const parsed = new URLSearchParams(qs.slice(1));
@@ -115,6 +156,7 @@ describe('readAuthIntent', () => {
       upgrade: 'pro',
       license: null,
       redirect: '/upgrade',
+      interval: null,
     });
   });
 
@@ -123,6 +165,7 @@ describe('readAuthIntent', () => {
       upgrade: null,
       license: 'pro',
       redirect: null,
+      interval: null,
     });
   });
 
@@ -131,11 +174,13 @@ describe('readAuthIntent', () => {
       upgrade: null,
       license: null,
       redirect: null,
+      interval: null,
     });
     expect(readAuthIntent(reader({ license: 'enterprise' }))).toEqual({
       upgrade: null,
       license: null,
       redirect: null,
+      interval: null,
     });
   });
 
@@ -144,6 +189,7 @@ describe('readAuthIntent', () => {
       upgrade: null,
       license: null,
       redirect: null,
+      interval: null,
     });
   });
 
@@ -154,6 +200,7 @@ describe('readAuthIntent', () => {
       upgrade: 'pro',
       license: null,
       redirect: '/upgrade?ref=email',
+      interval: null,
     });
   });
 
@@ -162,6 +209,7 @@ describe('readAuthIntent', () => {
       upgrade: null,
       license: null,
       redirect: '/account/license',
+      interval: null,
     });
   });
 
@@ -171,6 +219,7 @@ describe('readAuthIntent', () => {
         upgrade: null,
         license: null,
         redirect: '/account/license',
+        interval: null,
       },
     );
   });

@@ -6,6 +6,7 @@
  */
 
 import type { PerpetualLicenseSku } from '@revealui/contracts/pricing';
+import type { BillingInterval } from '../utils/billing-interval';
 import { sendEmail } from './index';
 
 /**
@@ -31,6 +32,7 @@ export async function sendVerificationEmail(
   plan?: 'pro' | 'max' | 'enterprise',
   license?: PerpetualLicenseSku,
   origin?: string,
+  interval?: BillingInterval | null,
 ): Promise<{ success: boolean; error?: string }> {
   const baseUrl = adminPublicOrigin(origin);
   if (!baseUrl) {
@@ -42,7 +44,8 @@ export async function sendVerificationEmail(
 
   const planSuffix = !license && plan ? `&upgrade=${plan}` : '';
   const licenseSuffix = license ? `&license=${license}` : '';
-  const verifyUrl = `${baseUrl}/api/auth/verify-email?token=${encodeURIComponent(token)}${planSuffix}${licenseSuffix}`;
+  const intervalSuffix = !license && interval ? `&interval=${interval}` : '';
+  const verifyUrl = `${baseUrl}/api/auth/verify-email?token=${encodeURIComponent(token)}${planSuffix}${licenseSuffix}${intervalSuffix}`;
 
   const html = `
     <!DOCTYPE html>

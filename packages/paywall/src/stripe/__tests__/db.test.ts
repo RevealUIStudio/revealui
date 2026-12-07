@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ensureStripeCustomer,
   getHostedSubscriptionSnapshot,
+  PLAN_NOT_AVAILABLE_MESSAGE,
+  PLAN_NOT_AVAILABLE_STATUS,
   resolveCatalogPriceId,
   resolveHostedStripeCustomerId,
 } from '../index.js';
@@ -183,7 +185,7 @@ describe('resolveCatalogPriceId', () => {
     expect(eqValues(columns.billingCatalog.tier)).toEqual(['pro']);
     expect(eqValues(columns.billingCatalog.billingModel)).toEqual(['subscription']);
     expect(eqValues(columns.billingCatalog.mode)).toEqual(['test']);
-    expect(eqValues(columns.billingCatalog.active)).toEqual([true]);
+    expect(eqValues(columns.billingCatalog.active)).toEqual([]);
   });
 
   it('uses a yearly plan id only for subscriptions', async () => {
@@ -226,22 +228,35 @@ describe('resolveCatalogPriceId', () => {
     });
   });
 
-  it('fails when the catalog row is missing for the configured mode', async () => {
+  it('returns 404 when the catalog row is missing', async () => {
     state.mode = 'live';
     const missing = createDb([[]]);
-    await expect(resolveCatalogPriceId(asDb(missing.db), 'enterprise', 'renewal')).rejects.toEqual(
-      expect.any(PaywallBillingError),
-    );
     await expect(
-      resolveCatalogPriceId(asDb(missing.db), 'enterprise', 'renewal'),
+      resolveCatalogPriceId(asDb(missing.db), 'max', 'subscription', undefined, 'year'),
+    ).rejects.toEqual(expect.any(PaywallBillingError));
+    await expect(
+      resolveCatalogPriceId(asDb(missing.db), 'max', 'subscription', undefined, 'year'),
     ).rejects.toMatchObject({
-      status: 500,
-      message: 'Billing catalog is not configured for renewal enterprise (live mode)',
+      status: PLAN_NOT_AVAILABLE_STATUS,
+      message: PLAN_NOT_AVAILABLE_MESSAGE,
     });
+  });
 
-    const blank = createDb([[{ stripePriceId: '' }]]);
+  it('returns 404 when the catalog row is inactive', async () => {
+    const inactive = createDb([[{ stripePriceId: 'price_max_year', active: false }]]);
+    await expect(
+      resolveCatalogPriceId(asDb(inactive.db), 'max', 'subscription', undefined, 'year'),
+    ).rejects.toMatchObject({
+      status: PLAN_NOT_AVAILABLE_STATUS,
+      message: PLAN_NOT_AVAILABLE_MESSAGE,
+    });
+  });
+
+  it('still 500s when an active catalog row has no price id', async () => {
+    const blank = createDb([[{ stripePriceId: '', active: true }]]);
     await expect(resolveCatalogPriceId(asDb(blank.db), 'pro', 'perpetual')).rejects.toMatchObject({
       status: 500,
+      message: 'Billing catalog is not configured for perpetual pro (test mode)',
     });
   });
 });

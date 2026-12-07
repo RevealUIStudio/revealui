@@ -515,15 +515,15 @@ describe('Billing Route Tests  -  Comprehensive Coverage', { timeout: 60_000 }, 
       expect(sessionArgs.customer).toBe('cus_existing');
     });
 
-    it('returns 500 when the perpetual billing catalog entry is missing', async () => {
+    it('returns 404 when the perpetual billing catalog entry is missing', async () => {
       const app = createApp();
       const res = await app.request(
         post('/checkout-perpetual', { priceId: 'price_pro_perpetual_server', tier: 'pro' }),
       );
 
-      expect(res.status).toBe(500);
+      expect(res.status).toBe(404);
       const body = (await res.json()) as Record<string, unknown>;
-      expect(body.error as string).toContain('Billing catalog is not configured');
+      expect(body.error as string).toBe('This plan is not available.');
     });
 
     it('prefers the DB billing catalog price for perpetual checkout when available', async () => {

@@ -37,6 +37,7 @@ export const refundResponseSchema = z.object({
 export const upgradeRequestSchema = z.object({
   priceId: z.string().min(1).optional(),
   targetTier: z.enum(['pro', 'max', 'enterprise']),
+  interval: z.enum(['month', 'year']).optional(),
 });
 
 export const paymentIntentRequestSchema = z.object({

@@ -12,6 +12,8 @@
 export {
   ensureStripeCustomer,
   getHostedSubscriptionSnapshot,
+  PLAN_NOT_AVAILABLE_MESSAGE,
+  PLAN_NOT_AVAILABLE_STATUS,
   resolveCatalogPriceId,
   resolveHostedStripeCustomerId,
 } from './db.js';
