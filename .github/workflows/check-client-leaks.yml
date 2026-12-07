@@ -40,3 +40,5 @@ jobs:
 
       - name: Scan the changes with the trusted scanner
         run: bash trusted-scanner/scripts/check-client-leaks.sh scan-tree
+        env:
+          CLIENT_LEAK_PATTERNS: ${{ secrets.CLIENT_LEAK_PATTERNS }}
