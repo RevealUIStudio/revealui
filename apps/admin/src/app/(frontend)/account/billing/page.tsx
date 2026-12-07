@@ -24,6 +24,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import { TestModeBanner } from '@/components/TestModeBanner';
 import { planHonestyLine } from '@/lib/components/BeforeDashboard/onboarding-walk';
 import { hasCommercialUpgradePath } from '@/lib/components/should-show-upgrade-nav';
+import { parseBillingInterval } from '@/lib/utils/billing-interval';
 import { apiFetch } from '@/lib/utils/csrf';
 import { safeStripeRedirect } from '@/lib/utils/safe-stripe-redirect';
 import { subscriptionCheckoutBody } from '@/lib/utils/subscription-checkout';
@@ -97,6 +98,8 @@ function BillingContent() {
     upgradeParam === 'pro' || upgradeParam === 'max' || upgradeParam === 'enterprise'
       ? upgradeParam
       : null;
+  // Signup forwards interval=year or interval=month. Missing or unknown stays monthly.
+  const checkoutInterval = parseBillingInterval(searchParams.get('interval')) ?? 'month';
   const { isLoading: sessionLoading } = useSession();
   const [subscription, setSubscription] = useState<SubscriptionData | null>(null);
   const [usage, setUsage] = useState<UsageData | null>(null);
@@ -198,7 +201,7 @@ function BillingContent() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
-          body: JSON.stringify(subscriptionCheckoutBody(target)),
+          body: JSON.stringify(subscriptionCheckoutBody(target, checkoutInterval)),
         });
         const data = (await res.json()) as { url?: string; error?: string };
         if (data.url) {
@@ -212,7 +215,7 @@ function BillingContent() {
         setActionLoading(false);
       }
     },
-    [apiUrl],
+    [apiUrl, checkoutInterval],
   );
 
   // Auto-redirect to checkout on signup with ?upgrade=pro|max, and for churned

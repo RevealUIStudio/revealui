@@ -3978,6 +3978,13 @@
                       "max",
                       "enterprise"
                     ]
+                  },
+                  "interval": {
+                    "type": "string",
+                    "enum": [
+                      "month",
+                      "year"
+                    ]
                   }
                 },
                 "required": [
@@ -25574,6 +25581,13 @@
                       "pro",
                       "max",
                       "enterprise"
+                    ]
+                  },
+                  "interval": {
+                    "type": "string",
+                    "enum": [
+                      "month",
+                      "year"
                     ]
                   }
                 },

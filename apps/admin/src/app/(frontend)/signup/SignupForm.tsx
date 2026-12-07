@@ -1,7 +1,7 @@
 'use client';
 
 import { usePasskeyRegister } from '@revealui/auth/react';
-import { perpetualLicenseCheckoutPath, perpetualLicenseLabel } from '@revealui/contracts/pricing';
+import { perpetualLicenseLabel } from '@revealui/contracts/pricing';
 import { CheckboxCVA } from '@revealui/presentation/client';
 import {
   Button,
@@ -15,7 +15,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { type ChangeEvent, type FormEvent, Suspense, useState } from 'react';
 import { PasswordInput } from '@/lib/components/PasswordInput';
 import { navigateAfterAuthChange } from '@/lib/utils/auth-navigation';
-import { parseLicense } from '@/lib/utils/auth-redirect';
+import { parseLicense, resolveAuthDest } from '@/lib/utils/auth-redirect';
+import { parseBillingInterval } from '@/lib/utils/billing-interval';
 import { apiFetch } from '@/lib/utils/csrf';
 
 interface SignupFormProps {
@@ -57,11 +58,16 @@ function SignupContent({ apiUrl }: SignupFormProps) {
     planParam === 'pro' || planParam === 'max' || planParam === 'enterprise' ? planParam : null;
   const trialPlan: 'pro' | 'max' | null = plan === 'pro' || plan === 'max' ? plan : null;
   const license = parseLicense(searchParams.get('license'));
-  const afterAuthDest = license
-    ? perpetualLicenseCheckoutPath(license)
-    : trialPlan
-      ? `/account/billing?upgrade=${trialPlan}`
-      : '/welcome';
+  // Marketing appends interval=year (or month) on the signup URL. Unknown
+  // values are ignored so checkout stays on the monthly catalog row.
+  const interval = parseBillingInterval(searchParams.get('interval'));
+  const afterAuthDest = resolveAuthDest({
+    upgrade: license ? null : trialPlan,
+    license,
+    redirect: null,
+    fallback: '/welcome',
+    interval,
+  });
   const loginHref = license ? `/login?license=${license}` : '/login';
   const {
     register: registerPasskey,
@@ -93,7 +99,14 @@ function SignupContent({ apiUrl }: SignupFormProps) {
 
     setIsLoading(true);
     try {
-      const signupQuery = license ? `?license=${license}` : trialPlan ? `?plan=${trialPlan}` : '';
+      const signupParams = new URLSearchParams();
+      if (license) {
+        signupParams.set('license', license);
+      } else if (trialPlan) {
+        signupParams.set('plan', trialPlan);
+        if (interval) signupParams.set('interval', interval);
+      }
+      const signupQuery = signupParams.size > 0 ? `?${signupParams.toString()}` : '';
       const res = await apiFetch(`/api/auth/sign-up${signupQuery}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

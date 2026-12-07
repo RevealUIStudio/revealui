@@ -21,7 +21,7 @@ import { logger } from '@revealui/utils/logger';
 import { type NextRequest, NextResponse } from 'next/server';
 import { isAdminRole } from '@/lib/access/roles/isAdminRole';
 // Shared module — not a Client Reference (see auth-redirect.ts header).
-import { parseLicense, resolveAuthDest } from '@/lib/utils/auth-redirect';
+import { parseBillingInterval, parseLicense, resolveAuthDest } from '@/lib/utils/auth-redirect';
 import { requestHostFromHeaders, sessionCookieDomain } from '@/lib/utils/session-cookies';
 
 export const dynamic = 'force-dynamic';
@@ -35,6 +35,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const upgrade: 'pro' | 'max' | 'enterprise' | null =
     rawUpgrade === 'pro' || rawUpgrade === 'max' || rawUpgrade === 'enterprise' ? rawUpgrade : null;
   const license = parseLicense(request.nextUrl.searchParams.get('license'));
+  const interval = parseBillingInterval(request.nextUrl.searchParams.get('interval'));
   const baseUrl = request.nextUrl.origin;
 
   if (!token) {
@@ -129,6 +130,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       license,
       redirect: null,
       fallback: isAdminRole(updatedUser.role) ? '/' : '/welcome',
+      interval,
     });
 
     const response = NextResponse.redirect(`${baseUrl}${dest}`);

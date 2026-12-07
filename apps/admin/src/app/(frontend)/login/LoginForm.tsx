@@ -102,7 +102,7 @@ function LoginContent({ oauthProviders }: LoginFormProps) {
   const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const messageKey = searchParams.get('message');
   const successMessage = messageKey ? SUCCESS_MESSAGES[messageKey] : undefined;
-  const { upgrade, license, redirect } = readAuthIntent(searchParams);
+  const { upgrade, license, redirect, interval } = readAuthIntent(searchParams);
 
   const anyLoading = isLoading || isPasskeyLoading;
   const hasAlternates = oauthProviders.length > 0 || passkeySupported;
@@ -117,7 +117,7 @@ function LoginContent({ oauthProviders }: LoginFormProps) {
     if (result.success && 'requiresPasswordRotation' in result && result.requiresPasswordRotation) {
       // Carry the intent through the rotation step so the destination survives it.
       navigateAfterAuthChange(
-        `/rotate-password${buildAuthIntentQuery({ upgrade, license, redirect })}`,
+        `/rotate-password${buildAuthIntentQuery({ upgrade, license, redirect, interval })}`,
       );
     } else if (result.success) {
       const dest = resolveAuthDest({
@@ -125,11 +125,14 @@ function LoginContent({ oauthProviders }: LoginFormProps) {
         license,
         redirect,
         fallback: isAdminRole(result.user.role) ? '/' : '/welcome',
+        interval,
       });
       navigateAfterAuthChange(dest);
     } else if ('requiresMfa' in result && result.requiresMfa) {
       // Carry the intent through the MFA step so the destination survives it.
-      navigateAfterAuthChange(`/mfa${buildAuthIntentQuery({ upgrade, license, redirect })}`);
+      navigateAfterAuthChange(
+        `/mfa${buildAuthIntentQuery({ upgrade, license, redirect, interval })}`,
+      );
     } else {
       const errorMessage = 'error' in result ? result.error : 'Failed to sign in';
       setError(errorMessage || 'Failed to sign in');
@@ -167,7 +170,9 @@ function LoginContent({ oauthProviders }: LoginFormProps) {
     const success = await passkeySignIn();
     if (success) {
       // Passkey sign-in returns no user object, so role-default falls back to '/'.
-      navigateAfterAuthChange(resolveAuthDest({ upgrade, license, redirect, fallback: '/' }));
+      navigateAfterAuthChange(
+        resolveAuthDest({ upgrade, license, redirect, fallback: '/', interval }),
+      );
     }
   };
 

@@ -63,6 +63,39 @@ describe('sendVerificationEmail', () => {
     expect(mockSendEmail).not.toHaveBeenCalled();
   });
 
+  it('carries interval=year and interval=month on the verify link', async () => {
+    const year = await sendVerificationEmail(
+      'ada@example.com',
+      'raw-token-hex',
+      'max',
+      undefined,
+      'https://admin.revealui.com',
+      'year',
+    );
+    expect(year.success).toBe(true);
+    const yearArgs = mockSendEmail.mock.calls[0];
+    if (!yearArgs) throw new Error('expected verification email');
+    const yearHtml = (yearArgs[0] as { html: string }).html;
+    expect(yearHtml).toContain('upgrade=max');
+    expect(yearHtml).toContain('interval=year');
+
+    mockSendEmail.mockClear();
+    const month = await sendVerificationEmail(
+      'ada@example.com',
+      'raw-token-hex',
+      'max',
+      undefined,
+      'https://admin.revealui.com',
+      'month',
+    );
+    expect(month.success).toBe(true);
+    const monthArgs = mockSendEmail.mock.calls[0];
+    if (!monthArgs) throw new Error('expected verification email');
+    const monthHtml = (monthArgs[0] as { html: string }).html;
+    expect(monthHtml).toContain('interval=month');
+    expect(monthHtml).not.toContain('interval=year');
+  });
+
   it('uses the request origin when NEXT_PUBLIC_APP_URL is unset', async () => {
     delete process.env.NEXT_PUBLIC_APP_URL;
 

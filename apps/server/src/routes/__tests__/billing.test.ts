@@ -517,11 +517,66 @@ describe('POST /checkout', () => {
     expect((opts.idempotencyKey as string).includes('-year-')).toBe(true);
   });
 
-  it('500s on annual checkout when no annual price is configured (no CTA without a resolvable price) (A4)', async () => {
+  it('returns 404 when the annual catalog row is missing', async () => {
     queueSelectResults([]); // catalog lookup -> no annual row resolves
     const app = createApp();
-    const res = await app.request(post('/checkout', { tier: 'pro', interval: 'year' }));
-    expect(res.status).toBe(500);
+    const res = await app.request(post('/checkout', { tier: 'max', interval: 'year' }));
+    expect(res.status).toBe(404);
+    const body = (await res.json()) as { error?: string };
+    expect(body.error).toBe('This plan is not available.');
+    expect(mockCheckoutSessionsCreate).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 when the max yearly catalog row is inactive', async () => {
+    queueSelectResults([{ stripePriceId: 'price_max_year', active: false }]);
+    const app = createApp();
+    const res = await app.request(post('/checkout', { tier: 'max', interval: 'year' }));
+    expect(res.status).toBe(404);
+    const body = (await res.json()) as { error?: string };
+    expect(body.error).toBe('This plan is not available.');
+    expect(mockCheckoutSessionsCreate).not.toHaveBeenCalled();
+  });
+
+  it('interval=year checks out Max on the yearly catalog price', async () => {
+    queueSelectResults(
+      [{ stripePriceId: 'price_max_year', active: true }],
+      [{ stripeCustomerId: 'cus_existing' }],
+    );
+    mockCheckoutSessionsCreate.mockResolvedValue({
+      url: 'https://checkout.stripe.com/pay/sess_max_year',
+    });
+    const { eq } = await import('drizzle-orm');
+
+    const app = createApp();
+    const res = await app.request(post('/checkout', { tier: 'max', interval: 'year' }));
+
+    expect(res.status).toBe(200);
+    expect(eq).toHaveBeenCalledWith('billingCatalog.planId', 'subscription:max:year');
+    const sessionArgs = mockCheckoutSessionsCreate.mock.calls[0]?.[0] as Record<string, unknown>;
+    const lineItems = sessionArgs.line_items as Array<{ price: string }>;
+    expect(lineItems[0]?.price).toBe('price_max_year');
+    const opts = mockCheckoutSessionsCreate.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect((opts.idempotencyKey as string).includes('-year-')).toBe(true);
+  });
+
+  it('interval=month keeps Max on the monthly catalog price', async () => {
+    queueSelectResults(
+      [{ stripePriceId: 'price_max_month', active: true }],
+      [{ stripeCustomerId: 'cus_existing' }],
+    );
+    mockCheckoutSessionsCreate.mockResolvedValue({
+      url: 'https://checkout.stripe.com/pay/sess_max_month',
+    });
+    const { eq } = await import('drizzle-orm');
+
+    const app = createApp();
+    const res = await app.request(post('/checkout', { tier: 'max', interval: 'month' }));
+
+    expect(res.status).toBe(200);
+    expect(eq).toHaveBeenCalledWith('billingCatalog.planId', 'subscription:max');
+    const sessionArgs = mockCheckoutSessionsCreate.mock.calls[0]?.[0] as Record<string, unknown>;
+    const lineItems = sessionArgs.line_items as Array<{ price: string }>;
+    expect(lineItems[0]?.price).toBe('price_max_month');
   });
 
   it('re-provisions when the stored Stripe customer is missing/deleted in the current mode', async () => {
@@ -606,11 +661,13 @@ describe('POST /checkout', () => {
     expect(meta.tier).toBe('pro');
   });
 
-  it('returns 500 when STRIPE_SECRET_KEY is not configured', async () => {
+  it('returns 404 for a missing catalog row even when STRIPE_SECRET_KEY is unset', async () => {
     delete process.env.STRIPE_SECRET_KEY;
     const app = createApp();
     const res = await app.request(post('/checkout', { priceId: 'price_pro_server' }));
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(404);
+    const body = (await res.json()) as { error?: string };
+    expect(body.error).toBe('This plan is not available.');
   });
 
   it('returns 500 when the subscription billing catalog entry is missing', async () => {
@@ -1191,7 +1248,7 @@ describe('POST /upgrade', () => {
         },
         proration_behavior: 'create_prorations',
       },
-      { idempotencyKey: `upgrade-sub_pro-max-${MOCK_USER.id}` },
+      { idempotencyKey: `upgrade-sub_pro-max-month-${MOCK_USER.id}` },
     );
   });
 
@@ -1202,6 +1259,56 @@ describe('POST /upgrade', () => {
     const res = await app.request(post('/upgrade', { priceId: 'price_wrong', targetTier: 'max' }));
 
     expect(res.status).toBe(400);
+  });
+
+  it('interval=year upgrades Max onto the yearly catalog price', async () => {
+    queueSelectResults(
+      [{ stripePriceId: 'price_max_year', active: true }],
+      [],
+      [{ stripeCustomerId: 'cus_existing' }],
+      [{ stripePriceId: 'price_pro_server' }, { stripePriceId: 'price_max_year' }],
+    );
+    mockSubscriptionsList.mockResolvedValue({
+      data: [
+        {
+          id: 'sub_pro',
+          status: 'active',
+          items: { data: [{ id: 'si_pro', price: { id: 'price_pro_server' } }] },
+        },
+      ],
+    });
+    const { eq } = await import('drizzle-orm');
+
+    const app = createApp(MOCK_USER, {
+      accountId: 'acct_ctx',
+      tier: 'pro',
+      subscriptionStatus: 'active',
+    });
+    const res = await app.request(post('/upgrade', { targetTier: 'max', interval: 'year' }));
+
+    expect(res.status).toBe(200);
+    expect(eq).toHaveBeenCalledWith('billingCatalog.planId', 'subscription:max:year');
+    expect(mockSubscriptionsUpdate).toHaveBeenCalledWith(
+      'sub_pro',
+      expect.objectContaining({
+        items: [expect.objectContaining({ id: 'si_pro', price: 'price_max_year' })],
+      }),
+      { idempotencyKey: `upgrade-sub_pro-max-year-${MOCK_USER.id}` },
+    );
+  });
+
+  it('returns 404 when the upgrade catalog row is inactive', async () => {
+    queueSelectResults([{ stripePriceId: 'price_max_year', active: false }]);
+    const app = createApp(MOCK_USER, {
+      accountId: 'acct_ctx',
+      tier: 'pro',
+      subscriptionStatus: 'active',
+    });
+    const res = await app.request(post('/upgrade', { targetTier: 'max', interval: 'year' }));
+    expect(res.status).toBe(404);
+    const body = (await res.json()) as { error?: string };
+    expect(body.error).toBe('This plan is not available.');
+    expect(mockSubscriptionsUpdate).not.toHaveBeenCalled();
   });
 });
 

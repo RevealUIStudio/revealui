@@ -14,10 +14,15 @@ import { type FeatureFlags, getFeaturesForTier } from '@revealui/core/features';
 import { PricingTable } from '@revealui/presentation/client';
 import { useEffect, useState } from 'react';
 import { TestModeBanner } from '@/components/TestModeBanner';
+import { BillingIntervalToggle } from '@/lib/components/BillingIntervalToggle';
 import { hasCommercialUpgradePath } from '@/lib/components/should-show-upgrade-nav';
 import { useLicense } from '@/lib/providers/LicenseProvider';
+import { appendBillingInterval, type BillingInterval } from '@/lib/utils/billing-interval';
 import { apiFetch } from '@/lib/utils/csrf';
-import { mergeLicenseSubscriptionPrices } from '@/lib/utils/license-subscription-prices';
+import {
+  applyLicenseSubscriptionInterval,
+  mergeLicenseSubscriptionPrices,
+} from '@/lib/utils/license-subscription-prices';
 import { safeStripeRedirect } from '@/lib/utils/safe-stripe-redirect';
 import { subscriptionCheckoutBody } from '@/lib/utils/subscription-checkout';
 
@@ -29,13 +34,19 @@ export default function UpgradePage() {
   const { tier: currentTier } = useLicense();
   const [error, setError] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<PricingResponse | null>(null);
+  const [billingInterval, setBillingInterval] = useState<BillingInterval>('month');
   const tierId = (currentTier ?? 'free') as LicenseTierId;
   const canUpgrade = hasCommercialUpgradePath(tierId);
   const selectableTiers = canUpgrade ? getTiersFromCurrent(tierId) : [];
-  const pricedTiers = mergeLicenseSubscriptionPrices(
-    selectableTiers.length > 0 ? selectableTiers : SUBSCRIPTION_TIERS,
+  const pricedTiers = applyLicenseSubscriptionInterval(
+    mergeLicenseSubscriptionPrices(
+      selectableTiers.length > 0 ? selectableTiers : SUBSCRIPTION_TIERS,
+      catalog,
+    ),
+    billingInterval,
     catalog,
   );
+  const offersMax = pricedTiers.some((tier) => tier.id === 'max');
 
   useEffect(() => {
     const apiUrl = adminApiOrigin();
@@ -70,14 +81,17 @@ export default function UpgradePage() {
       }
 
       if (nextTierId !== 'pro' && nextTierId !== 'max') {
-        window.location.href = `/account/billing?upgrade=${nextTierId}`;
+        window.location.href = appendBillingInterval(
+          `/account/billing?upgrade=${nextTierId}`,
+          billingInterval,
+        );
         return;
       }
       const res = await apiFetch(`${apiUrl}/api/billing/checkout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify(subscriptionCheckoutBody(nextTierId)),
+        body: JSON.stringify(subscriptionCheckoutBody(nextTierId, billingInterval)),
       });
 
       if (res.status === 401) {
@@ -92,7 +106,10 @@ export default function UpgradePage() {
         setError(data.error || 'Failed to start checkout. Please try again.');
       }
     } catch {
-      window.location.href = `/account/billing?upgrade=${nextTierId}`;
+      window.location.href = appendBillingInterval(
+        `/account/billing?upgrade=${nextTierId}`,
+        billingInterval,
+      );
     }
   };
 
@@ -120,11 +137,16 @@ export default function UpgradePage() {
       )}
 
       {canUpgrade ? (
-        <PricingTable
-          tiers={pricedTiers}
-          currentTier={currentTier}
-          onSelectTier={(id: string) => void handleSelectTier(id)}
-        />
+        <>
+          {offersMax ? (
+            <BillingIntervalToggle value={billingInterval} onChange={setBillingInterval} />
+          ) : null}
+          <PricingTable
+            tiers={pricedTiers}
+            currentTier={currentTier}
+            onSelectTier={(id: string) => void handleSelectTier(id)}
+          />
+        </>
       ) : (
         <div className="mx-auto max-w-2xl rounded-lg border border-border bg-card p-6 text-center text-sm text-muted-foreground">
           Manage invoices and payment methods from{' '}

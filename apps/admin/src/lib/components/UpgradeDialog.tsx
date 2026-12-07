@@ -12,9 +12,15 @@ import {
 import { PricingTable } from '@revealui/presentation/server';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { BillingIntervalToggle } from '@/lib/components/BillingIntervalToggle';
 import { useLicense } from '@/lib/providers/LicenseProvider';
+import type { BillingInterval } from '@/lib/utils/billing-interval';
+import { appendBillingInterval } from '@/lib/utils/billing-interval';
 import { apiFetch } from '@/lib/utils/csrf';
-import { mergeLicenseSubscriptionPrices } from '@/lib/utils/license-subscription-prices';
+import {
+  applyLicenseSubscriptionInterval,
+  mergeLicenseSubscriptionPrices,
+} from '@/lib/utils/license-subscription-prices';
 import { safeStripeRedirect } from '@/lib/utils/safe-stripe-redirect';
 import { subscriptionCheckoutBody } from '@/lib/utils/subscription-checkout';
 
@@ -41,38 +47,52 @@ export function UpgradeDialog() {
   const handleClose = useCallback(() => setOpen(false), []);
 
   const [error, setError] = useState<string | null>(null);
+  const [billingInterval, setBillingInterval] = useState<BillingInterval>('month');
 
-  const handleSelectTier = useCallback(async (tierId: string) => {
-    if (tierId === 'enterprise') {
-      window.location.assign(ENTERPRISE_SALES_HREF);
-      return;
-    }
-    setError(null);
-    try {
-      const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'https://api.revealui.com').trim();
-      if (tierId !== 'pro' && tierId !== 'max') {
-        window.location.href = `/account/billing?upgrade=${tierId}`;
+  const handleSelectTier = useCallback(
+    async (tierId: string) => {
+      if (tierId === 'enterprise') {
+        window.location.assign(ENTERPRISE_SALES_HREF);
         return;
       }
-      const res = await apiFetch(`${apiUrl}/api/billing/checkout`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(subscriptionCheckoutBody(tierId)),
-      });
-      const data = (await res.json()) as { url?: string; error?: string };
-      if (data.url) {
-        safeStripeRedirect(data.url);
-      } else {
-        setError(data.error || 'Failed to start checkout. Please try again.');
+      setError(null);
+      try {
+        const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'https://api.revealui.com').trim();
+        if (tierId !== 'pro' && tierId !== 'max') {
+          window.location.href = appendBillingInterval(
+            `/account/billing?upgrade=${tierId}`,
+            billingInterval,
+          );
+          return;
+        }
+        const res = await apiFetch(`${apiUrl}/api/billing/checkout`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(subscriptionCheckoutBody(tierId, billingInterval)),
+        });
+        const data = (await res.json()) as { url?: string; error?: string };
+        if (data.url) {
+          safeStripeRedirect(data.url);
+        } else {
+          setError(data.error || 'Failed to start checkout. Please try again.');
+        }
+      } catch {
+        // Fall back to billing page
+        window.location.href = appendBillingInterval(
+          `/account/billing?upgrade=${tierId}`,
+          billingInterval,
+        );
       }
-    } catch {
-      // Fall back to billing page
-      window.location.href = `/account/billing?upgrade=${tierId}`;
-    }
-  }, []);
+    },
+    [billingInterval],
+  );
 
-  const upgradeTiers = mergeLicenseSubscriptionPrices(getTiersFromCurrent(tier), null);
+  const upgradeTiers = applyLicenseSubscriptionInterval(
+    mergeLicenseSubscriptionPrices(getTiersFromCurrent(tier), null),
+    billingInterval,
+  );
+  const offersMax = upgradeTiers.some((entry) => entry.id === 'max');
   // Enterprise / top grant: no higher commercial plan — do not upsell empty tables.
   const atTopTier = upgradeTiers.length === 0;
 
@@ -89,12 +109,17 @@ export function UpgradeDialog() {
       <DialogBody>
         {error && <div className="mb-4 rounded-md bg-error/10 p-3 text-sm text-error">{error}</div>}
         {!atTopTier && (
-          <PricingTable
-            tiers={upgradeTiers}
-            currentTier={tier ?? 'free'}
-            compact
-            onSelectTier={(id) => void handleSelectTier(id)}
-          />
+          <>
+            {offersMax ? (
+              <BillingIntervalToggle value={billingInterval} onChange={setBillingInterval} />
+            ) : null}
+            <PricingTable
+              tiers={upgradeTiers}
+              currentTier={tier ?? 'free'}
+              compact
+              onSelectTier={(id) => void handleSelectTier(id)}
+            />
+          </>
         )}
       </DialogBody>
       <DialogActions>

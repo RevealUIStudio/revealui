@@ -690,9 +690,15 @@ app.openapi(upgradeRoute, async (c) => {
   }
   assertAccountOwner(c);
 
-  const { priceId, targetTier } = c.req.valid('json');
+  const { priceId, targetTier, interval } = c.req.valid('json');
   assertUnattendedCheckoutAllowed(targetTier);
-  const resolvedPriceId = await resolveCatalogPriceId(targetTier, 'subscription', priceId);
+  const resolvedInterval = interval ?? 'month';
+  const resolvedPriceId = await resolveCatalogPriceId(
+    targetTier,
+    'subscription',
+    priceId,
+    resolvedInterval,
+  );
   const requestEntitlements = c.get('entitlements') as RequestEntitlements | undefined;
 
   // Validate upgrade direction  -  reject downgrades via upgrade route
@@ -813,7 +819,9 @@ app.openapi(upgradeRoute, async (c) => {
         },
         proration_behavior: 'create_prorations',
       },
-      { idempotencyKey: `upgrade-${subscription.id}-${targetTier}-${user.id}` },
+      {
+        idempotencyKey: `upgrade-${subscription.id}-${targetTier}-${resolvedInterval}-${user.id}`,
+      },
     ),
   );
 

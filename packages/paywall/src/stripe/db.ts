@@ -20,6 +20,10 @@ import {
 
 type Db = ReturnType<typeof import('@revealui/db').getClient>;
 
+/** Buyer-facing response when the catalog row is missing or inactive. */
+export const PLAN_NOT_AVAILABLE_MESSAGE = 'This plan is not available.';
+export const PLAN_NOT_AVAILABLE_STATUS = 404;
+
 async function stripeCustomerIsUsable(
   stripe: ProtectedStripe,
   customerId: string,
@@ -52,7 +56,10 @@ export async function resolveCatalogPriceId(
   const planId =
     kind === 'subscription' && interval === 'year' ? `${kind}:${tier}:year` : `${kind}:${tier}`;
   const [catalogEntry] = await db
-    .select({ stripePriceId: billingCatalog.stripePriceId })
+    .select({
+      stripePriceId: billingCatalog.stripePriceId,
+      active: billingCatalog.active,
+    })
     .from(billingCatalog)
     .where(
       and(
@@ -60,12 +67,17 @@ export async function resolveCatalogPriceId(
         eq(billingCatalog.tier, tier),
         eq(billingCatalog.billingModel, kind),
         eq(billingCatalog.mode, mode),
-        eq(billingCatalog.active, true),
       ),
     )
     .limit(1);
 
-  const resolvedPriceId = catalogEntry?.stripePriceId;
+  // Missing and inactive rows are the same buyer outcome: the plan cannot be
+  // purchased. A present active row with no price id is still a catalog
+  // misconfiguration (500), not a missing plan.
+  if (!catalogEntry || catalogEntry.active === false) {
+    throw new PaywallBillingError(PLAN_NOT_AVAILABLE_STATUS, PLAN_NOT_AVAILABLE_MESSAGE);
+  }
+  const resolvedPriceId = catalogEntry.stripePriceId;
   if (!resolvedPriceId) {
     throw new PaywallBillingError(
       500,

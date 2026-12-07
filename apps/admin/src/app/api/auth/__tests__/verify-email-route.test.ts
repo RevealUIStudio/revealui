@@ -82,11 +82,12 @@ type MockRes = {
   };
 };
 
-function makeRequest(token?: string, upgrade?: string, license?: string) {
+function makeRequest(token?: string, upgrade?: string, license?: string, interval?: string) {
   const url = new URL('http://localhost:4000/api/auth/verify-email');
   if (token) url.searchParams.set('token', token);
   if (upgrade) url.searchParams.set('upgrade', upgrade);
   if (license) url.searchParams.set('license', license);
+  if (interval) url.searchParams.set('interval', interval);
   return {
     headers: {
       get: (key: string) => {
@@ -217,6 +218,42 @@ describe('GET /api/auth/verify-email', () => {
     expect((res as MockRes).url).toContain('/account/billing?upgrade=pro');
     expect((res as MockRes).cookies.get('revealui-session')?.value).toBe('session-token-abc');
     expect((res as MockRes).cookies.get('revealui-role')?.value).toBe('viewer');
+  });
+
+  it.each(['year', 'month'] as const)(
+    'valid token carries interval=%s through to billing checkout',
+    async (interval) => {
+      mockGetUserByVerificationToken.mockResolvedValue({ id: 'u1', emailVerified: false });
+      mockUpdateUser.mockResolvedValue({ id: 'u1', role: 'viewer', emailVerified: true });
+      mockRotateSession.mockResolvedValue({
+        token: 'session-token-abc',
+        session: { id: 'sess1', userId: 'u1' },
+      });
+
+      const GET = await loadRoute();
+      const res = await GET(makeRequest('valid-token', 'max', undefined, interval));
+      const location = (res as MockRes).url;
+      expect(location).toBeTruthy();
+      if (!location) throw new Error('expected a redirect location');
+      const dest = new URL(location);
+      expect(dest.pathname).toBe('/account/billing');
+      expect(dest.searchParams.get('upgrade')).toBe('max');
+      expect(dest.searchParams.get('interval')).toBe(interval);
+    },
+  );
+
+  it('drops an unrecognized interval instead of forwarding it', async () => {
+    mockGetUserByVerificationToken.mockResolvedValue({ id: 'u1', emailVerified: false });
+    mockUpdateUser.mockResolvedValue({ id: 'u1', role: 'viewer', emailVerified: true });
+    mockRotateSession.mockResolvedValue({
+      token: 'session-token-abc',
+      session: { id: 'sess1', userId: 'u1' },
+    });
+
+    const GET = await loadRoute();
+    const res = await GET(makeRequest('valid-token', 'max', undefined, 'week'));
+    expect((res as MockRes).url).toContain('/account/billing?upgrade=max');
+    expect((res as MockRes).url).not.toContain('interval=');
   });
 
   it('valid token: mints the session via rotateSession (revoke-then-issue) for parity with sign-in', async () => {

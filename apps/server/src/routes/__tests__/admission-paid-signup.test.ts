@@ -156,6 +156,50 @@ describe('POST /admission/paid-signup (HC4)', () => {
     expect(ensurePaidPendingEntitlement).toHaveBeenCalled();
   });
 
+  it('interval=year checks out Max on the yearly catalog price', async () => {
+    resolveCatalogPriceId.mockResolvedValue('price_max_year');
+    const create = vi.fn().mockResolvedValue({ url: 'https://checkout.stripe.test/max-year' });
+    withStripe.mockImplementation(async (fn: (stripe: unknown) => Promise<unknown>) =>
+      fn({ checkout: { sessions: { create } } }),
+    );
+
+    const res = await createApp().request('/admission/paid-signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...validBody, tier: 'max', interval: 'year' }),
+    });
+
+    expect(res.status).toBe(201);
+    const json = await res.json();
+    expect(json.checkoutUrl).toBe('https://checkout.stripe.test/max-year');
+    expect(resolveCatalogPriceId).toHaveBeenCalledWith('max', 'subscription', undefined, 'year');
+    const sessionArgs = create.mock.calls[0]?.[0] as { line_items?: Array<{ price?: string }> };
+    expect(sessionArgs.line_items?.[0]?.price).toBe('price_max_year');
+    const opts = create.mock.calls[0]?.[1] as { idempotencyKey?: string };
+    expect(opts.idempotencyKey).toContain('-max-year-');
+  });
+
+  it('interval=month keeps paid signup on the monthly catalog price', async () => {
+    const res = await createApp().request('/admission/paid-signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...validBody, tier: 'max', interval: 'month' }),
+    });
+
+    expect(res.status).toBe(201);
+    expect(resolveCatalogPriceId).toHaveBeenCalledWith('max', 'subscription', undefined, 'month');
+  });
+
+  it('defaults paid signup to month when interval is omitted', async () => {
+    await createApp().request('/admission/paid-signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(validBody),
+    });
+
+    expect(resolveCatalogPriceId).toHaveBeenCalledWith('pro', 'subscription', undefined, 'month');
+  });
+
   it('provisions paid-pending entitlement and never free signup path', async () => {
     await createApp().request('/admission/paid-signup', {
       method: 'POST',
