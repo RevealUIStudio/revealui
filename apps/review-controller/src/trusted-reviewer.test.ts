@@ -231,6 +231,90 @@ describe('trusted reviewer', () => {
     expect(request.tools).toBeUndefined();
   });
 
+  it('waits out a short rate limit, then stops on a long one or an exhausted quota', async () => {
+    const limited = (
+      headers: Record<string, string>,
+      body = '{"error":{"code":"rate_limit_exceeded"}}',
+    ) => new Response(body, { status: 429, headers });
+    const echo = echoingFetch();
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => echo(url, init));
+    fetchImpl.mockResolvedValueOnce(limited({ 'retry-after-ms': '1200' }));
+    const waits: number[] = [];
+    const sleep = async (ms: number) => {
+      waits.push(ms);
+    };
+    const decision = await requestStructuredReview({
+      snapshot,
+      apiKey: 'test-key',
+      model: 'gpt-6-astra',
+      policyVersion: 'review-policy-1',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      sleep,
+      now: () => 0,
+    });
+    expect(decision.verdict).toBe('approve');
+    expect(waits).toEqual([1200]);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+
+    const longWait = vi.fn(async () => limited({ 'x-ratelimit-reset-tokens': '6m0s' }));
+    await expect(
+      requestStructuredReview({
+        snapshot,
+        apiKey: 'test-key',
+        model: 'gpt-6-astra',
+        policyVersion: 'review-policy-1',
+        fetchImpl: longWait as unknown as typeof fetch,
+        sleep,
+        now: () => 0,
+      }),
+    ).rejects.toMatchObject({ code: 'review_model_rate_limited', retryAt: 360_000 });
+    expect(longWait).toHaveBeenCalledTimes(1);
+
+    const always = vi.fn(async () => limited({ 'retry-after': '1' }));
+    await expect(
+      requestStructuredReview({
+        snapshot,
+        apiKey: 'test-key',
+        model: 'gpt-6-astra',
+        policyVersion: 'review-policy-1',
+        fetchImpl: always as unknown as typeof fetch,
+        sleep,
+        now: () => 0,
+      }),
+    ).rejects.toMatchObject({ code: 'review_model_rate_limited' });
+    expect(always).toHaveBeenCalledTimes(3);
+
+    const quota = vi.fn(async () =>
+      limited({ 'retry-after': '1' }, '{"error":{"code":"insufficient_quota"}}'),
+    );
+    await expect(
+      requestStructuredReview({
+        snapshot,
+        apiKey: 'test-key',
+        model: 'gpt-6-astra',
+        policyVersion: 'review-policy-1',
+        fetchImpl: quota as unknown as typeof fetch,
+        sleep,
+        now: () => 0,
+      }),
+    ).rejects.toMatchObject({ code: 'review_model_quota_exhausted' });
+    expect(quota).toHaveBeenCalledTimes(1);
+
+    const server = vi.fn(async () => new Response('', { status: 503 }));
+    await expect(
+      requestStructuredReview({
+        snapshot,
+        apiKey: 'test-key',
+        model: 'gpt-6-astra',
+        policyVersion: 'review-policy-1',
+        fetchImpl: server as unknown as typeof fetch,
+        sleep,
+        now: () => 0,
+      }),
+    ).rejects.toMatchObject({ code: 'review_model_http_503' });
+    expect(server).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps a small diff on one model call and the previous review body', async () => {
     const fetchImpl = echoingFetch();
     const decision = await requestStructuredReview({
