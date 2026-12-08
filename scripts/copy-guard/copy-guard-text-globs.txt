@@ -1,0 +1,8 @@
+# Text and copy files scanned for dashes, vendor names and retired prices.
+*.md
+*.mdx
+*.txt
+*.html
+*.htm
+*.mdc
+*.rst
