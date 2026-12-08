@@ -4,13 +4,18 @@ name: Client Name Leak Scan
 # The scanner that decides pass or fail is the base commit's copy. The tree
 # it reads is the pull request merge, or the pushed commit. A change to
 # scripts/check-client-leaks.sh cannot grade itself.
+#
+# Only push runs on test and main receive the CLIENT_LEAK_PATTERNS secret.
+# A pull_request run never does, so a pull request cannot read the pattern
+# list through this job. Pull requests are graded with the pattern list by
+# check-client-leaks-publisher.yml, which runs from the default branch after
+# the PR Event Relay and publishes the same check name on the exact head.
+# This workflow has no pull_request trigger, so it never competes with that
+# check on a pull request.
 
 on:
   push:
     branches: [test, main]
-  pull_request:
-    branches: [test, main]
-    types: [opened, synchronize, reopened, edited, ready_for_review]
 
 permissions:
   contents: read
@@ -40,3 +45,5 @@ jobs:
 
       - name: Scan the changes with the trusted scanner
         run: bash trusted-scanner/scripts/check-client-leaks.sh scan-tree
+        env:
+          CLIENT_LEAK_PATTERNS: ${{ github.event_name == 'push' && secrets.CLIENT_LEAK_PATTERNS || '' }}
