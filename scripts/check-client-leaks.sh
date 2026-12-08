@@ -13,14 +13,23 @@
 #   bash scripts/check-client-leaks.sh <path> [<path>...]  # scan specific paths
 #   LEAK_JSON=1 bash scripts/check-client-leaks.sh         # machine-readable
 #
-# CI wiring: .github/workflows/check-client-leaks.yml
-# REQUIRED status check on `test` and `main` branch protection.
+# CI wiring: pull requests are scanned by
+# .github/workflows/check-client-leaks-publisher.yml (workflow_run from the
+# default branch, head fetched as data, output discarded). Pushes to test
+# and main are scanned by .github/workflows/check-client-leaks.yml. Both
+# publish the REQUIRED check "Client / prospect name leak scan".
 #
 # Pattern list (one line per entry: tag|literal|reason):
 #   CI loads CLIENT_LEAK_PATTERNS (org Actions secret). Empty or missing
 #   fails closed so a missing secret cannot look like a clean scan.
 #   Locally, CLIENT_LEAK_PATTERNS wins when set. Otherwise a gitignored
 #   .client-name-watchlist.local at the repo root is the fallback.
+#   Only that exact path is skipped by the local scan. A copy anywhere else
+#   is scanned like any other file. In CI a file with that name anywhere in
+#   the scan paths fails the scan, and locally a tracked copy fails it.
+#
+# CI output carries only the tag and file:line of a hit, never the matched
+# line or the reason, so a public log never repeats a protected literal.
 #   Add a line to the CLIENT_LEAK_PATTERNS org secret (never to a
 #   committed file). There is no .leakignore for this scanner: the
 #   property must be unconditional.
@@ -47,6 +56,46 @@ in_ci=0
 if [[ "${CI:-}" == "true" || "${GITHUB_ACTIONS:-}" == "true" ]]; then
   in_ci=1
 fi
+
+WATCHLIST_NAME=".client-name-watchlist.local"
+
+# The local pattern list must never travel with a tree. In CI any file with
+# that name inside the scan paths fails the scan. Locally a tracked copy
+# fails it. The file contents are never read here or printed.
+if (( in_ci )); then
+  if ! found_list="$(find "${SCAN_PATHS[@]}" -name "$WATCHLIST_NAME" -print -quit 2>/dev/null)"; then
+    echo "[client-leak] error: could not search the scan paths for ${WATCHLIST_NAME}. Refusing to scan." >&2
+    exit 2
+  fi
+  if [[ -n "$found_list" ]]; then
+    echo "[client-leak] FAIL: ${found_list} is inside the scan paths. A ${WATCHLIST_NAME} file must never be committed; CI reads only the CLIENT_LEAK_PATTERNS secret." >&2
+    exit 1
+  fi
+  unset found_list
+elif command -v git >/dev/null 2>&1 && git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  tracked_list="$(git -C "$REPO_ROOT" ls-files -- ":(glob)**/${WATCHLIST_NAME}" 2>/dev/null | head -n 1)"
+  if [[ -n "$tracked_list" ]]; then
+    echo "[client-leak] FAIL: ${tracked_list} is tracked by git. Run git rm --cached on it and keep it gitignored." >&2
+    exit 1
+  fi
+  unset tracked_list
+fi
+
+# Outside CI the only skipped file is the exact local pattern list at the
+# repo root. Compared by resolved directory, so ./, relative and absolute
+# scan paths all match, and a copy in any subdirectory is never skipped.
+local_list_real=""
+if (( ! in_ci )); then
+  local_list_real="$(cd "$REPO_ROOT" && pwd -P)/${WATCHLIST_NAME}"
+fi
+
+is_local_list() {
+  local hit_file="$1" hit_dir
+  [[ -n "$local_list_real" ]] || return 1
+  [[ "${hit_file##*/}" == "$WATCHLIST_NAME" ]] || return 1
+  hit_dir="$(cd "$(dirname -- "$hit_file")" 2>/dev/null && pwd -P)" || return 1
+  [[ "${hit_dir}/${WATCHLIST_NAME}" == "$local_list_real" ]]
+}
 
 is_blank() {
   local text="$1"
@@ -133,8 +182,6 @@ unset pattern_source
 EXCLUDE_DIRS=(node_modules .git dist build .next .turbo .pnpm coverage target .direnv .nyc_output playwright-report test-results)
 EXCLUDE_FILES=(
   pnpm-lock.yaml package-lock.json yarn.lock Cargo.lock
-  # Local pattern source. It holds the literal list by design and is gitignored.
-  .client-name-watchlist.local
   CHANGELOG.md
   '*.png' '*.jpg' '*.jpeg' '*.gif' '*.webp' '*.pdf' '*.zip' '*.tar.gz' '*.tgz'
   '*.ico' '*.woff' '*.woff2' '*.ttf' '*.otf'
@@ -170,7 +217,20 @@ for entry in "${PATTERNS[@]}"; do
     line="${rest_%%:*}"
     content="${rest_#*:}"
 
-    if [[ -n "${LEAK_JSON:-}" ]]; then
+    if is_local_list "$file"; then
+      continue
+    fi
+
+    if (( in_ci )); then
+      # Public CI log: tag and location only.
+      if [[ -n "${LEAK_JSON:-}" ]]; then
+        sfile="${file//\\/\\\\}"
+        sfile="${sfile//\"/\\\"}"
+        json_entries+=("{\"tag\":\"${tag//\"/}\",\"file\":\"$sfile\",\"line\":$line}")
+      else
+        printf '[CLIENT-LEAK:%s] %s:%s\n' "$tag" "$file" "$line"
+      fi
+    elif [[ -n "${LEAK_JSON:-}" ]]; then
       if command -v jq >/dev/null 2>&1; then
         json_entries+=("$(jq -cn --arg tag "$tag" --arg file "$file" --arg line "$line" --arg reason "$reason" --arg content "$content" \
           '{tag:$tag, file:$file, line:($line|tonumber), reason:$reason, content:$content}')")

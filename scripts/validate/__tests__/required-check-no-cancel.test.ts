@@ -18,6 +18,7 @@ describe('required-check workflows do not cancel in-flight runs', () => {
     '.github/workflows/security.yml',
     '.github/workflows/security-review-gate.yml',
     '.github/workflows/trusted-gate-judge.yml',
+    '.github/workflows/check-client-leaks-publisher.yml',
   ])('%s sets cancel-in-progress: false', (rel) => {
     const yml = readFileSync(path.join(repoRoot, rel), 'utf8');
     const block = concurrencyBlock(yml);
