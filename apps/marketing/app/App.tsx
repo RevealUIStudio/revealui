@@ -95,9 +95,9 @@ export function App() {
         path: '/pricing',
         component: PricingPage,
         meta: {
-          title: 'Pricing | RevealUI',
+          title: 'Pricing | RevealUI Self-Hosted AI Agents',
           description:
-            'Compare Free, Pro, Max, and perpetual licenses. Hosting and model usage are separate costs.',
+            'Compare RevealUI plans for your self-hosted AI agent runtime, from the open core to Owner Edition, licensed for your domain and yours to keep.',
         },
       },
       {
