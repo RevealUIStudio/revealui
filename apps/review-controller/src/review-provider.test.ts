@@ -3,6 +3,7 @@ import {
   isValidReviewModel,
   OPENROUTER_PINNED_ENDPOINTS,
   OPENROUTER_PINNED_MODEL,
+  OPENROUTER_PINNED_MODEL_SNAPSHOT,
   OPENROUTER_PINNED_PROVIDER_NAMES,
   openRouterPinnedRouting,
   parseReviewProvider,
@@ -112,21 +113,31 @@ describe('review provider allowlist', () => {
 
   it('accepts only a serving provider inside the pin', () => {
     const slug = OPENROUTER_PINNED_MODEL;
+    const snapshot = OPENROUTER_PINNED_MODEL_SNAPSHOT;
     const served = (available: unknown, extra: Record<string, unknown> = {}) => ({
       model: slug,
       openrouter_metadata: { requested: slug, endpoints: { available, total: 3 }, ...extra },
     });
-    const entry = (provider: string, selected: boolean, model = slug) => ({
+    const entry = (provider: string, selected: boolean, model = snapshot) => ({
       provider,
       model,
       selected,
     });
-    expect(responseProviderMatches('openrouter', slug, served([entry('Google', true)]))).toBe(true);
+    // Shape of the live OpenRouter routing metadata captured on 2026-12-08:
+    // the top-level model and metadata.requested are the slug; both endpoint
+    // entries carry the dated snapshot.
     expect(
       responseProviderMatches(
         'openrouter',
         slug,
-        served([entry('Anthropic', false), entry('Amazon Bedrock', true)]),
+        served([entry('Google', true), entry('Amazon Bedrock', false)]),
+      ),
+    ).toBe(true);
+    expect(
+      responseProviderMatches(
+        'openrouter',
+        slug,
+        served([entry('Google', false), entry('Amazon Bedrock', true)]),
       ),
     ).toBe(true);
     for (const response of [
@@ -142,10 +153,80 @@ describe('review provider allowlist', () => {
       served([entry('Google', true), entry('Amazon Bedrock', true)]),
       served([entry('Google', true, 'anthropic/claude-haiku-5')]),
       served([entry('Google', true)], { requested: 'anthropic/claude-opus-5.5' }),
-      served([{ provider: 'Google', model: slug, selected: 'true' }]),
+      served([{ provider: 'Google', model: snapshot, selected: 'true' }]),
     ]) {
       expect(responseProviderMatches('openrouter', slug, response)).toBe(false);
     }
     expect(responseProviderMatches('openai', 'gpt-6.1-sol', {})).toBe(true);
+  });
+
+  it('accepts only the pinned model snapshot on the selected endpoint', () => {
+    const slug = OPENROUTER_PINNED_MODEL;
+    const snapshot = OPENROUTER_PINNED_MODEL_SNAPSHOT;
+    expect(snapshot).toBe('anthropic/claude-sonnet-5.5-20260928');
+    expect(snapshot).not.toBe(slug);
+    const served = (available: unknown) => ({
+      model: slug,
+      openrouter_metadata: { requested: slug, endpoints: { available, total: 10 } },
+    });
+    const entry = (provider: string, model: unknown, selected = true) => ({
+      provider,
+      model,
+      selected,
+    });
+    // Exact snapshot passes on each pinned endpoint.
+    expect(responseProviderMatches('openrouter', slug, served([entry('Google', snapshot)]))).toBe(
+      true,
+    );
+    expect(
+      responseProviderMatches('openrouter', slug, served([entry('Amazon Bedrock', snapshot)])),
+    ).toBe(true);
+    for (const endpointModel of [
+      // The plain slug in the endpoint field is not the pinned snapshot.
+      slug,
+      // Another dated snapshot of the same model.
+      `${slug}-20260927`,
+      `${slug}-20261201`,
+      // Near misses.
+      `${snapshot}-`,
+      `${snapshot} `,
+      snapshot.toUpperCase(),
+      'anthropic/claude-sonnet-5.5-latest',
+      undefined,
+      null,
+      20260928,
+    ]) {
+      expect(
+        responseProviderMatches('openrouter', slug, served([entry('Google', endpointModel)])),
+      ).toBe(false);
+      expect(
+        responseProviderMatches(
+          'openrouter',
+          slug,
+          served([entry('Amazon Bedrock', endpointModel)]),
+        ),
+      ).toBe(false);
+    }
+    // The snapshot on an unselected entry does not rescue a selected entry
+    // that names something else.
+    expect(
+      responseProviderMatches(
+        'openrouter',
+        slug,
+        served([entry('Google', slug), entry('Amazon Bedrock', snapshot, false)]),
+      ),
+    ).toBe(false);
+    // A provider outside the pin fails even with the exact snapshot.
+    for (const provider of ['Anthropic', 'Azure', 'google-vertex/global']) {
+      expect(responseProviderMatches('openrouter', slug, served([entry(provider, snapshot)]))).toBe(
+        false,
+      );
+    }
+  });
+
+  it('keeps the top-level response model check on the requested slug', () => {
+    const slug = OPENROUTER_PINNED_MODEL;
+    expect(responseModelMatches('openrouter', slug, slug)).toBe(true);
+    expect(responseModelMatches('openrouter', slug, OPENROUTER_PINNED_MODEL_SNAPSHOT)).toBe(false);
   });
 });

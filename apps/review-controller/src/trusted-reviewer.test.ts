@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { GitHubAppClient, GitTreeEntry, PullRequestFile } from './github-app.js';
 import { diffReviewLines, indexReviewBlob, planReviewChunks, splitLines } from './review-chunks.js';
 import { INDEX_VERSION, MAX_MODEL_INPUT_BYTES, MAX_REVIEW_CHUNKS } from './review-limits.js';
+import { OPENROUTER_PINNED_MODEL, OPENROUTER_PINNED_MODEL_SNAPSHOT } from './review-provider.js';
 import type { ChangedFileContent, ManifestFile, PullRequestSnapshot } from './snapshot.js';
 import { trustedReviewBinding } from './trusted-review-binding.js';
 import {
@@ -414,6 +415,64 @@ describe('trusted reviewer', () => {
           fetchImpl: fetchImpl as unknown as typeof fetch,
         }),
       ).rejects.toMatchObject({ code: expected });
+    }
+  });
+
+  it('accepts the pinned model snapshot reported by either pinned endpoint', async () => {
+    for (const provider of ['Google', 'Amazon Bedrock']) {
+      const echo = echoingFetch();
+      const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+        const response = await echo(url, init);
+        const value = (await response.json()) as Record<string, unknown>;
+        return Response.json({
+          ...value,
+          model: OPENROUTER_PINNED_MODEL,
+          ...pinnedServing(provider),
+        });
+      });
+      const decision = await requestStructuredReview({
+        snapshot,
+        provider: 'openrouter',
+        apiKey: 'or-key',
+        model: OPENROUTER_PINNED_MODEL,
+        policyVersion: 'review-policy-1',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      });
+      expect(decision.verdict).toBe('approve');
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('refuses a selected endpoint that does not name the pinned model snapshot', async () => {
+    const cases: Record<string, unknown>[] = [
+      // The plain slug in the endpoint field is not the pinned snapshot.
+      pinnedServing('Google', 1, OPENROUTER_PINNED_MODEL),
+      pinnedServing('Amazon Bedrock', 1, OPENROUTER_PINNED_MODEL),
+      // Another dated snapshot of the same model.
+      pinnedServing('Google', 1, `${OPENROUTER_PINNED_MODEL}-20260927`),
+      pinnedServing('Google', 1, `${OPENROUTER_PINNED_MODEL}-20261201`),
+      pinnedServing('Amazon Bedrock', 1, `${OPENROUTER_PINNED_MODEL}-20261201`),
+      pinnedServing('Google', 1, null),
+      // A provider outside the pin, even with the exact snapshot.
+      pinnedServing('Anthropic'),
+    ];
+    for (const extra of cases) {
+      const echo = echoingFetch();
+      const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+        const response = await echo(url, init);
+        const value = (await response.json()) as Record<string, unknown>;
+        return Response.json({ ...value, model: OPENROUTER_PINNED_MODEL, ...extra });
+      });
+      await expect(
+        requestStructuredReview({
+          snapshot,
+          provider: 'openrouter',
+          apiKey: 'or-key',
+          model: OPENROUTER_PINNED_MODEL,
+          policyVersion: 'review-policy-1',
+          fetchImpl: fetchImpl as unknown as typeof fetch,
+        }),
+      ).rejects.toMatchObject({ code: 'review_provider_mismatch' });
     }
   });
 
@@ -1971,24 +2030,35 @@ function gitBlob(text: string): { sha: string; bytes: Buffer } {
   };
 }
 
-function pinnedServing(provider = 'Google', selectedCount = 1): Record<string, unknown> {
+/**
+ * OpenRouter routing metadata in the shape captured live on 2026-12-08: the
+ * top-level response model and metadata.requested are the pinned slug, while
+ * every endpoint entry names the dated snapshot.
+ */
+function pinnedServing(
+  provider = 'Google',
+  selectedCount = 1,
+  endpointModel: unknown = OPENROUTER_PINNED_MODEL_SNAPSHOT,
+): Record<string, unknown> {
+  const other = provider === 'Amazon Bedrock' ? 'Google' : 'Amazon Bedrock';
   const available = [
-    { provider: 'Anthropic', model: 'anthropic/claude-sonnet-5.5', selected: false },
+    { provider: other, model: endpointModel, selected: false },
     ...Array.from({ length: selectedCount }, () => ({
       provider,
-      model: 'anthropic/claude-sonnet-5.5',
+      model: endpointModel,
       selected: true,
     })),
   ];
   return {
     openrouter_metadata: {
-      requested: 'anthropic/claude-sonnet-5.5',
+      requested: OPENROUTER_PINNED_MODEL,
       strategy: 'direct',
-      region: 'iad',
-      summary: 'test',
+      region: 'ATL',
+      summary: 'available=2, selected=Google',
       attempt: 1,
       is_byok: false,
-      endpoints: { available, total: available.length },
+      endpoints: { available, total: 10 },
+      generation_time: 679,
     },
   };
 }
