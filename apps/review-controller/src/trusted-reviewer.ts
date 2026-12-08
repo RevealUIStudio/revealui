@@ -1,6 +1,13 @@
 import { type GitHubAppClient, GitHubAppError } from './github-app.js';
 import type { ClaimedWebhook } from './inbox.js';
 import {
+  classifyModelHttpError,
+  MAX_MODEL_RATE_LIMIT_RETRIES,
+  MAX_MODEL_RETRY_WAIT_MS,
+  MODEL_RATE_LIMITED,
+  readBoundedErrorBody,
+} from './model-errors.js';
+import {
   coverageMatchesPlan,
   type IntegrationReport,
   planReviewChunks,
@@ -162,6 +169,8 @@ export async function requestStructuredReview(input: {
   policyVersion: string;
   fetchImpl?: typeof fetch;
   limits?: Partial<ReviewChunkLimits>;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
 }): Promise<ReviewDecision> {
   if (!(input.apiKey && /^[A-Za-z0-9._-]{1,128}$/.test(input.model)))
     throw new GitHubAppError('invalid_model_configuration');
@@ -173,6 +182,8 @@ export async function requestStructuredReview(input: {
   });
   const limits = resolveReviewChunkLimits(input.limits);
   const fetchImpl = input.fetchImpl ?? fetch;
+  const sleep = input.sleep ?? defaultSleep;
+  const now = input.now ?? Date.now;
   const only = plan.chunks[0];
   if (plan.mode === 'single') {
     if (!only) throw new GitHubAppError('review_chunk_coverage_mismatch');
@@ -182,6 +193,8 @@ export async function requestStructuredReview(input: {
       payload: only.input,
       instructions: REVIEW_INSTRUCTIONS,
       fetchImpl,
+      sleep,
+      now,
       expectedHeadSha: binding.headSha,
       expectedChunkSha256: readChunkSha256(only.input),
     });
@@ -202,6 +215,8 @@ export async function requestStructuredReview(input: {
           payload: chunk.input,
           instructions: CHUNK_INSTRUCTIONS,
           fetchImpl,
+          sleep,
+          now,
           expectedHeadSha: binding.headSha,
           expectedChunkSha256: readChunkSha256(chunk.input),
         }),
@@ -223,6 +238,8 @@ export async function requestStructuredReview(input: {
       payload: integrationInput.input,
       instructions: INTEGRATION_INSTRUCTIONS,
       fetchImpl,
+      sleep,
+      now,
       expectedHeadSha: binding.headSha,
       expectedChunkSha256: readChunkSha256(integrationInput.input),
       expectedIntegration: plan.integration,
@@ -309,13 +326,68 @@ async function callModel(input: {
   payload: string;
   instructions: string;
   fetchImpl: typeof fetch;
+  sleep: (ms: number) => Promise<void>;
+  now: () => number;
   expectedHeadSha: string;
   expectedChunkSha256: string;
   expectedIntegration?: IntegrationReport;
 }): Promise<ReviewDecision> {
-  let response: Response;
+  const response = await postModelWithBoundedRetry(input);
+  return parseModelResponse(response, input);
+}
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * One model call with a bounded wait on a per-minute rate limit.
+ * An exhausted quota, a missing or long reset hint, or a third refusal stops
+ * with a stable code so the sweep can stop instead of refusing every PR.
+ */
+async function postModelWithBoundedRetry(input: {
+  apiKey: string;
+  model: string;
+  payload: string;
+  instructions: string;
+  fetchImpl: typeof fetch;
+  sleep: (ms: number) => Promise<void>;
+  now: () => number;
+  expectedIntegration?: IntegrationReport;
+}): Promise<Response> {
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await postModel(input);
+    if (response.ok) return response;
+    const refused = classifyModelHttpError({
+      status: response.status,
+      headers: response.headers,
+      bodyText: await readBoundedErrorBody(response),
+      now: input.now(),
+    });
+    const wait = refused.retryAfterMs;
+    if (
+      refused.code === MODEL_RATE_LIMITED &&
+      wait !== undefined &&
+      wait <= MAX_MODEL_RETRY_WAIT_MS &&
+      attempt < MAX_MODEL_RATE_LIMIT_RETRIES
+    ) {
+      await input.sleep(wait);
+      continue;
+    }
+    throw new GitHubAppError(refused.code, wait === undefined ? undefined : input.now() + wait);
+  }
+}
+
+async function postModel(input: {
+  apiKey: string;
+  model: string;
+  payload: string;
+  instructions: string;
+  fetchImpl: typeof fetch;
+  expectedIntegration?: IntegrationReport;
+}): Promise<Response> {
   try {
-    response = await input.fetchImpl(OPENAI_RESPONSES_URL, {
+    return await input.fetchImpl(OPENAI_RESPONSES_URL, {
       method: 'POST',
       redirect: 'error',
       signal: AbortSignal.timeout(180_000),
@@ -342,7 +414,16 @@ async function callModel(input: {
   } catch {
     throw new GitHubAppError('review_model_unavailable');
   }
-  if (!response.ok) throw new GitHubAppError(`review_model_http_${response.status}`);
+}
+
+async function parseModelResponse(
+  response: Response,
+  input: {
+    expectedHeadSha: string;
+    expectedChunkSha256: string;
+    expectedIntegration?: IntegrationReport;
+  },
+): Promise<ReviewDecision> {
   let raw: string;
   try {
     raw = await response.text();

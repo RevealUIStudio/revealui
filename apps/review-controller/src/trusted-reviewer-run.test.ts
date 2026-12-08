@@ -114,4 +114,43 @@ describe('trusted reviewer sweep', () => {
     expect(other).toBe(1);
     expect(reviewSweepExitCode(other)).toBe(1);
   });
+  it('stops the sweep on the first model provider refusal and still exits 1', async () => {
+    for (const code of ['review_model_quota_exhausted', 'review_model_rate_limited']) {
+      const lines: string[] = [];
+      const seen: number[] = [];
+      const failures = await runTrustedReviewSweep({
+        pullRequests: [10, 11, 12, 13],
+        scheduled: true,
+        reviewPullRequest: async (number) => {
+          seen.push(number);
+          if (number === 10) throw new GitHubAppError('review_file_too_large_for_model');
+          if (number === 11) throw new GitHubAppError(code);
+        },
+        write: (line) => {
+          lines.push(line);
+        },
+      });
+      expect(seen).toEqual([10, 11]);
+      expect(failures).toBe(1);
+      expect(reviewSweepExitCode(failures)).toBe(1);
+      const log = lines.join('');
+      expect(log).toContain(`PR #11 failed: ${code}`);
+      expect(log).toContain('2 pull requests deferred to the next run');
+    }
+  });
+
+  it('keeps sweeping after an ordinary model HTTP error', async () => {
+    const seen: number[] = [];
+    const failures = await runTrustedReviewSweep({
+      pullRequests: [20, 21],
+      scheduled: true,
+      reviewPullRequest: async (number) => {
+        seen.push(number);
+        if (number === 20) throw new GitHubAppError('review_model_http_500');
+      },
+      write: () => undefined,
+    });
+    expect(seen).toEqual([20, 21]);
+    expect(failures).toBe(1);
+  });
 });

@@ -149,3 +149,31 @@ describe('security review gate expected head', () => {
     expect(gate.parseExpectHead(['--expect-head', HEAD])).toBe(HEAD);
   });
 });
+
+describe('trusted reviewer trigger', () => {
+  const reviewer = read('.github/workflows/trusted-reviewer.yml');
+
+  it('runs from the default branch through the relay, never a base-loaded PR trigger', () => {
+    expect(reviewer).toContain('workflow_run:');
+    expect(reviewer).toContain('workflows: [PR Event Relay]');
+    expect(reviewer).toContain("github.event.workflow_run.event == 'pull_request'");
+    expect(reviewer).toContain(
+      'github.event.workflow_run.head_repository.full_name == github.repository',
+    );
+    expect(reviewer.includes('pull_request_target')).toBe(false);
+    expect(reviewer.includes('pull_request.head')).toBe(false);
+    expect(reviewer.includes(['ref: $', '{{ github.event.workflow_run.head'].join(''))).toBe(false);
+    expect(reviewer).toContain(['ref: $', '{{ github.workflow_sha }}'].join(''));
+    expect(reviewer).toContain('persist-credentials: false');
+    expect(reviewer).toContain('node scripts/ci/resolve-relay-pr.mjs');
+    expect(reviewer).toContain(
+      ['REVIEW_PULL_REQUEST_NUMBER: $', '{{ steps.pr.outputs.number }}'].join(''),
+    );
+  });
+
+  it('reviews only pull requests into test and keeps the sweep', () => {
+    expect(reviewer).toContain("steps.pr.outputs.base == 'test'");
+    expect(reviewer).toContain("- cron: '17,47 * * * *'");
+    expect(reviewer).toContain('cancel-in-progress: false');
+  });
+});
