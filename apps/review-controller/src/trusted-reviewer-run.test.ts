@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { GitHubAppError } from './github-app.js';
 import { REVIEW_SIZE_LIMIT_CODES } from './review-limits.js';
@@ -207,7 +209,7 @@ describe('reviewer model configuration', () => {
         REVIEW_PROVIDER: 'openrouter',
         OPENROUTER_API_KEY: 'k',
       }),
-    ).toThrow('REVIEW_MODEL is not a valid openrouter model name');
+    ).toThrow('REVIEW_MODEL must be the pinned openrouter model anthropic/claude-sonnet-5.5');
     expect(() =>
       readReviewerModelConfig({
         ...base,
@@ -216,5 +218,101 @@ describe('reviewer model configuration', () => {
         OPENROUTER_API_KEY: 'k',
       }),
     ).toThrow('invalid REVIEW_POLICY_VERSION');
+  });
+});
+
+describe('reviewer provider selection and key gating', () => {
+  const pinned = { REVIEW_MODEL: 'anthropic/claude-sonnet-5.5', REVIEW_POLICY_VERSION: 'policy-2' };
+
+  it('fails closed on a missing, empty, or blank provider', () => {
+    for (const value of [undefined, '', '   ', '\n']) {
+      expect(() =>
+        readReviewerModelConfig({
+          ...pinned,
+          REVIEW_PROVIDER: value,
+          OPENROUTER_API_KEY: 'or-key',
+          OPENAI_API_KEY: 'oa-key',
+        }),
+      ).toThrow('REVIEW_PROVIDER is required');
+    }
+  });
+
+  it('uses only the key that matches the provider', () => {
+    expect(
+      readReviewerModelConfig({
+        ...pinned,
+        REVIEW_PROVIDER: 'openrouter',
+        OPENROUTER_API_KEY: 'or-key',
+        OPENAI_API_KEY: 'oa-key',
+      }).apiKey,
+    ).toBe('or-key');
+    expect(
+      readReviewerModelConfig({
+        REVIEW_PROVIDER: 'openai',
+        REVIEW_MODEL: 'gpt-6.1-sol',
+        REVIEW_POLICY_VERSION: 'policy-2',
+        OPENROUTER_API_KEY: 'or-key',
+        OPENAI_API_KEY: 'oa-key',
+      }).apiKey,
+    ).toBe('oa-key');
+    expect(() =>
+      readReviewerModelConfig({
+        ...pinned,
+        REVIEW_PROVIDER: 'openrouter',
+        OPENROUTER_API_KEY: ' ',
+        OPENAI_API_KEY: 'oa-key',
+      }),
+    ).toThrow('OPENROUTER_API_KEY is required');
+    expect(() =>
+      readReviewerModelConfig({
+        REVIEW_PROVIDER: 'openai',
+        REVIEW_MODEL: 'gpt-6.1-sol',
+        REVIEW_POLICY_VERSION: 'policy-2',
+        OPENROUTER_API_KEY: 'or-key',
+      }),
+    ).toThrow('OPENAI_API_KEY is required');
+  });
+
+  it('rejects any OpenRouter model variable other than the pinned model', () => {
+    for (const model of [
+      'anthropic/claude-opus-5.5',
+      'anthropic/claude-sonnet-5.5-20261201',
+      'anthropic/claude-sonnet-5.5:free',
+      'openrouter/auto',
+    ]) {
+      expect(() =>
+        readReviewerModelConfig({
+          ...pinned,
+          REVIEW_MODEL: model,
+          REVIEW_PROVIDER: 'openrouter',
+          OPENROUTER_API_KEY: 'or-key',
+        }),
+      ).toThrow('REVIEW_MODEL must be the pinned openrouter model anthropic/claude-sonnet-5.5');
+    }
+  });
+
+  it('passes each provider key to the workflow step only for its own provider', () => {
+    const workflow = readFileSync(
+      fileURLToPath(new URL('../../../.github/workflows/trusted-reviewer.yml', import.meta.url)),
+      'utf8',
+    );
+    const env = (name: string) =>
+      workflow
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line.startsWith(`${name}:`));
+    // Build the GitHub expression text without a template placeholder literal.
+    const expr = (body: string) => ['$', '{{ ', body, ' }}'].join('');
+    expect(env('REVIEW_PROVIDER')).toEqual([
+      `REVIEW_PROVIDER: ${expr('vars.REVEALFLEET_REVIEW_PROVIDER')}`,
+    ]);
+    expect(env('OPENAI_API_KEY')).toEqual([
+      `OPENAI_API_KEY: ${expr("vars.REVEALFLEET_REVIEW_PROVIDER == 'openai' && secrets.REVEALFLEET_REVIEWER_OPENAI_API_KEY || ''")}`,
+    ]);
+    expect(env('OPENROUTER_API_KEY')).toEqual([
+      `OPENROUTER_API_KEY: ${expr("vars.REVEALFLEET_REVIEW_PROVIDER == 'openrouter' && secrets.REVEALFLEET_REVIEWER_OPENROUTER_API_KEY || ''")}`,
+    ]);
+    expect(workflow.match(/secrets\.REVEALFLEET_REVIEWER_OPENAI_API_KEY/g)).toHaveLength(1);
+    expect(workflow.match(/secrets\.REVEALFLEET_REVIEWER_OPENROUTER_API_KEY/g)).toHaveLength(1);
   });
 });

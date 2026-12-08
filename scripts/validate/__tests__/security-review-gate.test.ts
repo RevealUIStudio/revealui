@@ -141,7 +141,7 @@ describe('classifyFiles: validator data, validator runner, and main CI workflow'
       classifyFiles([
         'scripts/validate/raw-sql.ts',
         'scripts/sync/secret-path-drift.ts',
-        'scripts/ci/__tests__/run-base-validators.test.ts',
+        'scripts/cleanup/run-base-validators.ts',
         '.github/workflows/deploy-test.yml',
       ]),
     ).toEqual([]);

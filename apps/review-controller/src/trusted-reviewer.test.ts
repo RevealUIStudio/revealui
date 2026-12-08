@@ -327,7 +327,7 @@ describe('trusted reviewer', () => {
     const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
       const response = await echo(url, init);
       const value = (await response.json()) as Record<string, unknown>;
-      return Response.json({ ...value, model: 'anthropic/claude-sonnet-5.5' });
+      return Response.json({ ...value, model: 'anthropic/claude-sonnet-5.5', ...pinnedServing() });
     });
     const decision = await requestStructuredReview({
       snapshot,
@@ -343,12 +343,19 @@ describe('trusted reviewer', () => {
     expect(url).toBe('https://openrouter.ai/api/v1/responses');
     expect(init?.redirect).toBe('error');
     expect(new Headers(init?.headers).get('authorization')).toBe('Bearer or-key');
+    expect(new Headers(init?.headers).get('x-openrouter-metadata')).toBe('enabled');
     const request = JSON.parse(String(init?.body));
     expect(request).toMatchObject({
       model: 'anthropic/claude-sonnet-5.5',
       store: false,
       max_output_tokens: 5000,
-      provider: { require_parameters: true, zdr: true },
+      provider: {
+        order: ['google-vertex/global', 'amazon-bedrock'],
+        only: ['google-vertex/global', 'amazon-bedrock'],
+        allow_fallbacks: false,
+        zdr: true,
+        require_parameters: true,
+      },
       text: { format: { type: 'json_schema', strict: true } },
     });
     expect(request.tools).toBeUndefined();
@@ -362,7 +369,7 @@ describe('trusted reviewer', () => {
     const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
       const response = await echo(url, init);
       const value = (await response.json()) as Record<string, unknown>;
-      return Response.json({ ...value, model: 'anthropic/claude-haiku-5' });
+      return Response.json({ ...value, ...pinnedServing(), model: 'anthropic/claude-haiku-5' });
     });
     await expect(
       requestStructuredReview({
@@ -374,6 +381,55 @@ describe('trusted reviewer', () => {
         fetchImpl: fetchImpl as unknown as typeof fetch,
       }),
     ).rejects.toMatchObject({ code: 'review_model_mismatch' });
+  });
+
+  it('refuses an OpenRouter response served outside the provider pin', async () => {
+    const cases: Record<string, unknown>[] = [
+      {},
+      { openrouter_metadata: null },
+      pinnedServing('Anthropic'),
+      pinnedServing('Azure'),
+      pinnedServing('Google', 2),
+      pinnedServing('Google', 0),
+      { model: 'anthropic/claude-sonnet-5.5-20261201', ...pinnedServing() },
+    ];
+    for (const extra of cases) {
+      const echo = echoingFetch();
+      const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+        const response = await echo(url, init);
+        const value = (await response.json()) as Record<string, unknown>;
+        return Response.json({ ...value, model: 'anthropic/claude-sonnet-5.5', ...extra });
+      });
+      const expected =
+        'model' in extra && extra.model !== 'anthropic/claude-sonnet-5.5'
+          ? 'review_model_mismatch'
+          : 'review_provider_mismatch';
+      await expect(
+        requestStructuredReview({
+          snapshot,
+          provider: 'openrouter',
+          apiKey: 'or-key',
+          model: 'anthropic/claude-sonnet-5.5',
+          policyVersion: 'review-policy-1',
+          fetchImpl: fetchImpl as unknown as typeof fetch,
+        }),
+      ).rejects.toMatchObject({ code: expected });
+    }
+  });
+
+  it('refuses any OpenRouter model other than the pinned one before calling', async () => {
+    const fetchImpl = vi.fn(async () => modelDecision('approve'));
+    await expect(
+      requestStructuredReview({
+        snapshot,
+        provider: 'openrouter',
+        apiKey: 'or-key',
+        model: 'anthropic/claude-opus-5.5',
+        policyVersion: 'review-policy-1',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_model_configuration' });
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it('stops on OpenRouter missing credits without retrying', async () => {
@@ -1912,5 +1968,27 @@ function gitBlob(text: string): { sha: string; bytes: Buffer } {
   return {
     bytes,
     sha: createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex'),
+  };
+}
+
+function pinnedServing(provider = 'Google', selectedCount = 1): Record<string, unknown> {
+  const available = [
+    { provider: 'Anthropic', model: 'anthropic/claude-sonnet-5.5', selected: false },
+    ...Array.from({ length: selectedCount }, () => ({
+      provider,
+      model: 'anthropic/claude-sonnet-5.5',
+      selected: true,
+    })),
+  ];
+  return {
+    openrouter_metadata: {
+      requested: 'anthropic/claude-sonnet-5.5',
+      strategy: 'direct',
+      region: 'iad',
+      summary: 'test',
+      attempt: 1,
+      is_byok: false,
+      endpoints: { available, total: available.length },
+    },
   };
 }

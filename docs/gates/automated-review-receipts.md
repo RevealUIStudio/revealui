@@ -151,7 +151,13 @@ and an unknown provider or a missing key stops the run. The review binding
 records the bound model identifier: the bare model name for `openai`, and
 `openrouter.<vendor>.<model>` for `openrouter` (for example
 `openrouter.anthropic.claude-sonnet-5.5` for `anthropic/claude-sonnet-5.5`).
-The receipt `system` label follows the same identifier. The controller's
+The receipt `system` label follows the same identifier. The OpenRouter path is
+pinned in `review-provider.ts`: `REVEALFLEET_REVIEW_MODEL` must equal the
+pinned model, requests route only to the pinned zero data retention
+endpoints with fallbacks off, and a response whose model or serving provider
+(reported in `openrouter_metadata`) is outside the pin fails with
+`review_model_mismatch` or `review_provider_mismatch`. Changing the model or
+the endpoints is a reviewed code change. The controller's
 separate Fly app must receive matching `REVIEW_RECEIPT_REVIEWER_LOGIN`,
 `REVIEW_RECEIPT_REVIEWER_ID`, `REVIEW_RECEIPT_REVIEWER_MODEL`, and
 `REVIEW_RECEIPT_REVIEWER_POLICY_VERSION` settings before positive shadow
