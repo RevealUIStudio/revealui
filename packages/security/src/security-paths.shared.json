@@ -49,6 +49,10 @@
     ".husky/pre-push",
     "package.json",
     ".github/workflows/security-review-gate",
+    ".github/workflows/trusted-gate-judge",
+    ".github/workflows/pr-event-relay",
+    "scripts/ci/resolve-relay-pr",
+    "scripts/ci/publish-check",
     ".github/workflows/sec-audit-label-guard",
     ".github/workflows/security.yml",
     "packages/harnesses/",
@@ -62,6 +66,10 @@
     "scripts/validate/raw-sql-allowlist.json",
     "scripts/sync/secret-paths.ts",
     "scripts/ci/run-base-validators.mjs",
-    ".github/workflows/ci.yml"
+    ".github/workflows/ci.yml",
+    "apps/review-controller/",
+    ".github/workflows/trusted-reviewer",
+    ".github/actions/",
+    "scripts/ci/"
   ]
 }

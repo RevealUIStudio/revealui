@@ -66,6 +66,10 @@
     "scripts/validate/raw-sql-allowlist.json",
     "scripts/sync/secret-paths.ts",
     "scripts/ci/run-base-validators.mjs",
-    ".github/workflows/ci.yml"
+    ".github/workflows/ci.yml",
+    "apps/review-controller/",
+    ".github/workflows/trusted-reviewer",
+    ".github/actions/",
+    "scripts/ci/"
   ]
 }

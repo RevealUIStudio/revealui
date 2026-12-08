@@ -40,10 +40,45 @@ const REVIEW_PROVIDERS: Readonly<Record<ReviewProviderId, ReviewProviderSpec>> =
 export const OPENROUTER_BINDING_PREFIX = 'openrouter.';
 
 const OPENAI_MODEL = /^[A-Za-z0-9._-]{1,128}$/;
-// One vendor segment and one model segment. Variant suffixes (":free"),
-// floating aliases ("~vendor/latest") and OpenRouter's own routers
-// ("openrouter/auto") are refused because they do not name one fixed model.
-const OPENROUTER_MODEL = /^([a-z0-9][a-z0-9-]{0,63})\/([A-Za-z0-9][A-Za-z0-9._-]{0,127})$/;
+
+/**
+ * The only OpenRouter model the trusted reviewer may use. A repository
+ * variable that names any other model stops the run, so the model cannot be
+ * swapped without a reviewed code change.
+ */
+export const OPENROUTER_PINNED_MODEL = 'anthropic/claude-sonnet-5.5';
+
+/**
+ * Endpoint slugs the pinned model may be served from, in preference order.
+ * Both are zero data retention endpoints for the pinned model. An endpoint
+ * that cannot honor the strict JSON schema is skipped by require_parameters.
+ */
+export const OPENROUTER_PINNED_ENDPOINTS = Object.freeze([
+  'google-vertex/global',
+  'amazon-bedrock',
+] as const);
+
+/**
+ * OpenRouter reports the serving provider by display name in
+ * openrouter_metadata, not by endpoint slug. Each pinned slug maps to the one
+ * display name OpenRouter lists for it on the pinned model.
+ */
+export const OPENROUTER_PINNED_PROVIDER_NAMES: Readonly<Record<string, string>> = Object.freeze({
+  'google-vertex/global': 'Google',
+  'amazon-bedrock': 'Amazon Bedrock',
+});
+
+/** Provider routing sent with every OpenRouter request. No fallback leaves the pin. */
+export function openRouterPinnedRouting(): Record<string, unknown> {
+  return {
+    order: [...OPENROUTER_PINNED_ENDPOINTS],
+    only: [...OPENROUTER_PINNED_ENDPOINTS],
+    allow_fallbacks: false,
+    zdr: true,
+    require_parameters: true,
+  };
+}
+
 const BOUND_MODEL = /^[A-Za-z0-9._-]{1,128}$/;
 
 export function isReviewProviderId(value: string): value is ReviewProviderId {
@@ -64,8 +99,7 @@ export function reviewProviderSpec(provider: ReviewProviderId): ReviewProviderSp
 export function isValidReviewModel(provider: ReviewProviderId, model: string): boolean {
   if (provider === 'openai') return OPENAI_MODEL.test(model);
   if (provider !== 'openrouter') return false;
-  const match = OPENROUTER_MODEL.exec(model);
-  return match !== null && match[1] !== 'openrouter';
+  return model === OPENROUTER_PINNED_MODEL;
 }
 
 /**
@@ -92,10 +126,10 @@ export function reviewSystemForBoundModel(boundModel: string): string {
 }
 
 /**
- * OpenRouter reports the model that served the request. A different model
- * would make the binding dishonest, so only the requested slug, or the same
- * slug with a dated snapshot suffix, is accepted. OpenAI responses keep the
- * existing behavior and are not compared.
+ * OpenRouter reports the model that served the request. Any other value,
+ * including a dated snapshot of the same model, would make the binding
+ * dishonest, so only the exact requested slug is accepted. OpenAI responses
+ * keep the existing behavior and are not compared.
  */
 export function responseModelMatches(
   provider: ReviewProviderId,
@@ -103,10 +137,37 @@ export function responseModelMatches(
   returned: unknown,
 ): boolean {
   if (provider !== 'openrouter') return true;
-  if (typeof returned !== 'string') return false;
-  if (returned === requested) return true;
-  return (
-    returned.startsWith(`${requested}-`) &&
-    /^[0-9-]{4,16}$/.test(returned.slice(requested.length + 1))
+  return typeof returned === 'string' && returned === requested;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The serving provider must be inside the pin. OpenRouter reports it only when
+ * the request opts in with the metadata header, under
+ * openrouter_metadata.endpoints.available, where exactly one entry carries
+ * selected: true. Missing metadata, no selected entry, more than one, a
+ * provider outside the pin, or a different model all fail.
+ */
+export function responseProviderMatches(
+  provider: ReviewProviderId,
+  requested: string,
+  response: Record<string, unknown>,
+): boolean {
+  if (provider !== 'openrouter') return true;
+  const metadata = response.openrouter_metadata;
+  if (!isRecord(metadata)) return false;
+  if (metadata.requested !== undefined && metadata.requested !== requested) return false;
+  const endpoints = metadata.endpoints;
+  if (!(isRecord(endpoints) && Array.isArray(endpoints.available))) return false;
+  const selected = endpoints.available.filter(
+    (entry) => isRecord(entry) && entry.selected === true,
   );
+  if (selected.length !== 1) return false;
+  const chosen = selected[0];
+  if (!isRecord(chosen) || chosen.model !== requested) return false;
+  const allowed = Object.values(OPENROUTER_PINNED_PROVIDER_NAMES);
+  return typeof chosen.provider === 'string' && allowed.includes(chosen.provider);
 }
