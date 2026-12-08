@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   isValidReviewModel,
+  OPENROUTER_PINNED_ENDPOINTS,
+  OPENROUTER_PINNED_MODEL,
+  OPENROUTER_PINNED_PROVIDER_NAMES,
+  openRouterPinnedRouting,
   parseReviewProvider,
   REVIEW_PROVIDER_IDS,
   responseModelMatches,
+  responseProviderMatches,
   reviewModelBindingId,
   reviewProviderSpec,
   reviewSystemForBoundModel,
@@ -41,8 +46,10 @@ describe('review provider allowlist', () => {
     expect(isValidReviewModel('openai', 'gpt-6.1-sol')).toBe(true);
     expect(isValidReviewModel('openai', 'anthropic/claude-sonnet-5.5')).toBe(false);
     expect(isValidReviewModel('openrouter', 'anthropic/claude-sonnet-5.5')).toBe(true);
-    expect(isValidReviewModel('openrouter', 'anthropic/claude-opus-5.5')).toBe(true);
     for (const model of [
+      'anthropic/claude-opus-5.5',
+      'anthropic/claude-sonnet-5.5-20261201',
+      ' anthropic/claude-sonnet-5.5',
       'claude-sonnet-5.5',
       'anthropic/claude-sonnet-5.5:free',
       '~anthropic/claude-sonnet-latest',
@@ -79,10 +86,66 @@ describe('review provider allowlist', () => {
   it('accepts only the requested OpenRouter model in a response', () => {
     const slug = 'anthropic/claude-sonnet-5.5';
     expect(responseModelMatches('openrouter', slug, slug)).toBe(true);
-    expect(responseModelMatches('openrouter', slug, `${slug}-20261201`)).toBe(true);
+    expect(responseModelMatches('openrouter', slug, `${slug}-20261201`)).toBe(false);
     expect(responseModelMatches('openrouter', slug, 'anthropic/claude-haiku-5')).toBe(false);
     expect(responseModelMatches('openrouter', slug, `${slug}-mini`)).toBe(false);
     expect(responseModelMatches('openrouter', slug, undefined)).toBe(false);
     expect(responseModelMatches('openai', 'gpt-6.1-sol', undefined)).toBe(true);
+  });
+
+  it('pins one model and the exact provider routing', () => {
+    expect(OPENROUTER_PINNED_MODEL).toBe('anthropic/claude-sonnet-5.5');
+    expect(OPENROUTER_PINNED_ENDPOINTS).toEqual(['google-vertex/global', 'amazon-bedrock']);
+    expect(Object.isFrozen(OPENROUTER_PINNED_ENDPOINTS)).toBe(true);
+    expect(openRouterPinnedRouting()).toEqual({
+      order: ['google-vertex/global', 'amazon-bedrock'],
+      only: ['google-vertex/global', 'amazon-bedrock'],
+      allow_fallbacks: false,
+      zdr: true,
+      require_parameters: true,
+    });
+    expect(Object.keys(OPENROUTER_PINNED_PROVIDER_NAMES)).toEqual([...OPENROUTER_PINNED_ENDPOINTS]);
+    const routing = openRouterPinnedRouting();
+    (routing.only as string[]).push('anthropic');
+    expect(openRouterPinnedRouting().only).toEqual(['google-vertex/global', 'amazon-bedrock']);
+  });
+
+  it('accepts only a serving provider inside the pin', () => {
+    const slug = OPENROUTER_PINNED_MODEL;
+    const served = (available: unknown, extra: Record<string, unknown> = {}) => ({
+      model: slug,
+      openrouter_metadata: { requested: slug, endpoints: { available, total: 3 }, ...extra },
+    });
+    const entry = (provider: string, selected: boolean, model = slug) => ({
+      provider,
+      model,
+      selected,
+    });
+    expect(responseProviderMatches('openrouter', slug, served([entry('Google', true)]))).toBe(true);
+    expect(
+      responseProviderMatches(
+        'openrouter',
+        slug,
+        served([entry('Anthropic', false), entry('Amazon Bedrock', true)]),
+      ),
+    ).toBe(true);
+    for (const response of [
+      { model: slug },
+      { model: slug, openrouter_metadata: null },
+      { model: slug, openrouter_metadata: { requested: slug } },
+      served('Google'),
+      served([]),
+      served([entry('Google', false)]),
+      served([entry('Anthropic', true)]),
+      served([entry('Azure', true)]),
+      served([entry('google-vertex/global', true)]),
+      served([entry('Google', true), entry('Amazon Bedrock', true)]),
+      served([entry('Google', true, 'anthropic/claude-haiku-5')]),
+      served([entry('Google', true)], { requested: 'anthropic/claude-opus-5.5' }),
+      served([{ provider: 'Google', model: slug, selected: 'true' }]),
+    ]) {
+      expect(responseProviderMatches('openrouter', slug, response)).toBe(false);
+    }
+    expect(responseProviderMatches('openai', 'gpt-6.1-sol', {})).toBe(true);
   });
 });

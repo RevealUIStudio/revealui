@@ -4,6 +4,7 @@ import { isReviewSizeLimitCode } from './review-limits.js';
 import {
   isReviewProviderId,
   isValidReviewModel,
+  OPENROUTER_PINNED_MODEL,
   REVIEW_PROVIDER_IDS,
   type ReviewProviderId,
   reviewModelBindingId,
@@ -85,6 +86,8 @@ export function readReviewerModelConfig(
   const spec = reviewProviderSpec(providerText);
   const apiKey = read(spec.apiKeyEnv);
   const model = read('REVIEW_MODEL');
+  if (spec.id === 'openrouter' && model !== OPENROUTER_PINNED_MODEL)
+    throw new Error(`REVIEW_MODEL must be the pinned openrouter model ${OPENROUTER_PINNED_MODEL}`);
   if (!isValidReviewModel(spec.id, model))
     throw new Error(`REVIEW_MODEL is not a valid ${spec.id} model name`);
   const policyVersion = read('REVIEW_POLICY_VERSION');

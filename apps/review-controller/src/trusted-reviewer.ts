@@ -19,8 +19,10 @@ import {
 } from './review-chunks.js';
 import type { ReviewChunkLimits } from './review-limits.js';
 import {
+  openRouterPinnedRouting,
   type ReviewProviderId,
   responseModelMatches,
+  responseProviderMatches,
   reviewModelBindingId,
   reviewProviderSpec,
 } from './review-provider.js';
@@ -419,19 +421,24 @@ async function postModel(input: {
       },
     },
   };
-  // Route only to OpenRouter endpoints that honor every parameter, so the
-  // strict JSON schema is never silently dropped by a weaker host, and only to
-  // zero data retention endpoints, so pull request content is not kept.
-  if (provider.id === 'openrouter') body.provider = { require_parameters: true, zdr: true };
+  // OpenRouter routing is pinned in code: only the listed zero data retention
+  // endpoints, no fallback outside them, and only endpoints that honor every
+  // parameter, so the strict JSON schema is never dropped.
+  const headers: Record<string, string> = {
+    authorization: `Bearer ${input.apiKey}`,
+    'content-type': 'application/json',
+  };
+  if (provider.id === 'openrouter') {
+    body.provider = openRouterPinnedRouting();
+    // Opt in to routing metadata so the serving provider can be checked.
+    headers['x-openrouter-metadata'] = 'enabled';
+  }
   try {
     return await input.fetchImpl(provider.responsesUrl, {
       method: 'POST',
       redirect: 'error',
       signal: AbortSignal.timeout(180_000),
-      headers: {
-        authorization: `Bearer ${input.apiKey}`,
-        'content-type': 'application/json',
-      },
+      headers,
       body: JSON.stringify(body),
     });
   } catch {
@@ -467,6 +474,8 @@ async function parseModelResponse(
     throw new GitHubAppError('incomplete_model_response');
   if (!responseModelMatches(input.provider, input.model, value.model))
     throw new GitHubAppError('review_model_mismatch');
+  if (!responseProviderMatches(input.provider, input.model, value))
+    throw new GitHubAppError('review_provider_mismatch');
   const messages = value.output.filter((item) => isRecord(item) && item.type === 'message');
   const parts = messages.flatMap((message) =>
     isRecord(message) && Array.isArray(message.content) ? message.content : [],
