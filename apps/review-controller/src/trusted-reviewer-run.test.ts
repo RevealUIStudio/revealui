@@ -3,6 +3,7 @@ import { GitHubAppError } from './github-app.js';
 import { REVIEW_SIZE_LIMIT_CODES } from './review-limits.js';
 import {
   isScheduledReviewSweep,
+  readReviewerModelConfig,
   reviewSweepExitCode,
   runTrustedReviewSweep,
 } from './trusted-reviewer-run.js';
@@ -152,5 +153,68 @@ describe('trusted reviewer sweep', () => {
     });
     expect(seen).toEqual([20, 21]);
     expect(failures).toBe(1);
+  });
+});
+
+describe('reviewer model configuration', () => {
+  const base = { REVIEW_MODEL: 'anthropic/claude-sonnet-5.5', REVIEW_POLICY_VERSION: 'policy-2' };
+
+  it('selects OpenRouter with its own key and binds the provider into the model id', () => {
+    expect(
+      readReviewerModelConfig({
+        ...base,
+        REVIEW_PROVIDER: 'openrouter',
+        OPENROUTER_API_KEY: 'or-key',
+        OPENAI_API_KEY: 'unused',
+      }),
+    ).toEqual({
+      provider: 'openrouter',
+      apiKey: 'or-key',
+      model: 'anthropic/claude-sonnet-5.5',
+      boundModel: 'openrouter.anthropic.claude-sonnet-5.5',
+      policyVersion: 'policy-2',
+    });
+  });
+
+  it('keeps the OpenAI path and its bare model binding', () => {
+    expect(
+      readReviewerModelConfig({
+        REVIEW_PROVIDER: 'openai',
+        OPENAI_API_KEY: 'oa-key',
+        REVIEW_MODEL: 'gpt-6.1-sol',
+        REVIEW_POLICY_VERSION: 'policy-2',
+      }),
+    ).toMatchObject({ provider: 'openai', apiKey: 'oa-key', boundModel: 'gpt-6.1-sol' });
+  });
+
+  it('fails closed on a missing or unknown provider, a missing key, or a bad model', () => {
+    expect(() => readReviewerModelConfig({ ...base, OPENROUTER_API_KEY: 'k' })).toThrow(
+      'REVIEW_PROVIDER is required',
+    );
+    expect(() =>
+      readReviewerModelConfig({ ...base, REVIEW_PROVIDER: 'custom', OPENROUTER_API_KEY: 'k' }),
+    ).toThrow('REVIEW_PROVIDER must be one of: openai, openrouter');
+    expect(() =>
+      readReviewerModelConfig({ ...base, REVIEW_PROVIDER: 'openrouter', OPENAI_API_KEY: 'k' }),
+    ).toThrow('OPENROUTER_API_KEY is required');
+    expect(() =>
+      readReviewerModelConfig({ ...base, REVIEW_PROVIDER: 'openai', OPENAI_API_KEY: 'k' }),
+    ).toThrow('REVIEW_MODEL is not a valid openai model name');
+    expect(() =>
+      readReviewerModelConfig({
+        ...base,
+        REVIEW_MODEL: 'openrouter/auto',
+        REVIEW_PROVIDER: 'openrouter',
+        OPENROUTER_API_KEY: 'k',
+      }),
+    ).toThrow('REVIEW_MODEL is not a valid openrouter model name');
+    expect(() =>
+      readReviewerModelConfig({
+        ...base,
+        REVIEW_POLICY_VERSION: 'bad policy',
+        REVIEW_PROVIDER: 'openrouter',
+        OPENROUTER_API_KEY: 'k',
+      }),
+    ).toThrow('invalid REVIEW_POLICY_VERSION');
   });
 });

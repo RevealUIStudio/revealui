@@ -197,6 +197,7 @@ describe('trusted reviewer', () => {
     await expect(
       requestStructuredReview({
         snapshot,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -209,6 +210,7 @@ describe('trusted reviewer', () => {
     await expect(
       requestStructuredReview({
         snapshot,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -245,6 +247,7 @@ describe('trusted reviewer', () => {
     };
     const decision = await requestStructuredReview({
       snapshot,
+      provider: 'openai',
       apiKey: 'test-key',
       model: 'gpt-6-astra',
       policyVersion: 'review-policy-1',
@@ -260,6 +263,7 @@ describe('trusted reviewer', () => {
     await expect(
       requestStructuredReview({
         snapshot,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -274,6 +278,7 @@ describe('trusted reviewer', () => {
     await expect(
       requestStructuredReview({
         snapshot,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -290,6 +295,7 @@ describe('trusted reviewer', () => {
     await expect(
       requestStructuredReview({
         snapshot,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -304,6 +310,7 @@ describe('trusted reviewer', () => {
     await expect(
       requestStructuredReview({
         snapshot,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -315,10 +322,125 @@ describe('trusted reviewer', () => {
     expect(server).toHaveBeenCalledTimes(1);
   });
 
+  it('calls only the fixed OpenRouter endpoint with a strict schema and binds the provider', async () => {
+    const echo = echoingFetch();
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      const response = await echo(url, init);
+      const value = (await response.json()) as Record<string, unknown>;
+      return Response.json({ ...value, model: 'anthropic/claude-sonnet-5.5' });
+    });
+    const decision = await requestStructuredReview({
+      snapshot,
+      provider: 'openrouter',
+      apiKey: 'or-key',
+      model: 'anthropic/claude-sonnet-5.5',
+      policyVersion: 'review-policy-1',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(decision.verdict).toBe('approve');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchImpl.mock.calls[0] ?? [];
+    expect(url).toBe('https://openrouter.ai/api/v1/responses');
+    expect(init?.redirect).toBe('error');
+    expect(new Headers(init?.headers).get('authorization')).toBe('Bearer or-key');
+    const request = JSON.parse(String(init?.body));
+    expect(request).toMatchObject({
+      model: 'anthropic/claude-sonnet-5.5',
+      store: false,
+      max_output_tokens: 5000,
+      provider: { require_parameters: true, zdr: true },
+      text: { format: { type: 'json_schema', strict: true } },
+    });
+    expect(request.tools).toBeUndefined();
+    expect(request.models).toBeUndefined();
+    expect(request.plugins).toBeUndefined();
+    expect(JSON.parse(request.input).binding.model).toBe('openrouter.anthropic.claude-sonnet-5.5');
+  });
+
+  it('refuses an OpenRouter response from a different model', async () => {
+    const echo = echoingFetch();
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      const response = await echo(url, init);
+      const value = (await response.json()) as Record<string, unknown>;
+      return Response.json({ ...value, model: 'anthropic/claude-haiku-5' });
+    });
+    await expect(
+      requestStructuredReview({
+        snapshot,
+        provider: 'openrouter',
+        apiKey: 'or-key',
+        model: 'anthropic/claude-sonnet-5.5',
+        policyVersion: 'review-policy-1',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: 'review_model_mismatch' });
+  });
+
+  it('stops on OpenRouter missing credits without retrying', async () => {
+    const credits = vi.fn(
+      async () =>
+        new Response('{"error":{"code":402,"message":"Insufficient credits"}}', {
+          status: 402,
+          headers: { 'retry-after': '1' },
+        }),
+    );
+    const sleep = vi.fn(async () => undefined);
+    await expect(
+      requestStructuredReview({
+        snapshot,
+        provider: 'openrouter',
+        apiKey: 'or-key',
+        model: 'anthropic/claude-sonnet-5.5',
+        policyVersion: 'review-policy-1',
+        fetchImpl: credits as unknown as typeof fetch,
+        sleep,
+        now: () => 0,
+      }),
+    ).rejects.toMatchObject({ code: 'review_model_quota_exhausted' });
+    expect(credits).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it('fails closed before any call on an unknown provider or a floating OpenRouter model', async () => {
+    const fetchImpl = vi.fn(async () => modelDecision('approve'));
+    await expect(
+      requestStructuredReview({
+        snapshot,
+        provider: 'custom' as 'openai',
+        apiKey: 'k',
+        model: 'gpt-6-astra',
+        policyVersion: 'review-policy-1',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_review_provider' });
+    await expect(
+      requestStructuredReview({
+        snapshot,
+        provider: 'openrouter',
+        apiKey: 'k',
+        model: 'openrouter/auto',
+        policyVersion: 'review-policy-1',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_model_configuration' });
+    await expect(
+      requestStructuredReview({
+        snapshot,
+        provider: 'openai',
+        apiKey: 'k',
+        model: 'anthropic/claude-sonnet-5.5',
+        policyVersion: 'review-policy-1',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_model_configuration' });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('keeps a small diff on one model call and the previous review body', async () => {
     const fetchImpl = echoingFetch();
     const decision = await requestStructuredReview({
       snapshot,
+      provider: 'openai',
       apiKey: 'test-key',
       model: 'gpt-6-astra',
       policyVersion: 'review-policy-1',
@@ -370,6 +492,7 @@ describe('trusted reviewer', () => {
     const fetchImpl = echoingFetch();
     const decision = await requestStructuredReview({
       snapshot: oversized,
+      provider: 'openai',
       apiKey: 'test-key',
       model: 'gpt-6-astra',
       policyVersion: 'review-policy-1',
@@ -397,6 +520,7 @@ describe('trusted reviewer', () => {
     const fetchImpl = echoingFetch();
     await requestStructuredReview({
       snapshot: oversized,
+      provider: 'openai',
       apiKey: 'test-key',
       model: 'gpt-6-astra',
       policyVersion: 'review-policy-1',
@@ -423,6 +547,7 @@ describe('trusted reviewer', () => {
     await expect(
       requestStructuredReview({
         snapshot: oversized,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -509,6 +634,7 @@ describe('trusted reviewer', () => {
     const fetchImpl = echoingFetch();
     const decision = await requestStructuredReview({
       snapshot: changed,
+      provider: 'openai',
       apiKey: 'test-key',
       model: 'gpt-6-astra',
       policyVersion: 'review-policy-1',
@@ -546,6 +672,7 @@ describe('trusted reviewer', () => {
     }) as unknown as typeof fetch;
     const decision = await requestStructuredReview({
       snapshot: oversized,
+      provider: 'openai',
       apiKey: 'test-key',
       model: 'gpt-6-astra',
       policyVersion: 'review-policy-1',
@@ -570,6 +697,7 @@ describe('trusted reviewer', () => {
     await expect(
       requestStructuredReview({
         snapshot: changed,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -638,6 +766,7 @@ describe('trusted reviewer', () => {
     await expect(
       requestStructuredReview({
         snapshot: fileSnapshot([{ path: 'docs/wide.md', head: 'Q'.repeat(3_000) }]),
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -662,6 +791,7 @@ describe('trusted reviewer', () => {
       (loaded) =>
         requestStructuredReview({
           snapshot: loaded,
+          provider: 'openai',
           apiKey: 'test-key',
           model: 'gpt-6-astra',
           policyVersion: 'review-policy-1',
@@ -821,6 +951,7 @@ describe('per-file trusted review chunks', () => {
     const fetchImpl = echoingFetch();
     const decision = await requestStructuredReview({
       snapshot: combined,
+      provider: 'openai',
       apiKey: 'test-key',
       model: 'gpt-6-astra',
       policyVersion: 'review-policy-1',
@@ -1028,6 +1159,7 @@ describe('per-file trusted review chunks', () => {
     await expect(
       requestStructuredReview({
         snapshot: snap,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -1148,6 +1280,7 @@ describe('per-file trusted review chunks', () => {
     await expect(
       requestStructuredReview({
         snapshot: snap,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -1221,6 +1354,7 @@ describe('per-file trusted review chunks', () => {
     }) as unknown as typeof fetch;
     const pending = requestStructuredReview({
       snapshot: snap,
+      provider: 'openai',
       apiKey: 'test-key',
       model: 'gpt-6-astra',
       policyVersion: 'review-policy-1',
@@ -1242,6 +1376,7 @@ describe('per-file trusted review chunks', () => {
     await expect(
       requestStructuredReview({
         snapshot: huge,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -1279,6 +1414,7 @@ describe('per-file trusted review chunks', () => {
     await expect(
       requestStructuredReview({
         snapshot: snap,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -1323,6 +1459,7 @@ describe('per-file trusted review chunks', () => {
     await expect(
       requestStructuredReview({
         snapshot,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -1337,6 +1474,7 @@ describe('per-file trusted review chunks', () => {
     await expect(
       requestStructuredReview({
         snapshot: reviewableOversized(),
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -1349,6 +1487,7 @@ describe('per-file trusted review chunks', () => {
     await expect(
       requestStructuredReview({
         snapshot,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -1367,6 +1506,7 @@ describe('per-file trusted review chunks', () => {
     await expect(
       requestStructuredReview({
         snapshot: reviewableOversized(),
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',

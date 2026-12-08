@@ -1,6 +1,14 @@
 import { GitHubAppClient, GitHubAppError } from './github-app.js';
 import { isModelProviderStopCode } from './model-errors.js';
 import { isReviewSizeLimitCode } from './review-limits.js';
+import {
+  isReviewProviderId,
+  isValidReviewModel,
+  REVIEW_PROVIDER_IDS,
+  type ReviewProviderId,
+  reviewModelBindingId,
+  reviewProviderSpec,
+} from './review-provider.js';
 import { requestStructuredReview, TrustedReviewerWebhookHandler } from './trusted-reviewer.js';
 
 export function isScheduledReviewSweep(env: Readonly<Record<string, string | undefined>>): boolean {
@@ -48,6 +56,49 @@ export async function runTrustedReviewSweep(input: {
   return failures;
 }
 
+export interface ReviewerModelConfig {
+  provider: ReviewProviderId;
+  apiKey: string;
+  /** Provider model slug sent in the request. */
+  model: string;
+  /** Model identifier written into the review binding and receipt. */
+  boundModel: string;
+  policyVersion: string;
+}
+
+/**
+ * Read the model provider settings. Every value is required and checked here,
+ * so a missing or unknown provider, a missing key for the chosen provider, or
+ * a malformed model stops the run before any network call.
+ */
+export function readReviewerModelConfig(
+  env: Readonly<Record<string, string | undefined>>,
+): ReviewerModelConfig {
+  const read = (name: string): string => {
+    const value = env[name]?.trim() ?? '';
+    if (!value) throw new Error(`${name} is required`);
+    return value;
+  };
+  const providerText = read('REVIEW_PROVIDER');
+  if (!isReviewProviderId(providerText))
+    throw new Error(`REVIEW_PROVIDER must be one of: ${REVIEW_PROVIDER_IDS.join(', ')}`);
+  const spec = reviewProviderSpec(providerText);
+  const apiKey = read(spec.apiKeyEnv);
+  const model = read('REVIEW_MODEL');
+  if (!isValidReviewModel(spec.id, model))
+    throw new Error(`REVIEW_MODEL is not a valid ${spec.id} model name`);
+  const policyVersion = read('REVIEW_POLICY_VERSION');
+  if (!/^[A-Za-z0-9._:-]{1,128}$/.test(policyVersion))
+    throw new Error('invalid REVIEW_POLICY_VERSION');
+  return {
+    provider: spec.id,
+    apiKey,
+    model,
+    boundModel: reviewModelBindingId(spec.id, model),
+    policyVersion,
+  };
+}
+
 function required(name: string): string {
   const value = process.env[name]?.trim() ?? '';
   if (!value) throw new Error(`${name} is required`);
@@ -70,11 +121,9 @@ async function main(): Promise<void> {
   };
   if (!/^[A-Za-z0-9-]+\[bot\]$/.test(reviewer.login))
     throw new Error('GITHUB_REVIEWER_BOT_LOGIN must name a GitHub App bot');
-  const apiKey = required('OPENAI_API_KEY');
-  const model = required('OPENAI_REVIEW_MODEL');
-  const policyVersion = required('OPENAI_REVIEW_POLICY_VERSION');
-  if (!/^[A-Za-z0-9._:-]{1,128}$/.test(policyVersion))
-    throw new Error('invalid OPENAI_REVIEW_POLICY_VERSION');
+  const { provider, apiKey, model, boundModel, policyVersion } = readReviewerModelConfig(
+    process.env,
+  );
   const github = new GitHubAppClient({
     appId: positiveInteger('GITHUB_APP_ID'),
     installationId: positiveInteger('GITHUB_INSTALLATION_ID'),
@@ -85,8 +134,8 @@ async function main(): Promise<void> {
   });
   const handler = new TrustedReviewerWebhookHandler(
     github,
-    { repositoryId, reviewer, policyVersion, model },
-    (snapshot) => requestStructuredReview({ snapshot, apiKey, model, policyVersion }),
+    { repositoryId, reviewer, policyVersion, model: boundModel },
+    (snapshot) => requestStructuredReview({ snapshot, provider, apiKey, model, policyVersion }),
   );
   const scheduled = isScheduledReviewSweep(process.env);
   const pullRequests = scheduled
