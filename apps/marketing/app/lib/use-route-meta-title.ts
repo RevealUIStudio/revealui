@@ -1,5 +1,6 @@
 import { useRouter } from '@revealui/router';
 import { useEffect, useSyncExternalStore } from 'react';
+import { setH1Variant } from './use-audience-head';
 
 function setMeta(selector: string, attr: string, value: string): void {
   document.querySelector<HTMLElement>(selector)?.setAttribute(attr, value);
@@ -34,6 +35,7 @@ export function useRouteMetaTitle(): void {
     }
 
     document.title = title;
+    setH1Variant(null);
     setMeta('meta[name="description"]', 'content', description);
     setMeta('meta[property="og:description"]', 'content', description);
     setMeta('meta[name="twitter:description"]', 'content', description);
