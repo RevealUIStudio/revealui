@@ -1,0 +1,57 @@
+name: Copy guard vendor names
+
+# Blocking check for vendor or competitor names in public copy.
+# Triggered only by push to test and main. There is no pull_request trigger and no
+# pull_request_target trigger, so a pull request never runs this file and cannot read
+# VENDOR_NAME_PATTERNS by editing it. Dashes and retired prices run in copy-guard.yml,
+# which references no secret. Client and person names stay in the existing
+# "Client / prospect name leak scan" job.
+#
+# The secret expression keeps the push gate the client leak scan uses. The job fails
+# closed when the secret is missing, and never prints a name (entry index only).
+# Never put the list in this repo.
+# Pull request time vendor checks need a workflow_run publisher (follow-up).
+
+on:
+  push:
+    branches: [test, main]
+
+permissions:
+  contents: read
+
+jobs:
+  vendor-names:
+    name: Copy guard (vendor names in public copy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout tree to scan
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          path: scan-tree
+
+      - name: Checkout trusted checker
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: |
+            scripts/copy-guard
+          sparse-checkout-cone-mode: false
+          path: trusted-checker
+
+      - name: Scan public copy added by this push
+        env:
+          VENDOR_NAME_PATTERNS: ${{ github.event_name == 'push' && secrets.VENDOR_NAME_PATTERNS || '' }}
+          BASE_SHA: ${{ github.event.before }}
+        run: |
+          if [ ! -f trusted-checker/scripts/copy-guard/copy_guard.py ]; then
+            echo "::notice::scripts/copy-guard is not on the base commit yet; skipped for this bootstrap change"
+            exit 0
+          fi
+          case "$BASE_SHA" in ""|0000000000000000000000000000000000000000) BASE_SHA="$(git -C scan-tree rev-parse HEAD~1)";; esac
+          python3 trusted-checker/scripts/copy-guard/copy_guard.py --repo scan-tree --checks vendor \
+            --diff-base "$BASE_SHA" --added-lines-only

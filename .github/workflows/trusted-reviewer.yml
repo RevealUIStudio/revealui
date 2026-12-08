@@ -1,44 +1,72 @@
-# The workflow and executable come only from the protected base commit.
+# The workflow and executable come only from the protected default branch.
 # PR content is fetched as data through the narrowly scoped reviewer App.
+#
+# Pull request events arrive through the unprivileged PR Event Relay as
+# workflow_run, which always runs this file from the default branch. GitHub
+# blocks the earlier base-loaded PR trigger by default in public repositories
+# from December 2, 2026, so that trigger ended every run in startup_failure.
+# An event run reviews only the one pull request the relay belongs to, so a
+# relay rerun always reviews on demand. The schedule is a bounded backstop: it
+# sweeps ready pull requests into test that had activity in the last few days,
+# skips a head that already carries a review bound to it or an attempt marker
+# from the reviewer, and sends at most a few pull requests to the model per run.
 name: Trusted Reviewer
 
 on:
-  pull_request_target:
-    branches: [test]
-    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_run:
+    workflows: [PR Event Relay]
+    types: [completed]
   schedule:
     - cron: '17,47 * * * *'
 
 concurrency:
-  group: trusted-reviewer-${{ github.repository_id }}
+  # One group per head for event runs, one shared group for the sweep, so a
+  # queued run for one pull request never replaces another pull request's run.
+  group: trusted-reviewer-${{ github.repository_id }}-${{ github.event.workflow_run.head_sha || 'sweep' }}
   cancel-in-progress: false
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   review:
     if: >-
       vars.REVEALFLEET_REVIEWER_APP_ID != '' &&
       (github.event_name == 'schedule' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
+       (github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          # Default-branch commit that supplied this workflow. Never the pull request.
+          ref: ${{ github.workflow_sha }}
           persist-credentials: false
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
           node-version: '24.13.0'
           cache: pnpm
+      - name: Resolve pull request from the relay run
+        id: pr
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RELAY_PR_NUMBERS: ${{ join(github.event.workflow_run.pull_requests.*.number, ' ') }}
+          ALLOWED_BASES: test main
+        run: node scripts/ci/resolve-relay-pr.mjs >> "$GITHUB_OUTPUT"
       - name: Build trusted reviewer
+        if: github.event_name == 'schedule' || steps.pr.outputs.base == 'test'
         run: |
           pnpm install --frozen-lockfile --filter '@revealui/review-controller...'
           pnpm --filter '@revealui/review-controller...' build
       - name: Review exact pull request snapshot
+        if: github.event_name == 'schedule' || steps.pr.outputs.base == 'test'
         env:
           GITHUB_APP_ID: ${{ vars.REVEALFLEET_REVIEWER_APP_ID }}
           GITHUB_INSTALLATION_ID: ${{ vars.REVEALFLEET_REVIEWER_INSTALLATION_ID }}
@@ -46,9 +74,18 @@ jobs:
           GITHUB_REVIEWER_BOT_LOGIN: ${{ vars.REVEALFLEET_REVIEWER_BOT_LOGIN }}
           GITHUB_REPOSITORY_ID: ${{ github.event.repository.id }}
           GITHUB_REPOSITORY_FULL_NAME: ${{ github.repository }}
-          REVIEW_PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
-          OPENAI_REVIEW_MODEL: ${{ vars.REVEALFLEET_REVIEW_MODEL }}
-          OPENAI_REVIEW_POLICY_VERSION: ${{ vars.REVEALFLEET_REVIEW_POLICY_VERSION }}
+          # Empty on the schedule, which makes the runner sweep open pull requests.
+          REVIEW_PULL_REQUEST_NUMBER: ${{ steps.pr.outputs.number }}
+          # Provider is openai or openrouter. Endpoints are fixed in code; an
+          # unknown provider or a missing key for it stops the run. Only the
+          # chosen provider's key is passed to the step.
+          REVIEW_PROVIDER: ${{ vars.REVEALFLEET_REVIEW_PROVIDER }}
+          REVIEW_MODEL: ${{ vars.REVEALFLEET_REVIEW_MODEL }}
+          REVIEW_POLICY_VERSION: ${{ vars.REVEALFLEET_REVIEW_POLICY_VERSION }}
+          # Unset or off means the run exits before any model call. Only cloud
+          # runs this hosted review.
+          REVEALFLEET_REVIEWER_MODE: ${{ vars.REVEALFLEET_REVIEWER_MODE }}
           GITHUB_APP_PRIVATE_KEY: ${{ secrets.REVEALFLEET_REVIEWER_APP_PRIVATE_KEY }}
-          OPENAI_API_KEY: ${{ secrets.REVEALFLEET_REVIEWER_OPENAI_API_KEY }}
+          OPENAI_API_KEY: ${{ vars.REVEALFLEET_REVIEW_PROVIDER == 'openai' && secrets.REVEALFLEET_REVIEWER_OPENAI_API_KEY || '' }}
+          OPENROUTER_API_KEY: ${{ vars.REVEALFLEET_REVIEW_PROVIDER == 'openrouter' && secrets.REVEALFLEET_REVIEWER_OPENROUTER_API_KEY || '' }}
         run: pnpm --filter @revealui/review-controller review:pr

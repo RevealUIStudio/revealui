@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   classifySecurityPaths,
@@ -35,7 +37,7 @@ describe('shared security path classifier', () => {
       classifySecurityPaths([
         'scripts/validate/raw-sql.ts',
         'scripts/sync/secret-path-drift.ts',
-        'scripts/ci/__tests__/run-base-validators.test.ts',
+        'scripts/cleanup/run-base-validators.ts',
         '.github/workflows/deploy-test.yml',
       ]),
     ).toEqual([]);
@@ -48,5 +50,37 @@ describe('shared security path classifier', () => {
     expect(classifySecurityPathsAtApiLimit(['docs/readme.md'], Number.NaN)).toEqual([
       '(file list count is invalid: unclassifiable, failing closed)',
     ]);
+  });
+});
+
+describe('security path marker copies', () => {
+  const read = (relative: string): unknown =>
+    JSON.parse(readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8'));
+  const markersOf = (value: unknown): unknown =>
+    typeof value === 'object' && value !== null && 'markers' in value ? value.markers : undefined;
+
+  it('keeps the gate copy identical to the canonical classifier copy', () => {
+    const canonical = markersOf(read('../security-paths.shared.json'));
+    const gate = markersOf(read('../../../../scripts/validate/security-paths.shared.json'));
+    expect(Array.isArray(canonical)).toBe(true);
+    expect(gate).toEqual(canonical);
+    expect(new Set(canonical as string[]).size).toBe((canonical as string[]).length);
+  });
+
+  it('locks the reviewer, its workflow, local actions, and CI scripts', () => {
+    const paths = [
+      'apps/review-controller/src/trusted-reviewer.ts',
+      'apps/review-controller/src/review-provider.ts',
+      '.github/workflows/trusted-reviewer.yml',
+      '.github/actions/review-controller-postgres/action.yml',
+      'scripts/ci/trusted-gate-judge.mjs',
+      'scripts/ci/__tests__/run-base-validators.test.ts',
+      '.github/workflows/trusted-gate-judge.yml',
+      '.github/workflows/pr-event-relay.yml',
+      'scripts/ci/resolve-relay-pr.mjs',
+      'scripts/ci/publish-check.mjs',
+    ];
+    expect(classifySecurityPaths(paths)).toEqual(paths);
+    expect(classifySecurityPaths(['apps/review-controllers/readme.md'])).toEqual([]);
   });
 });
