@@ -7,18 +7,41 @@ import {
   sha256Hex,
   verifyLaptopManifest,
 } from './manifest.js';
+import { isObjectIdShape, isPositiveDecimal, isSha256Hex, isWordCode } from './text-shape.js';
 
 export const MANIFEST_FILE = 'manifest.json';
 export const MANIFEST_HASH_FILE = 'manifest.sha256';
 export const BLOB_DIR = 'blobs';
+
+/** Owner and name characters: ASCII letters, digits, underscore and dot. */
+function isSpoolNamePart(part: string): boolean {
+  if (part.length === 0) return false;
+  for (let index = 0; index < part.length; index++) {
+    const code = part.charCodeAt(index);
+    if (!isWordCode(code) && part[index] !== '.') return false;
+  }
+  return true;
+}
+
+/** owner-name-pullRequest-headSha, where no part may hold a hyphen. */
+export function isSpoolEntryName(name: string): boolean {
+  const parts = name.split('-');
+  if (parts.length !== 4) return false;
+  const [owner, repo, pullRequest, headSha] = parts as [string, string, string, string];
+  return (
+    isSpoolNamePart(owner) &&
+    isSpoolNamePart(repo) &&
+    isPositiveDecimal(pullRequest) &&
+    isObjectIdShape(headSha)
+  );
+}
 
 /** Spool entry name: repository, pull request number and full head sha. */
 export function spoolEntryName(
   manifest: Pick<LaptopReviewManifest, 'repository' | 'pullRequest' | 'headSha'>,
 ): string {
   const name = `${manifest.repository.replace('/', '-')}-${manifest.pullRequest}-${manifest.headSha}`;
-  if (!/^[A-Za-z0-9_.]+-[A-Za-z0-9_.]+-[1-9][0-9]*-[a-f0-9]{40,64}$/.test(name))
-    throw new GitHubAppError('invalid_spool_entry_name');
+  if (!isSpoolEntryName(name)) throw new GitHubAppError('invalid_spool_entry_name');
   return name;
 }
 
@@ -44,10 +67,7 @@ export async function writeLaptopReviewInput(
   try {
     await mkdir(join(staging, BLOB_DIR), { mode: 0o750 });
     for (const blob of input.content) {
-      if (
-        !/^[a-f0-9]{64}$/.test(blob.sha256) ||
-        sha256Hex(Buffer.from(blob.text, 'utf8')) !== blob.sha256
-      )
+      if (!isSha256Hex(blob.sha256) || sha256Hex(Buffer.from(blob.text, 'utf8')) !== blob.sha256)
         throw new GitHubAppError('spool_blob_hash_mismatch');
       await writeFile(join(staging, BLOB_DIR, blob.sha256), blob.text, { flag: 'wx', mode: 0o640 });
     }
@@ -82,7 +102,7 @@ export async function readLaptopReviewInput(
     for (const side of [file.base, file.head]) {
       // Binary and unread blobs are listed in the manifest but never written as text.
       if (!side?.sha256 || side.binary !== false || blobs.has(side.sha256)) continue;
-      if (!/^[a-f0-9]{64}$/.test(side.sha256)) throw new GitHubAppError('invalid_laptop_manifest');
+      if (!isSha256Hex(side.sha256)) throw new GitHubAppError('invalid_laptop_manifest');
       const text = await readFile(join(directory, BLOB_DIR, side.sha256));
       if (sha256Hex(text) !== side.sha256) throw new GitHubAppError('spool_blob_hash_mismatch');
       blobs.set(side.sha256, text.toString('utf8'));

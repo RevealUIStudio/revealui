@@ -19,6 +19,7 @@ import {
   verifyLaptopManifest,
 } from './manifest.js';
 import { readLaptopReviewInput, writeLaptopReviewInput } from './spool.js';
+import { isSha256Hex } from './text-shape.js';
 
 const REPO_ID = 4242;
 const BASE_SHA = 'b'.repeat(40);
@@ -128,7 +129,7 @@ describe('laptop fetcher', () => {
       headTreeSha: HEAD_TREE,
       prechecks: { needsHuman: false, hits: [] },
     });
-    expect(manifest.changedFileManifestSha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(isSha256Hex(manifest.changedFileManifestSha256)).toBe(true);
     expect(manifest.securityPathsSha256).toBe(
       sha256Hex(JSON.stringify({ markers: ['routes/billing'] })),
     );

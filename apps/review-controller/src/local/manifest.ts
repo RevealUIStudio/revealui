@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { GitHubAppError } from '../github-app.js';
 import type { PrecheckResult } from './prechecks.js';
+import { isObjectIdShape, isSha256Hex } from './text-shape.js';
 
 export const LAPTOP_MANIFEST_VERSION = 1;
 
@@ -97,7 +98,7 @@ export function verifyLaptopManifest(
   expectedRepository: string,
 ): LaptopReviewManifest {
   const expected = hashText.endsWith('\n') ? hashText.slice(0, -1) : hashText;
-  if (!/^[a-f0-9]{64}$/.test(expected)) throw new GitHubAppError('invalid_laptop_manifest_hash');
+  if (!isSha256Hex(expected)) throw new GitHubAppError('invalid_laptop_manifest_hash');
   if (sha256Hex(bytes) !== expected) throw new GitHubAppError('laptop_manifest_hash_mismatch');
   const text = Buffer.from(bytes).toString('utf8');
   let parsed: unknown;
@@ -113,8 +114,8 @@ export function verifyLaptopManifest(
     manifest.repository !== expectedRepository ||
     !Number.isSafeInteger(manifest.pullRequest) ||
     manifest.pullRequest <= 0 ||
-    !/^[a-f0-9]{40,64}$/.test(manifest.headSha) ||
-    !/^[a-f0-9]{40,64}$/.test(manifest.baseSha) ||
+    !isObjectIdShape(manifest.headSha) ||
+    !isObjectIdShape(manifest.baseSha) ||
     !Array.isArray(manifest.files) ||
     typeof manifest.prechecks?.needsHuman !== 'boolean' ||
     !Array.isArray(manifest.prechecks.hits) ||

@@ -22,6 +22,7 @@ import {
   runPrechecks,
 } from './prechecks.js';
 import { writeLaptopReviewInput } from './spool.js';
+import { isObjectIdShape, stripWhiteSpace } from './text-shape.js';
 
 export const LAPTOP_REVIEW_REPOSITORY = 'RevealUIStudio/revealui';
 export const LAPTOP_REVIEW_BASE_REF = 'test';
@@ -234,7 +235,7 @@ export async function readVerifiedBlob(
   const blob = await client.getBlob(entry.sha);
   if (!Number.isSafeInteger(blob.size) || blob.size < 0 || blob.size > MAX_REVIEW_BLOB_BYTES)
     throw new GitHubAppError('review_blob_limit');
-  const encoded = blob.content.replace(/\s/g, '');
+  const encoded = stripWhiteSpace(blob.content);
   if (encoded.length % 4 !== 0) throw new GitHubAppError('invalid_review_blob_encoding');
   const bytes = Buffer.from(encoded, 'base64');
   if (bytes.toString('base64') !== encoded)
@@ -303,7 +304,6 @@ function optionalRecord(value: unknown): Record<string, unknown> | null {
 }
 
 function objectId(value: unknown): string {
-  if (typeof value !== 'string' || !/^[a-f0-9]{40,64}$/.test(value))
-    throw new GitHubAppError('invalid_pull_request_sha');
+  if (!isObjectIdShape(value)) throw new GitHubAppError('invalid_pull_request_sha');
   return value;
 }
