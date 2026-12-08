@@ -146,6 +146,45 @@ describe('classifyFiles: client leak scanner surfaces', () => {
   });
 });
 
+describe('classifyFiles: reviewer surfaces', () => {
+  it.each([
+    '.github/workflows/trusted-reviewer.yml',
+    'apps/review-controller/src/trusted-reviewer.ts',
+    'apps/review-controller/config/allowlist.json',
+    'scripts/review-laptop/rvw-session',
+    'scripts/review-laptop/rvw-approve',
+    'scripts/review-laptop/units/rvw-session.service',
+  ])('flags %s as a security path', (file) => {
+    expect(classifyFiles([file])).toEqual([file]);
+  });
+
+  it.each([
+    'scripts/review-laptop/',
+    'apps/review-controller/',
+    '.github/workflows/trusted-reviewer',
+  ])('lists the %s marker', (marker) => {
+    expect(SECURITY_PATHS).toContain(marker);
+  });
+
+  it('keeps code-owner review on the reviewer code paths', () => {
+    const owners = readFileSync(join(__dirname, '../../../.github/CODEOWNERS'), 'utf8');
+    for (const pattern of ['/apps/review-controller/', '/scripts/review-laptop/']) {
+      expect(owners.split('\n')).toContain(`${pattern} @joshua-v-dev @RevealUIStudio`);
+    }
+    expect(owners.split('\n')).toContain('/.github/workflows/ @joshua-v-dev @RevealUIStudio');
+  });
+
+  it('does not flag unrelated review tooling', () => {
+    expect(
+      classifyFiles([
+        'scripts/review/README.md',
+        'scripts/review-laptops.md',
+        'docs/review-laptop.md',
+      ]),
+    ).toEqual([]);
+  });
+});
+
 describe('classifyFiles: validator data, validator runner, and main CI workflow', () => {
   const marked = [
     'scripts/validate/raw-sql-allowlist.json',

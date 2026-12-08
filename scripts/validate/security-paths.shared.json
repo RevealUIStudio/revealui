@@ -74,6 +74,7 @@
     ".github/workflows/check-client-leaks",
     "scripts/check-client-leaks",
     ".gitleaks.issues.toml",
-    ".github/workflows/issue-leak-scan"
+    ".github/workflows/issue-leak-scan",
+    "scripts/review-laptop/"
   ]
 }
