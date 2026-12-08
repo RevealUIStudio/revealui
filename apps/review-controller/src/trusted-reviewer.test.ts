@@ -11,7 +11,11 @@ import { diffReviewLines, indexReviewBlob, planReviewChunks, splitLines } from '
 import { INDEX_VERSION, MAX_MODEL_INPUT_BYTES, MAX_REVIEW_CHUNKS } from './review-limits.js';
 import { OPENROUTER_PINNED_MODEL, OPENROUTER_PINNED_MODEL_SNAPSHOT } from './review-provider.js';
 import type { ChangedFileContent, ManifestFile, PullRequestSnapshot } from './snapshot.js';
-import { trustedReviewBinding } from './trusted-review-binding.js';
+import {
+  matchesTrustedReviewBinding,
+  matchesTrustedReviewBindingAnyModel,
+  trustedReviewBinding,
+} from './trusted-review-binding.js';
 import {
   buildTrustedReviewBody,
   requestStructuredReview,
@@ -2122,6 +2126,62 @@ describe('trusted reviewer sweep dedupe', () => {
     expect(client.submitPullRequestReview).not.toHaveBeenCalled();
   });
 
+  function boundReview(overrides: {
+    model?: string;
+    policyVersion?: string;
+    state?: string;
+    commitId?: string;
+  }) {
+    return {
+      id: 6,
+      commit_id: overrides.commitId ?? headSha,
+      state: overrides.state ?? 'APPROVED',
+      body: buildTrustedReviewBody({
+        snapshot,
+        policyVersion: overrides.policyVersion ?? config.policyVersion,
+        model: overrides.model ?? config.model,
+        decision: { verdict: 'approve', summary: 'ok', findings: [] },
+      }),
+      user: { ...reviewer, type: 'Bot' },
+    };
+  }
+
+  it('skips a head this App already reviewed at the same head and policy with another model', async () => {
+    const client = github();
+    vi.mocked(client.listPullRequestReviews).mockResolvedValue([
+      boundReview({ model: 'other-review-model-1' }),
+    ]);
+    const review = vi.fn(approve);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review);
+    await expect(handler.reviewPullRequest(7)).resolves.toBe('skipped');
+    expect(review).not.toHaveBeenCalled();
+    expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['another policy', { model: 'other-review-model-1', policyVersion: 'review-policy-0' }],
+    ['another head', { model: 'other-review-model-1', commitId: 'e'.repeat(40) }],
+    ['a COMMENT review', { model: 'other-review-model-1', state: 'COMMENTED' }],
+    ['a malformed model id', { model: 'bad model id' }],
+  ])('still reviews a head whose only App review has %s', async (_label, overrides) => {
+    const client = github();
+    vi.mocked(client.listPullRequestReviews).mockResolvedValue([boundReview(overrides)]);
+    const review = vi.fn(approve);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review);
+    await expect(handler.reviewPullRequest(7)).resolves.toBe('reviewed');
+    expect(review).toHaveBeenCalledTimes(1);
+  });
+
+  it('still reviews when the bound review comes from another account', async () => {
+    const client = github();
+    vi.mocked(client.listPullRequestReviews).mockResolvedValue([
+      { ...boundReview({}), user: { id: 1, login: 'someone-else[bot]', type: 'Bot' } },
+    ]);
+    const review = vi.fn(approve);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review);
+    await expect(handler.reviewPullRequest(7)).resolves.toBe('reviewed');
+  });
+
   it('skips a sweep head the reviewer already attempted, with no model call or review', async () => {
     const client = withComments([marker()]);
     const review = vi.fn(approve);
@@ -2268,5 +2328,45 @@ describe('trusted reviewer sweep dedupe', () => {
       code: 'github_http_502',
     });
     expect(client.createIssueComment).not.toHaveBeenCalled();
+  });
+});
+
+describe('trusted review binding model match', () => {
+  const policy = 'review-policy-1';
+  const bodyFor = (model: string) =>
+    buildTrustedReviewBody({
+      snapshot,
+      policyVersion: policy,
+      model,
+      decision: { verdict: 'approve', summary: 'ok', findings: [] },
+    });
+
+  it('keeps the exact model match for receipts and admission', () => {
+    const body = bodyFor('other-review-model-1');
+    expect(matchesTrustedReviewBinding(body, snapshot, policy, 'gpt-6-astra')).toBe(false);
+    expect(matchesTrustedReviewBinding(body, snapshot, policy, 'other-review-model-1')).toBe(true);
+  });
+
+  it('matches any well-formed model only for reviewer dedupe, still bound to head and policy', () => {
+    const body = bodyFor('other-review-model-1');
+    expect(matchesTrustedReviewBindingAnyModel(body, snapshot, policy)).toBe(true);
+    expect(matchesTrustedReviewBindingAnyModel(body, snapshot, 'review-policy-0')).toBe(false);
+    expect(
+      matchesTrustedReviewBindingAnyModel(body, { ...snapshot, headSha: 'e'.repeat(40) }, policy),
+    ).toBe(false);
+    expect(
+      matchesTrustedReviewBindingAnyModel(body, { ...snapshot, baseSha: 'f'.repeat(40) }, policy),
+    ).toBe(false);
+  });
+
+  it('rejects malformed bodies and model ids', () => {
+    expect(matchesTrustedReviewBindingAnyModel('not json', snapshot, policy)).toBe(false);
+    expect(matchesTrustedReviewBindingAnyModel('{}', snapshot, policy)).toBe(false);
+    expect(matchesTrustedReviewBindingAnyModel(bodyFor('bad model id'), snapshot, policy)).toBe(
+      false,
+    );
+    expect(matchesTrustedReviewBindingAnyModel(bodyFor('x'.repeat(129)), snapshot, policy)).toBe(
+      false,
+    );
   });
 });

@@ -82,6 +82,9 @@ jobs:
           REVIEW_PROVIDER: ${{ vars.REVEALFLEET_REVIEW_PROVIDER }}
           REVIEW_MODEL: ${{ vars.REVEALFLEET_REVIEW_MODEL }}
           REVIEW_POLICY_VERSION: ${{ vars.REVEALFLEET_REVIEW_POLICY_VERSION }}
+          # Unset or off means the run exits before any model call. Only cloud
+          # runs this hosted review.
+          REVEALFLEET_REVIEWER_MODE: ${{ vars.REVEALFLEET_REVIEWER_MODE }}
           GITHUB_APP_PRIVATE_KEY: ${{ secrets.REVEALFLEET_REVIEWER_APP_PRIVATE_KEY }}
           OPENAI_API_KEY: ${{ vars.REVEALFLEET_REVIEW_PROVIDER == 'openai' && secrets.REVEALFLEET_REVIEWER_OPENAI_API_KEY || '' }}
           OPENROUTER_API_KEY: ${{ vars.REVEALFLEET_REVIEW_PROVIDER == 'openrouter' && secrets.REVEALFLEET_REVIEWER_OPENROUTER_API_KEY || '' }}

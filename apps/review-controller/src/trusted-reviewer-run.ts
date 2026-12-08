@@ -1,6 +1,7 @@
 import { GitHubAppClient, GitHubAppError, type OpenPullRequestSummary } from './github-app.js';
 import { isModelProviderStopCode } from './model-errors.js';
 import { isReviewSizeLimitCode } from './review-limits.js';
+import { readReviewerMode } from './review-model.js';
 import {
   isReviewProviderId,
   isValidReviewModel,
@@ -10,7 +11,7 @@ import {
   reviewModelBindingId,
   reviewProviderSpec,
 } from './review-provider.js';
-import { requestStructuredReview, TrustedReviewerWebhookHandler } from './trusted-reviewer.js';
+import { providerReviewModel, TrustedReviewerWebhookHandler } from './trusted-reviewer.js';
 
 export function isScheduledReviewSweep(env: Readonly<Record<string, string | undefined>>): boolean {
   return (env.REVIEW_PULL_REQUEST_NUMBER?.trim() ?? '') === '';
@@ -178,6 +179,13 @@ function positiveInteger(name: string): number {
 }
 
 async function main(): Promise<void> {
+  // Checked before any credential or network use. Unset means off.
+  if (readReviewerMode(process.env) === 'off') {
+    process.stderr.write(
+      'trusted-reviewer is off: REVEALFLEET_REVIEWER_MODE is unset or off, so no review ran\n',
+    );
+    return;
+  }
   const repositoryId = positiveInteger('GITHUB_REPOSITORY_ID');
   const reviewer = {
     id: positiveInteger('GITHUB_REVIEWER_BOT_ID'),
@@ -185,9 +193,8 @@ async function main(): Promise<void> {
   };
   if (!/^[A-Za-z0-9-]+\[bot\]$/.test(reviewer.login))
     throw new Error('GITHUB_REVIEWER_BOT_LOGIN must name a GitHub App bot');
-  const { provider, apiKey, model, boundModel, policyVersion } = readReviewerModelConfig(
-    process.env,
-  );
+  const { provider, apiKey, model, policyVersion } = readReviewerModelConfig(process.env);
+  const reviewModel = providerReviewModel({ provider, apiKey, model, policyVersion });
   const github = new GitHubAppClient({
     appId: positiveInteger('GITHUB_APP_ID'),
     installationId: positiveInteger('GITHUB_INSTALLATION_ID'),
@@ -198,8 +205,8 @@ async function main(): Promise<void> {
   });
   const handler = new TrustedReviewerWebhookHandler(
     github,
-    { repositoryId, reviewer, policyVersion, model: boundModel },
-    (snapshot) => requestStructuredReview({ snapshot, provider, apiKey, model, policyVersion }),
+    { repositoryId, reviewer, policyVersion, model: reviewModel.boundModel },
+    (snapshot) => reviewModel.review(snapshot),
   );
   const scheduled = isScheduledReviewSweep(process.env);
   let pullRequests: number[];

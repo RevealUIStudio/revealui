@@ -91,6 +91,11 @@ export function openRouterPinnedRouting(): Record<string, unknown> {
 
 const BOUND_MODEL = /^[A-Za-z0-9._-]{1,128}$/;
 
+/** True for a string in the shape reviewModelBindingId returns. */
+export function isBoundReviewModelId(value: string): boolean {
+  return BOUND_MODEL.test(value);
+}
+
 export function isReviewProviderId(value: string): value is ReviewProviderId {
   return REVIEW_PROVIDER_IDS.some((id) => id === value);
 }
