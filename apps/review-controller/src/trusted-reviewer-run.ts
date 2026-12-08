@@ -1,4 +1,4 @@
-import { GitHubAppClient, GitHubAppError } from './github-app.js';
+import { GitHubAppClient, GitHubAppError, type OpenPullRequestSummary } from './github-app.js';
 import { isModelProviderStopCode } from './model-errors.js';
 import { isReviewSizeLimitCode } from './review-limits.js';
 import {
@@ -21,17 +21,73 @@ export function reviewSweepExitCode(failures: number): number {
   return failures > 0 ? 1 : 0;
 }
 
+/** A scheduled sweep skips a pull request with no activity for this many days. */
+export const SWEEP_MAX_PULL_REQUEST_AGE_DAYS = 3;
+/** Most pull requests one scheduled sweep may send to the model. */
+export const SWEEP_MAX_MODEL_REVIEWS = 3;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface SweepSelection {
+  numbers: number[];
+  skippedDraft: number;
+  skippedIdle: number;
+}
+
+/**
+ * Pick the pull requests a scheduled sweep may review: ready ones with recent
+ * activity, most recently active first. Idle and draft pull requests are still
+ * reviewed on demand by the targeted relay run.
+ */
+export function selectSweepPullRequests(
+  pullRequests: readonly OpenPullRequestSummary[],
+  nowMs: number,
+  maxAgeDays: number = SWEEP_MAX_PULL_REQUEST_AGE_DAYS,
+): SweepSelection {
+  const cutoff = nowMs - maxAgeDays * DAY_MS;
+  let skippedDraft = 0;
+  let skippedIdle = 0;
+  const kept: OpenPullRequestSummary[] = [];
+  for (const pr of pullRequests) {
+    if (pr.draft) skippedDraft += 1;
+    else if (!(pr.updatedAtMs >= cutoff)) skippedIdle += 1;
+    else kept.push(pr);
+  }
+  kept.sort((left, right) => right.updatedAtMs - left.updatedAtMs || left.number - right.number);
+  return { numbers: kept.map((pr) => pr.number), skippedDraft, skippedIdle };
+}
+
+export interface SweepModelGate {
+  /** True when this run may spend one more model review. Counts the claim. */
+  claimModelCall: () => boolean;
+}
+
 export async function runTrustedReviewSweep(input: {
   pullRequests: readonly number[];
   scheduled: boolean;
-  reviewPullRequest: (number: number) => Promise<void>;
+  reviewPullRequest: (number: number, gate: SweepModelGate) => Promise<unknown>;
+  /** Cap on model reviews for a scheduled sweep. A targeted run is never capped. */
+  maxModelReviews?: number;
   write?: (line: string) => void;
 }): Promise<number> {
   const write = input.write ?? ((line: string) => process.stderr.write(line));
+  const cap = input.scheduled ? (input.maxModelReviews ?? SWEEP_MAX_MODEL_REVIEWS) : Infinity;
+  let claimed = 0;
+  let deferredByCap = 0;
+  const gate: SweepModelGate = {
+    claimModelCall: () => {
+      if (claimed >= cap) {
+        deferredByCap += 1;
+        return false;
+      }
+      claimed += 1;
+      return true;
+    },
+  };
   let failures = 0;
   for (const [index, number] of input.pullRequests.entries()) {
     try {
-      await input.reviewPullRequest(number);
+      await input.reviewPullRequest(number, gate);
     } catch (error) {
       const code = error instanceof GitHubAppError ? error.code : 'reviewer_error';
       if (input.scheduled && isReviewSizeLimitCode(code)) {
@@ -53,6 +109,11 @@ export async function runTrustedReviewSweep(input: {
         break;
       }
     }
+  }
+  if (deferredByCap > 0) {
+    write(
+      `trusted-reviewer model review cap of ${cap} reached; ${deferredByCap} pull requests deferred to the next run\n`,
+    );
   }
   return failures;
 }
@@ -141,13 +202,27 @@ async function main(): Promise<void> {
     (snapshot) => requestStructuredReview({ snapshot, provider, apiKey, model, policyVersion }),
   );
   const scheduled = isScheduledReviewSweep(process.env);
-  const pullRequests = scheduled
-    ? await github.listOpenPullRequestNumbers('test')
-    : [positiveInteger('REVIEW_PULL_REQUEST_NUMBER')];
+  let pullRequests: number[];
+  if (scheduled) {
+    const selection = selectSweepPullRequests(
+      await github.listOpenPullRequests('test'),
+      Date.now(),
+    );
+    pullRequests = selection.numbers;
+    process.stderr.write(
+      `trusted-reviewer sweep: ${pullRequests.length} candidates, ${selection.skippedDraft} drafts and ${selection.skippedIdle} idle pull requests skipped\n`,
+    );
+  } else {
+    pullRequests = [positiveInteger('REVIEW_PULL_REQUEST_NUMBER')];
+  }
   const failures = await runTrustedReviewSweep({
     pullRequests,
     scheduled,
-    reviewPullRequest: (number) => handler.reviewPullRequest(number),
+    reviewPullRequest: (number, gate) =>
+      handler.reviewPullRequest(number, {
+        sweep: scheduled,
+        claimModelCall: gate.claimModelCall,
+      }),
   });
   if (reviewSweepExitCode(failures) !== 0) {
     throw new Error(`${failures} pull request reviews incomplete`);

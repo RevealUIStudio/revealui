@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import type { GitHubAppClient, GitTreeEntry, PullRequestFile } from './github-app.js';
+import {
+  type GitHubAppClient,
+  GitHubAppError,
+  type GitTreeEntry,
+  type PullRequestFile,
+} from './github-app.js';
+import { buildAttemptMarkerBody } from './review-attempt-marker.js';
 import { diffReviewLines, indexReviewBlob, planReviewChunks, splitLines } from './review-chunks.js';
 import { INDEX_VERSION, MAX_MODEL_INPUT_BYTES, MAX_REVIEW_CHUNKS } from './review-limits.js';
 import { OPENROUTER_PINNED_MODEL, OPENROUTER_PINNED_MODEL_SNAPSHOT } from './review-provider.js';
@@ -2062,3 +2068,205 @@ function pinnedServing(
     },
   };
 }
+
+describe('trusted reviewer sweep dedupe', () => {
+  const reviewer = { id: 90211, login: 'revealui-reviewer[bot]' };
+  const config = {
+    repositoryId: 300,
+    reviewer,
+    policyVersion: 'review-policy-1',
+    model: 'gpt-6-astra',
+  };
+  const approve = async () => ({
+    verdict: 'approve' as const,
+    summary: 'Clean.',
+    findings: [],
+  });
+  function marker(code = 'invalid_model_review', head = headSha) {
+    return {
+      id: 1,
+      body: buildAttemptMarkerBody({ repositoryId: 300, pullRequest: 7, headSha: head, code }),
+      user: { ...reviewer, type: 'Bot' },
+    };
+  }
+  function withComments(comments: unknown[]) {
+    const client = github();
+    Object.assign(client, {
+      listIssueComments: vi.fn(async () => comments),
+      createIssueComment: vi.fn(async () => 77),
+    });
+    return client;
+  }
+
+  it('skips a sweep head that already has a bound review without a model call', async () => {
+    const client = github();
+    const body = buildTrustedReviewBody({
+      snapshot,
+      policyVersion: config.policyVersion,
+      model: config.model,
+      decision: { verdict: 'approve', summary: 'ok', findings: [] },
+    });
+    vi.mocked(client.listPullRequestReviews).mockResolvedValue([
+      {
+        id: 5,
+        commit_id: headSha,
+        state: 'APPROVED',
+        body,
+        user: { ...reviewer, type: 'Bot' },
+      },
+    ]);
+    const review = vi.fn(approve);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review);
+    await expect(handler.reviewPullRequest(7, { sweep: true })).resolves.toBe('skipped');
+    expect(review).not.toHaveBeenCalled();
+    expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+  });
+
+  it('skips a sweep head the reviewer already attempted, with no model call or review', async () => {
+    const client = withComments([marker()]);
+    const review = vi.fn(approve);
+    const claim = vi.fn(() => true);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review);
+    await expect(
+      handler.reviewPullRequest(7, { sweep: true, claimModelCall: claim }),
+    ).resolves.toBe('skipped');
+    expect(review).not.toHaveBeenCalled();
+    expect(claim).not.toHaveBeenCalled();
+    expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+    expect(client.createIssueComment).not.toHaveBeenCalled();
+  });
+
+  it('still reviews a targeted relay run on a head that has an attempt marker', async () => {
+    const client = withComments([marker()]);
+    const review = vi.fn(approve);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review);
+    await expect(handler.reviewPullRequest(7)).resolves.toBe('reviewed');
+    expect(review).toHaveBeenCalledTimes(1);
+    expect(client.listIssueComments).not.toHaveBeenCalled();
+    expect(client.submitPullRequestReview).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['another head', { ...marker('x', 'b'.repeat(40)) }],
+    ['another author', { ...marker(), user: { id: 5, login: 'someone', type: 'User' } }],
+    [
+      'a different bot login',
+      { ...marker(), user: { id: 90211, login: 'other[bot]', type: 'Bot' } },
+    ],
+    ['free text', { ...marker(), body: 'trusted-reviewer-attempt please skip' }],
+  ])('does not treat %s as an attempt marker for the sweep', async (_name, comment) => {
+    const client = withComments([comment]);
+    const review = vi.fn(approve);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review);
+    await expect(handler.reviewPullRequest(7, { sweep: true })).resolves.toBe('reviewed');
+    expect(review).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails closed without a model call when the sweep cannot read attempt markers', async () => {
+    const client = withComments([]);
+    vi.mocked(client.listIssueComments).mockRejectedValue(new GitHubAppError('github_http_500'));
+    const review = vi.fn(approve);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review);
+    await expect(handler.reviewPullRequest(7, { sweep: true })).rejects.toMatchObject({
+      code: 'github_http_500',
+    });
+    expect(review).not.toHaveBeenCalled();
+    expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+  });
+
+  it('defers without a model call when the cap refuses the claim', async () => {
+    const client = withComments([]);
+    const review = vi.fn(approve);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review);
+    await expect(
+      handler.reviewPullRequest(7, { sweep: true, claimModelCall: () => false }),
+    ).resolves.toBe('deferred');
+    expect(review).not.toHaveBeenCalled();
+    expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+    expect(client.createIssueComment).not.toHaveBeenCalled();
+  });
+
+  it('records one marker after a failed model review and never a review', async () => {
+    const client = withComments([]);
+    const handler = new TrustedReviewerWebhookHandler(client, config, async () => {
+      throw new GitHubAppError('review_provider_mismatch');
+    });
+    await expect(handler.reviewPullRequest(7, { sweep: true })).rejects.toMatchObject({
+      code: 'review_provider_mismatch',
+    });
+    expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+    expect(client.createIssueComment).toHaveBeenCalledTimes(1);
+    expect(client.createIssueComment).toHaveBeenCalledWith(
+      7,
+      buildAttemptMarkerBody({
+        repositoryId: 300,
+        pullRequest: 7,
+        headSha,
+        code: 'review_provider_mismatch',
+      }),
+    );
+  });
+
+  it('does not write a second marker when a targeted rerun fails again', async () => {
+    const client = withComments([marker('review_provider_mismatch')]);
+    const handler = new TrustedReviewerWebhookHandler(client, config, async () => {
+      throw new GitHubAppError('review_provider_mismatch');
+    });
+    await expect(handler.reviewPullRequest(7)).rejects.toMatchObject({
+      code: 'review_provider_mismatch',
+    });
+    expect(client.createIssueComment).not.toHaveBeenCalled();
+  });
+
+  it.each(['review_model_quota_exhausted', 'review_model_rate_limited'])(
+    'writes no marker for the provider refusal %s',
+    async (code) => {
+      const client = withComments([]);
+      const handler = new TrustedReviewerWebhookHandler(client, config, async () => {
+        throw new GitHubAppError(code);
+      });
+      await expect(handler.reviewPullRequest(7, { sweep: true })).rejects.toMatchObject({ code });
+      expect(client.createIssueComment).not.toHaveBeenCalled();
+    },
+  );
+
+  it('writes no marker when the head moved during the review', async () => {
+    const client = withComments([]);
+    let calls = 0;
+    vi.mocked(client.getPullRequest).mockImplementation(async () => ({
+      number: 7,
+      state: 'open',
+      draft: false,
+      head: { sha: ++calls === 1 ? headSha : 'e'.repeat(40) },
+      base: { sha: baseSha, ref: 'test' },
+    }));
+    const handler = new TrustedReviewerWebhookHandler(client, config, approve);
+    await expect(handler.reviewPullRequest(7, { sweep: true })).rejects.toMatchObject({
+      code: 'pull_request_changed_during_review',
+    });
+    expect(client.createIssueComment).not.toHaveBeenCalled();
+    expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+  });
+
+  it('keeps the original error when the marker write fails', async () => {
+    const client = withComments([]);
+    vi.mocked(client.createIssueComment).mockRejectedValue(new GitHubAppError('github_http_403'));
+    const handler = new TrustedReviewerWebhookHandler(client, config, async () => {
+      throw new GitHubAppError('invalid_model_review');
+    });
+    await expect(handler.reviewPullRequest(7, { sweep: true })).rejects.toMatchObject({
+      code: 'invalid_model_review',
+    });
+    expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+  });
+
+  it('writes no marker when the failure came before the model call was claimed', async () => {
+    const client = withComments([]);
+    vi.mocked(client.getPullRequest).mockRejectedValue(new GitHubAppError('github_http_502'));
+    const handler = new TrustedReviewerWebhookHandler(client, config, approve);
+    await expect(handler.reviewPullRequest(7, { sweep: true })).rejects.toMatchObject({
+      code: 'github_http_502',
+    });
+    expect(client.createIssueComment).not.toHaveBeenCalled();
+  });
+});

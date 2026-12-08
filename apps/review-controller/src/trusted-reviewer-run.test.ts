@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { GitHubAppError } from './github-app.js';
 import { REVIEW_SIZE_LIMIT_CODES } from './review-limits.js';
 import {
@@ -8,6 +8,9 @@ import {
   readReviewerModelConfig,
   reviewSweepExitCode,
   runTrustedReviewSweep,
+  SWEEP_MAX_MODEL_REVIEWS,
+  SWEEP_MAX_PULL_REQUEST_AGE_DAYS,
+  selectSweepPullRequests,
 } from './trusted-reviewer-run.js';
 
 describe('trusted reviewer sweep', () => {
@@ -314,5 +317,123 @@ describe('reviewer provider selection and key gating', () => {
     ]);
     expect(workflow.match(/secrets\.REVEALFLEET_REVIEWER_OPENAI_API_KEY/g)).toHaveLength(1);
     expect(workflow.match(/secrets\.REVEALFLEET_REVIEWER_OPENROUTER_API_KEY/g)).toHaveLength(1);
+  });
+});
+
+describe('trusted reviewer sweep bounds', () => {
+  const now = Date.parse('2026-12-08T12:00:00Z');
+  const day = 24 * 60 * 60 * 1000;
+  const pr = (number: number, ageMs: number, draft = false) => ({
+    number,
+    draft,
+    updatedAtMs: now - ageMs,
+    headSha: 'a'.repeat(40),
+  });
+
+  it('uses a small named cap and idle window', () => {
+    expect(SWEEP_MAX_MODEL_REVIEWS).toBe(3);
+    expect(SWEEP_MAX_PULL_REQUEST_AGE_DAYS).toBe(3);
+  });
+
+  it('skips drafts and idle pull requests and orders the rest by recent activity', () => {
+    const selection = selectSweepPullRequests(
+      [
+        pr(1, 4 * day),
+        pr(2, 2 * day),
+        pr(3, day, true),
+        pr(4, 3 * day),
+        pr(5, 60_000),
+        pr(6, 3 * day + 1),
+      ],
+      now,
+    );
+    expect(selection).toEqual({ numbers: [5, 2, 4], skippedDraft: 1, skippedIdle: 2 });
+  });
+
+  it('treats an unreadable activity time as idle', () => {
+    const selection = selectSweepPullRequests(
+      [{ number: 9, draft: false, updatedAtMs: Number.NaN, headSha: 'a'.repeat(40) }],
+      now,
+    );
+    expect(selection.numbers).toEqual([]);
+    expect(selection.skippedIdle).toBe(1);
+  });
+
+  it('stops claiming model calls at the cap and defers the rest without failing', async () => {
+    const lines: string[] = [];
+    const reviewed: number[] = [];
+    const failures = await runTrustedReviewSweep({
+      pullRequests: [1, 2, 3, 4, 5],
+      scheduled: true,
+      write: (line) => {
+        lines.push(line);
+      },
+      reviewPullRequest: async (number, gate) => {
+        if (!gate.claimModelCall()) return 'deferred';
+        reviewed.push(number);
+        return 'reviewed';
+      },
+    });
+    expect(reviewed).toEqual([1, 2, 3]);
+    expect(failures).toBe(0);
+    expect(lines.join('')).toContain('cap of 3 reached; 2 pull requests deferred');
+  });
+
+  it('does not spend the cap on pull requests that need no model call', async () => {
+    const reviewed: number[] = [];
+    await runTrustedReviewSweep({
+      pullRequests: [1, 2, 3, 4, 5, 6],
+      scheduled: true,
+      maxModelReviews: 2,
+      write: () => undefined,
+      reviewPullRequest: async (number, gate) => {
+        if (number % 2 === 1) return 'skipped';
+        if (!gate.claimModelCall()) return 'deferred';
+        reviewed.push(number);
+        return 'reviewed';
+      },
+    });
+    expect(reviewed).toEqual([2, 4]);
+  });
+
+  it('counts a failed model review against the cap', async () => {
+    const claimed = vi.fn();
+    const failures = await runTrustedReviewSweep({
+      pullRequests: [1, 2, 3, 4],
+      scheduled: true,
+      maxModelReviews: 2,
+      write: () => undefined,
+      reviewPullRequest: async (_number, gate) => {
+        if (!gate.claimModelCall()) return 'deferred';
+        claimed();
+        throw new GitHubAppError('invalid_model_review');
+      },
+    });
+    expect(claimed).toHaveBeenCalledTimes(2);
+    expect(failures).toBe(2);
+  });
+
+  it('never caps a targeted single pull request run', async () => {
+    let granted = false;
+    await runTrustedReviewSweep({
+      pullRequests: [8],
+      scheduled: false,
+      maxModelReviews: 0,
+      write: () => undefined,
+      reviewPullRequest: async (_number, gate) => {
+        granted = gate.claimModelCall();
+      },
+    });
+    expect(granted).toBe(true);
+  });
+
+  it('wires the sweep to the bounded selection and the sweep-only handler options', () => {
+    const source = readFileSync(
+      fileURLToPath(new URL('./trusted-reviewer-run.ts', import.meta.url)),
+      'utf8',
+    );
+    expect(source).toContain("listOpenPullRequests('test')");
+    expect(source).toContain('sweep: scheduled');
+    expect(source).toContain('claimModelCall: gate.claimModelCall');
   });
 });
