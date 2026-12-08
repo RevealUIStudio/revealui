@@ -1,0 +1,143 @@
+# Client / prospect name leak scan for pull requests.
+#
+# Provenance: workflow_run always runs THIS file from the default branch,
+# with repository secrets, after the unprivileged PR Event Relay completes.
+# A pull request cannot rewrite this file for its own evaluation. The scanner
+# and the check publisher come from github.workflow_sha (the default-branch
+# commit that supplied this file). The pull request head is fetched as data
+# into a separate directory and is never built, installed or executed.
+#
+# The CLIENT_LEAK_PATTERNS secret is given only to the scan step here and to
+# the push scan on test and main. Pull request jobs never receive it.
+# Scanner output is discarded, so no literal, matched line or reason reaches
+# the log or the check summary. The check carries a fixed summary only.
+#
+# Fork pull requests get a plain failure without a scan, so the check is
+# never an oracle for the pattern list.
+#
+# The result is published as a check run named exactly "Client / prospect
+# name leak scan" on the pull request head sha with GITHUB_TOKEN, so it
+# belongs to the GitHub Actions integration that the ruleset requires. The
+# check is opened before any other step and always closed. It is success
+# only when the scan step succeeded for that exact head.
+
+name: Client Name Leak Scan Publisher
+
+on:
+  workflow_run:
+    workflows: [PR Event Relay]
+    types: [completed]
+
+concurrency:
+  # Required check. Never cancel an in-flight evaluation (#2755).
+  group: client-leak-scan-publisher-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  # resolve-relay-pr.mjs reads the pull request through the API.
+  pull-requests: read
+  checks: write
+
+jobs:
+  client-leak-scan:
+    name: client-leak-scan-publisher
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Log scan provenance
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RELAY_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          echo "event_name=${{ github.event_name }}"
+          echo "head_sha=$HEAD_SHA"
+          echo "relay_run=$RELAY_RUN"
+          echo "workflow_sha=${{ github.workflow_sha }}"
+          echo "workflow_ref=${{ github.workflow_ref }}"
+
+      - name: Checkout trusted scanner
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          # Default-branch commit that supplied this workflow. Never the pull
+          # request. The checkout only supplies script code.
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: |
+            scripts/check-client-leaks.sh
+            scripts/ci/publish-check.mjs
+            scripts/ci/resolve-relay-pr.mjs
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: '24'
+
+      - name: Open check run on the exact head
+        id: open
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node scripts/ci/publish-check.mjs open --name "Client / prospect name leak scan" --sha "$HEAD_SHA"
+
+      - name: Resolve pull request from the relay run
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RELAY_PR_NUMBERS: ${{ join(github.event.workflow_run.pull_requests.*.number, ' ') }}
+          ALLOWED_BASES: test main
+        run: node scripts/ci/resolve-relay-pr.mjs >> "$GITHUB_OUTPUT"
+
+      - name: Fetch the pull request head as data
+        id: tree
+        env:
+          HEAD_SHA: ${{ steps.pr.outputs.head }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$HEAD_REPO" != "$REPO" ]; then
+            echo "Fork pull requests are not scanned with the pattern list. A maintainer moves the change to a branch in this repository." | tee "$RUNNER_TEMP/scan.log"
+            exit 1
+          fi
+          tree="$RUNNER_TEMP/scan-tree"
+          git init -q "$tree"
+          git -C "$tree" fetch -q --no-tags --depth=1 "https://github.com/${REPO}.git" "$HEAD_SHA"
+          test "$(git -C "$tree" rev-parse FETCH_HEAD)" = "$HEAD_SHA"
+          git -C "$tree" -c core.hooksPath=/dev/null -c advice.detachedHead=false checkout -q --detach FETCH_HEAD
+          rm -rf "$tree/.git"
+          echo "fetched $HEAD_SHA as data"
+
+      - name: Scan the head with the trusted scanner
+        id: scan
+        env:
+          CLIENT_LEAK_PATTERNS: ${{ secrets.CLIENT_LEAK_PATTERNS }}
+        run: |
+          set -uo pipefail
+          rc=0
+          # Output discarded on purpose: it can name the protected literals.
+          bash scripts/check-client-leaks.sh "$RUNNER_TEMP/scan-tree" >/dev/null 2>&1 || rc=$?
+          case "$rc" in
+            0) msg="No client or prospect names found in the pull request head." ;;
+            1) msg="The pull request head contains a protected name or a pattern list file. Output is withheld. Run bash scripts/check-client-leaks.sh locally with the pattern list to see the file and line." ;;
+            *) msg="The scanner could not run (exit $rc), for example a missing or malformed CLIENT_LEAK_PATTERNS secret. Output is withheld." ;;
+          esac
+          echo "$msg" | tee "$RUNNER_TEMP/scan.log"
+          exit "$rc"
+
+      - name: Close check run
+        if: always() && steps.open.conclusion == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CHECK_ID: ${{ steps.open.outputs.check_id }}
+          OUTCOME: ${{ steps.scan.outcome }}
+        run: |
+          node scripts/ci/publish-check.mjs close --name "Client / prospect name leak scan" --sha "$HEAD_SHA" \
+            --outcome "$OUTCOME" --id "$CHECK_ID" --summary-file "$RUNNER_TEMP/scan.log"

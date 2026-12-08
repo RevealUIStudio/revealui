@@ -66,8 +66,12 @@ describe('gate check publisher', () => {
     }
   });
 
-  it('only publishes the two gate names on a full sha', () => {
+  it('only publishes the three gate names on a full sha', () => {
     expect(parseArgs(['open', '--name', 'Security review gate', '--sha', HEAD]).mode).toBe('open');
+    expect(
+      parseArgs(['open', '--name', 'Client / prospect name leak scan', '--sha', HEAD]).mode,
+    ).toBe('open');
+    expect(() => parseArgs(['open', '--name', 'Client / prospect', '--sha', HEAD])).toThrow();
     expect(() => parseArgs(['open', '--name', 'Quality', '--sha', HEAD])).toThrow();
     expect(() => parseArgs(['open', '--name', 'Security review gate', '--sha', 'abc'])).toThrow();
     expect(() =>
@@ -83,6 +87,7 @@ describe('gate workflows never run pull request code with secrets', () => {
   const relay = read('.github/workflows/pr-event-relay.yml');
   const review = read('.github/workflows/security-review-gate.yml');
   const judge = read('.github/workflows/trusted-gate-judge.yml');
+  const leaks = read('.github/workflows/check-client-leaks-publisher.yml');
 
   it('keeps the relay unprivileged', () => {
     expect(relay).toContain('permissions: {}');
@@ -93,11 +98,13 @@ describe('gate workflows never run pull request code with secrets', () => {
     expect(relay.includes('upload-artifact')).toBe(false);
     expect(relay.includes('name: Security review gate')).toBe(false);
     expect(relay.includes('Trusted gate judge')).toBe(false);
+    expect(relay.includes('Client / prospect name leak scan')).toBe(false);
   });
 
   it.each([
     ['security-review-gate.yml', review, 'Security review gate'],
     ['trusted-gate-judge.yml', judge, 'Trusted gate judge'],
+    ['check-client-leaks-publisher.yml', leaks, 'Client / prospect name leak scan'],
   ])(
     '%s runs from the default branch only and publishes on the exact head',
     (_file, text, name) => {

@@ -32,7 +32,11 @@ import { fileURLToPath } from 'node:url';
 
 const SHA_RE = /^[0-9a-f]{40}$/;
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
-const ALLOWED_NAMES = new Set(['Security review gate', 'Trusted gate judge']);
+const ALLOWED_NAMES = new Set([
+  'Security review gate',
+  'Trusted gate judge',
+  'Client / prospect name leak scan',
+]);
 const SUMMARY_MAX = 60000;
 const APP_GATE_NAME = 'Security review gate';
 
