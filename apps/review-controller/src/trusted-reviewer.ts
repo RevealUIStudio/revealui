@@ -2,11 +2,13 @@ import { type GitHubAppClient, GitHubAppError } from './github-app.js';
 import type { ClaimedWebhook } from './inbox.js';
 import {
   classifyModelHttpError,
+  isModelProviderStopCode,
   MAX_MODEL_RATE_LIMIT_RETRIES,
   MAX_MODEL_RETRY_WAIT_MS,
   MODEL_RATE_LIMITED,
   readBoundedErrorBody,
 } from './model-errors.js';
+import { buildAttemptMarkerBody, matchesAttemptMarker } from './review-attempt-marker.js';
 import {
   coverageMatchesPlan,
   type IntegrationReport,
@@ -54,6 +56,15 @@ export interface ReviewDecision {
   coverage?: ReviewCoverage;
 }
 
+export type ReviewOutcome = 'skipped' | 'reviewed' | 'deferred';
+
+export interface ReviewRunOptions {
+  /** Scheduled sweep: also skip a head that already has an attempt marker. */
+  sweep?: boolean;
+  /** Called once before a model call. Returning false defers the pull request. */
+  claimModelCall?: () => boolean;
+}
+
 export class TrustedReviewerWebhookHandler implements WebhookHandler {
   constructor(
     private readonly github: GitHubAppClient,
@@ -86,12 +97,33 @@ export class TrustedReviewerWebhookHandler implements WebhookHandler {
     await this.reviewPullRequest(Number(pr.number));
   }
 
-  async reviewPullRequest(number: number): Promise<void> {
+  /**
+   * Review one pull request head. A targeted run (no options) always reviews a
+   * head that has no bound review, so a manual relay rerun works on demand.
+   * A sweep run also skips a head the reviewer already attempted, and asks
+   * claimModelCall for permission before it spends a model call.
+   */
+  async reviewPullRequest(number: number, options: ReviewRunOptions = {}): Promise<ReviewOutcome> {
     if (!Number.isSafeInteger(number) || number <= 0)
       throw new Error('invalid pull request number');
     const snapshot = await fetchPullRequestSnapshot(this.github, number);
-    if (snapshot.state !== 'open' || snapshot.draft || snapshot.baseRef !== 'test') return;
-    if (await this.hasBoundReview(number, snapshot)) return;
+    if (snapshot.state !== 'open' || snapshot.draft || snapshot.baseRef !== 'test')
+      return 'skipped';
+    if (await this.hasBoundReview(number, snapshot)) return 'skipped';
+    if (options.sweep && (await this.hasAttemptMarker(number, snapshot))) return 'skipped';
+    if (options.claimModelCall && !options.claimModelCall()) return 'deferred';
+    try {
+      return await this.reviewSnapshot(number, snapshot);
+    } catch (error) {
+      await this.recordFailedAttempt(number, snapshot, error);
+      throw error;
+    }
+  }
+
+  private async reviewSnapshot(
+    number: number,
+    snapshot: PullRequestSnapshot,
+  ): Promise<ReviewOutcome> {
     const decision = await this.review(snapshot);
     if (!validDecision(decision)) throw new GitHubAppError('invalid_model_review');
     const current = await fetchPullRequestSnapshot(this.github, number);
@@ -104,7 +136,7 @@ export class TrustedReviewerWebhookHandler implements WebhookHandler {
       current.manifest.sha256 !== snapshot.manifest.sha256
     )
       throw new GitHubAppError('pull_request_changed_during_review');
-    if (await this.hasBoundReview(number, snapshot)) return;
+    if (await this.hasBoundReview(number, snapshot)) return 'skipped';
     const body = buildTrustedReviewBody({
       snapshot,
       policyVersion: this.config.policyVersion,
@@ -122,6 +154,51 @@ export class TrustedReviewerWebhookHandler implements WebhookHandler {
       body,
       reviewer: this.config.reviewer,
     });
+    return 'reviewed';
+  }
+
+  private async hasAttemptMarker(number: number, snapshot: PullRequestSnapshot): Promise<boolean> {
+    const expected = {
+      repositoryId: snapshot.repositoryId,
+      pullRequest: number,
+      headSha: snapshot.headSha,
+    };
+    return (await this.github.listIssueComments(number)).some(
+      (comment) =>
+        comment.user.id === this.config.reviewer.id &&
+        comment.user.login === this.config.reviewer.login &&
+        comment.user.type === 'Bot' &&
+        matchesAttemptMarker(comment.body, expected),
+    );
+  }
+
+  /**
+   * Leave one marker for a head whose review failed after the model call was
+   * claimed. Skipped for a moved head (the new head is a different key) and for
+   * provider refusals, which recover once a human fixes the limit. Best effort:
+   * a failed write never hides the original error and never counts as a review.
+   */
+  private async recordFailedAttempt(
+    number: number,
+    snapshot: PullRequestSnapshot,
+    error: unknown,
+  ): Promise<void> {
+    const code = error instanceof GitHubAppError ? error.code : 'reviewer_error';
+    if (code === 'pull_request_changed_during_review' || isModelProviderStopCode(code)) return;
+    try {
+      if (await this.hasAttemptMarker(number, snapshot)) return;
+      await this.github.createIssueComment(
+        number,
+        buildAttemptMarkerBody({
+          repositoryId: snapshot.repositoryId,
+          pullRequest: number,
+          headSha: snapshot.headSha,
+          code,
+        }),
+      );
+    } catch {
+      // The per-run model call cap still bounds the cost of a missed marker.
+    }
   }
 
   private async hasBoundReview(number: number, snapshot: PullRequestSnapshot): Promise<boolean> {

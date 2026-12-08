@@ -174,6 +174,24 @@ Before the later organization move, verify the reviewer and controller App
 installations still target the same repository ID, then update their configured
 repository full name and any changed installation IDs through normal review.
 
+The scheduled sweep of the trusted reviewer is a bounded backstop and is
+written to cost little. It lists open same-repository pull requests into
+`test`, skips drafts and pull requests with no activity for
+`SWEEP_MAX_PULL_REQUEST_AGE_DAYS` (3) days, and sends at most
+`SWEEP_MAX_MODEL_REVIEWS` (3) pull requests to the model per run, most recently
+active first; the rest wait for the next run. It never calls the model for a
+head that already has a review from the reviewer bound to that exact head, or
+an attempt marker. After a review fails past the model call, the reviewer
+leaves one pull request comment whose first line is
+`trusted-reviewer-attempt` followed by a JSON record of the repository, pull
+request, head SHA and failure code. The sweep trusts that comment only from the
+reviewer bot identity and only for the exact head. The marker is a skip signal
+and never a review: it never feeds a receipt, and a missing marker costs at
+most one extra model call. Provider refusals and a head that moved during the
+review leave no marker. A targeted relay run for one pull request ignores the
+marker, so rerunning the PR Event Relay workflow reviews on demand, and a new
+head is always eligible.
+
 The owning replacement is the existing trusted review-gate and disposition
 path. Replace per-PR human grants with an independently produced receipt,
 extend the required check to validate that receipt, and configure a GitHub App

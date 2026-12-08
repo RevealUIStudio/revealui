@@ -5,9 +5,11 @@
 # workflow_run, which always runs this file from the default branch. GitHub
 # blocks the earlier base-loaded PR trigger by default in public repositories
 # from December 2, 2026, so that trigger ended every run in startup_failure.
-# An event run reviews only the one pull request the relay belongs to. The
-# schedule still sweeps every open pull request into test. A pull request that
-# already carries a review bound to its exact head is skipped without a model call.
+# An event run reviews only the one pull request the relay belongs to, so a
+# relay rerun always reviews on demand. The schedule is a bounded backstop: it
+# sweeps ready pull requests into test that had activity in the last few days,
+# skips a head that already carries a review bound to it or an attempt marker
+# from the reviewer, and sends at most a few pull requests to the model per run.
 name: Trusted Reviewer
 
 on:
