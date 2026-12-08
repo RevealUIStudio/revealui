@@ -68,6 +68,16 @@ export const OPENROUTER_PINNED_PROVIDER_NAMES: Readonly<Record<string, string>> 
   'amazon-bedrock': 'Amazon Bedrock',
 });
 
+/**
+ * The model snapshot OpenRouter names for the selected endpoint in
+ * openrouter_metadata. OpenRouter reports the pinned slug at the top level of
+ * the response, but the selected endpoint entry carries the dated snapshot
+ * (observed live on 2026-12-08 for both pinned endpoints). The selected entry
+ * must name exactly this snapshot: the plain slug, another date, or any other
+ * value fails. A new snapshot is accepted only through a reviewed code change.
+ */
+export const OPENROUTER_PINNED_MODEL_SNAPSHOT = 'anthropic/claude-sonnet-5.5-20260928';
+
 /** Provider routing sent with every OpenRouter request. No fallback leaves the pin. */
 export function openRouterPinnedRouting(): Record<string, unknown> {
   return {
@@ -149,7 +159,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * the request opts in with the metadata header, under
  * openrouter_metadata.endpoints.available, where exactly one entry carries
  * selected: true. Missing metadata, no selected entry, more than one, a
- * provider outside the pin, or a different model all fail.
+ * provider outside the pin, or an endpoint model other than
+ * OPENROUTER_PINNED_MODEL_SNAPSHOT all fail.
  */
 export function responseProviderMatches(
   provider: ReviewProviderId,
@@ -167,7 +178,7 @@ export function responseProviderMatches(
   );
   if (selected.length !== 1) return false;
   const chosen = selected[0];
-  if (!isRecord(chosen) || chosen.model !== requested) return false;
+  if (!isRecord(chosen) || chosen.model !== OPENROUTER_PINNED_MODEL_SNAPSHOT) return false;
   const allowed = Object.values(OPENROUTER_PINNED_PROVIDER_NAMES);
   return typeof chosen.provider === 'string' && allowed.includes(chosen.provider);
 }

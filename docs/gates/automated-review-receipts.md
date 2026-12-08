@@ -156,8 +156,15 @@ pinned in `review-provider.ts`: `REVEALFLEET_REVIEW_MODEL` must equal the
 pinned model, requests route only to the pinned zero data retention
 endpoints with fallbacks off, and a response whose model or serving provider
 (reported in `openrouter_metadata`) is outside the pin fails with
-`review_model_mismatch` or `review_provider_mismatch`. Changing the model or
-the endpoints is a reviewed code change. The controller's
+`review_model_mismatch` or `review_provider_mismatch`. The top-level response
+`model` must equal the pinned slug `anthropic/claude-sonnet-5.5`, and
+`openrouter_metadata.requested`, when present, must equal it too, but the
+selected endpoint entry in
+`openrouter_metadata.endpoints.available` names the dated snapshot
+`anthropic/claude-sonnet-5.5-20260928` (observed live on 2026-12-08). That
+entry must equal this exact snapshot; the plain slug or another date in the
+endpoint entry fails with `review_provider_mismatch`. Changing the model, the
+endpoints, or the pinned snapshot is a reviewed code change. The controller's
 separate Fly app must receive matching `REVIEW_RECEIPT_REVIEWER_LOGIN`,
 `REVIEW_RECEIPT_REVIEWER_ID`, `REVIEW_RECEIPT_REVIEWER_MODEL`, and
 `REVIEW_RECEIPT_REVIEWER_POLICY_VERSION` settings before positive shadow
