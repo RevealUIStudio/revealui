@@ -71,4 +71,49 @@ describe('model error classification', () => {
     expect(parseResetDuration('')).toBeUndefined();
     expect(parseResetDuration(null)).toBeUndefined();
   });
+  it('maps OpenRouter missing credits (402) to the quota stop code', () => {
+    const result = classifyModelHttpError({
+      status: 402,
+      headers: new Headers({ 'retry-after': '5' }),
+      bodyText: JSON.stringify({ error: { code: 402, message: 'Insufficient credits' } }),
+      now,
+    });
+    expect(result).toEqual({ code: MODEL_QUOTA_EXHAUSTED });
+    expect(isModelProviderStopCode(result.code)).toBe(true);
+    expect(
+      classifyModelHttpError({ status: 402, headers: new Headers(), bodyText: '', now }),
+    ).toEqual({ code: MODEL_QUOTA_EXHAUSTED });
+  });
+
+  it('treats the OpenRouter in-flight budget 402 as a bounded rate limit only with a hint', () => {
+    const bodyText = JSON.stringify({
+      error: {
+        code: 402,
+        message: 'busy',
+        metadata: { limit_source: 'openrouter_in_flight_budget' },
+      },
+    });
+    expect(
+      classifyModelHttpError({
+        status: 402,
+        headers: new Headers({ 'retry-after': '3' }),
+        bodyText,
+        now,
+      }),
+    ).toEqual({ code: MODEL_RATE_LIMITED, retryAfterMs: 3000 });
+    expect(classifyModelHttpError({ status: 402, headers: new Headers(), bodyText, now })).toEqual({
+      code: MODEL_QUOTA_EXHAUSTED,
+    });
+  });
+
+  it('maps an OpenRouter 429 with a numeric error code to the rate limit code', () => {
+    expect(
+      classifyModelHttpError({
+        status: 429,
+        headers: new Headers({ 'retry-after': '60' }),
+        bodyText: JSON.stringify({ error: { code: 429, message: 'Rate limit exceeded' } }),
+        now,
+      }),
+    ).toEqual({ code: MODEL_RATE_LIMITED, retryAfterMs: 60_000 });
+  });
 });

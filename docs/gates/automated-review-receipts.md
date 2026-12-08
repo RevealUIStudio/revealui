@@ -140,13 +140,23 @@ owner-signature gate remain in force. The reviewer workflow is dormant unless
 `REVEALFLEET_REVIEWER_APP_ID` is configured as a repository variable. It also
 requires `REVEALFLEET_REVIEWER_INSTALLATION_ID`,
 `REVEALFLEET_REVIEWER_BOT_ID`, `REVEALFLEET_REVIEWER_BOT_LOGIN`,
-`REVEALFLEET_REVIEW_MODEL`, and `REVEALFLEET_REVIEW_POLICY_VERSION` as
-repository variables and `REVEALFLEET_REVIEWER_APP_PRIVATE_KEY` and
-`REVEALFLEET_REVIEWER_OPENAI_API_KEY` as Actions secrets. The controller's
+`REVEALFLEET_REVIEW_PROVIDER`, `REVEALFLEET_REVIEW_MODEL`, and
+`REVEALFLEET_REVIEW_POLICY_VERSION` as repository variables and
+`REVEALFLEET_REVIEWER_APP_PRIVATE_KEY` as an Actions secret, plus the model
+key for the chosen provider: `REVEALFLEET_REVIEWER_OPENAI_API_KEY` for
+`openai` or `REVEALFLEET_REVIEWER_OPENROUTER_API_KEY` for `openrouter`.
+Provider endpoints are a fixed allowlist in
+`apps/review-controller/src/review-provider.ts`; no endpoint is configurable,
+and an unknown provider or a missing key stops the run. The review binding
+records the bound model identifier: the bare model name for `openai`, and
+`openrouter.<vendor>.<model>` for `openrouter` (for example
+`openrouter.anthropic.claude-sonnet-5.5` for `anthropic/claude-sonnet-5.5`).
+The receipt `system` label follows the same identifier. The controller's
 separate Fly app must receive matching `REVIEW_RECEIPT_REVIEWER_LOGIN`,
 `REVIEW_RECEIPT_REVIEWER_ID`, `REVIEW_RECEIPT_REVIEWER_MODEL`, and
 `REVIEW_RECEIPT_REVIEWER_POLICY_VERSION` settings before positive shadow
-evidence can be evaluated. Neither App's private key is shared with the other.
+evidence can be evaluated. `REVIEW_RECEIPT_REVIEWER_MODEL` must equal the
+bound model identifier, not the raw provider slug. Neither App's private key is shared with the other.
 Before the later organization move, verify the reviewer and controller App
 installations still target the same repository ID, then update their configured
 repository full name and any changed installation IDs through normal review.

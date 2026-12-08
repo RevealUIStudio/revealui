@@ -74,8 +74,13 @@ jobs:
           GITHUB_REPOSITORY_FULL_NAME: ${{ github.repository }}
           # Empty on the schedule, which makes the runner sweep open pull requests.
           REVIEW_PULL_REQUEST_NUMBER: ${{ steps.pr.outputs.number }}
-          OPENAI_REVIEW_MODEL: ${{ vars.REVEALFLEET_REVIEW_MODEL }}
-          OPENAI_REVIEW_POLICY_VERSION: ${{ vars.REVEALFLEET_REVIEW_POLICY_VERSION }}
+          # Provider is openai or openrouter. Endpoints are fixed in code; an
+          # unknown provider or a missing key for it stops the run. Only the
+          # chosen provider's key is passed to the step.
+          REVIEW_PROVIDER: ${{ vars.REVEALFLEET_REVIEW_PROVIDER }}
+          REVIEW_MODEL: ${{ vars.REVEALFLEET_REVIEW_MODEL }}
+          REVIEW_POLICY_VERSION: ${{ vars.REVEALFLEET_REVIEW_POLICY_VERSION }}
           GITHUB_APP_PRIVATE_KEY: ${{ secrets.REVEALFLEET_REVIEWER_APP_PRIVATE_KEY }}
-          OPENAI_API_KEY: ${{ secrets.REVEALFLEET_REVIEWER_OPENAI_API_KEY }}
+          OPENAI_API_KEY: ${{ vars.REVEALFLEET_REVIEW_PROVIDER == 'openai' && secrets.REVEALFLEET_REVIEWER_OPENAI_API_KEY || '' }}
+          OPENROUTER_API_KEY: ${{ vars.REVEALFLEET_REVIEW_PROVIDER == 'openrouter' && secrets.REVEALFLEET_REVIEWER_OPENROUTER_API_KEY || '' }}
         run: pnpm --filter @revealui/review-controller review:pr
