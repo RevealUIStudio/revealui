@@ -123,6 +123,29 @@ describe('classifyFiles — shared SECURITY_PATHS source (GAP-404)', () => {
   });
 });
 
+describe('classifyFiles: client leak scanner surfaces', () => {
+  it.each([
+    '.github/workflows/check-client-leaks.yml',
+    '.github/workflows/check-client-leaks-publisher.yml',
+    '.gitleaks.issues.toml',
+    'scripts/check-client-leaks.sh',
+    '.github/workflows/issue-leak-scan.yml',
+  ])('flags %s as a security path', (file) => {
+    expect(classifyFiles([file])).toEqual([file]);
+  });
+
+  it('keeps code-owner review on the scanner and its rule file', () => {
+    const owners = readFileSync(join(__dirname, '../../../.github/CODEOWNERS'), 'utf8');
+    for (const pattern of ['/scripts/check-client-leaks.sh', '/.gitleaks.issues.toml']) {
+      expect(owners.split('\n')).toContain(`${pattern} @joshua-v-dev @RevealUIStudio`);
+    }
+  });
+
+  it('does not flag unrelated leak tooling', () => {
+    expect(classifyFiles(['scripts/leak-scan/README.md', 'docs/gitleaks.md'])).toEqual([]);
+  });
+});
+
 describe('classifyFiles: validator data, validator runner, and main CI workflow', () => {
   const marked = [
     'scripts/validate/raw-sql-allowlist.json',
