@@ -5,6 +5,11 @@ name: Client Name Leak Scan
 # it reads is the pull request merge, or the pushed commit. A change to
 # scripts/check-client-leaks.sh cannot grade itself.
 #
+# The push run also scans the pushed commit messages for client, prospect and person
+# names with scripts/copy-guard (same CLIENT_LEAK_PATTERNS secret, fails closed, entry
+# index only in the log). Pull request title, body and commit message scans need the
+# publisher workflow and are a follow-up.
+#
 # Only push runs on test and main receive the CLIENT_LEAK_PATTERNS secret.
 # A pull_request run never does, so a pull request cannot read the pattern
 # list through this job. Pull requests are graded with the pattern list by
@@ -30,6 +35,7 @@ jobs:
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
+          fetch-depth: 0
           path: scan-tree
 
       - name: Checkout trusted scanner
@@ -40,10 +46,30 @@ jobs:
           fetch-depth: 1
           sparse-checkout: |
             scripts/check-client-leaks.sh
+            scripts/copy-guard
           sparse-checkout-cone-mode: false
           path: trusted-scanner
 
       - name: Scan the changes with the trusted scanner
-        run: bash trusted-scanner/scripts/check-client-leaks.sh scan-tree
+        run: |
+          rc=0
+          bash trusted-scanner/scripts/check-client-leaks.sh scan-tree || rc=$?
+          # Pushed commit messages: client, prospect and person names. Same secret, same fail closed rule.
+          # Bootstrap: the first push that adds scripts/copy-guard has no trusted copy until it lands.
+          # Remove this guard in a follow-up once the script is on the trusted commit.
+          if [ -f trusted-scanner/scripts/copy-guard/copy_guard.py ]; then
+            # A new branch push has an all-zero before sha: fall back to the parent.
+            before="$BEFORE_SHA"
+            case "$before" in ""|0000000000000000000000000000000000000000) before="$(git -C scan-tree rev-parse HEAD~1)";; esac
+            msg_rc=0
+            python3 trusted-scanner/scripts/copy-guard/copy_guard.py --repo scan-tree --checks client --no-files \
+              --commit-range "$before" "$AFTER_SHA" || msg_rc=$?
+            if [ "$rc" -eq 0 ]; then rc=$msg_rc; fi
+          else
+            echo "::notice::scripts/copy-guard is not on the trusted commit yet; commit message scan skipped"
+          fi
+          exit "$rc"
         env:
           CLIENT_LEAK_PATTERNS: ${{ github.event_name == 'push' && secrets.CLIENT_LEAK_PATTERNS || '' }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}

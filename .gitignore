@@ -282,3 +282,7 @@ apps/terminal/.ssh/
 # HTML artifacts and design files stay gitignored via design-system/.gitignore;
 # gate scripts and the MIRROR.sha256 pin are tracked so CI can run the drift gate.
 
+
+# copy-guard local vendor list (never commit)
+.vendor-name-watchlist.local
+scripts/copy-guard/__pycache__/
