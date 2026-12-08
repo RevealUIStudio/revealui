@@ -10,15 +10,12 @@ name: Client Name Leak Scan
 # list through this job. Pull requests are graded with the pattern list by
 # check-client-leaks-publisher.yml, which runs from the default branch after
 # the PR Event Relay and publishes the same check name on the exact head.
-# The pull_request trigger stays only until that publisher is on test; a
-# follow-up removes it.
+# This workflow has no pull_request trigger, so it never competes with that
+# check on a pull request.
 
 on:
   push:
     branches: [test, main]
-  pull_request:
-    branches: [test, main]
-    types: [opened, synchronize, reopened, edited, ready_for_review]
 
 permissions:
   contents: read
