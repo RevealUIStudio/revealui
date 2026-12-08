@@ -1,4 +1,5 @@
 import { GitHubAppClient, GitHubAppError } from './github-app.js';
+import { isModelProviderStopCode } from './model-errors.js';
 import { isReviewSizeLimitCode } from './review-limits.js';
 import { requestStructuredReview, TrustedReviewerWebhookHandler } from './trusted-reviewer.js';
 
@@ -19,7 +20,7 @@ export async function runTrustedReviewSweep(input: {
 }): Promise<number> {
   const write = input.write ?? ((line: string) => process.stderr.write(line));
   let failures = 0;
-  for (const number of input.pullRequests) {
+  for (const [index, number] of input.pullRequests.entries()) {
     try {
       await input.reviewPullRequest(number);
     } catch (error) {
@@ -32,6 +33,16 @@ export async function runTrustedReviewSweep(input: {
       }
       failures += 1;
       write(`trusted-reviewer PR #${number} failed: ${code}\n`);
+      if (isModelProviderStopCode(code)) {
+        // The provider refused this run. Every later PR would be refused the
+        // same way and spend more of the limit, so stop and leave them for the
+        // next run. Deferred PRs are not reviewed, so the run still fails.
+        const deferred = input.pullRequests.length - index - 1;
+        write(
+          `trusted-reviewer stopped: model provider refused (${code}); ${deferred} pull requests deferred to the next run\n`,
+        );
+        break;
+      }
     }
   }
   return failures;
