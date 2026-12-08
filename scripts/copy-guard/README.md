@@ -25,10 +25,10 @@ A path with a HISTORICAL segment is exempt from the price check.
 
 ## Where it runs
 
-CI: `.github/workflows/copy-guard.yml` and an added push-only step in the existing "Client / prospect name leak scan" job.
+CI: `.github/workflows/copy-guard.yml`, the push-only `.github/workflows/copy-guard-vendor.yml`, and an added push-only step in the existing "Client / prospect name leak scan" job.
 
 - Dashes and retired prices run on pull requests and pushes. They use no secret.
-- Vendor names (VENDOR_NAME_PATTERNS) run on pushes to test and main only, and the client name check of commit messages (CLIENT_LEAK_PATTERNS) runs on pushes only. Pull request jobs never receive a pattern secret, the same rule as the client leak scan.
+- Vendor names (VENDOR_NAME_PATTERNS) run in `copy-guard-vendor.yml`, a workflow triggered only by push to test and main. The client name check of commit messages (CLIENT_LEAK_PATTERNS) runs on pushes only. Pull request jobs never receive a pattern secret, the same rule as the client leak scan.
 - Pull request time vendor and client name checks need a workflow_run publisher like `check-client-leaks-publisher.yml`. That is a follow-up.
 - The checker is loaded from the base commit on pull requests and from the pushed commit on pushes, so a pull request cannot change the checker that grades it.
 
