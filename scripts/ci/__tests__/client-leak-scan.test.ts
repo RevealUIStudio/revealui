@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import {
+  chmodSync,
   copyFileSync,
   mkdirSync,
   mkdtempSync,
@@ -79,26 +80,75 @@ describe('client leak scanner in CI', () => {
     expect(scan(root, { ci: true, patterns: ' \n', args: [root] }).status).toBe(2);
   });
 
-  it('reports a hit with the tag and file:line only', () => {
+  it('reports a hit with the pattern entry index and file:line only', () => {
     const root = fixture();
     put(root, 'docs/page.md', `line one\nmentions ${LITERAL} here\n`);
     const result = scan(root, { ci: true, patterns: PATTERN_LINE, args: [root] });
     expect(result.status).toBe(1);
-    expect(result.out).toContain(`[CLIENT-LEAK:dummy-tag] ${root}/docs/page.md:2`);
+    expect(result.out).toContain(`[CLIENT-LEAK:entry 1] ${root}/docs/page.md:2`);
+    expect(result.out.includes('dummy-tag')).toBe(false);
     expect(result.out.includes(LITERAL)).toBe(false);
     expect(result.out.includes(REASON)).toBe(false);
   });
 
-  it('keeps JSON output to the tag and location', () => {
+  it('counts pattern entries only, skipping blank lines and comments', () => {
+    const root = fixture();
+    const other = ['zzqx', 'other', 'literal', '9910'].join('-');
+    const patterns = `# header comment\n\n${PATTERN_LINE}\n# mid comment\nother-tag|${other}|${REASON}\n`;
+    put(root, 'a.txt', `${other}\n`);
+    put(root, 'b.txt', `${LITERAL}\n`);
+    const result = scan(root, { ci: true, patterns, args: [root] });
+    expect(result.status).toBe(1);
+    expect(result.out).toContain(`[CLIENT-LEAK:entry 1] ${root}/b.txt:1`);
+    expect(result.out).toContain(`[CLIENT-LEAK:entry 2] ${root}/a.txt:1`);
+    for (const secretText of ['dummy-tag', 'other-tag', LITERAL, other, REASON]) {
+      expect(result.out.includes(secretText)).toBe(false);
+    }
+  });
+
+  it('keeps JSON output to the pattern entry index and location', () => {
     const root = fixture();
     put(root, 'a.txt', `${LITERAL}\n`);
     const result = scan(root, { ci: true, patterns: PATTERN_LINE, json: true, args: [root] });
     expect(result.status).toBe(1);
     const parsed = JSON.parse(result.out.trim().split('\n').pop() ?? '{}');
     expect(parsed.violations).toBe(1);
-    expect(parsed.entries).toEqual([{ tag: 'dummy-tag', file: `${root}/a.txt`, line: 1 }]);
+    expect(parsed.entries).toEqual([{ entry: 1, file: `${root}/a.txt`, line: 1 }]);
+    expect(result.out.includes('dummy-tag')).toBe(false);
     expect(result.out.includes(LITERAL)).toBe(false);
     expect(result.out.includes(REASON)).toBe(false);
+  });
+
+  it.each(['dist', 'build', 'coverage'])('scans files inside a %s directory', (dir) => {
+    const root = fixture();
+    put(root, `pkg/${dir}/bundle.js`, `${LITERAL}\n`);
+    const result = scan(root, { ci: true, patterns: PATTERN_LINE, args: [root] });
+    expect(result.status).toBe(1);
+    expect(result.out).toContain(`pkg/${dir}/bundle.js:1`);
+  });
+
+  it('still skips dependency directories such as node_modules', () => {
+    const root = fixture();
+    put(root, 'node_modules/dep/index.js', `${LITERAL}\n`);
+    expect(scan(root, { ci: true, patterns: PATTERN_LINE, args: [root] }).status).toBe(0);
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    'fails closed when grep hits a real error such as an unreadable file',
+    () => {
+      const root = fixture();
+      put(root, 'locked.txt', 'nothing\n');
+      chmodSync(path.join(root, 'locked.txt'), 0o000);
+      const result = scan(root, { ci: true, patterns: PATTERN_LINE, args: [root] });
+      chmodSync(path.join(root, 'locked.txt'), 0o644);
+      expect(result.status).toBe(2);
+      expect(result.out).toContain('grep failed with exit 2 on pattern entry 1');
+    },
+  );
+
+  it('treats grep exit 1 (no match) as a clean scan', () => {
+    const root = fixture();
+    expect(scan(root, { ci: true, patterns: PATTERN_LINE, args: [root] }).status).toBe(0);
   });
 
   it('fails when a pattern list file sits in a subdirectory, without printing it', () => {

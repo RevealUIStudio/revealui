@@ -28,8 +28,10 @@
 #   is scanned like any other file. In CI a file with that name anywhere in
 #   the scan paths fails the scan, and locally a tracked copy fails it.
 #
-# CI output carries only the tag and file:line of a hit, never the matched
-# line or the reason, so a public log never repeats a protected literal.
+# CI output carries only the pattern entry index (for example "entry 3") and
+# file:line of a hit, never the tag, the matched line or the reason, so a
+# public log never repeats anything from the secret. The entry index counts
+# pattern lines only (blank lines and # comments are not counted).
 #   Add a line to the CLIENT_LEAK_PATTERNS org secret (never to a
 #   committed file). There is no .leakignore for this scanner: the
 #   property must be unconditional.
@@ -179,7 +181,7 @@ fi
 unset pattern_source
 
 # Directories / file globs to skip
-EXCLUDE_DIRS=(node_modules .git dist build .next .turbo .pnpm coverage target .direnv .nyc_output playwright-report test-results)
+EXCLUDE_DIRS=(node_modules .git .next .turbo .pnpm target .direnv .nyc_output playwright-report test-results)
 EXCLUDE_FILES=(
   pnpm-lock.yaml package-lock.json yarn.lock Cargo.lock
   CHANGELOG.md
@@ -204,11 +206,30 @@ done
 violations=0
 json_entries=()
 
+# grep runs into a temp file so its exit status is visible: 0 means matches,
+# 1 means no match, and 2 or higher is a real error (unreadable file, I/O
+# error) that must fail closed instead of looking like a clean scan.
+GREP_HITS="$(mktemp "${TMPDIR:-/tmp}/client-leak-grep.XXXXXX")" || {
+  echo "[client-leak] error: could not create a temp file for grep output. Refusing to scan." >&2
+  exit 2
+}
+trap 'rm -f "$GREP_HITS"' EXIT
+
+entry_index=0
 for entry in "${PATTERNS[@]}"; do
+  entry_index=$((entry_index + 1))
   tag="${entry%%|*}"
   rest="${entry#*|}"
   pattern="${rest%%|*}"
   reason="${rest#*|}"
+
+  grep_rc=0
+  grep -rFIn "${grep_excludes[@]}" -- "$pattern" "${SCAN_PATHS[@]}" >"$GREP_HITS" 2>/dev/null || grep_rc=$?
+  if (( grep_rc > 1 )); then
+    # grep stderr is discarded above because it can echo the pattern text.
+    echo "[client-leak] error: grep failed with exit ${grep_rc} on pattern entry ${entry_index}. Refusing to report a clean scan." >&2
+    exit 2
+  fi
 
   while IFS= read -r hit; do
     [[ -z "$hit" ]] && continue
@@ -222,13 +243,13 @@ for entry in "${PATTERNS[@]}"; do
     fi
 
     if (( in_ci )); then
-      # Public CI log: tag and location only.
+      # Public CI log: pattern entry index and location only.
       if [[ -n "${LEAK_JSON:-}" ]]; then
         sfile="${file//\\/\\\\}"
         sfile="${sfile//\"/\\\"}"
-        json_entries+=("{\"tag\":\"${tag//\"/}\",\"file\":\"$sfile\",\"line\":$line}")
+        json_entries+=("{\"entry\":${entry_index},\"file\":\"$sfile\",\"line\":$line}")
       else
-        printf '[CLIENT-LEAK:%s] %s:%s\n' "$tag" "$file" "$line"
+        printf '[CLIENT-LEAK:entry %s] %s:%s\n' "$entry_index" "$file" "$line"
       fi
     elif [[ -n "${LEAK_JSON:-}" ]]; then
       if command -v jq >/dev/null 2>&1; then
@@ -247,8 +268,9 @@ for entry in "${PATTERNS[@]}"; do
       printf '[CLIENT-LEAK:%s] %s:%s: %s\n  > %s\n' "$tag" "$file" "$line" "$reason" "$content"
     fi
     violations=$((violations + 1))
-  done < <(grep -rFIn "${grep_excludes[@]}" -- "$pattern" "${SCAN_PATHS[@]}" 2>/dev/null || true)
+  done < "$GREP_HITS"
 done
+rm -f "$GREP_HITS"
 
 if [[ -n "${LEAK_JSON:-}" ]]; then
   printf '{"violations":%d,"entries":[%s]}\n' "$violations" "$(IFS=,; echo "${json_entries[*]:-}")"

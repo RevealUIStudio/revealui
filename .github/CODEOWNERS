@@ -12,6 +12,8 @@
 /scripts/git-hooks/ @joshua-v-dev @RevealUIStudio
 /packages/scripts/exec.ts @joshua-v-dev @RevealUIStudio
 /scripts/gates/ @joshua-v-dev @RevealUIStudio
+/scripts/check-client-leaks.sh @joshua-v-dev @RevealUIStudio
+/.gitleaks.issues.toml @joshua-v-dev @RevealUIStudio
 **/package.json @joshua-v-dev @RevealUIStudio
 
 # Authentication, authorization, licensing, money, and governed API surfaces.
