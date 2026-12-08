@@ -170,6 +170,12 @@ describe('client leak scan workflows keep the pattern list away from pull reques
     expect(leaks.includes('pull_request_target')).toBe(false);
   });
 
+  it('scans pushes only, so pull requests are graded by the publisher alone', () => {
+    const trigger = leaks.slice(leaks.indexOf('\non:\n'), leaks.indexOf('\npermissions:'));
+    expect(trigger).toContain('  push:\n    branches: [test, main]');
+    expect(trigger.includes('pull_request')).toBe(false);
+  });
+
   it('only the leak scan workflows name the pattern secret', () => {
     const dir = path.join(repoRoot, '.github/workflows');
     const users = readdirSync(dir)
