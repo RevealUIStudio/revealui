@@ -1,10 +1,29 @@
 import { useEffect } from 'react';
 import { HOME_HERO } from '../content/home';
 import type { Audience } from './audience';
+import { publishDocumentHead } from './document-head';
 import type { HomeHeroVariant } from './hero-variant';
 
 function setMeta(selector: string, attr: string, value: string): void {
   document.querySelector<HTMLElement>(selector)?.setAttribute(attr, value);
+}
+
+/** Restore the home canonical and og:url, which the 404 view removes. */
+function restoreHomeCanonical(href: string): void {
+  let link = document.head.querySelector('link[rel="canonical"]');
+  if (link === null) {
+    link = document.createElement('link');
+    link.setAttribute('rel', 'canonical');
+    document.head.appendChild(link);
+  }
+  link.setAttribute('href', href);
+  let ogUrl = document.head.querySelector('meta[property="og:url"]');
+  if (ogUrl === null) {
+    ogUrl = document.createElement('meta');
+    ogUrl.setAttribute('property', 'og:url');
+    document.head.appendChild(ogUrl);
+  }
+  ogUrl.setAttribute('content', href);
 }
 
 /** Analytics hook: the live home H1 label, as a meta tag. Removed when absent. */
@@ -55,12 +74,13 @@ export function useAudienceHead(audience: Audience, hero: HomeHeroVariant = HOME
     setMeta('meta[name="twitter:description"]', 'content', ogDescription);
     setH1Variant(audience === 'technical' && isDefault ? HOME_HERO.h1Variant : null);
     setMeta('meta[name="twitter:image"]', 'content', image);
-    setMeta('link[rel="canonical"]', 'href', 'https://revealui.com');
-    setMeta('meta[property="og:url"]', 'content', 'https://revealui.com');
+    restoreHomeCanonical('https://revealui.com');
+    document.head.querySelector('meta[name="robots"]')?.remove();
 
     document.documentElement.dataset.audience = audience;
     document.dispatchEvent(
       new CustomEvent('revealui:audience', { detail: { audience }, bubbles: false }),
     );
+    publishDocumentHead();
   }, [audience, hero]);
 }

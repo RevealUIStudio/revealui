@@ -5,6 +5,7 @@ import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { HOME_HERO, HOME_SECTIONS } from '../content/home';
 import { PRODUCTS_PAGE_HERO } from '../content/products';
+import { ROUTE_META } from '../content/route-meta';
 import { SITE } from '../content/site';
 import { setH1Variant, useAudienceHead } from '../lib/use-audience-head';
 
@@ -87,10 +88,12 @@ describe('home copy lock, 2026-12-07', () => {
   });
 
   it('retitles /pricing and the license subtitle', () => {
-    expect(APP_SOURCE).toContain("title: 'Pricing | RevealUI Self-Hosted AI Agents'");
-    expect(APP_SOURCE).toContain(
-      'Compare RevealUI plans for your self-hosted AI agent runtime, from the open core to Owner Edition, licensed for your domain and yours to keep.',
-    );
+    expect(APP_SOURCE).toContain("meta: ROUTE_META['/pricing']");
+    expect(ROUTE_META['/pricing']).toEqual({
+      title: 'Pricing | RevealUI Self-Hosted AI Agents',
+      description:
+        'Compare RevealUI plans for your self-hosted AI agent runtime, from the open core to Owner Edition, licensed for your domain and yours to keep.',
+    });
     expect(PRODUCTS_PAGE_HERO.subtitle).toBe(
       'Choose a license for your self-hosted AI agent runtime. Compare Free, Pro, Max, Owner Edition and Enterprise.',
     );
