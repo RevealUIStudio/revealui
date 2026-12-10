@@ -74,11 +74,11 @@ Pro packages are published to npm as compiled distributions. You can install the
 | **Auth** | Session + OAuth (GitHub / Google / hosting platform account) | Same | Same | Session + OAuth + Enterprise SSO (OIDC/SAML SP-initiated, [#449](https://github.com/RevealUIStudio/revealui/issues/449)) |
 | **admin collections** | Unlimited | Unlimited | Unlimited | Unlimited |
 | **Real-time sync** | Basic | Full | Full | Full |
-| **Local AI inference (Snaps / Ollama)** | Yes | Yes | Yes | Yes |
+| **Local AI inference (local model runtime)** | Yes | Yes | Yes | Yes |
 | **AI agents (orchestration)** | -- | Yes | Yes | Yes |
 | **AI memory** | -- | Full (working + episodic + vector) | Full | Full |
 | **Advanced inference config** | -- | -- | Yes | Yes |
-| **Stripe payments** | -- | Built-in | Built-in | Built-in |
+| **Payments provider** | -- | Built-in | Built-in | Built-in |
 | **Monitoring dashboard** | -- | Yes | Yes | Yes |
 | **Custom domains** | -- | Yes | Yes | Yes |
 | **Multi-tenant** | -- | -- | -- | Yes |
