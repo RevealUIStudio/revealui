@@ -172,6 +172,41 @@ describe('relay resolver head binding', () => {
     });
   });
 
+  it('reads every page of commits/{sha}/pulls and refuses an open pull request found on a later page', async () => {
+    const closed = Array.from({ length: 100 }, (_, index) =>
+      pr(1000 + index, HEAD, 'test', 'closed'),
+    );
+    const pages: number[] = [];
+    const fetchJson = async (url: string) => {
+      if (url.endsWith('/pulls/7')) return pr(7, HEAD);
+      if (url.includes(`/commits/${HEAD}/pulls`)) {
+        const page = Number(new URL(url).searchParams.get('page') ?? '1');
+        pages.push(page);
+        if (page === 1) return [pr(7, HEAD), ...closed.slice(1)];
+        return [pr(9, HEAD, 'main', 'open', FORK_REPO)];
+      }
+      throw new Error(`unexpected ${url}`);
+    };
+    await expect(resolveRelayPullRequest(env, fetchJson)).rejects.toThrow(
+      'more than one open pull request matches the relay head',
+    );
+    expect(pages).toEqual([1, 2]);
+  });
+
+  it('refuses when the association list is still full after the page limit', async () => {
+    const full = Array.from({ length: 100 }, (_, index) =>
+      pr(2000 + index, HEAD, 'test', 'closed'),
+    );
+    const fetchJson = async (url: string) => {
+      if (url.endsWith('/pulls/7')) return pr(7, HEAD);
+      if (url.includes(`/commits/${HEAD}/pulls`)) return full;
+      throw new Error(`unexpected ${url}`);
+    };
+    await expect(resolveRelayPullRequest(env, fetchJson)).rejects.toThrow(
+      'too long to prove unique',
+    );
+  });
+
   it('fails closed when HEAD_REPO is missing or the association lookup fails', async () => {
     const ok = async (url: string) => (url.endsWith('/pulls/7') ? pr(7, HEAD) : [pr(7, HEAD)]);
     await expect(resolveRelayPullRequest({ ...env, HEAD_REPO: '' }, ok)).rejects.toThrow(

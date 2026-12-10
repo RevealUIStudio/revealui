@@ -23,6 +23,8 @@ import { fileURLToPath } from 'node:url';
 const SHA_RE = /^[0-9a-f]{40}$/;
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const OWNER_RE = /^[A-Za-z0-9-]{1,39}$/;
+const ASSOCIATED_PAGE_SIZE = 100;
+const ASSOCIATED_PAGE_LIMIT = 10;
 
 /**
  * Pick the single pull request the relay run belongs to.
@@ -111,9 +113,22 @@ export async function resolveRelayPullRequest(env, fetchJson = getJson) {
   }
   // Every pull request associated with this sha, from any head repository, so
   // a second open pull request sharing the head is always counted.
-  const associated = await fetchJson(`${api}/commits/${headSha}/pulls?per_page=100`, token);
-  if (!Array.isArray(associated)) throw new Error('invalid associated pull request response');
-  candidates.push(...associated);
+  // The list is read to the end. A full page is never taken as complete: the
+  // next page is read until a short page arrives, and a list that is still full
+  // after ASSOCIATED_PAGE_LIMIT pages is refused, so an open pull request hidden
+  // behind closed or merged associations cannot be missed.
+  for (let page = 1; ; page += 1) {
+    if (page > ASSOCIATED_PAGE_LIMIT) {
+      throw new Error('associated pull request list is too long to prove unique');
+    }
+    const associated = await fetchJson(
+      `${api}/commits/${headSha}/pulls?per_page=${ASSOCIATED_PAGE_SIZE}&page=${page}`,
+      token,
+    );
+    if (!Array.isArray(associated)) throw new Error('invalid associated pull request response');
+    candidates.push(...associated);
+    if (associated.length < ASSOCIATED_PAGE_SIZE) break;
+  }
   const picked = selectPullRequest(candidates, { headSha, headRepo, allowedBases });
   if (!picked.ok) throw new Error(picked.reason);
   return { number: picked.number, base: picked.base, head: picked.head };
