@@ -124,6 +124,68 @@ describe('classifyFiles — shared SECURITY_PATHS source (GAP-404)', () => {
   });
 });
 
+describe('classifyFiles: client leak scanner surfaces', () => {
+  it.each([
+    '.github/workflows/check-client-leaks.yml',
+    '.github/workflows/check-client-leaks-publisher.yml',
+    '.gitleaks.issues.toml',
+    'scripts/check-client-leaks.sh',
+    '.github/workflows/issue-leak-scan.yml',
+  ])('flags %s as a security path', (file) => {
+    expect(classifyFiles([file])).toEqual([file]);
+  });
+
+  it('keeps code-owner review on the scanner and its rule file', () => {
+    const owners = readFileSync(join(__dirname, '../../../.github/CODEOWNERS'), 'utf8');
+    for (const pattern of ['/scripts/check-client-leaks.sh', '/.gitleaks.issues.toml']) {
+      expect(owners.split('\n')).toContain(`${pattern} @joshua-v-dev @RevealUIStudio`);
+    }
+  });
+
+  it('does not flag unrelated leak tooling', () => {
+    expect(classifyFiles(['scripts/leak-scan/README.md', 'docs/gitleaks.md'])).toEqual([]);
+  });
+});
+
+describe('classifyFiles: reviewer surfaces', () => {
+  it.each([
+    '.github/workflows/trusted-reviewer.yml',
+    'apps/review-controller/src/trusted-reviewer.ts',
+    'apps/review-controller/config/allowlist.json',
+    'scripts/review-laptop/rvw-session',
+    'scripts/review-laptop/rvw-approve',
+    'scripts/review-laptop/units/rvw-session.service',
+  ])('flags %s as a security path', (file) => {
+    expect(classifyFiles([file])).toEqual([file]);
+  });
+
+  it.each([
+    'scripts/review-laptop/',
+    'apps/review-controller/',
+    '.github/workflows/trusted-reviewer',
+  ])('lists the %s marker', (marker) => {
+    expect(SECURITY_PATHS).toContain(marker);
+  });
+
+  it('keeps code-owner review on the reviewer code paths', () => {
+    const owners = readFileSync(join(__dirname, '../../../.github/CODEOWNERS'), 'utf8');
+    for (const pattern of ['/apps/review-controller/', '/scripts/review-laptop/']) {
+      expect(owners.split('\n')).toContain(`${pattern} @joshua-v-dev @RevealUIStudio`);
+    }
+    expect(owners.split('\n')).toContain('/.github/workflows/ @joshua-v-dev @RevealUIStudio');
+  });
+
+  it('does not flag unrelated review tooling', () => {
+    expect(
+      classifyFiles([
+        'scripts/review/README.md',
+        'scripts/review-laptops.md',
+        'docs/review-laptop.md',
+      ]),
+    ).toEqual([]);
+  });
+});
+
 describe('classifyFiles: validator data, validator runner, and main CI workflow', () => {
   const marked = [
     'scripts/validate/raw-sql-allowlist.json',
@@ -142,7 +204,7 @@ describe('classifyFiles: validator data, validator runner, and main CI workflow'
       classifyFiles([
         'scripts/validate/raw-sql.ts',
         'scripts/sync/secret-path-drift.ts',
-        'scripts/ci/__tests__/run-base-validators.test.ts',
+        'scripts/cleanup/run-base-validators.ts',
         '.github/workflows/deploy-test.yml',
       ]),
     ).toEqual([]);
