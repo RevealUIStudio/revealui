@@ -9,6 +9,7 @@ import {
   REVIEW_INSTRUCTIONS,
   REVIEWER_MODES,
   readReviewerMode,
+  runsCloudReview,
 } from './review-model.js';
 import type { PullRequestSnapshot } from './snapshot.js';
 import { providerReviewModel } from './trusted-reviewer.js';
@@ -23,18 +24,34 @@ describe('reviewer mode switch', () => {
     expect(readReviewerMode({ REVEALFLEET_REVIEWER_MODE: '  ' })).toBe('off');
   });
 
-  it('accepts only off and cloud', () => {
-    expect(REVIEWER_MODES).toEqual(['off', 'cloud']);
+  it('accepts only off, cloud and laptop', () => {
+    expect(REVIEWER_MODES).toEqual(['off', 'cloud', 'laptop']);
     expect(readReviewerMode({ REVEALFLEET_REVIEWER_MODE: 'off' })).toBe('off');
     expect(readReviewerMode({ REVEALFLEET_REVIEWER_MODE: ' cloud ' })).toBe('cloud');
+    expect(readReviewerMode({ REVEALFLEET_REVIEWER_MODE: 'laptop' })).toBe('laptop');
   });
 
   it('stops on any other value instead of guessing', () => {
-    for (const value of ['laptop', 'Cloud', 'OFF', 'on', 'true', '1', 'cloud,off']) {
+    for (const value of [
+      'Laptop',
+      'Cloud',
+      'OFF',
+      'on',
+      'true',
+      '1',
+      'cloud,off',
+      'laptop,cloud',
+    ]) {
       expect(() => readReviewerMode({ REVEALFLEET_REVIEWER_MODE: value })).toThrow(
-        'REVEALFLEET_REVIEWER_MODE must be one of: off, cloud',
+        'REVEALFLEET_REVIEWER_MODE must be one of: off, cloud, laptop',
       );
     }
+  });
+
+  it('runs the hosted review only in cloud mode', () => {
+    expect(runsCloudReview('cloud')).toBe(true);
+    expect(runsCloudReview('off')).toBe(false);
+    expect(runsCloudReview('laptop')).toBe(false);
   });
 });
 

@@ -1,7 +1,7 @@
 import { GitHubAppClient, GitHubAppError, type OpenPullRequestSummary } from './github-app.js';
 import { isModelProviderStopCode } from './model-errors.js';
 import { isReviewSizeLimitCode } from './review-limits.js';
-import { readReviewerMode } from './review-model.js';
+import { readReviewerMode, runsCloudReview } from './review-model.js';
 import {
   isReviewProviderId,
   isValidReviewModel,
@@ -179,10 +179,12 @@ function positiveInteger(name: string): number {
 }
 
 async function main(): Promise<void> {
-  // Checked before any credential or network use. Unset means off.
-  if (readReviewerMode(process.env) === 'off') {
+  // Checked before any credential or network use. Unset means off. In laptop
+  // mode the laptop reviewer owns reviews, so this hosted job does nothing.
+  const mode = readReviewerMode(process.env);
+  if (!runsCloudReview(mode)) {
     process.stderr.write(
-      'trusted-reviewer is off: REVEALFLEET_REVIEWER_MODE is unset or off, so no review ran\n',
+      `trusted-reviewer is ${mode}: REVEALFLEET_REVIEWER_MODE is not cloud, so no hosted review ran\n`,
     );
     return;
   }
