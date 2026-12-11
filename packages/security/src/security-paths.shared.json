@@ -53,6 +53,8 @@
     ".github/workflows/pr-event-relay",
     "scripts/ci/resolve-relay-pr",
     "scripts/ci/publish-check",
+    ".github/workflows/db-backup",
+    "scripts/db-backup/",
     ".github/workflows/sec-audit-label-guard",
     ".github/workflows/security.yml",
     "packages/harnesses/",

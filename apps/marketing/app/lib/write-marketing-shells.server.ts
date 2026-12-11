@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { HOST_REDIRECT_CONFIG_FILE } from '../../../../scripts/lib/host-redirect-config.js';
 import { NOT_FOUND } from '../content/not-found';
 import {
   NOT_FOUND_TITLE,
@@ -36,14 +37,14 @@ import { marketingCanonical, marketingOgImage } from './marketing-head';
 
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-interface VercelRedirect {
+interface HostRedirect {
   source: string;
   has?: Array<{ type: string }>;
 }
 
 /** Exact-path redirects on this host (host-conditional and pattern rules skipped). */
-export function redirectedExactPaths(vercelJson: string): Set<string> {
-  const config = JSON.parse(vercelJson) as { redirects?: VercelRedirect[] };
+export function redirectedExactPaths(hostConfigJson: string): Set<string> {
+  const config = JSON.parse(hostConfigJson) as { redirects?: HostRedirect[] };
   const paths = new Set<string>();
   for (const redirect of config.redirects ?? []) {
     if ((redirect.has ?? []).some((condition) => condition.type === 'host')) {
@@ -128,8 +129,8 @@ export async function writeMarketingShells(outDir: string): Promise<void> {
   }
   const shells = marketingShellPlan();
   const sitemap = await readFile(path.join(APP_ROOT, 'public/sitemap.xml'), 'utf8');
-  const vercel = readFileSync(path.join(APP_ROOT, 'vercel.json'), 'utf8');
-  assertMarketingSitemapShells(extractLocs(sitemap), shells, redirectedExactPaths(vercel));
+  const hostConfig = readFileSync(path.join(APP_ROOT, HOST_REDIRECT_CONFIG_FILE), 'utf8');
+  assertMarketingSitemapShells(extractLocs(sitemap), shells, redirectedExactPaths(hostConfig));
 
   for (const shell of shells) {
     const html = applyHtmlShell(indexHtml, shell.head);

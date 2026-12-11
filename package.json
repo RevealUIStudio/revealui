@@ -52,6 +52,7 @@
     "vercel": "^52.2.1",
     "vercel-mcp": "^0.0.7",
     "vitest": "catalog:",
+    "yaml": "catalog:",
     "zod": "catalog:",
     "@revealui/ts-strada": "workspace:*"
   },
