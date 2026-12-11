@@ -1,0 +1,447 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  checkInstallConfig,
+  defaultInstallConfig,
+  type InstallConfig,
+  type InstallSpec,
+  installSpec,
+  isCidr,
+  isSafeUnitPath,
+  type RenderedUnit,
+  renderUnits,
+  specAccess,
+} from './install-spec.js';
+import {
+  applyInstall,
+  checkInstall,
+  createFileSystemProbe,
+  createSystemExecutor,
+  describeOp,
+  type ProbeStat,
+  type ProbeUser,
+  planInstall,
+  type SystemExecutor,
+  type SystemProbe,
+} from './installer.js';
+
+const config = (overrides: Partial<InstallConfig> = {}): InstallConfig =>
+  defaultInstallConfig({
+    modelNetwork: { mode: 'allowlist', addresses: ['203.0.113.0/24', '2001:db8::/32'] },
+    githubAddresses: ['192.0.2.0/24'],
+    ...overrides,
+  });
+
+function directives(unit: RenderedUnit): Map<string, string[]> {
+  const result = new Map<string, string[]>();
+  for (const line of unit.content.split('\n')) {
+    const at = line.indexOf('=');
+    if (at <= 0 || line.startsWith('[') || line.startsWith('#')) continue;
+    const key = line.slice(0, at);
+    result.set(key, [...(result.get(key) ?? []), line.slice(at + 1)]);
+  }
+  return result;
+}
+
+const unitNamed = (units: RenderedUnit[], name: string): RenderedUnit => {
+  const found = units.find((unit) => unit.name === name);
+  if (!found) throw new Error(`no unit ${name}`);
+  return found;
+};
+
+describe('install spec: users, groups, spool', () => {
+  const spec = installSpec(config());
+  it('names three non login users with their own groups and exact supplementary groups', () => {
+    expect(spec.users.map((user) => [user.name, user.groups])).toEqual([
+      ['rvw-fetch', []],
+      ['rvw-model', ['rvw-in']],
+      ['rvw-post', ['rvw-in', 'rvw-out']],
+    ]);
+    for (const user of spec.users) {
+      expect(user.shell).toBe('/usr/sbin/nologin');
+      expect(user.primaryGroup).toBe(user.name);
+    }
+    expect([...spec.groups].sort()).toEqual(
+      ['rvw-fetch', 'rvw-in', 'rvw-model', 'rvw-out', 'rvw-post'].sort(),
+    );
+  });
+
+  it('gives each spool leaf tree exactly one writer and no world access', () => {
+    const base = '/var/lib/rvw-spool';
+    const writers = (path: string) =>
+      (['rvw-fetch', 'rvw-model', 'rvw-post'] as const).filter(
+        (user) => specAccess(spec, user, path).write,
+      );
+    expect(writers(`${base}/in`)).toEqual(['rvw-fetch']);
+    expect(writers(`${base}/out`)).toEqual(['rvw-model']);
+    expect(writers('/var/lib/rvw-post')).toEqual(['rvw-post']);
+    expect(writers('/var/lib/rvw-model')).toEqual(['rvw-model']);
+    expect(writers(base)).toEqual([]);
+    expect(writers('/var/lib/rvw-audit-anchor')).toEqual([]);
+    const readers = (path: string) =>
+      (['rvw-fetch', 'rvw-model', 'rvw-post'] as const).filter(
+        (user) => specAccess(spec, user, path).read,
+      );
+    expect(readers(`${base}/in`).sort()).toEqual(['rvw-fetch', 'rvw-model', 'rvw-post']);
+    expect(readers(`${base}/out`).sort()).toEqual(['rvw-model', 'rvw-post']);
+    expect(readers('/var/lib/rvw-post')).toEqual(['rvw-post']);
+    expect(readers('/var/lib/rvw-model')).toEqual(['rvw-model']);
+    // The poster reads the anchor and cannot write it; nobody else needs it.
+    expect(specAccess(spec, 'rvw-post', '/var/lib/rvw-audit-anchor')).toEqual({
+      read: true,
+      write: false,
+    });
+  });
+
+  it('uses the strict directory modes and keeps world bits off everything but the traversal roots', () => {
+    const mode = (path: string) => spec.directories.find((entry) => entry.path === path)?.mode;
+    expect(mode('/var/lib/rvw-spool/in')).toBe(0o750);
+    expect(mode('/var/lib/rvw-spool/out')).toBe(0o750);
+    expect(mode('/var/lib/rvw-post')).toBe(0o700);
+    expect(mode('/var/lib/rvw-model')).toBe(0o700);
+    expect(mode('/etc/rvw/credentials')).toBe(0o700);
+    const worldTraversal = ['/var/lib/rvw-spool', '/etc/rvw', '/var/lib/rvw-audit-anchor'];
+    for (const directory of spec.directories) {
+      if (worldTraversal.includes(directory.path)) {
+        expect(directory.mode).toBe(0o755);
+        expect(directory.owner).toBe('root');
+      } else expect(directory.mode & 0o007).toBe(0);
+      expect(directory.mode & 0o022).toBe(0);
+    }
+    for (const file of [...spec.files, ...spec.ownerFiles]) {
+      expect(file.mode & 0o022).toBe(0);
+      expect(file.owner).toBe('root');
+    }
+    const keys = spec.ownerFiles.filter((file) => file.path.endsWith('.pem'));
+    expect(keys).toHaveLength(2);
+    for (const key of keys) expect(key.mode).toBe(0o600);
+    for (const env of spec.files.filter((file) => file.path.endsWith('.env'))) {
+      expect(env.mode & 0o007).toBe(0);
+      expect(env.createOnly).toBe(true);
+      expect(env.content).not.toContain('PRIVATE KEY');
+    }
+  });
+});
+
+describe('install spec: unit files', () => {
+  const units = renderUnits(config());
+  const model = directives(unitNamed(units, 'rvw-model.service'));
+  const fetch = directives(unitNamed(units, 'rvw-fetch.service'));
+  const post = directives(unitNamed(units, 'rvw-post.service'));
+
+  it('hardens every stage the same way', () => {
+    for (const stage of [fetch, model, post]) {
+      for (const line of [
+        'NoNewPrivileges=yes',
+        'ProtectSystem=strict',
+        'ProtectHome=yes',
+        'PrivateTmp=yes',
+        'PrivateDevices=yes',
+        'UMask=0027',
+        'RestrictSUIDSGID=yes',
+        'LockPersonality=yes',
+        'RestrictNamespaces=yes',
+        'ProtectControlGroups=yes',
+      ]) {
+        const [key, value] = line.split('=');
+        expect(stage.get(key ?? '')).toEqual([value]);
+      }
+      expect(stage.get('CapabilityBoundingSet')).toEqual(['']);
+      expect(stage.get('AmbientCapabilities')).toEqual(['']);
+      expect(stage.get('Type')).toEqual(['oneshot']);
+      expect(stage.get('MemoryMax')).toHaveLength(1);
+      expect(stage.get('RuntimeMaxSec')).toHaveLength(1);
+      expect(stage.get('Environment')).toContain('REVEALFLEET_REVIEWER_MODE=laptop');
+      expect(stage.get('User')?.[0]).not.toBe('root');
+    }
+  });
+
+  it('runs each stage as its own user with only its own read write path', () => {
+    expect(fetch.get('User')).toEqual(['rvw-fetch']);
+    expect(fetch.get('ReadWritePaths')).toEqual(['/var/lib/rvw-spool/in']);
+    expect(model.get('User')).toEqual(['rvw-model']);
+    expect(model.get('ReadOnlyPaths')).toEqual(['/var/lib/rvw-spool/in']);
+    expect(model.get('ReadWritePaths')).toEqual(['/var/lib/rvw-spool/out /var/lib/rvw-model']);
+    expect(post.get('User')).toEqual(['rvw-post']);
+    expect(post.get('ReadOnlyPaths')).toEqual([
+      '/var/lib/rvw-spool/in /var/lib/rvw-spool/out /var/lib/rvw-audit-anchor',
+    ]);
+    expect(post.get('ReadWritePaths')).toEqual(['/var/lib/rvw-post']);
+    expect(fetch.get('InaccessiblePaths')?.[0]).toContain('/var/lib/rvw-post');
+    expect(model.get('InaccessiblePaths')?.[0]).toContain('/var/lib/rvw-post');
+    expect(post.get('InaccessiblePaths')?.[0]).toContain('/var/lib/rvw-model');
+    for (const stage of [fetch, model, post])
+      expect(stage.get('InaccessiblePaths')?.[0]).toContain('/etc/rvw/credentials');
+  });
+
+  it('scrubs the model environment and keeps the Grok home outside /home', () => {
+    const env = model.get('Environment') ?? [];
+    expect(env).toContain('HOME=/var/lib/rvw-model');
+    expect(env).toContain('GROK_HOME=/var/lib/rvw-model/grok');
+    expect(env.filter((line) => line.startsWith('PATH='))).toHaveLength(1);
+    expect(model.get('EnvironmentFile')).toBeUndefined();
+    expect(model.get('LoadCredential')).toBeUndefined();
+  });
+
+  it('hands the App keys to the fetch and post units as credentials, never the model unit', () => {
+    expect(fetch.get('LoadCredential')).toEqual(['app-key:/etc/rvw/credentials/fetch-app-key.pem']);
+    expect(post.get('LoadCredential')).toEqual(['app-key:/etc/rvw/credentials/post-app-key.pem']);
+    expect(unitNamed(units, 'rvw-model.service').content).not.toContain('app-key');
+  });
+
+  it('limits the model stage to its allowlist, or removes its network entirely', () => {
+    expect(model.get('IPAddressDeny')).toEqual(['any']);
+    expect(model.get('IPAddressAllow')).toEqual(['203.0.113.0/24 2001:db8::/32']);
+    expect(model.get('PrivateNetwork')).toBeUndefined();
+    expect(fetch.get('IPAddressAllow')).toEqual(['192.0.2.0/24']);
+    expect(post.get('IPAddressAllow')).toEqual(['192.0.2.0/24']);
+    const isolated = directives(
+      unitNamed(renderUnits(config({ modelNetwork: { mode: 'private' } })), 'rvw-model.service'),
+    );
+    expect(isolated.get('PrivateNetwork')).toEqual(['yes']);
+    expect(isolated.get('RestrictAddressFamilies')).toEqual(['AF_UNIX']);
+    expect(isolated.get('IPAddressAllow')).toBeUndefined();
+  });
+
+  it('chains fetch to model to post from one timer, and installs nothing enabled', () => {
+    expect(directives(unitNamed(units, 'rvw-fetch.service')).get('OnSuccess')).toEqual([
+      'rvw-model.service',
+    ]);
+    expect(unitNamed(units, 'rvw-model.service').content).toContain('OnSuccess=rvw-post.service');
+    const timer = directives(unitNamed(units, 'rvw-fetch.timer'));
+    expect(timer.get('Unit')).toEqual(['rvw-fetch.service']);
+    expect(timer.get('OnUnitInactiveSec')).toEqual(['300']);
+    for (const unit of units) {
+      expect(unit.content.endsWith('\n')).toBe(true);
+      expect(unit.content.includes('\t')).toBe(false);
+      expect(unit.content.includes('--always-approve')).toBe(false);
+      for (let index = 0; index < unit.content.length; index++)
+        expect(unit.content.charCodeAt(index)).toBeLessThan(0x7f);
+    }
+    expect(units.map((unit) => unit.content).join('')).not.toContain('systemctl');
+  });
+
+  it('runs the built CLI of one reviewed checkout with fixed arguments', () => {
+    expect(model.get('ExecStart')).toEqual([
+      '/usr/bin/node /opt/rvw/app/apps/review-controller/dist/laptop/cli.js model --spool-in /var/lib/rvw-spool/in --out /var/lib/rvw-spool/out --config /opt/rvw/app/apps/review-controller/config/laptop-reviewer.json --backend-config /etc/rvw/model-backend.json',
+    ]);
+    expect(fetch.get('ExecStart')?.[0]).toContain(' fetch --spool-in /var/lib/rvw-spool/in');
+    expect(post.get('ExecStart')?.[0]).toContain('--anchor-dir /var/lib/rvw-audit-anchor');
+  });
+});
+
+describe('install config checks', () => {
+  it('rejects unsafe paths, bad addresses and silly intervals', () => {
+    const bad = (overrides: Partial<InstallConfig>) =>
+      expect(() => checkInstallConfig(config(overrides))).toThrow('invalid_install_config');
+    bad({ codeRoot: '/opt/my app' });
+    bad({ codeRoot: 'relative/path' });
+    bad({ codeRoot: '/opt/%h/app' });
+    bad({ spoolRoot: '/' });
+    bad({ etcDir: '/etc/../tmp' });
+    bad({ modelNetwork: { mode: 'allowlist', addresses: ['not-an-address'] } });
+    bad({ githubAddresses: ['10.0.0.0/33'] });
+    bad({ fetchIntervalSeconds: 5 });
+    expect(isSafeUnitPath('/var/lib/rvw-post')).toBe(true);
+    expect(isSafeUnitPath('/var/lib/a b')).toBe(false);
+    expect(isCidr('2001:db8::/32')).toBe(true);
+    expect(isCidr('1.2.3.4/32')).toBe(true);
+    expect(isCidr('1.2.3.4/x')).toBe(false);
+    expect(isCidr('1.2.3.4/5/6')).toBe(false);
+  });
+});
+
+/** An in memory host that applies the executor calls the way the real one would. */
+function fakeHost() {
+  const groups = new Map<string, { gid: number; members: Set<string> }>();
+  const users = new Map<
+    string,
+    { gid: number; home: string; shell: string; groups: Set<string> }
+  >();
+  const paths = new Map<
+    string,
+    { kind: 'directory' | 'file'; owner: string; group: string; mode: number; content?: string }
+  >([['/', { kind: 'directory', owner: 'root', group: 'root', mode: 0o755 }]]);
+  let nextGid = 900;
+  const log: string[] = [];
+  const probe: SystemProbe = {
+    async group(name) {
+      const found = groups.get(name);
+      return found ? { gid: found.gid, members: [...found.members] } : null;
+    },
+    async user(name): Promise<ProbeUser | null> {
+      const found = users.get(name);
+      return found
+        ? {
+            uid: 900,
+            gid: found.gid,
+            home: found.home,
+            shell: found.shell,
+            groups: [...found.groups],
+          }
+        : null;
+    },
+    async stat(path): Promise<ProbeStat | null> {
+      const found = paths.get(path);
+      return found
+        ? {
+            kind: found.kind,
+            isSymlink: false,
+            mode: found.mode,
+            owner: found.owner,
+            group: found.group,
+          }
+        : null;
+    },
+    async readText(path) {
+      return paths.get(path)?.content ?? null;
+    },
+  };
+  const executor: SystemExecutor = {
+    async run(argv) {
+      log.push(argv.join(' '));
+      const [command, ...args] = argv;
+      const last = args.at(-1) ?? '';
+      if (command === '/usr/sbin/groupadd') {
+        groups.set(last, { gid: nextGid++, members: new Set() });
+      } else if (command === '/usr/sbin/useradd') {
+        const gid = args[args.indexOf('--gid') + 1] ?? '';
+        users.set(last, {
+          gid: groups.get(gid)?.gid ?? -1,
+          home: args[args.indexOf('--home-dir') + 1] ?? '',
+          shell: args[args.indexOf('--shell') + 1] ?? '',
+          groups: new Set(),
+        });
+      } else if (command === '/usr/sbin/usermod') {
+        const wanted = (args[args.indexOf('--groups') + 1] ?? '').split(',').filter((name) => name);
+        const account = users.get(last);
+        for (const group of groups.values()) group.members.delete(last);
+        for (const name of wanted) groups.get(name)?.members.add(last);
+        if (account) account.groups = new Set(wanted);
+      }
+    },
+    async mkdir(path) {
+      log.push(`mkdir ${path}`);
+      paths.set(path, { kind: 'directory', owner: 'root', group: 'root', mode: 0o700 });
+    },
+    async chownChmod(path, owner, group, mode) {
+      log.push(`chown ${path}`);
+      const found = paths.get(path);
+      if (found) Object.assign(found, { owner, group, mode });
+    },
+    async writeFile(file) {
+      log.push(`write ${file.path}`);
+      paths.set(file.path, {
+        kind: 'file',
+        owner: file.owner,
+        group: file.group,
+        mode: file.mode,
+        content: file.content,
+      });
+    },
+  };
+  return { probe, executor, paths, log, users, groups };
+}
+
+describe('installer against a fake host', () => {
+  const spec: InstallSpec = installSpec(config());
+
+  it('plans everything on an empty host, applies it, and then plans nothing', async () => {
+    const host = fakeHost();
+    const ops = await planInstall(spec, host.probe);
+    expect(ops.map((op) => op.kind)).toContain('groupadd');
+    expect(ops.at(-1)?.kind).toBe('daemon_reload');
+    for (const line of ops.map(describeOp)) {
+      expect(line.startsWith('systemctl enable')).toBe(false);
+      expect(line.startsWith('systemctl start')).toBe(false);
+    }
+    await applyInstall(ops, host.executor);
+    // Only the files the owner must supply remain.
+    const issues = await checkInstall(spec, host.probe);
+    expect(issues.every((issue) => issue.pending)).toBe(true);
+    expect(issues.map((issue) => issue.subject).sort()).toEqual(
+      spec.ownerFiles.map((file) => file.path).sort(),
+    );
+    expect(await planInstall(spec, host.probe)).toEqual([]);
+    expect(host.log.some((line) => line.includes('systemctl daemon-reload'))).toBe(true);
+    for (const verb of ['enable', 'start', 'restart', 'stop'])
+      expect(host.log.some((line) => line.startsWith(`/usr/bin/systemctl ${verb}`))).toBe(false);
+    expect(host.users.get('rvw-post')?.groups).toEqual(new Set(['rvw-in', 'rvw-out']));
+  });
+
+  it('repairs drift, rewrites a changed unit, and never overwrites an owner filled env file', async () => {
+    const host = fakeHost();
+    await applyInstall(await planInstall(spec, host.probe), host.executor);
+    const spoolIn = host.paths.get('/var/lib/rvw-spool/in');
+    if (spoolIn) spoolIn.mode = 0o775;
+    const unit = host.paths.get('/etc/systemd/system/rvw-model.service');
+    if (unit) unit.content = 'tampered\n';
+    const env = host.paths.get('/etc/rvw/fetch.env');
+    if (env) env.content = 'RVW_APP_ID=123\n';
+    const group = host.groups.get('rvw-in');
+    group?.members.add('someone-else');
+    const issues = await checkInstall(spec, host.probe);
+    expect(issues.map((issue) => issue.code).sort()).toEqual(
+      expect.arrayContaining(['path_mode', 'file_content', 'group_members']),
+    );
+    const ops = await planInstall(spec, host.probe);
+    expect(ops.some((op) => op.kind === 'fix_directory')).toBe(true);
+    expect(
+      ops.some((op) => op.kind === 'write_file' && op.file.path.endsWith('model.service')),
+    ).toBe(true);
+    expect(ops.some((op) => op.kind === 'write_file' && op.file.path.endsWith('.env'))).toBe(false);
+    host.log.length = 0;
+    await applyInstall(ops, host.executor);
+    expect(host.paths.get('/etc/rvw/fetch.env')?.content).toBe('RVW_APP_ID=123\n');
+    expect(host.paths.get('/var/lib/rvw-spool/in')?.mode).toBe(0o750);
+  });
+
+  it('stops instead of changing a path that is the wrong kind', async () => {
+    const host = fakeHost();
+    await applyInstall(await planInstall(spec, host.probe), host.executor);
+    const stat = host.probe.stat;
+    host.probe.stat = async (path) =>
+      path === '/var/lib/rvw-post' ? { ...(await stat(path))!, isSymlink: true } : stat(path);
+    await expect(planInstall(spec, host.probe)).rejects.toThrow('install_path_conflict');
+  });
+
+  it('refuses to build a real executor unless root', () => {
+    if (typeof process.getuid === 'function' && process.getuid() !== 0)
+      expect(() => createSystemExecutor()).toThrow('install_requires_root');
+  });
+});
+
+describe('file system probe', () => {
+  let root: string;
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'rvw-passwd-'));
+  });
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+  it('reads users, groups and memberships from passwd and group files', async () => {
+    const passwd = join(root, 'passwd');
+    const group = join(root, 'group');
+    await writeFile(
+      passwd,
+      'root:x:0:0:root:/root:/bin/bash\nrvw-post:x:990:990::/var/lib/rvw-post:/usr/sbin/nologin\n',
+    );
+    await writeFile(group, 'root:x:0:\nrvw-post:x:990:\nrvw-in:x:991:rvw-post,rvw-model\n');
+    const probe = createFileSystemProbe({ passwd, group });
+    expect(await probe.user('rvw-post')).toEqual({
+      uid: 990,
+      gid: 990,
+      home: '/var/lib/rvw-post',
+      shell: '/usr/sbin/nologin',
+      groups: ['rvw-in'],
+    });
+    expect(await probe.group('rvw-in')).toEqual({ gid: 991, members: ['rvw-post', 'rvw-model'] });
+    expect(await probe.user('nobody-here')).toBeNull();
+    expect(await probe.group('nope')).toBeNull();
+    expect(await probe.stat(join(root, 'missing'))).toBeNull();
+    expect(await probe.readText(join(root, 'missing'))).toBeNull();
+    expect((await probe.stat(passwd))?.kind).toBe('file');
+  });
+});

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   appendPrivateFile,
+  assertSafeAncestors,
   ensurePrivateDirectory,
   readPrivateFile,
   withExclusiveLock,
@@ -109,5 +110,70 @@ describe('poster private state files', () => {
       }),
     ).rejects.toThrow('boom');
     await expect(withExclusiveLock(lock, async () => 'free')).resolves.toBe('free');
+  });
+});
+
+describe('poster private state ancestors (Security P3-6 from #3229)', () => {
+  let root: string;
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'rvw-ancestors-'));
+  });
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it('accepts a private tree under a sticky temporary directory', async () => {
+    const deep = join(root, 'a', 'b');
+    await mkdir(join(root, 'a'), { mode: 0o700 });
+    await expect(ensurePrivateDirectory(deep)).resolves.toBeUndefined();
+    await expect(assertSafeAncestors(join(deep, 'file'), root)).resolves.toBeUndefined();
+  });
+
+  it('refuses a symlink in any ancestor, not only the leaf', async () => {
+    const real = join(root, 'real');
+    await mkdir(real, { mode: 0o700 });
+    await symlink(real, join(root, 'alias'));
+    await expect(ensurePrivateDirectory(join(root, 'alias', 'state'))).rejects.toMatchObject({
+      code: 'state_ancestor_not_private',
+    });
+    await expect(
+      ensurePrivateDirectory(join(root, 'alias', 'state'), {
+        mode: 0o700,
+        forbiddenBits: 0o077,
+        trustedRoot: root,
+      }),
+    ).rejects.toMatchObject({ code: 'state_ancestor_not_private' });
+  });
+
+  it('refuses a group or other writable ancestor that is not a root owned sticky directory', async () => {
+    const open = join(root, 'open');
+    await mkdir(open, { mode: 0o700 });
+    await chmod(open, 0o775);
+    await expect(ensurePrivateDirectory(join(open, 'state'))).rejects.toMatchObject({
+      code: 'state_ancestor_not_private',
+    });
+    await chmod(open, 0o700);
+    await expect(ensurePrivateDirectory(join(open, 'state'))).resolves.toBeUndefined();
+  });
+
+  it('stops at the trusted root and rejects a path outside it or a non normalized path', async () => {
+    const outside = await mkdtemp(join(tmpdir(), 'rvw-outside-'));
+    try {
+      await expect(
+        ensurePrivateDirectory(join(outside, 'state'), {
+          mode: 0o700,
+          forbiddenBits: 0o077,
+          trustedRoot: root,
+        }),
+      ).rejects.toMatchObject({ code: 'invalid_state_path' });
+      await expect(assertSafeAncestors(`${root}/a/../b`)).rejects.toMatchObject({
+        code: 'invalid_state_path',
+      });
+      await expect(assertSafeAncestors('relative/path')).rejects.toMatchObject({
+        code: 'invalid_state_path',
+      });
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
   });
 });

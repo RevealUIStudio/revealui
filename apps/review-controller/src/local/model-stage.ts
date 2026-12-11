@@ -1,5 +1,15 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  rmdir,
+  writeFile,
+} from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { GitHubAppError } from '../github-app.js';
 import { diffReviewLines, FILE_TEXT_UNTRUSTED_LABEL, splitLines } from '../review-chunks.js';
@@ -389,40 +399,69 @@ async function raceTimer<T>(promise: Promise<T>, ms: number): Promise<T | 'timeo
 }
 
 /**
+ * An empty claimed directory older than this is a leftover from a crash
+ * between the claim and the rename, never a live writer (a live writer holds
+ * it for milliseconds), so it may be removed (Security P3-7 from #3229).
+ */
+export const LAPTOP_STALE_CLAIM_MS = 60_000;
+
+/** Remove an empty, old, real directory. Never removes anything that holds a file. */
+async function reclaimStaleEmptyClaim(directory: string, nowMs: number): Promise<boolean> {
+  try {
+    const stats = await lstat(directory);
+    if (!stats.isDirectory() || stats.isSymbolicLink()) return false;
+    if (nowMs - stats.mtimeMs < LAPTOP_STALE_CLAIM_MS) return false;
+    if ((await readdir(directory)).length > 0) return false;
+    await rmdir(directory);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Write out/<entry>/model.json so a reader never sees a partial file and an
- * existing entry is never overwritten. The entry directory is claimed first
- * with an exclusive mkdir, so two writers can never both own it (Security
- * P3-4 from #3227: the old check then rename could land on an empty
- * directory another writer created in between). The file is written in a
- * private staging directory and the staging directory is then renamed onto
- * the claimed directory, which is still empty, so the swap is atomic and a
- * claimed directory that is not empty makes the rename fail.
+ * existing entry is never overwritten. The file is first written in a
+ * private staging directory. The entry directory is then claimed with an
+ * exclusive mkdir, so two writers can never both own it (Security P3-4 from
+ * #3227), and the staging directory is renamed onto the claimed directory,
+ * which is still empty, so the swap is atomic and a claimed directory that
+ * is not empty makes the rename fail. Staging first keeps the window between
+ * the claim and the rename to two system calls; a crash inside it leaves an
+ * empty claim, which the next writer removes once it is older than
+ * LAPTOP_STALE_CLAIM_MS (rmdir cannot remove a directory that holds a file).
  */
 export async function writeLaptopModelRecord(
   outRoot: string,
   manifest: Pick<LaptopReviewManifest, 'repository' | 'pullRequest' | 'headSha'>,
   record: LaptopModelRecord,
+  options: { now?: () => number } = {},
 ): Promise<string> {
   if (!isAbsolute(outRoot)) throw new GitHubAppError('invalid_model_out_root');
   const directory = join(outRoot, spoolEntryName(manifest));
   const bytes = Buffer.from(canonicalJson(record), 'utf8');
-  try {
-    await mkdir(directory, { mode: 0o750 });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST')
-      throw new GitHubAppError('model_record_exists');
-    throw error;
-  }
+  const nowMs = (options.now ?? Date.now)();
   let staging: string | undefined;
+  let claimed = false;
   try {
     staging = await mkdtemp(join(outRoot, '.incoming-'));
     await writeFile(join(staging, MODEL_RECORD_FILE), bytes, { flag: 'wx', mode: 0o640 });
+    for (let attempt = 0; !claimed; attempt++) {
+      try {
+        await mkdir(directory, { mode: 0o750 });
+        claimed = true;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+        if (attempt > 0 || !(await reclaimStaleEmptyClaim(directory, nowMs)))
+          throw new GitHubAppError('model_record_exists');
+      }
+    }
     await rename(staging, directory);
     staging = undefined;
   } catch (error) {
     if (staging !== undefined) await rm(staging, { recursive: true, force: true });
     // Release the claim only while it is still the empty directory made above.
-    await rmdir(directory).catch(() => undefined);
+    if (claimed) await rmdir(directory).catch(() => undefined);
     throw error;
   }
   return join(directory, MODEL_RECORD_FILE);
