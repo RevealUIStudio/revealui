@@ -5,11 +5,18 @@ import { type GitHubAppClient, GitHubAppError } from '../github-app.js';
 import { type ReviewerMode, readReviewerMode } from '../review-model.js';
 import { readCommittedReviewerMode } from '../reviewer-mode-lock.js';
 import {
+  type AuditAnchorConfig,
+  appendAnchoredAuditEntry,
+  readAnchoredAudit,
+} from './audit-anchor.js';
+import {
   AUDIT_LOG_VERSION,
   appendAuditEntry,
   isAuditCode,
+  type LaptopAuditEntry,
   type LaptopAuditFields,
-  readAuditChainHead,
+  readAuditLogText,
+  verifyAuditChain,
 } from './audit-log.js';
 import { LAPTOP_REVIEW_BASE_REF, LAPTOP_REVIEW_REPOSITORY, readVerifiedBlob } from './fetcher.js';
 import type { LaptopReviewerConfig } from './laptop-config.js';
@@ -34,7 +41,7 @@ import {
 import {
   escalateRound,
   listRoundStates,
-  loadRoundState,
+  loadRoundStateChecked,
   ROUNDS_DIRECTORY,
   raiseRemoteFloor,
   reserveRound,
@@ -113,13 +120,15 @@ export type LaptopPostSkipReason =
   | 'model_record_identity_mismatch'
   | 'pull_request_changed_during_review'
   | 'pull_request_not_reviewable'
+  | 'pull_request_unreadable'
   | 'round_count_unreadable';
 
 export type LaptopPostEscalation =
   | 'fix_round_touches_gated_path'
   | 'post_outcome_unknown'
   | 'round_limit_reached'
-  | 'round_state_full';
+  | 'round_state_full'
+  | 'round_state_lost';
 
 export type LaptopPostRun =
   | { status: 'not_laptop_mode'; mode: ReviewerMode }
@@ -145,6 +154,13 @@ export interface LaptopPosterInput {
   publicFixtureIds: readonly string[];
   client: () => LaptopPosterClient;
   now?: () => Date;
+  /**
+   * Owner signed audit checkpoints (audit-anchor.ts). When set, the audit log
+   * must verify against them (no truncation behind a checkpoint, no rebuilt
+   * chain) before anything is posted or appended. The installed units always
+   * set it; it is optional only so the poster stays usable in unit tests.
+   */
+  auditAnchor?: AuditAnchorConfig;
 }
 
 class PosterStop extends Error {
@@ -195,6 +211,37 @@ function pullRequestMatches(
   return null;
 }
 
+/** A fresh read of the pull request that never throws: a read error is a skip reason, not a crash. */
+async function recheckPullRequest(
+  client: LaptopPosterClient,
+  pullRequest: number,
+  manifest: LaptopReviewManifest,
+): Promise<LaptopPostSkipReason | null> {
+  let live: LaptopPullRequestState;
+  try {
+    live = await client.readPullRequest(pullRequest);
+  } catch {
+    return 'pull_request_unreadable';
+  }
+  return pullRequestMatches(live, manifest);
+}
+
+/** Posted, failed or escalated audit lines for one pull request: proof that round state once existed. */
+function auditShowsEarlierActivity(
+  entries: readonly LaptopAuditEntry[],
+  repository: string,
+  pullRequest: number,
+): boolean {
+  return entries.some(
+    (entry) =>
+      entry.repository === repository &&
+      entry.pullRequest === pullRequest &&
+      (entry.outcome === 'posted' ||
+        entry.outcome === 'post_failed' ||
+        entry.outcome === 'escalated'),
+  );
+}
+
 async function modeAtBase(
   client: LaptopPosterClient,
   baseSha: string,
@@ -228,10 +275,27 @@ export async function runLaptopPoster(input: LaptopPosterInput): Promise<LaptopP
   const auditPath = join(stateRoot, AUDIT_LOG_FILE);
 
   return withExclusiveLock(join(stateRoot, POSTER_LOCK_FILE), async () => {
-    // Refuse to do anything on top of a broken audit chain.
-    await readAuditChainHead(auditPath);
+    // Refuse to do anything on top of a broken audit chain, or one that no
+    // longer matches the owner's signed checkpoints.
+    let auditEntries: readonly LaptopAuditEntry[];
+    if (input.auditAnchor !== undefined) {
+      auditEntries = (await readAnchoredAudit(auditPath, input.auditAnchor)).entries;
+    } else {
+      const check = verifyAuditChain(await readAuditLogText(auditPath));
+      if (!check.ok) throw new GitHubAppError('audit_log_chain_broken');
+      auditEntries = check.entries;
+    }
+    const appendAudit = (fields: LaptopAuditFields): Promise<string> =>
+      input.auditAnchor === undefined
+        ? appendAuditEntry(auditPath, fields)
+        : appendAnchoredAuditEntry(auditPath, fields, input.auditAnchor);
 
-    let state = await loadRoundState(stateRoot, repository, pullRequest);
+    const loaded = await loadRoundStateChecked(stateRoot, repository, pullRequest);
+    let state = loaded.state;
+    // A missing state file for a pull request the audit log already acted on
+    // means the state was deleted: never post a duplicate review on top of it.
+    const roundStateLost =
+      !loaded.existed && auditShowsEarlierActivity(auditEntries, repository, pullRequest);
     let verdict: LaptopVerdictResult | null = null;
     let decision: LaptopReviewDecision | null = null;
     let round = 0;
@@ -241,7 +305,7 @@ export async function runLaptopPoster(input: LaptopPosterInput): Promise<LaptopP
       reason: string | null,
       reviewId: number | null = null,
     ): Promise<void> => {
-      await appendAuditEntry(auditPath, {
+      await appendAudit({
         version: AUDIT_LOG_VERSION,
         time: now().toISOString(),
         repository,
@@ -291,6 +355,7 @@ export async function runLaptopPoster(input: LaptopPosterInput): Promise<LaptopP
     };
 
     try {
+      if (roundStateLost) await escalate('round_state_lost');
       await gate();
       const client = input.client();
 
@@ -374,10 +439,11 @@ export async function runLaptopPoster(input: LaptopPosterInput): Promise<LaptopP
       await saveRoundState(stateRoot, state);
 
       // Post-time recheck: environment mode, committed mode at the base, live head and base.
+      // A read error here settles the reservation as aborted and posts nothing (Security P3-4 from #3229).
       const recheck =
         (readReviewerMode(input.env) === 'laptop' ? null : 'mode_lock_not_laptop') ??
         (await modeAtBase(client, manifest.baseSha)) ??
-        pullRequestMatches(await client.readPullRequest(pullRequest), manifest);
+        (await recheckPullRequest(client, pullRequest, manifest));
       if (recheck) {
         state = settleRound(state, manifest.headSha, { status: 'aborted' });
         await saveRoundState(stateRoot, state);

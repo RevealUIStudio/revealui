@@ -9,8 +9,13 @@ import { isObjectIdShape, isSha256Hex } from './text-shape.js';
  * line per poster decision, hash chained. Each line carries prev, the hash of
  * the line before it (a genesis sentinel of 64 zeros for the first line), and
  * hash, the sha256 of prev, a newline and the canonical JSON of the line's
- * fields. Editing, removing, reordering or truncating any line breaks the
- * chain from that point. Fields are code values only: never a secret, token,
+ * fields. Editing, removing or reordering any line breaks the chain from
+ * that point. Removing whole lines from the end does NOT break an
+ * unanchored chain, and the chain is unkeyed, so on its own it is tamper
+ * evident against accident only (Security P3-1 and P3-2 from #3229).
+ * audit-anchor.ts adds owner signed checkpoints, kept where the poster user
+ * cannot write, that detect truncation back to the last checkpoint and make
+ * a rebuilt chain fail to match. Fields are code values only: never a secret, token,
  * key, diff, file text, model text, finding text, title, branch or name.
  */
 export const AUDIT_LOG_VERSION = 1;
@@ -201,8 +206,30 @@ export function encodeAuditLine(
   return { line: `${canonicalJson({ ...fields, prev, hash })}\n`, hash };
 }
 
+export interface AuditChainBase {
+  /** Hash of the last entry before the first retained line (the genesis sentinel when none). */
+  head: string;
+  /** How many entries came before the first retained line. */
+  count: number;
+}
+
+export const AUDIT_CHAIN_GENESIS_BASE: AuditChainBase = Object.freeze({
+  head: AUDIT_GENESIS,
+  count: 0,
+});
+
 export type AuditChainCheck =
-  | { ok: true; head: string; count: number }
+  | {
+      ok: true;
+      /** Hash of the last line (the base head for an empty log). */
+      head: string;
+      /** Lines in this text, not counting entries pruned before it. */
+      count: number;
+      /** Entry hash of each line, in order. */
+      hashes: string[];
+      /** The verified entries, in order. */
+      entries: LaptopAuditEntry[];
+    }
   | { ok: false; line: number; reason: AuditChainBreak };
 
 export type AuditChainBreak =
@@ -217,14 +244,21 @@ export type AuditChainBreak =
  * Verify a whole log. Every line must be complete (end with a newline),
  * strict canonical JSON with exactly the entry keys and valid fields, chain
  * to the line before it (or to the genesis sentinel) and carry the right
- * hash. Returns the head hash (the genesis sentinel for an empty log).
+ * hash. Returns the head hash (the base head for an empty log). The first
+ * line chains to base.head, the genesis sentinel unless a signed checkpoint
+ * pruned the older lines (audit-anchor.ts).
  */
-export function verifyAuditChain(text: string): AuditChainCheck {
-  if (text.length === 0) return { ok: true, head: AUDIT_GENESIS, count: 0 };
+export function verifyAuditChain(
+  text: string,
+  base: AuditChainBase = AUDIT_CHAIN_GENESIS_BASE,
+): AuditChainCheck {
+  if (text.length === 0) return { ok: true, head: base.head, count: 0, hashes: [], entries: [] };
   if (!text.endsWith('\n'))
     return { ok: false, line: text.split('\n').length, reason: 'partial_line' };
   const lines = text.slice(0, -1).split('\n');
-  let prev = AUDIT_GENESIS;
+  let prev = base.head;
+  const hashes: string[] = [];
+  const entries: LaptopAuditEntry[] = [];
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index] ?? '';
     const number = index + 1;
@@ -243,17 +277,24 @@ export function verifyAuditChain(text: string): AuditChainCheck {
     if (parsed.hash !== auditEntryHash(prev, fields))
       return { ok: false, line: number, reason: 'bad_hash' };
     prev = parsed.hash;
+    hashes.push(parsed.hash);
+    entries.push(parsed as unknown as LaptopAuditEntry);
   }
-  return { ok: true, head: prev, count: lines.length };
+  return { ok: true, head: prev, count: lines.length, hashes, entries };
 }
 
-/** Read and verify the log file. Throws audit_log_chain_broken on any break. */
-export async function readAuditChainHead(path: string): Promise<{ head: string; count: number }> {
+/** The log file as text, or '' when it does not exist. Throws audit_log_chain_broken on bytes that are not UTF-8. */
+export async function readAuditLogText(path: string): Promise<string> {
   const bytes = await readPrivateFile(path, AUDIT_LOG_MAX_BYTES);
   const text = bytes === null ? '' : bytes.toString('utf8');
   if (bytes !== null && !Buffer.from(text, 'utf8').equals(bytes))
     throw new GitHubAppError('audit_log_chain_broken');
-  const check = verifyAuditChain(text);
+  return text;
+}
+
+/** Read and verify the log file. Throws audit_log_chain_broken on any break. */
+export async function readAuditChainHead(path: string): Promise<{ head: string; count: number }> {
+  const check = verifyAuditChain(await readAuditLogText(path));
   if (!check.ok) throw new GitHubAppError('audit_log_chain_broken');
   return { head: check.head, count: check.count };
 }

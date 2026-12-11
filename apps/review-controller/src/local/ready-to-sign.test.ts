@@ -7,6 +7,7 @@ import {
   type ReadyToSignItem,
   readyToSignFromStates,
   receiptCommand,
+  receiptSignCommand,
   renderReadyToSign,
   writeReadyToSign,
 } from './ready-to-sign.js';
@@ -25,6 +26,25 @@ const item = (overrides: Partial<ReadyToSignItem> = {}): ReadyToSignItem => ({
   ...overrides,
 });
 
+describe('pinned receipt commands (P3-3 from #3229)', () => {
+  const head = 'c'.repeat(40);
+  it('guards prepare on the live head and sign on the payload head', () => {
+    const prepare = receiptCommand(77, head);
+    expect(
+      prepare.startsWith(
+        `test "$(gh pr view 77 --repo RevealUIStudio/revealui --json headRefOid --jq .headRefOid)" = ${head} && `,
+      ),
+    ).toBe(true);
+    expect(prepare).toContain('scripts/gates/signed-override/cli.ts prepare');
+    expect(prepare).toContain('--gate sec-review');
+    expect(prepare).toContain(`--out /tmp/owner-override-77-${'c'.repeat(12)}.payload`);
+    const sign = receiptSignCommand(77, head);
+    expect(sign).toContain(`grep -qF "head=${head} " /tmp/owner-override-77-`);
+    expect(sign).toContain('ssh-keygen -Y sign -n revealfleet-override');
+    expect(`${prepare}${sign}`.includes('sign-receipt')).toBe(false);
+  });
+});
+
 describe('READY-TO-SIGN.md', () => {
   it('lists each item with head, base, review and a receipt command it never runs', () => {
     const text = renderReadyToSign({
@@ -39,7 +59,9 @@ describe('READY-TO-SIGN.md', () => {
     expect(text).toContain('## Pull request 42');
     expect(text).toContain(`- Head: ${'a'.repeat(40)}`);
     expect(text).toContain('- Posted review: COMMENT, review id 900');
-    expect(text).toContain('    sign-receipt 42');
+    expect(text).toContain(`    ${receiptCommand(42, 'a'.repeat(40))}`);
+    expect(text).toContain(`    ${receiptSignCommand(42, 'a'.repeat(40))}`);
+    expect(text).toContain(`- Head to sign for, pinned in both commands below: ${'a'.repeat(40)}`);
     expect(text).toContain('not qualified to approve');
     expect(text).toContain('- Rules fired: github_directory');
     expect(text).toContain('A Security second look is required before you sign.');
@@ -77,7 +99,9 @@ describe('READY-TO-SIGN.md', () => {
         escalations: [{ pullRequest: 1, reason: 'Free text' }],
       }),
     ).toThrow('invalid_ready_item');
-    expect(() => receiptCommand(-1)).toThrow();
+    expect(() => receiptCommand(-1, 'a'.repeat(40))).toThrow();
+    expect(() => receiptCommand(42, 'not-a-sha')).toThrow();
+    expect(() => receiptSignCommand(42, 'A'.repeat(40))).toThrow();
     expect(() => assertPlainReadyText('a @b')).toThrow();
     expect(() => assertPlainReadyText('dash \u2014')).toThrow();
   });
@@ -139,7 +163,7 @@ describe('READY-TO-SIGN.md', () => {
         escalations: [],
       });
       expect(path).toBe(join(root, 'ready', 'READY-TO-SIGN.md'));
-      expect(await readFile(path, 'utf8')).toContain('sign-receipt 42');
+      expect(await readFile(path, 'utf8')).toContain(receiptCommand(42, 'a'.repeat(40)));
       expect((await stat(path)).mode & 0o777).toBe(0o640);
       expect((await stat(join(root, 'ready'))).mode & 0o027).toBe(0);
     });
