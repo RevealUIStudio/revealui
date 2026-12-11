@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { lstat, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { GitHubAppError } from '../github-app.js';
 import { diffReviewLines, FILE_TEXT_UNTRUSTED_LABEL, splitLines } from '../review-chunks.js';
@@ -32,6 +32,11 @@ export const MODEL_RECORD_FILE = 'model.json';
 export const LAPTOP_MODEL_RECORD_VERSION = 1;
 const DELIMITER_ATTEMPTS = 4;
 const MAX_MODEL_ID_CHARS = 128;
+/**
+ * How long a backend has to stop after the abort signal before it is told to
+ * terminate and then counted as abandoned (Security P3-3 from #3227).
+ */
+export const LAPTOP_ABORT_GRACE_MS = 5000;
 
 export const LAPTOP_OUTPUT_INSTRUCTIONS = [
   'Reply with exactly one JSON object and nothing else: no prose, no code fence.',
@@ -58,7 +63,23 @@ export interface LaptopModelRequest {
 export interface LaptopModelRunner {
   readonly boundModel: string;
   complete(request: LaptopModelRequest): Promise<string>;
+  /**
+   * Hard stop for a backend that runs a subprocess: kill it (and its process
+   * group) so complete() settles. Called only when complete() has not settled
+   * within the grace period after the abort signal.
+   */
+  terminate?(): Promise<void>;
 }
+
+/**
+ * One call's outcome. abandoned is true when the backend ignored the abort
+ * and terminate (if any) did not make it settle either: the caller must not
+ * start another call in this process and should exit, so the service manager
+ * kills whatever the backend left running.
+ */
+export type LaptopModelCall =
+  | { ok: true; text: string }
+  | { ok: false; error: LaptopStageError; abandoned: boolean };
 
 export interface LaptopModelRecord {
   version: typeof LAPTOP_MODEL_RECORD_VERSION;
@@ -217,7 +238,7 @@ export function buildLaptopModelPrompt(input: {
 
 export type LaptopModelStageRun =
   | { status: 'not_laptop_mode'; mode: ReviewerMode }
-  | { status: 'written'; path: string; record: LaptopModelRecord };
+  | { status: 'written'; path: string; record: LaptopModelRecord; backendAbandoned: boolean };
 
 /**
  * Run the model stage for one spool entry. The mode check comes first: in any
@@ -231,6 +252,8 @@ export async function runLaptopModelStage(input: {
   config: LaptopReviewerConfig;
   runner: () => LaptopModelRunner;
   delimiter?: () => string;
+  /** Grace after the abort signal; defaults to LAPTOP_ABORT_GRACE_MS. */
+  abortGraceMs?: number;
 }): Promise<LaptopModelStageRun> {
   const mode = readReviewerMode(input.env);
   if (mode !== 'laptop') return { status: 'not_laptop_mode', mode };
@@ -242,6 +265,7 @@ export async function runLaptopModelStage(input: {
 
   let stageError: LaptopStageError | null = null;
   let output: string | null = null;
+  let backendAbandoned = false;
   const data = buildLaptopReviewData(manifest, read.blobs);
   if (data.covered.length === 0) {
     stageError = 'review_no_reviewable_text';
@@ -262,6 +286,7 @@ export async function runLaptopModelStage(input: {
         prompt: request.prompt,
         maxOutputBytes: input.config.maxModelOutputBytes,
         timeoutMs: input.config.modelTimeoutMs,
+        abortGraceMs: input.abortGraceMs,
       });
       if (called.ok) {
         if (Buffer.byteLength(called.text, 'utf8') > input.config.maxModelOutputBytes)
@@ -269,6 +294,7 @@ export async function runLaptopModelStage(input: {
         else output = called.text;
       } else {
         stageError = called.error;
+        backendAbandoned = called.abandoned;
       }
     }
   }
@@ -285,53 +311,92 @@ export async function runLaptopModelStage(input: {
     output,
   };
   const path = await writeLaptopModelRecord(input.outRoot, manifest, record);
-  return { status: 'written', path, record };
+  return { status: 'written', path, record, backendAbandoned };
 }
 
 /**
- * One backend call under the stage timeout. The abort signal is raised at the
- * timeout; a backend that ignores it is not awaited past the timeout.
+ * One backend call under the stage timeout. At the timeout the abort signal
+ * is raised and the backend gets a grace period to settle. If it does not,
+ * terminate() is called (a subprocess backend kills its child there) and the
+ * backend gets one more grace period. A backend that still has not settled is
+ * reported as abandoned, never awaited further, and never treated as output.
  */
 export async function callLaptopModel(
   runner: LaptopModelRunner,
-  request: { system: string; prompt: string; maxOutputBytes: number; timeoutMs: number },
-): Promise<{ ok: true; text: string } | { ok: false; error: LaptopStageError }> {
+  request: {
+    system: string;
+    prompt: string;
+    maxOutputBytes: number;
+    timeoutMs: number;
+    abortGraceMs?: number;
+  },
+): Promise<LaptopModelCall> {
+  const graceMs = request.abortGraceMs ?? LAPTOP_ABORT_GRACE_MS;
   const controller = new AbortController();
+  let settled = false;
+  let pending: Promise<string>;
+  try {
+    pending = runner.complete({
+      system: request.system,
+      prompt: request.prompt,
+      maxOutputBytes: request.maxOutputBytes,
+      signal: controller.signal,
+    });
+  } catch {
+    return { ok: false, error: 'review_model_failed', abandoned: false };
+  }
+  const outcome = Promise.resolve(pending).then(
+    (value) => {
+      settled = true;
+      return { kind: 'value' as const, value };
+    },
+    () => {
+      settled = true;
+      return { kind: 'error' as const };
+    },
+  );
+  const first = await raceTimer(outcome, request.timeoutMs);
+  if (first !== 'timeout') {
+    if (first.kind === 'error')
+      return { ok: false, error: 'review_model_failed', abandoned: false };
+    if (typeof first.value !== 'string')
+      return { ok: false, error: REVIEW_OUTPUT_INVALID, abandoned: false };
+    return { ok: true, text: first.value };
+  }
+  controller.abort();
+  if ((await raceTimer(outcome, graceMs)) === 'timeout' && runner.terminate) {
+    try {
+      await raceTimer(runner.terminate(), graceMs);
+    } catch {
+      // A failed terminate leaves the call unsettled, which is reported below.
+    }
+    await raceTimer(outcome, graceMs);
+  }
+  return { ok: false, error: 'review_model_timeout', abandoned: !settled };
+}
+
+/** Wait for a promise or a timer, whichever comes first. The timer is always cleared. */
+async function raceTimer<T>(promise: Promise<T>, ms: number): Promise<T | 'timeout'> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<'timeout'>((resolve) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      resolve('timeout');
-    }, request.timeoutMs);
+    timer = setTimeout(() => resolve('timeout'), ms);
   });
   try {
-    const result = await Promise.race([
-      runner.complete({
-        system: request.system,
-        prompt: request.prompt,
-        maxOutputBytes: request.maxOutputBytes,
-        signal: controller.signal,
-      }),
-      timeout,
-    ]);
-    if (result === 'timeout' && controller.signal.aborted)
-      return { ok: false, error: 'review_model_timeout' };
-    if (typeof result !== 'string') return { ok: false, error: REVIEW_OUTPUT_INVALID };
-    return { ok: true, text: result };
-  } catch {
-    return {
-      ok: false,
-      error: controller.signal.aborted ? 'review_model_timeout' : 'review_model_failed',
-    };
+    return await Promise.race([promise, timeout]);
   } finally {
     if (timer !== undefined) clearTimeout(timer);
   }
 }
 
 /**
- * Write out/<entry>/model.json through a private staging directory and a
- * rename, so a reader never sees a partial file. An existing entry is never
- * overwritten.
+ * Write out/<entry>/model.json so a reader never sees a partial file and an
+ * existing entry is never overwritten. The entry directory is claimed first
+ * with an exclusive mkdir, so two writers can never both own it (Security
+ * P3-4 from #3227: the old check then rename could land on an empty
+ * directory another writer created in between). The file is written in a
+ * private staging directory and the staging directory is then renamed onto
+ * the claimed directory, which is still empty, so the swap is atomic and a
+ * claimed directory that is not empty makes the rename fail.
  */
 export async function writeLaptopModelRecord(
   outRoot: string,
@@ -340,15 +405,24 @@ export async function writeLaptopModelRecord(
 ): Promise<string> {
   if (!isAbsolute(outRoot)) throw new GitHubAppError('invalid_model_out_root');
   const directory = join(outRoot, spoolEntryName(manifest));
-  if (await exists(directory)) throw new GitHubAppError('model_record_exists');
   const bytes = Buffer.from(canonicalJson(record), 'utf8');
-  const staging = await mkdtemp(join(outRoot, '.incoming-'));
   try {
-    await writeFile(join(staging, MODEL_RECORD_FILE), bytes, { flag: 'wx', mode: 0o640 });
-    if (await exists(directory)) throw new GitHubAppError('model_record_exists');
-    await rename(staging, directory);
+    await mkdir(directory, { mode: 0o750 });
   } catch (error) {
-    await rm(staging, { recursive: true, force: true });
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST')
+      throw new GitHubAppError('model_record_exists');
+    throw error;
+  }
+  let staging: string | undefined;
+  try {
+    staging = await mkdtemp(join(outRoot, '.incoming-'));
+    await writeFile(join(staging, MODEL_RECORD_FILE), bytes, { flag: 'wx', mode: 0o640 });
+    await rename(staging, directory);
+    staging = undefined;
+  } catch (error) {
+    if (staging !== undefined) await rm(staging, { recursive: true, force: true });
+    // Release the claim only while it is still the empty directory made above.
+    await rmdir(directory).catch(() => undefined);
     throw error;
   }
   return join(directory, MODEL_RECORD_FILE);
@@ -449,13 +523,4 @@ export async function readLaptopVerdict(
     });
   }
   return laptopVerdictFromRecord(bytes, expected);
-}
-
-async function exists(path: string): Promise<boolean> {
-  try {
-    await lstat(path);
-    return true;
-  } catch {
-    return false;
-  }
 }

@@ -102,6 +102,13 @@ export interface OpenPullRequestSummary {
   headSha: string;
 }
 
+/** The review state GitHub reports for each submitted event. */
+const SUBMITTED_REVIEW_STATES = Object.freeze({
+  APPROVE: 'APPROVED',
+  REQUEST_CHANGES: 'CHANGES_REQUESTED',
+  COMMENT: 'COMMENTED',
+} as const);
+
 export class GitHubAppError extends Error {
   constructor(
     readonly code: string,
@@ -333,7 +340,8 @@ export class GitHubAppClient {
   async submitPullRequestReview(input: {
     pullNumber: number;
     commitId: string;
-    event: 'APPROVE' | 'REQUEST_CHANGES';
+    /** COMMENT is used only by the laptop poster (unqualified approve or needs human). */
+    event: 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT';
     body: string;
     reviewer: { id: number; login: string };
   }): Promise<number> {
@@ -351,7 +359,7 @@ export class GitHubAppClient {
     if (
       !(isRecord(value) && isRecord(value.user) && Number.isSafeInteger(value.id)) ||
       value.commit_id !== input.commitId ||
-      value.state !== (input.event === 'APPROVE' ? 'APPROVED' : 'CHANGES_REQUESTED') ||
+      value.state !== SUBMITTED_REVIEW_STATES[input.event] ||
       value.user.id !== input.reviewer.id ||
       value.user.login !== input.reviewer.login ||
       value.user.type !== 'Bot'

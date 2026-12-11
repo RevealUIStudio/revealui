@@ -463,6 +463,51 @@ describe('GitHub App API client', () => {
     });
   });
 
+  it('submits a COMMENT review and requires GitHub to report it as COMMENTED', async () => {
+    const respond = (state: string) =>
+      vi.fn<typeof fetch>(async (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : input.toString());
+        if (url.pathname.endsWith('/access_tokens')) return tokenResponse();
+        if (init?.method === 'POST' && url.pathname.endsWith('/reviews'))
+          return Response.json(
+            {
+              id: 92,
+              commit_id: 'a'.repeat(40),
+              state,
+              user: { id: 90211, login: 'revealui-reviewer[bot]', type: 'Bot' },
+            },
+            { status: 200 },
+          );
+        return Response.json({ error: 'unexpected' }, { status: 404 });
+      });
+    const reviewer = (fetchImpl: typeof fetch) =>
+      new GitHubAppClient(
+        {
+          appId: 101,
+          installationId: 201,
+          repositoryId: 300,
+          repositoryFullName: 'RevealUIStudio/revealui',
+          privateKey: pem,
+          role: 'reviewer',
+        },
+        fetchImpl,
+        () => now,
+      );
+    const input = {
+      pullNumber: 7,
+      commitId: 'a'.repeat(40),
+      event: 'COMMENT' as const,
+      body: '{}',
+      reviewer: { id: 90211, login: 'revealui-reviewer[bot]' },
+    };
+    const ok = respond('COMMENTED');
+    await expect(reviewer(ok).submitPullRequestReview(input)).resolves.toBe(92);
+    expect(JSON.parse(String(ok.mock.calls[1]?.[1]?.body))).toMatchObject({ event: 'COMMENT' });
+    await expect(
+      reviewer(respond('APPROVED')).submitPullRequestReview(input),
+    ).rejects.toMatchObject({ code: 'invalid_submitted_review_response' });
+  });
+
   it('reconciles only open same-repository pull requests targeting the protected base', async () => {
     const fetchImpl = vi.fn<typeof fetch>(async (input) => {
       const url = new URL(input instanceof Request ? input.url : input.toString());
