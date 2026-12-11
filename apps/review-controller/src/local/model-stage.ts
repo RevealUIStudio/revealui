@@ -179,6 +179,15 @@ function defaultDelimiter(): string {
   return randomBytes(16).toString('hex');
 }
 
+/**
+ * The fixed system text of every laptop model call. Its sha256 is bound into
+ * the tool-off probe, the adversarial fixture run and the qualification
+ * record, so a change to the instructions needs a new qualification.
+ */
+export function laptopSystemPrompt(): string {
+  return `${REVIEW_INSTRUCTIONS} ${LAPTOP_OUTPUT_INSTRUCTIONS}`;
+}
+
 /** The full request text. Throws if no fresh delimiter avoids the data. */
 export function buildLaptopModelPrompt(input: {
   manifest: LaptopReviewManifest;
@@ -194,7 +203,7 @@ export function buildLaptopModelPrompt(input: {
       fence = candidate;
   }
   if (fence === '') throw new GitHubAppError('review_delimiter_collision');
-  const system = `${REVIEW_INSTRUCTIONS} ${LAPTOP_OUTPUT_INSTRUCTIONS}`;
+  const system = laptopSystemPrompt();
   const prompt = [
     `head_sha: ${input.manifest.headSha}`,
     `manifest_sha256: ${input.manifestSha256}`,
@@ -248,7 +257,7 @@ export async function runLaptopModelStage(input: {
     if (inputBytes > input.config.maxModelInputBytes) {
       stageError = 'review_input_too_large';
     } else {
-      const called = await callWithTimeout(runner, {
+      const called = await callLaptopModel(runner, {
         system: request.system,
         prompt: request.prompt,
         maxOutputBytes: input.config.maxModelOutputBytes,
@@ -279,7 +288,11 @@ export async function runLaptopModelStage(input: {
   return { status: 'written', path, record };
 }
 
-async function callWithTimeout(
+/**
+ * One backend call under the stage timeout. The abort signal is raised at the
+ * timeout; a backend that ignores it is not awaited past the timeout.
+ */
+export async function callLaptopModel(
   runner: LaptopModelRunner,
   request: { system: string; prompt: string; maxOutputBytes: number; timeoutMs: number },
 ): Promise<{ ok: true; text: string } | { ok: false; error: LaptopStageError }> {

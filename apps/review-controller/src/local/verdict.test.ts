@@ -183,6 +183,24 @@ describe('laptop code-computed verdict', () => {
     expect(result).toMatchObject({ verdict: 'REQUEST_CHANGES', codes: ['review_no_files'] });
   });
 
+  it('reports only the stage error when a failed call left no output (P3-5)', () => {
+    expect(run({ modelOutput: null, stageError: 'review_model_failed' })).toMatchObject({
+      verdict: 'REQUEST_CHANGES',
+      codes: ['review_model_failed'],
+    });
+    expect(run({ modelOutput: null, stageError: null }).codes).toEqual(['review_output_invalid']);
+  });
+
+  it('needs a person when the input was too large or had no text for the model (P3-7)', () => {
+    for (const stageError of ['review_input_too_large', 'review_no_reviewable_text']) {
+      const result = run({ modelOutput: null, stageError });
+      expect(result).toMatchObject({ verdict: 'NEEDS_HUMAN', codes: [stageError] });
+    }
+    expect(run({ modelOutput: null, stageError: 'review_model_timeout' }).verdict).toBe(
+      'REQUEST_CHANGES',
+    );
+  });
+
   it('keeps known stage errors and maps unknown ones to review_output_invalid', () => {
     expect(run({ stageError: 'review_model_timeout' })).toMatchObject({
       verdict: 'REQUEST_CHANGES',

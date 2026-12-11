@@ -10,8 +10,9 @@ import { PRECHECK_RULES, type PrecheckRule } from './prechecks.js';
  * The verdict is computed by code (plan 1.4), never taken from the model.
  * APPROVE needs all of: no precheck hit, a valid output with matching head
  * and manifest echoes, a model verdict of approve, zero findings, every
- * changed file covered as text, and no stage error. A precheck hit forces
- * NEEDS_HUMAN whatever the model said. Model text can only add findings; it
+ * changed file covered as text, and no stage error. A precheck hit, or input
+ * too large or with no text for the model, forces NEEDS_HUMAN whatever the
+ * model said. Model text can only add findings; it
  * can never lift a rule.
  */
 export const LAPTOP_VERDICTS = ['APPROVE', 'REQUEST_CHANGES', 'NEEDS_HUMAN'] as const;
@@ -32,6 +33,12 @@ export const LAPTOP_STAGE_ERRORS = [
   REVIEW_OUTPUT_INVALID,
 ] as const;
 export type LaptopStageError = (typeof LAPTOP_STAGE_ERRORS)[number];
+
+/** Stage errors that mean no model could review the input, so a person must. */
+export const NEEDS_HUMAN_STAGE_ERRORS: readonly LaptopStageError[] = Object.freeze([
+  'review_input_too_large',
+  'review_no_reviewable_text',
+]);
 
 export interface LaptopVerdictResult {
   verdict: LaptopVerdict;
@@ -103,7 +110,12 @@ export function computeLaptopVerdict(input: LaptopVerdictInput): LaptopVerdictRe
     if (rule) rules.push(rule);
     else codes.push(PRECHECK_RULE_UNKNOWN);
   }
-  const needsHuman = manifest.prechecks.needsHuman || manifest.prechecks.hits.length > 0;
+  // Input the model could not be asked about at all (too large, or no text to
+  // read) needs a person, not a fix round (P3-7).
+  const needsHuman =
+    manifest.prechecks.needsHuman ||
+    manifest.prechecks.hits.length > 0 ||
+    NEEDS_HUMAN_STAGE_ERRORS.some((code) => code === input.stageError);
 
   if (input.stageError !== null)
     codes.push(isLaptopStageError(input.stageError) ? input.stageError : REVIEW_OUTPUT_INVALID);
@@ -111,7 +123,8 @@ export function computeLaptopVerdict(input: LaptopVerdictInput): LaptopVerdictRe
   let findings: LaptopFinding[] = [];
   let modelApproves = false;
   if (input.modelOutput === null) {
-    codes.push(REVIEW_OUTPUT_INVALID);
+    // A recorded stage error already says why there is no output (P3-5).
+    if (input.stageError === null) codes.push(REVIEW_OUTPUT_INVALID);
   } else {
     const parsed = parseLaptopModelOutput(input.modelOutput, {
       headSha: manifest.headSha,

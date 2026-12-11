@@ -16,6 +16,7 @@ const valid = {
   maxModelInputBytes: 524288,
   maxModelOutputBytes: 65536,
   modelTimeoutMs: 600000,
+  qualificationSha256: null,
 };
 const parse = (value: Record<string, unknown>) => () =>
   parseLaptopReviewerConfig(JSON.stringify(value));
@@ -58,6 +59,19 @@ describe('laptop reviewer config', () => {
     ).toThrow();
     expect(() => parseLaptopReviewerConfig('not json')).toThrow();
     expect(() => parseLaptopReviewerConfig('[]')).toThrow();
+  });
+
+  it('ships with no qualification pinned and accepts only null or a sha256', () => {
+    expect(valid.qualificationSha256).toBeNull();
+    expect(parse({ ...valid, qualificationSha256: 'a'.repeat(64) })()).toMatchObject({
+      qualificationSha256: 'a'.repeat(64),
+    });
+    for (const value of ['', 'A'.repeat(64), 'a'.repeat(63), 'a'.repeat(65), true, 0, {}]) {
+      expect(parse({ ...valid, qualificationSha256: value })).toThrow();
+    }
+    const missing: Record<string, unknown> = { ...valid };
+    delete missing.qualificationSha256;
+    expect(parse(missing)).toThrow();
   });
 
   it('accepts only short lower case prompt version labels', () => {

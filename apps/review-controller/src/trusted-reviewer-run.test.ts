@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { GitHubAppError } from './github-app.js';
 import { REVIEW_SIZE_LIMIT_CODES } from './review-limits.js';
 import {
+  isAppBotLogin,
+  isPolicyVersionLabel,
   isScheduledReviewSweep,
   readReviewerModelConfig,
   reviewSweepExitCode,
@@ -315,8 +317,8 @@ describe('reviewer provider selection and key gating', () => {
     expect(env('OPENROUTER_API_KEY')).toEqual([
       `OPENROUTER_API_KEY: ${expr("vars.REVEALFLEET_REVIEW_PROVIDER == 'openrouter' && secrets.REVEALFLEET_REVIEWER_OPENROUTER_API_KEY || ''")}`,
     ]);
-    expect(workflow.match(/secrets\.REVEALFLEET_REVIEWER_OPENAI_API_KEY/g)).toHaveLength(1);
-    expect(workflow.match(/secrets\.REVEALFLEET_REVIEWER_OPENROUTER_API_KEY/g)).toHaveLength(1);
+    expect(workflow.split('secrets.REVEALFLEET_REVIEWER_OPENAI_API_KEY')).toHaveLength(2);
+    expect(workflow.split('secrets.REVEALFLEET_REVIEWER_OPENROUTER_API_KEY')).toHaveLength(2);
   });
 });
 
@@ -435,5 +437,28 @@ describe('trusted reviewer sweep bounds', () => {
     expect(source).toContain("listOpenPullRequests('test')");
     expect(source).toContain('sweep: scheduled');
     expect(source).toContain('claimModelCall: gate.claimModelCall');
+  });
+});
+
+describe('hosted reviewer env checks without regex', () => {
+  it('accepts policy version labels of the allowed characters only', () => {
+    for (const value of ['policy-2', 'a', 'v1.2_x:y', 'x'.repeat(128)])
+      expect(isPolicyVersionLabel(value)).toBe(true);
+    for (const value of ['', 'x'.repeat(129), 'has space', 'a/b', 'caf\u00e9', 'x\n'])
+      expect(isPolicyVersionLabel(value)).toBe(false);
+  });
+
+  it('accepts GitHub App bot logins only', () => {
+    for (const value of ['revealui-reviewer[bot]', 'a[bot]', 'A1-b2[bot]'])
+      expect(isAppBotLogin(value)).toBe(true);
+    for (const value of [
+      '[bot]',
+      'reviewer',
+      'reviewer[bot] ',
+      'a_b[bot]',
+      'a.b[bot]',
+      'x[bot][bot]',
+    ])
+      expect(isAppBotLogin(value)).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GitTreeEntry, PullRequestFile } from '../github-app.js';
 import { MAX_REVIEW_BLOB_BYTES } from '../review-limits.js';
+import { REVIEWER_MODE_FILE } from '../reviewer-mode-lock.js';
 import {
   fetchLaptopReviewInput,
   LAPTOP_REVIEW_REPOSITORY,
@@ -40,7 +41,7 @@ interface Change {
 
 function fixture(
   changes: Change[],
-  options: { markers?: unknown; pr?: Record<string, unknown> } = {},
+  options: { markers?: unknown; pr?: Record<string, unknown>; modeFile?: string | null } = {},
 ) {
   const blobs = new Map<string, Buffer>();
   const entry = (path: string, content: string | Buffer, mode: GitTreeEntry['mode'] = '100644') => {
@@ -55,6 +56,9 @@ function fixture(
       : (options.markers as string | null);
   const baseTree: GitTreeEntry[] =
     markerText === null ? [] : [entry(SECURITY_PATHS_FILE, markerText)];
+  const modeText =
+    options.modeFile === undefined ? '{"version":1,"mode":"laptop"}\n' : options.modeFile;
+  if (modeText !== null) baseTree.push(entry(REVIEWER_MODE_FILE, modeText));
   const headTree: GitTreeEntry[] = [];
   const files: PullRequestFile[] = [];
   for (const change of changes) {
@@ -278,9 +282,71 @@ describe('laptop fetcher', () => {
   });
 
   it('stops when blob bytes do not match the tree object id', async () => {
-    const { client, blobs } = fixture([{ path: 'docs/a.md', base: 'a\n', head: 'b\n' }]);
-    for (const [sha] of blobs) blobs.set(sha, Buffer.from('tampered\n'));
+    const { client, blobs, baseTree } = fixture([{ path: 'docs/a.md', base: 'a\n', head: 'b\n' }]);
+    const modeSha = baseTree.find((entry) => entry.path === REVIEWER_MODE_FILE)?.sha;
+    for (const [sha] of blobs) if (sha !== modeSha) blobs.set(sha, Buffer.from('tampered\n'));
     await expect(fetch7(client)).rejects.toMatchObject({ code: 'review_blob_size_mismatch' });
+  });
+
+  describe('committed reviewer mode at the base commit (P2-1)', () => {
+    const change = [{ path: 'docs/a.md', base: 'a\n', head: 'b\n' }];
+    it.each([
+      { label: 'missing', modeFile: null },
+      { label: 'off', modeFile: '{"version":1,"mode":"off"}' },
+      { label: 'cloud', modeFile: '{"version":1,"mode":"cloud"}' },
+      { label: 'an unknown mode', modeFile: '{"version":1,"mode":"both"}' },
+      { label: 'a wrong version', modeFile: '{"version":2,"mode":"laptop"}' },
+      { label: 'carrying an extra key', modeFile: '{"version":1,"mode":"laptop","force":true}' },
+      {
+        label: 'carrying a duplicate key',
+        modeFile: '{"version":1,"mode":"cloud","mode":"laptop"}',
+      },
+      { label: 'not JSON', modeFile: 'mode: laptop' },
+    ])('skips before any file content read when the mode file is $label', async ({ modeFile }) => {
+      const { client } = fixture(change, { modeFile });
+      await expect(fetch7(client)).resolves.toEqual({
+        status: 'skipped',
+        pullRequest: 7,
+        reason: 'mode_lock_not_laptop',
+      });
+      const modeReads = modeFile === null ? 0 : 1;
+      expect(client.getBlob).toHaveBeenCalledTimes(modeReads);
+    });
+
+    it('skips when the mode file blob does not match its tree object id', async () => {
+      const { client, blobs, baseTree } = fixture(change);
+      const modeSha = baseTree.find((entry) => entry.path === REVIEWER_MODE_FILE)?.sha ?? '';
+      blobs.set(modeSha, Buffer.from('{"version":1,"mode":"laptop"}\n'.replace('laptop', 'lapto')));
+      const result = await fetch7(client);
+      expect(result).toMatchObject({ status: 'skipped', reason: 'mode_lock_not_laptop' });
+    });
+
+    it('skips when the mode file is a symlink rather than a regular file', async () => {
+      const { client, baseTree } = fixture(change);
+      const entry = baseTree.find((item) => item.path === REVIEWER_MODE_FILE);
+      if (!entry) throw new Error('expected mode entry');
+      entry.mode = '120000';
+      await expect(fetch7(client)).resolves.toMatchObject({ reason: 'mode_lock_not_laptop' });
+      expect(client.getBlob).not.toHaveBeenCalled();
+    });
+
+    it('never writes a spool entry when the base names another mode', async () => {
+      const { client } = fixture(change, { modeFile: '{"version":1,"mode":"cloud"}' });
+      const root = await mkdtemp(join(tmpdir(), 'rvw-mode-'));
+      try {
+        const run = await runLaptopFetch({
+          env: { REVEALFLEET_REVIEWER_MODE: 'laptop' },
+          client: () => client,
+          repositoryId: REPO_ID,
+          pullRequest: 7,
+          spoolRoot: root,
+        });
+        expect(run).toMatchObject({ status: 'skipped', reason: 'mode_lock_not_laptop' });
+        expect(await readdir(root)).toEqual([]);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    });
   });
 });
 

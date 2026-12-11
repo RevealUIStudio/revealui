@@ -3,7 +3,7 @@ import { GitHubAppError } from '../github-app.js';
 import { MAX_MODEL_INPUT_BYTES } from '../review-limits.js';
 import { LAPTOP_OUTPUT_LIMITS } from './model-output.js';
 import { hasExactKeys, isJsonObject, parseStrictJson } from './strict-json.js';
-import { isAsciiLetterCode, isDigitCode } from './text-shape.js';
+import { isAsciiLetterCode, isDigitCode, isSha256Hex } from './text-shape.js';
 
 /**
  * Laptop model stage settings, read from apps/review-controller/config/
@@ -20,6 +20,13 @@ export interface LaptopReviewerConfig {
   maxModelInputBytes: number;
   maxModelOutputBytes: number;
   modelTimeoutMs: number;
+  /**
+   * sha256 of the qualification record (tool-off probe and adversarial
+   * fixture run) for the current model and instructions, or null. Pinned here,
+   * in a gated file, so only a reviewed change can qualify the reviewer to
+   * post APPROVE. Null means every laptop APPROVE is posted as a COMMENT.
+   */
+  qualificationSha256: string | null;
 }
 
 export const LAPTOP_CONFIG_CEILINGS = Object.freeze({
@@ -39,6 +46,7 @@ const CONFIG_KEYS = [
   'maxModelInputBytes',
   'maxModelOutputBytes',
   'modelTimeoutMs',
+  'qualificationSha256',
 ] as const;
 
 /** Lower case ASCII letters, digits, dot and hyphen; starts with a letter. */
@@ -71,8 +79,14 @@ export function parseLaptopReviewerConfig(text: string): LaptopReviewerConfig {
   }
   if (!(isJsonObject(parsed) && hasExactKeys(parsed, CONFIG_KEYS)))
     throw new GitHubAppError('invalid_laptop_reviewer_config');
-  const { version, promptVersion, maxModelInputBytes, maxModelOutputBytes, modelTimeoutMs } =
-    parsed;
+  const {
+    version,
+    promptVersion,
+    maxModelInputBytes,
+    maxModelOutputBytes,
+    modelTimeoutMs,
+    qualificationSha256,
+  } = parsed;
   if (
     version !== LAPTOP_CONFIG_VERSION ||
     !isPromptVersion(promptVersion) ||
@@ -86,7 +100,8 @@ export function parseLaptopReviewerConfig(text: string): LaptopReviewerConfig {
       MIN_MODEL_OUTPUT_BYTES,
       LAPTOP_CONFIG_CEILINGS.maxModelOutputBytes,
     ) ||
-    !isIntegerIn(modelTimeoutMs, MIN_MODEL_TIMEOUT_MS, LAPTOP_CONFIG_CEILINGS.modelTimeoutMs)
+    !isIntegerIn(modelTimeoutMs, MIN_MODEL_TIMEOUT_MS, LAPTOP_CONFIG_CEILINGS.modelTimeoutMs) ||
+    !(qualificationSha256 === null || isSha256Hex(qualificationSha256))
   )
     throw new GitHubAppError('invalid_laptop_reviewer_config');
   return {
@@ -95,6 +110,7 @@ export function parseLaptopReviewerConfig(text: string): LaptopReviewerConfig {
     maxModelInputBytes,
     maxModelOutputBytes,
     modelTimeoutMs,
+    qualificationSha256,
   };
 }
 

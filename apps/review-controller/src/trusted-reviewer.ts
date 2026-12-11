@@ -20,7 +20,7 @@ import {
   sealReviewChunk,
 } from './review-chunks.js';
 import type { ReviewChunkLimits } from './review-limits.js';
-import type { ReviewModel } from './review-model.js';
+import type { ReviewerMode, ReviewModel } from './review-model.js';
 import {
   openRouterPinnedRouting,
   type ReviewProviderId,
@@ -69,11 +69,19 @@ export interface ReviewRunOptions {
   claimModelCall?: () => boolean;
 }
 
+/**
+ * Reads the committed reviewer mode at one exact base commit (P2-1). The
+ * hosted reviewer reviews a head only when its base commit names cloud, so it
+ * can never review a head whose base hands reviews to the laptop.
+ */
+export type CommittedReviewerModeReader = (baseSha: string) => Promise<ReviewerMode>;
+
 export class TrustedReviewerWebhookHandler implements WebhookHandler {
   constructor(
     private readonly github: GitHubAppClient,
     private readonly config: TrustedReviewerConfig,
     private readonly review: ReviewModel['review'],
+    private readonly committedMode: CommittedReviewerModeReader,
   ) {}
 
   async process(webhook: ClaimedWebhook): Promise<void> {
@@ -113,6 +121,10 @@ export class TrustedReviewerWebhookHandler implements WebhookHandler {
     const snapshot = await fetchPullRequestSnapshot(this.github, number);
     if (snapshot.state !== 'open' || snapshot.draft || snapshot.baseRef !== 'test')
       return 'skipped';
+    // Mode exclusivity: the base commit must name cloud. The post step below
+    // re-checks that the base sha is unchanged, so the mode read here is the
+    // mode of the base the review is bound to.
+    if ((await this.committedMode(snapshot.baseSha)) !== 'cloud') return 'skipped';
     if (await this.hasBoundReview(number, snapshot)) return 'skipped';
     if (options.sweep && (await this.hasAttemptMarker(number, snapshot))) return 'skipped';
     if (options.claimModelCall && !options.claimModelCall()) return 'deferred';
