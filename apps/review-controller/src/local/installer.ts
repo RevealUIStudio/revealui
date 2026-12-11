@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { chmod, chown, lstat, mkdir, readFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { lstat, mkdir, open, readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { GitHubAppError } from '../github-app.js';
 import type {
@@ -440,17 +441,51 @@ export function createFileSystemProbe(
   };
 }
 
-/** The real executor. Refuses to run unless the process is root. */
-export function createSystemExecutor(): SystemExecutor {
-  if (typeof process.getuid !== 'function' || process.getuid() !== 0)
-    throw new GitHubAppError('install_requires_root');
-  const ids = async (owner: string, group: string): Promise<{ uid: number; gid: number }> => {
-    const probe = createFileSystemProbe();
-    const user = await probe.user(owner);
-    const grp = await probe.group(group);
-    if (user === null || grp === null) throw new GitHubAppError('install_unknown_owner');
-    return { uid: user.uid, gid: grp.gid };
-  };
+/**
+ * chown then chmod one path without ever following a symlink. The path is
+ * opened with O_NOFOLLOW (so a symlink in the last place is refused, never
+ * followed) and the owner and mode are set on the open descriptor, so a swap
+ * after the open changes nothing. Only a directory or a regular file is
+ * accepted. This closes the window where a path that sits inside a directory
+ * owned by a less trusted user (the model home) is replaced by a link between
+ * the plan and the apply. Throws install_path_conflict for a link or any
+ * other kind of file.
+ */
+export async function chownChmodNoFollow(
+  path: string,
+  uid: number,
+  gid: number,
+  mode: number,
+): Promise<void> {
+  let handle: Awaited<ReturnType<typeof open>>;
+  try {
+    handle = await open(
+      path,
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK | constants.O_NOCTTY,
+    );
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'ELOOP' || code === 'ENOTDIR') throw new GitHubAppError('install_path_conflict');
+    throw error;
+  }
+  try {
+    const stats = await handle.stat();
+    if (!(stats.isDirectory() || stats.isFile())) throw new GitHubAppError('install_path_conflict');
+    await handle.chown(uid, gid);
+    await handle.chmod(mode);
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * An executor over an owner and group resolver. createSystemExecutor is the
+ * root only entry point; this split lets tests run the same code against the
+ * current user's ids.
+ */
+export function createExecutorWithIds(
+  ids: (owner: string, group: string) => Promise<{ uid: number; gid: number }>,
+): SystemExecutor {
   return {
     async run(argv) {
       const [command, ...args] = argv;
@@ -462,16 +497,27 @@ export function createSystemExecutor(): SystemExecutor {
     },
     async chownChmod(path, owner, group, mode) {
       const { uid, gid } = await ids(owner, group);
-      await chown(path, uid, gid);
-      await chmod(path, mode);
+      await chownChmodNoFollow(path, uid, gid, mode);
     },
     async writeFile(file) {
       const { uid, gid } = await ids(file.owner, file.group);
       await writeFileAtomic(file.path, Buffer.from(file.content, 'utf8'), file.mode);
-      await chown(file.path, uid, gid);
-      await chmod(file.path, file.mode);
+      await chownChmodNoFollow(file.path, uid, gid, file.mode);
     },
   };
+}
+
+/** The real executor. Refuses to run unless the process is root. */
+export function createSystemExecutor(): SystemExecutor {
+  if (typeof process.getuid !== 'function' || process.getuid() !== 0)
+    throw new GitHubAppError('install_requires_root');
+  return createExecutorWithIds(async (owner, group) => {
+    const probe = createFileSystemProbe();
+    const user = await probe.user(owner);
+    const grp = await probe.group(group);
+    if (user === null || grp === null) throw new GitHubAppError('install_unknown_owner');
+    return { uid: user.uid, gid: grp.gid };
+  });
 }
 
 export type { SpecOwnerFile };

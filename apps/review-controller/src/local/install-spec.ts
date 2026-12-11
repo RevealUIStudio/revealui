@@ -100,6 +100,9 @@ export interface InstallSpec {
 }
 
 const NOLOGIN_SHELL = '/usr/sbin/nologin';
+const SETGID_BIT = 0o2000;
+/** The mode of the two spool leaf trees: setgid, owner all, group read and traverse, nothing for others. */
+export const SPOOL_LEAF_MODE = 0o2750;
 const SAFE_PUNCTUATION = [0x2f, 0x2e, 0x5f, 0x2d];
 
 /** Absolute path made of ASCII letters, digits, slash, dot, underscore and hyphen only: safe inside a unit file. */
@@ -134,6 +137,26 @@ export function isCidr(value: string): boolean {
   return Number(prefix) <= (family === 4 ? 32 : 128);
 }
 
+/** The prefix length of an address, or null when it has none. Call only on an isCidr value. */
+function prefixLength(value: string): number | null {
+  const at = value.indexOf('/');
+  return at === -1 ? null : Number(value.slice(at + 1));
+}
+
+/**
+ * A model stage allowlist: at least one address, every entry a valid address
+ * or CIDR, and no entry with a zero prefix (0.0.0.0/0 or ::/0 would allow
+ * every address and turn the deny into nothing). The one place this invariant
+ * lives: the config check and the unit renderer both call it, so a caller
+ * that skips the command line still cannot get an unrestricted model unit.
+ */
+export function isModelAllowlist(addresses: readonly string[]): boolean {
+  return (
+    addresses.length > 0 &&
+    addresses.every((address) => isCidr(address) && prefixLength(address) !== 0)
+  );
+}
+
 export function checkInstallConfig(config: InstallConfig): InstallConfig {
   const bad = (): never => {
     throw new GitHubAppError('invalid_install_config');
@@ -149,10 +172,7 @@ export function checkInstallConfig(config: InstallConfig): InstallConfig {
     config.unitDir,
   ])
     if (!isSafeUnitPath(path) || path === '/') bad();
-  if (
-    config.modelNetwork.mode === 'allowlist' &&
-    !config.modelNetwork.addresses.every((address) => isCidr(address))
-  )
+  if (config.modelNetwork.mode === 'allowlist' && !isModelAllowlist(config.modelNetwork.addresses))
     bad();
   if (!config.githubAddresses.every((address) => isCidr(address))) bad();
   if (
@@ -203,8 +223,10 @@ export function installSpec(input: InstallConfig): InstallSpec {
     { path: `${config.etcDir}/credentials`, owner: 'root', group: 'root', mode: 0o700 },
     // Root of the spool: traversal only. No stage can create anything here.
     { path: spool, owner: 'root', group: 'root', mode: 0o755 },
-    { path: `${spool}/in`, owner: 'rvw-fetch', group: 'rvw-in', mode: 0o750 },
-    { path: `${spool}/out`, owner: 'rvw-model', group: 'rvw-out', mode: 0o750 },
+    // Setgid: every entry a stage creates here takes the shared group (rvw-in, rvw-out),
+    // not the writer's own primary group, so the next stage can read it.
+    { path: `${spool}/in`, owner: 'rvw-fetch', group: 'rvw-in', mode: SPOOL_LEAF_MODE },
+    { path: `${spool}/out`, owner: 'rvw-model', group: 'rvw-out', mode: SPOOL_LEAF_MODE },
     { path: config.postState, owner: 'rvw-post', group: 'rvw-post', mode: 0o700 },
     { path: config.modelState, owner: 'rvw-model', group: 'rvw-model', mode: 0o700 },
     { path: `${config.modelState}/grok`, owner: 'rvw-model', group: 'rvw-model', mode: 0o700 },
@@ -322,6 +344,19 @@ function networkLines(addresses: readonly string[], families: string): string[] 
   return lines;
 }
 
+/**
+ * The model unit's network lines. Fails closed: an allowlist with no usable
+ * address (or a whole-internet entry) throws instead of rendering a unit
+ * without IPAddressDeny. AF_UNIX is listed in both modes because the runner
+ * spawns the model command with stdio pipes, which Node implements as local
+ * socket pairs; it adds no network reach.
+ */
+function modelNetworkLines(policy: NetworkPolicy): string[] {
+  if (policy.mode === 'private') return ['PrivateNetwork=yes', 'RestrictAddressFamilies=AF_UNIX'];
+  if (!isModelAllowlist(policy.addresses)) throw new GitHubAppError('invalid_install_config');
+  return networkLines(policy.addresses, 'AF_UNIX AF_INET AF_INET6');
+}
+
 function unit(sections: readonly (readonly string[])[]): string {
   return `${sections.map((section) => section.join('\n')).join('\n\n')}\n`;
 }
@@ -359,10 +394,7 @@ export function renderUnits(config: InstallConfig): RenderedUnit[] {
       'RuntimeMaxSec=300',
     ],
   ]);
-  const modelNetwork =
-    config.modelNetwork.mode === 'private'
-      ? ['PrivateNetwork=yes', 'RestrictAddressFamilies=AF_UNIX']
-      : networkLines(config.modelNetwork.addresses, 'AF_INET AF_INET6');
+  const modelNetwork = modelNetworkLines(config.modelNetwork);
   const modelService = unit([
     [
       '[Unit]',
@@ -455,4 +487,34 @@ export function specAccess(
         ? (entry.mode >> 3) & 0o7
         : entry.mode & 0o7;
   return { read: (bits & 0o4) !== 0, write: (bits & 0o2) !== 0 };
+}
+
+/**
+ * Whether `reader` can list and open an entry that `creator` creates inside
+ * the spool directory `parentPath`, from owner, group and mode only. A new
+ * entry takes the parent's group when the parent is setgid, and the creator's
+ * primary group otherwise (the Linux rule). Entries are created 0750, as the
+ * stages do under UMask=0027. specAccess alone cannot show a missing setgid
+ * bit; this can.
+ */
+export function specCanReadCreatedEntry(
+  spec: InstallSpec,
+  creator: ReviewerUser,
+  parentPath: string,
+  reader: ReviewerUser,
+  entryMode = 0o750,
+): boolean {
+  const parent = spec.directories.find((directory) => directory.path === parentPath);
+  const maker = spec.users.find((candidate) => candidate.name === creator);
+  const viewer = spec.users.find((candidate) => candidate.name === reader);
+  if (parent === undefined || maker === undefined || viewer === undefined)
+    throw new GitHubAppError('unknown_spec_path');
+  const entryGroup = (parent.mode & SETGID_BIT) !== 0 ? parent.group : maker.primaryGroup;
+  const bits =
+    creator === reader
+      ? (entryMode >> 6) & 0o7
+      : [viewer.primaryGroup, ...viewer.groups].includes(entryGroup)
+        ? (entryMode >> 3) & 0o7
+        : entryMode & 0o7;
+  return (bits & 0o5) === 0o5;
 }

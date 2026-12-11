@@ -1,6 +1,8 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { mkdir, mkdtemp, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   checkInstallConfig,
@@ -9,14 +11,19 @@ import {
   type InstallSpec,
   installSpec,
   isCidr,
+  isModelAllowlist,
   isSafeUnitPath,
   type RenderedUnit,
   renderUnits,
+  SPOOL_LEAF_MODE,
   specAccess,
+  specCanReadCreatedEntry,
 } from './install-spec.js';
 import {
   applyInstall,
   checkInstall,
+  chownChmodNoFollow,
+  createExecutorWithIds,
   createFileSystemProbe,
   createSystemExecutor,
   describeOp,
@@ -97,8 +104,8 @@ describe('install spec: users, groups, spool', () => {
 
   it('uses the strict directory modes and keeps world bits off everything but the traversal roots', () => {
     const mode = (path: string) => spec.directories.find((entry) => entry.path === path)?.mode;
-    expect(mode('/var/lib/rvw-spool/in')).toBe(0o750);
-    expect(mode('/var/lib/rvw-spool/out')).toBe(0o750);
+    expect(mode('/var/lib/rvw-spool/in')).toBe(0o2750);
+    expect(mode('/var/lib/rvw-spool/out')).toBe(0o2750);
     expect(mode('/var/lib/rvw-post')).toBe(0o700);
     expect(mode('/var/lib/rvw-model')).toBe(0o700);
     expect(mode('/etc/rvw/credentials')).toBe(0o700);
@@ -122,6 +129,66 @@ describe('install spec: users, groups, spool', () => {
       expect(env.createOnly).toBe(true);
       expect(env.content).not.toContain('PRIVATE KEY');
     }
+  });
+});
+
+describe('install spec: setgid spool leaves (group read across stages)', () => {
+  const spec = installSpec(config());
+  const withoutSetgid: InstallSpec = {
+    ...spec,
+    directories: spec.directories.map((directory) =>
+      directory.mode === SPOOL_LEAF_MODE ? { ...directory, mode: 0o750 } : directory,
+    ),
+  };
+
+  it('puts the setgid bit on exactly the two spool leaf trees, owned by the writer and the shared group', () => {
+    const setgid = spec.directories.filter((directory) => (directory.mode & 0o2000) !== 0);
+    expect(setgid.map((directory) => [directory.path, directory.owner, directory.group])).toEqual([
+      ['/var/lib/rvw-spool/in', 'rvw-fetch', 'rvw-in'],
+      ['/var/lib/rvw-spool/out', 'rvw-model', 'rvw-out'],
+    ]);
+    for (const directory of setgid) expect(directory.mode).toBe(0o2750);
+    // No setuid or sticky bit anywhere in the spec.
+    for (const directory of spec.directories) expect(directory.mode & 0o5000).toBe(0);
+  });
+
+  it('lets the next stage read what a stage creates, because the entry takes the shared group', () => {
+    const spool = '/var/lib/rvw-spool';
+    expect(specCanReadCreatedEntry(spec, 'rvw-fetch', `${spool}/in`, 'rvw-model')).toBe(true);
+    expect(specCanReadCreatedEntry(spec, 'rvw-fetch', `${spool}/in`, 'rvw-post')).toBe(true);
+    expect(specCanReadCreatedEntry(spec, 'rvw-model', `${spool}/out`, 'rvw-post')).toBe(true);
+    // The model stage cannot read its own output tree as anyone else's, and the fetch stage never sees out.
+    expect(specCanReadCreatedEntry(spec, 'rvw-model', `${spool}/out`, 'rvw-fetch')).toBe(false);
+    expect(specCanReadCreatedEntry(spec, 'rvw-fetch', `${spool}/in`, 'rvw-post', 0o700)).toBe(
+      false,
+    );
+  });
+
+  it('shows the failure the missing bit causes: the entry keeps the writer primary group and the reader is other', () => {
+    const spool = '/var/lib/rvw-spool';
+    expect(specCanReadCreatedEntry(withoutSetgid, 'rvw-fetch', `${spool}/in`, 'rvw-model')).toBe(
+      false,
+    );
+    expect(specCanReadCreatedEntry(withoutSetgid, 'rvw-model', `${spool}/out`, 'rvw-post')).toBe(
+      false,
+    );
+  });
+
+  it('reports a spool leaf without the setgid bit as drift and plans a fix', async () => {
+    const host = fakeHost();
+    await applyInstall(await planInstall(spec, host.probe), host.executor);
+    const spoolOut = host.paths.get('/var/lib/rvw-spool/out');
+    if (spoolOut) spoolOut.mode = 0o750;
+    const issues = (await checkInstall(spec, host.probe)).filter((issue) => !issue.pending);
+    expect(issues.map((issue) => [issue.code, issue.subject, issue.detail])).toEqual([
+      ['path_mode', '/var/lib/rvw-spool/out', 'mode 0750, want 02750'],
+    ]);
+    const ops = await planInstall(spec, host.probe);
+    expect(ops.map(describeOp)).toEqual([
+      'chown rvw-model:rvw-out and chmod 02750 /var/lib/rvw-spool/out',
+    ]);
+    await applyInstall(ops, host.executor);
+    expect(host.paths.get('/var/lib/rvw-spool/out')?.mode).toBe(0o2750);
   });
 });
 
@@ -205,6 +272,34 @@ describe('install spec: unit files', () => {
     expect(isolated.get('IPAddressAllow')).toBeUndefined();
   });
 
+  it('lists AF_UNIX for the model stage in both network modes, and never for the others', () => {
+    expect(model.get('RestrictAddressFamilies')).toEqual(['AF_UNIX AF_INET AF_INET6']);
+    const isolated = directives(
+      unitNamed(renderUnits(config({ modelNetwork: { mode: 'private' } })), 'rvw-model.service'),
+    );
+    expect(isolated.get('RestrictAddressFamilies')?.[0]?.split(' ')).toContain('AF_UNIX');
+    expect(fetch.get('RestrictAddressFamilies')).toEqual(['AF_INET AF_INET6']);
+    expect(post.get('RestrictAddressFamilies')).toEqual(['AF_INET AF_INET6']);
+  });
+
+  it('refuses to render a model unit with an empty or whole internet allowlist', () => {
+    for (const addresses of [[], ['0.0.0.0/0'], ['::/0'], ['203.0.113.0/24', '0.0.0.0/0']])
+      expect(() => renderUnits(config({ modelNetwork: { mode: 'allowlist', addresses } }))).toThrow(
+        'invalid_install_config',
+      );
+    for (const bad of ['203.0.113.0/24\nExecStartPre=/bin/true', 'example.com', 'any'])
+      expect(() =>
+        renderUnits(config({ modelNetwork: { mode: 'allowlist', addresses: [bad] } })),
+      ).toThrow('invalid_install_config');
+    // Every unit that does render a model allowlist carries the deny.
+    const rendered = unitNamed(
+      renderUnits(config({ modelNetwork: { mode: 'allowlist', addresses: ['203.0.113.7'] } })),
+      'rvw-model.service',
+    );
+    expect(rendered.content).toContain('IPAddressDeny=any');
+    expect(rendered.content).toContain('IPAddressAllow=203.0.113.7');
+  });
+
   it('chains fetch to model to post from one timer, and installs nothing enabled', () => {
     expect(directives(unitNamed(units, 'rvw-fetch.service')).get('OnSuccess')).toEqual([
       'rvw-model.service',
@@ -242,6 +337,9 @@ describe('install config checks', () => {
     bad({ spoolRoot: '/' });
     bad({ etcDir: '/etc/../tmp' });
     bad({ modelNetwork: { mode: 'allowlist', addresses: ['not-an-address'] } });
+    bad({ modelNetwork: { mode: 'allowlist', addresses: [] } });
+    bad({ modelNetwork: { mode: 'allowlist', addresses: ['0.0.0.0/0'] } });
+    bad({ modelNetwork: { mode: 'allowlist', addresses: ['203.0.113.0/24', '::/0'] } });
     bad({ githubAddresses: ['10.0.0.0/33'] });
     bad({ fetchIntervalSeconds: 5 });
     expect(isSafeUnitPath('/var/lib/rvw-post')).toBe(true);
@@ -250,6 +348,18 @@ describe('install config checks', () => {
     expect(isCidr('1.2.3.4/32')).toBe(true);
     expect(isCidr('1.2.3.4/x')).toBe(false);
     expect(isCidr('1.2.3.4/5/6')).toBe(false);
+  });
+
+  it('keeps the model allowlist rule in one place: not empty, valid, never a zero prefix', () => {
+    expect(isModelAllowlist([])).toBe(false);
+    expect(isModelAllowlist(['0.0.0.0/0'])).toBe(false);
+    expect(isModelAllowlist(['::/0'])).toBe(false);
+    expect(isModelAllowlist(['10.0.0.0/8', 'nope'])).toBe(false);
+    expect(isModelAllowlist(['203.0.113.7'])).toBe(true);
+    expect(isModelAllowlist(['10.0.0.0/8', '2001:db8::/32'])).toBe(true);
+    // The default config has no addresses, so it must not pass as is.
+    expect(() => installSpec(defaultInstallConfig())).toThrow('invalid_install_config');
+    expect(() => renderUnits(defaultInstallConfig())).toThrow('invalid_install_config');
   });
 });
 
@@ -395,7 +505,7 @@ describe('installer against a fake host', () => {
     host.log.length = 0;
     await applyInstall(ops, host.executor);
     expect(host.paths.get('/etc/rvw/fetch.env')?.content).toBe('RVW_APP_ID=123\n');
-    expect(host.paths.get('/var/lib/rvw-spool/in')?.mode).toBe(0o750);
+    expect(host.paths.get('/var/lib/rvw-spool/in')?.mode).toBe(0o2750);
   });
 
   it('stops instead of changing a path that is the wrong kind', async () => {
@@ -410,6 +520,105 @@ describe('installer against a fake host', () => {
   it('refuses to build a real executor unless root', () => {
     if (typeof process.getuid === 'function' && process.getuid() !== 0)
       expect(() => createSystemExecutor()).toThrow('install_requires_root');
+  });
+});
+
+describe('symlink safe chown and chmod (root never follows a link)', () => {
+  let root: string;
+  const uid = typeof process.getuid === 'function' ? process.getuid() : 0;
+  const gid = typeof process.getgid === 'function' ? process.getgid() : 0;
+  const executor = createExecutorWithIds(async () => ({ uid, gid }));
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'rvw-nofollow-'));
+  });
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it('sets owner and mode, including the setgid bit, on a real directory and a real file', async () => {
+    const directory = join(root, 'dir');
+    await mkdir(directory, { mode: 0o700 });
+    await chownChmodNoFollow(directory, uid, gid, 0o2750);
+    expect((await stat(directory)).mode & 0o7777).toBe(0o2750);
+    const file = join(root, 'file');
+    await writeFile(file, 'x', { mode: 0o600 });
+    await chownChmodNoFollow(file, uid, gid, 0o640);
+    expect((await stat(file)).mode & 0o7777).toBe(0o640);
+  });
+
+  it('refuses a symlink in the last place and leaves its target untouched', async () => {
+    const target = join(root, 'target');
+    await mkdir(target, { mode: 0o755 });
+    const link = join(root, 'grok');
+    await symlink(target, link);
+    await expect(chownChmodNoFollow(link, uid, gid, 0o700)).rejects.toThrow(
+      'install_path_conflict',
+    );
+    expect((await stat(target)).mode & 0o7777).toBe(0o755);
+    const fileTarget = join(root, 'secret');
+    await writeFile(fileTarget, 'x', { mode: 0o644 });
+    const fileLink = join(root, 'link-to-file');
+    await symlink(fileTarget, fileLink);
+    await expect(chownChmodNoFollow(fileLink, uid, gid, 0o600)).rejects.toThrow(
+      'install_path_conflict',
+    );
+    expect((await stat(fileTarget)).mode & 0o7777).toBe(0o644);
+  });
+
+  it('refuses a dangling link and any file that is neither a directory nor a regular file', async () => {
+    const dangling = join(root, 'dangling');
+    await symlink(join(root, 'nowhere'), dangling);
+    await expect(chownChmodNoFollow(dangling, uid, gid, 0o700)).rejects.toThrow(
+      'install_path_conflict',
+    );
+    const fifo = join(root, 'fifo');
+    await promisify(execFile)('mkfifo', [fifo]);
+    await expect(chownChmodNoFollow(fifo, uid, gid, 0o600)).rejects.toThrow(
+      'install_path_conflict',
+    );
+    await expect(chownChmodNoFollow(join(root, 'missing'), uid, gid, 0o600)).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+  });
+
+  it('the executor uses it for directory fixes and unit file writes', async () => {
+    const target = join(root, 'target');
+    await mkdir(target, { mode: 0o755 });
+    const link = join(root, 'grok');
+    await symlink(target, link);
+    await expect(executor.chownChmod(link, 'rvw-model', 'rvw-model', 0o700)).rejects.toThrow(
+      'install_path_conflict',
+    );
+    expect((await stat(target)).mode & 0o7777).toBe(0o755);
+    const real = join(root, 'real');
+    await mkdir(real, { mode: 0o755 });
+    await executor.chownChmod(real, 'rvw-model', 'rvw-model', 0o700);
+    expect((await stat(real)).mode & 0o7777).toBe(0o700);
+    const unitPath = join(root, 'rvw-test.service');
+    await executor.writeFile({
+      path: unitPath,
+      owner: 'root',
+      group: 'root',
+      mode: 0o644,
+      content: 'unit\n',
+      createOnly: false,
+    });
+    expect((await stat(unitPath)).mode & 0o7777).toBe(0o644);
+    // A link planted at the unit path is replaced by the new file, never followed.
+    const victim = join(root, 'victim');
+    await writeFile(victim, 'keep', { mode: 0o600 });
+    const planted = join(root, 'planted.service');
+    await symlink(victim, planted);
+    await executor.writeFile({
+      path: planted,
+      owner: 'root',
+      group: 'root',
+      mode: 0o644,
+      content: 'unit\n',
+      createOnly: false,
+    });
+    expect((await stat(victim)).mode & 0o7777).toBe(0o600);
+    expect((await stat(planted)).isFile()).toBe(true);
   });
 });
 
