@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import {
+  chmod,
   lstat,
   mkdir,
   mkdtemp,
@@ -446,6 +447,9 @@ export async function writeLaptopModelRecord(
   try {
     staging = await mkdtemp(join(outRoot, '.incoming-'));
     await writeFile(join(staging, MODEL_RECORD_FILE), bytes, { flag: 'wx', mode: 0o640 });
+    // mkdtemp makes the staging directory 0700 and it replaces the claimed 0750 directory on
+    // rename, so open it to the group (the post stage reads it through rvw-out) before that.
+    await chmod(staging, 0o750);
     for (let attempt = 0; !claimed; attempt++) {
       try {
         await mkdir(directory, { mode: 0o750 });
