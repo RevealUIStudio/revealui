@@ -1,6 +1,7 @@
 import { GitHubAppError } from '../github-app.js';
 import type { LaptopFinding, LaptopFindingSeverity } from './model-output.js';
-import { isWhiteSpaceCode } from './text-shape.js';
+import { isMintedLaptopReviewDecision, type LaptopReviewDecision } from './qualification.js';
+import { isDigitCode, isWhiteSpaceCode } from './text-shape.js';
 import type { LaptopVerdict, LaptopVerdictResult } from './verdict.js';
 
 /**
@@ -10,8 +11,11 @@ import type { LaptopVerdict, LaptopVerdictResult } from './verdict.js';
  * that code can parse (fix_items carries only path, line and severity). After
  * it come fixed sentences from code and a numbered list built from sanitized
  * fields. Model text can never open an HTML comment, mention anyone, link
- * anywhere, start a code fence or carry a guardrail or receipt marker. A body
- * that fails the final assertion is never sent.
+ * anywhere, reference another issue or pull request, start a code fence or
+ * carry a guardrail or receipt marker. A body that fails the final assertion
+ * is never sent. The event is never a free input: it comes only from a
+ * decision minted by decideLaptopReview (Security P2-2), so an APPROVE body
+ * cannot be built without a passing qualification.
  */
 export const LAPTOP_REVIEW_EVENTS = ['APPROVE', 'REQUEST_CHANGES', 'COMMENT'] as const;
 export type LaptopReviewEvent = (typeof LAPTOP_REVIEW_EVENTS)[number];
@@ -51,10 +55,12 @@ const CHARACTER_REPLACEMENTS: ReadonlyMap<string, string> = new Map([
   [']', ')'],
   ['\\', '/'],
   ['&', '(and)'],
+  // Security P3: '#123' and 'owner/repo#1' would cross-reference other issues.
+  ['#', '(num)'],
 ]);
 
 /** Characters escaped as \u00XX inside the line 1 JSON. */
-const JSON_ESCAPED_CHARACTERS: ReadonlySet<string> = new Set(['<', '>', '@', '`', '&']);
+const JSON_ESCAPED_CHARACTERS: ReadonlySet<string> = new Set(['<', '>', '@', '`', '&', '#']);
 
 export const NEEDS_HUMAN_SENTENCE =
   'No automated approval: a Security second look and the owner receipt are required.';
@@ -84,7 +90,8 @@ export interface LaptopFixItem {
 }
 
 export interface LaptopReviewBodyInput {
-  event: LaptopReviewEvent;
+  /** Minted by decideLaptopReview. The event is read from it, never passed in. */
+  decision: LaptopReviewDecision;
   binding: LaptopReviewBinding;
   verdict: LaptopVerdictResult;
   /** Every changed path in the manifest. A finding on any other path is dropped. */
@@ -99,6 +106,34 @@ function isUrlToken(lowerToken: string): boolean {
   return (
     lowerToken.includes('://') || lowerToken.includes('www.') || lowerToken.includes('mailto:')
   );
+}
+
+/**
+ * Index of the first 'gh-' (any case) that GitHub would read as an issue
+ * reference: a digit follows it and no letter, digit or underscore comes
+ * just before it. -1 when there is none. The text is ASCII only.
+ */
+export function findIssueShorthand(text: string): number {
+  const lower = text.toLowerCase();
+  let index = lower.indexOf('gh-');
+  while (index !== -1) {
+    const before = index === 0 ? 0x20 : lower.charCodeAt(index - 1);
+    const wordBefore = isDigitCode(before) || (before >= 0x61 && before <= 0x7a) || before === 0x5f;
+    if (!wordBefore && isDigitCode(lower.charCodeAt(index + 3))) return index;
+    index = lower.indexOf('gh-', index + 1);
+  }
+  return -1;
+}
+
+/** 'GH-12' becomes 'GH 12', so it cannot link an issue. */
+function neutralizeIssueShorthand(text: string): string {
+  let current = text;
+  let index = findIssueShorthand(current);
+  while (index !== -1) {
+    current = `${current.slice(0, index + 2)} ${current.slice(index + 3)}`;
+    index = findIssueShorthand(current);
+  }
+  return current;
 }
 
 /** Replace every case-insensitive occurrence of a marker. The text is ASCII only. */
@@ -136,15 +171,16 @@ export function sanitizeReviewText(text: string, maxChars: number): string {
     .split(' ')
     .filter((token) => token !== '')
     .map((token) => (isUrlToken(token.toLowerCase()) ? LINK_REMOVED : token));
-  let result = removeMarkers(tokens.join(' '));
+  let result = neutralizeIssueShorthand(removeMarkers(tokens.join(' ')));
   if (result.length > maxChars) result = `${result.slice(0, Math.max(0, maxChars - 3))}...`;
   return result === '' ? '(no text)' : result;
 }
 
 /**
  * JSON for line 1: printable ASCII only, with angle brackets, at signs,
- * backticks and ampersands escaped, so line 1 can never open a comment or
- * mention anyone, and still parses to the exact values.
+ * backticks, ampersands, '#' and the hyphen of any 'gh-' escaped, so line 1
+ * can never open a comment, mention anyone or reference an issue, and still
+ * parses to the exact values.
  */
 export function asciiSafeJson(value: unknown): string {
   const text = JSON.stringify(value);
@@ -152,7 +188,8 @@ export function asciiSafeJson(value: unknown): string {
   for (let index = 0; index < text.length; index++) {
     const character = text.charAt(index);
     const code = text.charCodeAt(index);
-    if (!isPrintableAscii(code) || JSON_ESCAPED_CHARACTERS.has(character))
+    const issueHyphen = character === '-' && text.slice(index - 2, index).toLowerCase() === 'gh';
+    if (!isPrintableAscii(code) || JSON_ESCAPED_CHARACTERS.has(character) || issueHyphen)
       out += `\\u${code.toString(16).padStart(4, '0')}`;
     else out += character;
   }
@@ -181,10 +218,22 @@ export function disclosureLine(model: string): string {
   return `Produced by an automated model session (model ${sanitizeReviewText(model, 128)}) run under the repository owner's Mode A session. Not a human review and not an official service of the model provider.`;
 }
 
-/** Build the body for one event. Throws unsafe_review_body if the final assertion fails. */
+/**
+ * Build the body for the event in a minted decision. Throws
+ * unsafe_review_body when the decision was not minted by decideLaptopReview,
+ * does not match the verdict or the binding, claims APPROVE without a
+ * qualification, or the final assertion fails.
+ */
 export function buildLaptopReviewBody(input: LaptopReviewBodyInput): string {
-  const { event, binding, verdict, changedPaths } = input;
+  const { decision, binding, verdict, changedPaths } = input;
+  if (!isMintedLaptopReviewDecision(decision)) throw new GitHubAppError(UNSAFE_REVIEW_BODY);
+  const { event } = decision;
   if (!LAPTOP_REVIEW_EVENTS.includes(event)) throw new GitHubAppError(UNSAFE_REVIEW_BODY);
+  if (decision.verdict !== verdict.verdict) throw new GitHubAppError(UNSAFE_REVIEW_BODY);
+  if (event === 'APPROVE' && decision.qualified !== true)
+    throw new GitHubAppError(UNSAFE_REVIEW_BODY);
+  if (decision.boundModel !== binding.model || decision.promptVersion !== binding.promptVersion)
+    throw new GitHubAppError(UNSAFE_REVIEW_BODY);
   if (event === 'APPROVE' && verdict.verdict !== 'APPROVE')
     throw new GitHubAppError(UNSAFE_REVIEW_BODY);
   if (event === 'REQUEST_CHANGES' && verdict.verdict !== 'REQUEST_CHANGES')
@@ -227,8 +276,9 @@ export function buildLaptopReviewBody(input: LaptopReviewBodyInput): string {
 
 /**
  * The final pre-send assertion. Printable ASCII and newlines only, bounded
- * length, no forbidden marker in any case, no mention, no backtick, and a
- * line 1 that parses as the binding object.
+ * length, no forbidden marker in any case, no mention, no backtick, no '#'
+ * or 'GH-<digit>' issue reference, and a line 1 that parses as the binding
+ * object.
  */
 export function assertSafeReviewBody(body: string): void {
   const fail = (): never => {
@@ -241,7 +291,8 @@ export function assertSafeReviewBody(body: string): void {
   }
   const lower = body.toLowerCase();
   if (FORBIDDEN_BODY_MARKERS.some((marker) => lower.includes(marker))) fail();
-  if (body.includes('@') || body.includes('`')) fail();
+  if (body.includes('@') || body.includes('`') || body.includes('#')) fail();
+  if (findIssueShorthand(body) !== -1) fail();
   const firstLine = body.split('\n')[0] ?? '';
   let parsed: unknown;
   try {

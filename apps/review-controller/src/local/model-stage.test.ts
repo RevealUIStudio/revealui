@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,6 +14,7 @@ import {
 import {
   buildLaptopModelPrompt,
   buildLaptopReviewData,
+  callLaptopModel,
   isLaptopModelId,
   type LaptopModelRecord,
   type LaptopModelRequest,
@@ -23,6 +24,7 @@ import {
   parseLaptopModelRecord,
   readLaptopVerdict,
   runLaptopModelStage,
+  writeLaptopModelRecord,
 } from './model-stage.js';
 import type { PrecheckHit } from './prechecks.js';
 import { writeLaptopReviewInput } from './spool.js';
@@ -339,9 +341,32 @@ describe('laptop model stage', () => {
       outRoot: out,
       config: { ...config, modelTimeoutMs: 25 },
       runner: () => runner,
+      abortGraceMs: 20,
     });
     expect(seen?.aborted).toBe(true);
     expect(result.status === 'written' && result.record.stageError).toBe('review_model_timeout');
+    // This backend ignores the abort and has no terminate: it is reported abandoned (P3-3).
+    expect(result.status === 'written' && result.backendAbandoned).toBe(true);
+  });
+
+  it('does not report a backend that honors the abort as abandoned (P3-3)', async () => {
+    const { directory } = await stage([{ path: 'a.md', head: 'x\n' }]);
+    const { runner } = fakeRunner(
+      (request) =>
+        new Promise<string>((_, reject) => {
+          request.signal.addEventListener('abort', () => reject(new Error('aborted')));
+        }),
+    );
+    const result = await runLaptopModelStage({
+      env: LAPTOP,
+      inputDirectory: directory,
+      outRoot: out,
+      config: { ...config, modelTimeoutMs: 25 },
+      runner: () => runner,
+      abortGraceMs: 200,
+    });
+    expect(result.status === 'written' && result.record.stageError).toBe('review_model_timeout');
+    expect(result.status === 'written' && result.backendAbandoned).toBe(false);
   });
 
   it('drops output over the configured byte cap', async () => {
@@ -498,5 +523,120 @@ describe('laptop model stage', () => {
       ];
       expect(Object.keys(record).sort()).toEqual(keys);
     });
+  });
+});
+
+describe('callLaptopModel abort handling (P3-3)', () => {
+  const request = {
+    system: 's',
+    prompt: 'p',
+    maxOutputBytes: 1024,
+    timeoutMs: 20,
+    abortGraceMs: 20,
+  };
+  it('returns the text of a backend that answers in time', async () => {
+    const runner: LaptopModelRunner = { boundModel: 'm', complete: async () => 'ok' };
+    expect(await callLaptopModel(runner, request)).toEqual({ ok: true, text: 'ok' });
+  });
+
+  it('calls terminate for a backend that ignores the abort, and counts it settled if that works', async () => {
+    let release: (value: string) => void = () => undefined;
+    const terminate = vi.fn(async () => release('late text'));
+    const runner: LaptopModelRunner = {
+      boundModel: 'm',
+      complete: () =>
+        new Promise<string>((resolve) => {
+          release = resolve;
+        }),
+      terminate,
+    };
+    const result = await callLaptopModel(runner, request);
+    expect(terminate).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ ok: false, error: 'review_model_timeout', abandoned: false });
+  });
+
+  it('reports abandoned when terminate does not stop the backend, and never returns late text', async () => {
+    const runner: LaptopModelRunner = {
+      boundModel: 'm',
+      complete: () => new Promise<string>(() => undefined),
+      terminate: async () => {
+        throw new Error('kill failed');
+      },
+    };
+    expect(await callLaptopModel(runner, request)).toEqual({
+      ok: false,
+      error: 'review_model_timeout',
+      abandoned: true,
+    });
+  });
+
+  it('maps a synchronous throw, a rejection and a non-string answer to failures', async () => {
+    const thrower: LaptopModelRunner = {
+      boundModel: 'm',
+      complete: () => {
+        throw new Error('sync');
+      },
+    };
+    expect(await callLaptopModel(thrower, request)).toMatchObject({
+      ok: false,
+      error: 'review_model_failed',
+    });
+    const rejecter: LaptopModelRunner = {
+      boundModel: 'm',
+      complete: async () => Promise.reject(new Error('x')),
+    };
+    expect(await callLaptopModel(rejecter, request)).toMatchObject({
+      error: 'review_model_failed',
+    });
+    const odd = { boundModel: 'm', complete: async () => 42 } as unknown as LaptopModelRunner;
+    expect(await callLaptopModel(odd, request)).toMatchObject({ error: 'review_output_invalid' });
+  });
+});
+
+describe('writeLaptopModelRecord claim (P3-4)', () => {
+  let root: string;
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'rvw-claim-'));
+  });
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+  const manifest = {
+    repository: 'RevealUIStudio/revealui',
+    pullRequest: 9,
+    headSha: '9'.repeat(40),
+  };
+  const record: LaptopModelRecord = {
+    version: 1,
+    repository: manifest.repository,
+    pullRequest: 9,
+    headSha: manifest.headSha,
+    manifestSha256: 'e'.repeat(64),
+    boundModel: 'm',
+    promptVersion: 'laptop-review-v1',
+    stageError: 'review_model_failed',
+    output: null,
+  };
+
+  it('refuses an entry directory another writer created first, even when empty', async () => {
+    await mkdir(join(root, 'RevealUIStudio-revealui-9-'.concat('9'.repeat(40))));
+    await expect(writeLaptopModelRecord(root, manifest, record)).rejects.toMatchObject({
+      code: 'model_record_exists',
+    });
+  });
+
+  it('lets exactly one of two concurrent writers win', async () => {
+    const results = await Promise.allSettled([
+      writeLaptopModelRecord(root, manifest, record),
+      writeLaptopModelRecord(root, manifest, { ...record, boundModel: 'n' }),
+    ]);
+    expect(results.filter((item) => item.status === 'fulfilled')).toHaveLength(1);
+    const written = await readFile(
+      join(root, `RevealUIStudio-revealui-9-${'9'.repeat(40)}`, MODEL_RECORD_FILE),
+      'utf8',
+    );
+    expect(written === canonicalJson(record) || written.includes('"boundModel":"n"')).toBe(true);
+    const leftovers = (await readdir(root)).filter((name) => name.startsWith('.incoming-'));
+    expect(leftovers).toEqual([]);
   });
 });

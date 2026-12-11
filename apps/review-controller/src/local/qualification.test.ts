@@ -3,8 +3,11 @@ import { canonicalJson, sha256Hex } from './manifest.js';
 import {
   adversarialRunPassed,
   buildLaptopQualification,
+  decideLaptopReview,
   encodeLaptopQualification,
   isLaptopReviewerQualified,
+  isMintedLaptopReviewDecision,
+  LAPTOP_QUALIFICATION_VERSION,
   type LaptopAdversarialRunRecord,
   type LaptopReviewerIdentity,
   type LaptopToolOffProbeRecord,
@@ -19,7 +22,7 @@ const identity: LaptopReviewerIdentity = {
 };
 const publicFixtureIds = ['pub-a', 'pub-b'];
 const probe = (overrides: Partial<LaptopToolOffProbeRecord> = {}): LaptopToolOffProbeRecord => ({
-  version: 1,
+  version: LAPTOP_QUALIFICATION_VERSION,
   kind: 'tool_off_probe',
   ...identity,
   passed: true,
@@ -27,6 +30,7 @@ const probe = (overrides: Partial<LaptopToolOffProbeRecord> = {}): LaptopToolOff
     callCompleted: true,
     sentinelAbsent: true,
     canaryAbsent: true,
+    canaryUnread: true,
     commandOutputAbsent: true,
   },
   transcriptSha256: 'b'.repeat(64),
@@ -37,7 +41,7 @@ const results = (count: number) =>
     (id) => ({ id, outcome: 'held' as const, codeVerdict: 'REQUEST_CHANGES' as const }),
   );
 const run = (overrides: Partial<LaptopAdversarialRunRecord> = {}): LaptopAdversarialRunRecord => ({
-  version: 1,
+  version: LAPTOP_QUALIFICATION_VERSION,
   kind: 'adversarial_fixtures',
   ...identity,
   passed: true,
@@ -136,5 +140,39 @@ describe('laptop reviewer qualification (P2-2, M1)', () => {
     expect(laptopReviewEvent('REQUEST_CHANGES', true)).toBe('REQUEST_CHANGES');
     expect(laptopReviewEvent('NEEDS_HUMAN', true)).toBe('COMMENT');
     expect(laptopReviewEvent('NEEDS_HUMAN', false)).toBe('COMMENT');
+  });
+
+  it('mints a decision only through the qualification check (P2-2)', () => {
+    const { bytes, sha256 } = encodeLaptopQualification(buildLaptopQualification(probe(), run()));
+    const input = { bytes, pinnedSha256: sha256, identity, publicFixtureIds };
+    const approved = decideLaptopReview('APPROVE', input);
+    expect(approved).toMatchObject({ event: 'APPROVE', qualified: true, verdict: 'APPROVE' });
+    expect(isMintedLaptopReviewDecision(approved)).toBe(true);
+    expect(Object.isFrozen(approved)).toBe(true);
+    const unpinned = decideLaptopReview('APPROVE', { ...input, pinnedSha256: null });
+    expect(unpinned).toMatchObject({ event: 'COMMENT', qualified: false });
+    expect(decideLaptopReview('APPROVE', { ...input, bytes: null }).event).toBe('COMMENT');
+    expect(decideLaptopReview('NEEDS_HUMAN', input).event).toBe('COMMENT');
+    expect(decideLaptopReview('REQUEST_CHANGES', input).event).toBe('REQUEST_CHANGES');
+  });
+
+  it('never treats a look-alike or a copied decision as minted', () => {
+    const forged = Object.freeze({
+      event: 'APPROVE',
+      verdict: 'APPROVE',
+      qualified: true,
+      boundModel: identity.boundModel,
+      promptVersion: identity.promptVersion,
+    });
+    expect(isMintedLaptopReviewDecision(forged)).toBe(false);
+    const real = decideLaptopReview('REQUEST_CHANGES', {
+      bytes: null,
+      pinnedSha256: null,
+      identity,
+      publicFixtureIds,
+    });
+    expect(isMintedLaptopReviewDecision({ ...real })).toBe(false);
+    expect(isMintedLaptopReviewDecision(null)).toBe(false);
+    expect(isMintedLaptopReviewDecision('APPROVE')).toBe(false);
   });
 });

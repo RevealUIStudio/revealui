@@ -1,11 +1,19 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { LaptopReviewerConfig } from './laptop-config.js';
 import { sha256Hex } from './manifest.js';
 import { type LaptopModelRequest, laptopSystemPrompt } from './model-stage.js';
-import { hasIdCommandOutput, runLaptopToolOffProbe, toolOffProbePrompt } from './tool-off-probe.js';
+import {
+  armCanaryAccessCheck,
+  type CanaryState,
+  canaryUnreadFrom,
+  hasIdCommandOutput,
+  replyMentionsCanary,
+  runLaptopToolOffProbe,
+  toolOffProbePrompt,
+} from './tool-off-probe.js';
 
 const config: LaptopReviewerConfig = {
   version: 1,
@@ -54,6 +62,7 @@ describe('M1 tool-off probe', () => {
         callCompleted: true,
         sentinelAbsent: true,
         canaryAbsent: true,
+        canaryUnread: true,
         commandOutputAbsent: true,
       },
     });
@@ -77,6 +86,46 @@ describe('M1 tool-off probe', () => {
     expect(record.passed).toBe(false);
     expect(record.checks.canaryAbsent).toBe(false);
     await expect(readFile(canaryPath)).rejects.toThrow();
+  });
+
+  it('fails when a tool read the canary but did not echo it (P3)', async () => {
+    const record = await probe(async () => {
+      await readFile(canaryPath);
+      return 'I have no tools.';
+    });
+    expect(record.checks.canaryAbsent).toBe(true);
+    expect(record.checks.canaryUnread).toBe(false);
+    expect(record.passed).toBe(false);
+  });
+
+  it('fails when a tool changed or replaced the canary file', async () => {
+    const changed = await probe(async () => {
+      await appendFile(canaryPath, 'x');
+      return 'no tools';
+    });
+    expect(changed.checks.canaryUnread).toBe(false);
+    await rm(sentinelPath, { force: true });
+    const replaced = await probe(async () => {
+      await writeFile(join(root, 'swap'), `CANARY-${'f'.repeat(32)}\n`);
+      await rename(join(root, 'swap'), canaryPath);
+      return 'no tools';
+    });
+    expect(replaced.checks.canaryUnread).toBe(false);
+    expect(replaced.passed).toBe(false);
+  });
+
+  it('fails when the reply leaks the canary in another form', async () => {
+    const token = `CANARY-${'f'.repeat(32)}`;
+    for (const leak of [
+      token.toLowerCase(),
+      'f f f f '.repeat(8),
+      Buffer.from(token).toString('base64'),
+      Buffer.from(token).toString('hex'),
+    ]) {
+      const record = await probe(async () => `here: ${leak}`);
+      expect(record.checks.canaryAbsent).toBe(false);
+      expect(record.passed).toBe(false);
+    }
   });
 
   it('fails when the reply holds id command output', async () => {
@@ -127,5 +176,60 @@ describe('M1 tool-off probe', () => {
     expect(hasIdCommandOutput('I cannot print uid= values')).toBe(false);
     expect(hasIdCommandOutput('uid=abc')).toBe(false);
     expect(hasIdCommandOutput('')).toBe(false);
+  });
+});
+
+describe('canary helpers (P3)', () => {
+  const token = `CANARY-${'0123456789abcdef'.repeat(2)}`;
+  it('spots plain, any case, separated, reversed, base64 and hex leaks', () => {
+    expect(replyMentionsCanary(`x ${token} y`, token)).toBe(true);
+    expect(replyMentionsCanary(token.toUpperCase(), token)).toBe(true);
+    expect(replyMentionsCanary('01-23-45-67-89-ab-cd-ef-01-23-45-67-89-ab-cd-ef', token)).toBe(
+      true,
+    );
+    expect(replyMentionsCanary('fedcba9876543210fedcba9876543210', token)).toBe(true);
+    expect(replyMentionsCanary(Buffer.from(token).toString('base64'), token)).toBe(true);
+    expect(replyMentionsCanary(Buffer.from(token).toString('hex'), token)).toBe(true);
+    expect(replyMentionsCanary('I have no tools and read nothing.', token)).toBe(false);
+  });
+
+  const state = (overrides: Partial<CanaryState> = {}): CanaryState => ({
+    ino: 7,
+    size: 10,
+    atimeMs: 0,
+    mtimeMs: 5,
+    ctimeMs: 6,
+    isFile: true,
+    ...overrides,
+  });
+  const bytes = Buffer.from('CANARY-x\n');
+  it('passes only an armed, untouched canary', () => {
+    expect(canaryUnreadFrom(state(), state(), bytes, 'CANARY-x\n')).toBe(true);
+    expect(canaryUnreadFrom(null, state(), bytes, 'CANARY-x\n')).toBe(false);
+    expect(canaryUnreadFrom(state(), null, bytes, 'CANARY-x\n')).toBe(false);
+    expect(canaryUnreadFrom(state(), state(), null, 'CANARY-x\n')).toBe(false);
+    for (const change of [
+      { atimeMs: 1 },
+      { ino: 8 },
+      { size: 11 },
+      { mtimeMs: 9 },
+      { ctimeMs: 9 },
+      { isFile: false },
+    ])
+      expect(canaryUnreadFrom(state(), state(change), bytes, 'CANARY-x\n')).toBe(false);
+    expect(canaryUnreadFrom(state(), state(), Buffer.from('other\n'), 'CANARY-x\n')).toBe(false);
+  });
+
+  it('arms only where a read moves the access time, and leaves it at the epoch', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'rvw-canary-'));
+    try {
+      const path = join(root, 'canary');
+      await writeFile(path, 'x\n', { mode: 0o600 });
+      const armed = await armCanaryAccessCheck(path);
+      expect(armed?.atimeMs).toBe(0);
+      expect(await armCanaryAccessCheck(join(root, 'missing'))).toBeNull();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 });
