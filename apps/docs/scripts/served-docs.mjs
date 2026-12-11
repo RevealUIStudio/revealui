@@ -10,8 +10,6 @@
 // Plain .mjs so it can be imported by the Vite plugin and the manifest builder
 // (TS) AND run under bare `node` from copy-docs.sh's prune step.
 
-import { basename } from 'node:path';
-
 // Defense-in-depth backstop: these credential-bearing files are NEVER served,
 // even if their frontmatter is mis-tagged `visibility: public`.
 export const NEVER_SERVE = new Set([
