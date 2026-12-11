@@ -35,7 +35,7 @@ export interface GitHubAppConfig {
   repositoryFullName: string;
   privateKey: string;
   receiptEvaluationEnabled?: boolean;
-  role?: 'controller' | 'reviewer';
+  role?: 'controller' | 'reviewer' | 'fetcher';
 }
 
 export interface PullRequestFile {

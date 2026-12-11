@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { constants } from 'node:fs';
 import { lstat, mkdir, open, rename, rm } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join } from 'node:path';
+import { basename, dirname, isAbsolute, join, normalize, sep } from 'node:path';
 import { GitHubAppError } from '../github-app.js';
 
 /**
@@ -25,20 +25,75 @@ function currentUid(): number | null {
   return typeof process.getuid === 'function' ? process.getuid() : null;
 }
 
+const STICKY_BIT = 0o1000;
+
 /**
- * Create the directory (mode 0700 by default) if it is missing. An existing
- * path must be a real directory (not a symlink), owned by this user, with
- * none of the forbidden permission bits (by default no group or other bits),
- * or this throws state_directory_not_private.
+ * Every directory above path, from trustedRoot (or the file system root when
+ * none is given) down to the parent, must be a real directory (never a
+ * symlink), owned by root or this user, and not writable by group or other.
+ * A group or other writable directory is accepted only when it is root owned
+ * and sticky (the usual temporary directory), where nobody else can rename or
+ * remove entries they do not own. Anything else throws
+ * state_ancestor_not_private (Security P3-6 from #3229: the leaf only check
+ * left a planted ancestor unchecked). Directories above trustedRoot are
+ * trusted by the caller.
+ */
+export async function assertSafeAncestors(path: string, trustedRoot?: string): Promise<void> {
+  if (!isAbsolute(path) || normalize(path) !== path) throw new GitHubAppError('invalid_state_path');
+  if (trustedRoot !== undefined) {
+    const prefix = trustedRoot.endsWith(sep) ? trustedRoot : `${trustedRoot}${sep}`;
+    if (
+      !isAbsolute(trustedRoot) ||
+      normalize(trustedRoot) !== trustedRoot ||
+      !path.startsWith(prefix)
+    )
+      throw new GitHubAppError('invalid_state_path');
+  }
+  const uid = currentUid();
+  const chain: string[] = [];
+  let current = dirname(path);
+  for (;;) {
+    chain.push(current);
+    if (current === trustedRoot || current === dirname(current)) break;
+    current = dirname(current);
+  }
+  for (const directory of chain) {
+    let stats: Awaited<ReturnType<typeof lstat>>;
+    try {
+      stats = await lstat(directory);
+    } catch {
+      throw new GitHubAppError('state_ancestor_not_private');
+    }
+    const trustedOwner = stats.uid === 0 || (uid !== null && stats.uid === uid);
+    const writableByOthers = (stats.mode & 0o022) !== 0;
+    const stickyRootDirectory = stats.uid === 0 && (stats.mode & STICKY_BIT) !== 0;
+    if (
+      stats.isSymbolicLink() ||
+      !stats.isDirectory() ||
+      !trustedOwner ||
+      (writableByOthers && !stickyRootDirectory)
+    )
+      throw new GitHubAppError('state_ancestor_not_private');
+  }
+}
+
+/**
+ * Create the directory (mode 0700 by default) if it is missing. Every
+ * ancestor must pass assertSafeAncestors first (up to options.trustedRoot,
+ * or the file system root). An existing path must be a real directory (not a
+ * symlink), owned by this user, with none of the forbidden permission bits
+ * (by default no group or other bits), or this throws
+ * state_directory_not_private.
  */
 export async function ensurePrivateDirectory(
   path: string,
-  options: { mode: number; forbiddenBits: number } = {
+  options: { mode: number; forbiddenBits: number; trustedRoot?: string } = {
     mode: STATE_DIRECTORY_MODE,
     forbiddenBits: 0o077,
   },
 ): Promise<void> {
   if (!isAbsolute(path)) throw new GitHubAppError('invalid_state_path');
+  await assertSafeAncestors(path, options.trustedRoot);
   try {
     await mkdir(path, { mode: options.mode });
   } catch (error) {

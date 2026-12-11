@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,6 +16,7 @@ import {
   buildLaptopReviewData,
   callLaptopModel,
   isLaptopModelId,
+  LAPTOP_STALE_CLAIM_MS,
   type LaptopModelRecord,
   type LaptopModelRequest,
   type LaptopModelRunner,
@@ -617,6 +618,29 @@ describe('writeLaptopModelRecord claim (P3-4)', () => {
     stageError: 'review_model_failed',
     output: null,
   };
+
+  it('removes an old empty claim left by a crash and writes the record (P3-7 from #3229)', async () => {
+    const entry = join(root, `RevealUIStudio-revealui-9-${'9'.repeat(40)}`);
+    await mkdir(entry);
+    const old = new Date(Date.now() - LAPTOP_STALE_CLAIM_MS - 5_000);
+    await utimes(entry, old, old);
+    const path = await writeLaptopModelRecord(root, manifest, record);
+    expect(await readFile(path, 'utf8')).toBe(canonicalJson(record));
+    expect((await readdir(root)).filter((name) => name.startsWith('.incoming-'))).toEqual([]);
+  });
+
+  it('never removes an old claim that holds a file, and leaves no staging directory', async () => {
+    const entry = join(root, `RevealUIStudio-revealui-9-${'9'.repeat(40)}`);
+    await mkdir(entry);
+    await writeFile(join(entry, MODEL_RECORD_FILE), 'existing');
+    const old = new Date(Date.now() - LAPTOP_STALE_CLAIM_MS - 5_000);
+    await utimes(entry, old, old);
+    await expect(writeLaptopModelRecord(root, manifest, record)).rejects.toMatchObject({
+      code: 'model_record_exists',
+    });
+    expect(await readFile(join(entry, MODEL_RECORD_FILE), 'utf8')).toBe('existing');
+    expect((await readdir(root)).filter((name) => name.startsWith('.incoming-'))).toEqual([]);
+  });
 
   it('refuses an entry directory another writer created first, even when empty', async () => {
     await mkdir(join(root, 'RevealUIStudio-revealui-9-'.concat('9'.repeat(40))));

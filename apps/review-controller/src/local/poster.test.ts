@@ -1,9 +1,10 @@
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync } from 'node:crypto';
 import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REVIEWER_MODE_FILE } from '../reviewer-mode-lock.js';
+import { appendSignedCheckpoint, emitCheckpointCandidate } from './audit-anchor.js';
 import { verifyAuditChain } from './audit-log.js';
 import type { LaptopReviewerConfig } from './laptop-config.js';
 import {
@@ -295,7 +296,8 @@ describe('laptop poster', () => {
     const text = await ready();
     expect(text).toContain('## Pull request 42');
     expect(text).toContain(`- Head: ${HEAD}`);
-    expect(text).toContain('sign-receipt 42');
+    expect(text).toContain('scripts/gates/signed-override/cli.ts prepare');
+    expect(text).toContain(`= ${HEAD} && `);
     expect((await stat(join(state, AUDIT_LOG_FILE))).mode & 0o777).toBe(0o600);
     expect((await stat(state)).mode & 0o777).toBe(0o700);
     await expect(stat(join(state, POSTER_LOCK_FILE))).rejects.toThrow();
@@ -568,6 +570,83 @@ describe('laptop poster', () => {
     });
     expect(live.submitted).toHaveLength(0);
     expect(submitted).toHaveLength(1);
+  });
+
+  it('settles the reservation as aborted when the post-time read of the pull request fails (P3-4 from #3229)', async () => {
+    const { directory } = await stage();
+    const { client, submitted } = fakeClient();
+    const original = client.readPullRequest;
+    let reads = 0;
+    client.readPullRequest = vi.fn(async (pullRequest: number) => {
+      reads++;
+      if (reads === 2) throw new Error('transient api error');
+      return original(pullRequest);
+    });
+    expect(await post(directory, client)).toEqual({
+      status: 'skipped',
+      reason: 'pull_request_unreadable',
+    });
+    expect(submitted).toHaveLength(0);
+    const saved = await loadRoundState(state, REPO, 42);
+    expect(saved.escalation).toBeNull();
+    expect(saved.entries.map((entry) => entry.status)).toEqual(['aborted']);
+    // Not sticky: the next clean run posts.
+    expect(await post(directory, fakeClient().client)).toMatchObject({ status: 'posted' });
+  });
+
+  it('escalates instead of reposting when the round state file was deleted but the audit log shows a post (P3-5 from #3229)', async () => {
+    const { directory } = await stage();
+    const first = fakeClient();
+    expect(await post(directory, first.client)).toMatchObject({ status: 'posted' });
+    await rm(join(state, 'rounds', 'RevealUIStudio-revealui-42.json'));
+    const second = fakeClient();
+    expect(await post(directory, second.client)).toEqual({
+      status: 'escalated',
+      reason: 'round_state_lost',
+    });
+    expect(second.submitted).toHaveLength(0);
+    expect(second.client.readPullRequest).not.toHaveBeenCalled();
+    const lines = await auditLines();
+    expect(lines.at(-1)).toMatchObject({ outcome: 'escalated', reason: 'round_state_lost' });
+    expect((await loadRoundState(state, REPO, 42)).escalation).toBe('round_state_lost');
+    expect(await ready()).toContain('round state file was missing');
+    // The escalation is saved, so later runs skip.
+    expect(await post(directory, fakeClient().client)).toEqual({
+      status: 'skipped',
+      reason: 'already_escalated',
+    });
+  });
+
+  it('verifies the audit log against the owner signed checkpoints before posting', async () => {
+    const owner = generateKeyPairSync('ed25519');
+    const publicKeyPem = owner.publicKey.export({ type: 'spki', format: 'pem' }).toString();
+    const anchorDir = join(root, 'anchor');
+    await mkdir(anchorDir, { mode: 0o755 });
+    const auditAnchor = {
+      checkpointsPath: join(anchorDir, 'checkpoints.jsonl'),
+      prunedPath: join(state, 'audit-pruned.json'),
+      publicKeyPem,
+    };
+    const { directory } = await stage();
+    expect(await post(directory, fakeClient().client, { auditAnchor })).toMatchObject({
+      status: 'posted',
+    });
+    const candidate = await emitCheckpointCandidate(join(state, AUDIT_LOG_FILE), auditAnchor);
+    await appendSignedCheckpoint({
+      checkpointsPath: auditAnchor.checkpointsPath,
+      candidate,
+      privateKey: owner.privateKey,
+      publicKeyPem,
+    });
+    await chmod(auditAnchor.checkpointsPath, 0o644);
+    // The poster user deletes the audit log to hide the post: the signed checkpoint exposes it.
+    await rm(join(state, AUDIT_LOG_FILE));
+    const next = await stage({ headSha: HEAD2 });
+    const live = fakeClient({ heads: [HEAD2, HEAD2] });
+    await expect(post(next.directory, live.client, { auditAnchor })).rejects.toMatchObject({
+      code: 'audit_log_log_truncated',
+    });
+    expect(live.submitted).toHaveLength(0);
   });
 
   it('refuses relative paths and a malformed model id before reading anything', async () => {
