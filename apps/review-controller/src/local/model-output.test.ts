@@ -173,6 +173,22 @@ describe('laptop model output contract', () => {
     expect(reason(output({ findings: [{ ...finding, text: max }] }))).toBe('ok');
   });
 
+  it('refuses lone surrogate halves and private use code points in finding text (P3-1)', () => {
+    const texts = [
+      'lone \ud800 high half',
+      'lone \udc00 low half',
+      'private \ue000 use',
+      'private \uf8ff use',
+      `plane fifteen ${String.fromCodePoint(0xf0000)} use`,
+      `plane sixteen ${String.fromCodePoint(0x10fffd)} use`,
+    ];
+    for (const text of texts) {
+      expect(reason(output({ findings: [{ ...finding, text }] }))).toBe('bad_finding_text');
+    }
+    const paired = `a paired emoji ${String.fromCodePoint(0x1f600)} is fine`;
+    expect(reason(output({ findings: [{ ...finding, text: paired }] }))).toBe('ok');
+  });
+
   it('publishes a JSON Schema that matches the code contract', () => {
     const schema = LAPTOP_REVIEW_OUTPUT_SCHEMA;
     expect(schema.additionalProperties).toBe(false);

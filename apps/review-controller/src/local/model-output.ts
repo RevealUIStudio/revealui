@@ -118,6 +118,24 @@ function hasControlCharacter(text: string): boolean {
   return false;
 }
 
+/**
+ * Lone surrogate halves and private use code points (P3-1). Neither has a
+ * meaning a reader can check, so finding text may not carry them.
+ */
+function hasLoneSurrogateOrPrivateUse(text: string): boolean {
+  for (const character of text) {
+    const code = character.codePointAt(0) ?? 0;
+    if (
+      (code >= 0xd800 && code <= 0xdfff) ||
+      (code >= 0xe000 && code <= 0xf8ff) ||
+      (code >= 0xf0000 && code <= 0xffffd) ||
+      (code >= 0x100000 && code <= 0x10fffd)
+    )
+      return true;
+  }
+  return false;
+}
+
 function isBoundedText(value: unknown, maxChars: number): value is string {
   return (
     typeof value === 'string' &&
@@ -125,6 +143,7 @@ function isBoundedText(value: unknown, maxChars: number): value is string {
     value.length <= maxChars &&
     value.trim().length > 0 &&
     !hasControlCharacter(value) &&
+    !hasLoneSurrogateOrPrivateUse(value) &&
     findHiddenUnicode(value, false) === null
   );
 }

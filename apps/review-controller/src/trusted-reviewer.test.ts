@@ -9,6 +9,7 @@ import {
 import { buildAttemptMarkerBody } from './review-attempt-marker.js';
 import { diffReviewLines, indexReviewBlob, planReviewChunks, splitLines } from './review-chunks.js';
 import { INDEX_VERSION, MAX_MODEL_INPUT_BYTES, MAX_REVIEW_CHUNKS } from './review-limits.js';
+import type { ReviewerMode } from './review-model.js';
 import { OPENROUTER_PINNED_MODEL, OPENROUTER_PINNED_MODEL_SNAPSHOT } from './review-provider.js';
 import type { ChangedFileContent, ManifestFile, PullRequestSnapshot } from './snapshot.js';
 import {
@@ -24,6 +25,8 @@ import {
 
 const headSha = 'a'.repeat(40);
 const baseSha = 'b'.repeat(40);
+/** The committed reviewer mode at every base in these tests (P2-1). */
+const cloudMode = vi.fn(async (): Promise<ReviewerMode> => 'cloud');
 const snapshot: PullRequestSnapshot = {
   repositoryId: 300,
   pullRequest: 7,
@@ -60,6 +63,44 @@ function github() {
 }
 
 describe('trusted reviewer', () => {
+  describe('committed reviewer mode at the base commit (P2-1)', () => {
+    const config = {
+      repositoryId: 300,
+      reviewer: { id: 90211, login: 'revealui-reviewer[bot]' },
+      policyVersion: 'review-policy-1',
+      model: 'gpt-6-astra',
+    };
+    it.each(['off', 'laptop'] as const)(
+      'skips with no model call and no review when the base names %s',
+      async (mode) => {
+        const client = github();
+        const review = vi.fn(async () => ({
+          verdict: 'approve' as const,
+          summary: 'No blocking findings.',
+          findings: [],
+        }));
+        const committed = vi.fn(async (): Promise<ReviewerMode> => mode);
+        const handler = new TrustedReviewerWebhookHandler(client, config, review, committed);
+        await expect(handler.reviewPullRequest(7)).resolves.toBe('skipped');
+        expect(committed).toHaveBeenCalledWith(baseSha);
+        expect(review).not.toHaveBeenCalled();
+        expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+      },
+    );
+
+    it('stops when the mode read fails, with no model call', async () => {
+      const client = github();
+      const review = vi.fn();
+      const committed = vi.fn(async (): Promise<ReviewerMode> => {
+        throw new Error('tree read failed');
+      });
+      const handler = new TrustedReviewerWebhookHandler(client, config, review, committed);
+      await expect(handler.reviewPullRequest(7)).rejects.toThrow('tree read failed');
+      expect(review).not.toHaveBeenCalled();
+      expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+    });
+  });
+
   it('submits an exact-head native approval with base, manifest, and policy binding', async () => {
     const client = github();
     const review = vi.fn(async () => ({
@@ -76,6 +117,7 @@ describe('trusted reviewer', () => {
         model: 'gpt-6-astra',
       },
       review,
+      cloudMode,
     );
     await handler.reviewPullRequest(7);
     expect(review).toHaveBeenCalledWith(expect.objectContaining({ headSha, baseSha }));
@@ -121,6 +163,7 @@ describe('trusted reviewer', () => {
         model: 'gpt-6-astra',
       },
       async () => ({ verdict: 'approve', summary: 'Clean.', findings: [] }),
+      cloudMode,
     );
     await expect(handler.reviewPullRequest(7)).rejects.toMatchObject({
       code: 'pull_request_changed_during_review',
@@ -157,6 +200,7 @@ describe('trusted reviewer', () => {
           model: 'fixture-model',
         },
         review,
+        cloudMode,
       );
       await handler.reviewPullRequest(7);
       expect(review).not.toHaveBeenCalled();
@@ -184,6 +228,7 @@ describe('trusted reviewer', () => {
         });
         return { verdict: 'approve', summary: 'Clean.', findings: [] };
       },
+      cloudMode,
     );
     await expect(handler.reviewPullRequest(7)).rejects.toMatchObject({
       code: 'pull_request_changed_during_review',
@@ -922,6 +967,7 @@ describe('trusted reviewer', () => {
           policyVersion: 'review-policy-1',
           fetchImpl,
         }),
+      cloudMode,
     );
     await expect(handler.reviewPullRequest(7)).rejects.toMatchObject({
       code: 'review_file_too_large_for_model',
@@ -941,6 +987,7 @@ describe('trusted reviewer', () => {
         model: 'gpt-6-astra',
       },
       async () => ({ verdict: 'approve', summary: 'No blocking findings.', findings: [] }),
+      cloudMode,
     );
     await expect(handler.reviewPullRequest(7)).rejects.toMatchObject({
       code: 'review_file_too_large_for_model',
@@ -967,6 +1014,7 @@ describe('trusted reviewer', () => {
         findings: [],
         coverage: { chunkCount: 9, files: ['missing.ts'], diffSha256: 'ab'.repeat(32) },
       }),
+      cloudMode,
     );
     await expect(handler.reviewPullRequest(7)).rejects.toMatchObject({
       code: 'review_chunk_coverage_mismatch',
@@ -2120,7 +2168,7 @@ describe('trusted reviewer sweep dedupe', () => {
       },
     ]);
     const review = vi.fn(approve);
-    const handler = new TrustedReviewerWebhookHandler(client, config, review);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review, cloudMode);
     await expect(handler.reviewPullRequest(7, { sweep: true })).resolves.toBe('skipped');
     expect(review).not.toHaveBeenCalled();
     expect(client.submitPullRequestReview).not.toHaveBeenCalled();
@@ -2152,7 +2200,7 @@ describe('trusted reviewer sweep dedupe', () => {
       boundReview({ model: 'other-review-model-1' }),
     ]);
     const review = vi.fn(approve);
-    const handler = new TrustedReviewerWebhookHandler(client, config, review);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review, cloudMode);
     await expect(handler.reviewPullRequest(7)).resolves.toBe('skipped');
     expect(review).not.toHaveBeenCalled();
     expect(client.submitPullRequestReview).not.toHaveBeenCalled();
@@ -2167,7 +2215,7 @@ describe('trusted reviewer sweep dedupe', () => {
     const client = github();
     vi.mocked(client.listPullRequestReviews).mockResolvedValue([boundReview(overrides)]);
     const review = vi.fn(approve);
-    const handler = new TrustedReviewerWebhookHandler(client, config, review);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review, cloudMode);
     await expect(handler.reviewPullRequest(7)).resolves.toBe('reviewed');
     expect(review).toHaveBeenCalledTimes(1);
   });
@@ -2178,7 +2226,7 @@ describe('trusted reviewer sweep dedupe', () => {
       { ...boundReview({}), user: { id: 1, login: 'someone-else[bot]', type: 'Bot' } },
     ]);
     const review = vi.fn(approve);
-    const handler = new TrustedReviewerWebhookHandler(client, config, review);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review, cloudMode);
     await expect(handler.reviewPullRequest(7)).resolves.toBe('reviewed');
   });
 
@@ -2186,7 +2234,7 @@ describe('trusted reviewer sweep dedupe', () => {
     const client = withComments([marker()]);
     const review = vi.fn(approve);
     const claim = vi.fn(() => true);
-    const handler = new TrustedReviewerWebhookHandler(client, config, review);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review, cloudMode);
     await expect(
       handler.reviewPullRequest(7, { sweep: true, claimModelCall: claim }),
     ).resolves.toBe('skipped');
@@ -2199,7 +2247,7 @@ describe('trusted reviewer sweep dedupe', () => {
   it('still reviews a targeted relay run on a head that has an attempt marker', async () => {
     const client = withComments([marker()]);
     const review = vi.fn(approve);
-    const handler = new TrustedReviewerWebhookHandler(client, config, review);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review, cloudMode);
     await expect(handler.reviewPullRequest(7)).resolves.toBe('reviewed');
     expect(review).toHaveBeenCalledTimes(1);
     expect(client.listIssueComments).not.toHaveBeenCalled();
@@ -2217,7 +2265,7 @@ describe('trusted reviewer sweep dedupe', () => {
   ])('does not treat %s as an attempt marker for the sweep', async (_name, comment) => {
     const client = withComments([comment]);
     const review = vi.fn(approve);
-    const handler = new TrustedReviewerWebhookHandler(client, config, review);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review, cloudMode);
     await expect(handler.reviewPullRequest(7, { sweep: true })).resolves.toBe('reviewed');
     expect(review).toHaveBeenCalledTimes(1);
   });
@@ -2226,7 +2274,7 @@ describe('trusted reviewer sweep dedupe', () => {
     const client = withComments([]);
     vi.mocked(client.listIssueComments).mockRejectedValue(new GitHubAppError('github_http_500'));
     const review = vi.fn(approve);
-    const handler = new TrustedReviewerWebhookHandler(client, config, review);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review, cloudMode);
     await expect(handler.reviewPullRequest(7, { sweep: true })).rejects.toMatchObject({
       code: 'github_http_500',
     });
@@ -2237,7 +2285,7 @@ describe('trusted reviewer sweep dedupe', () => {
   it('defers without a model call when the cap refuses the claim', async () => {
     const client = withComments([]);
     const review = vi.fn(approve);
-    const handler = new TrustedReviewerWebhookHandler(client, config, review);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review, cloudMode);
     await expect(
       handler.reviewPullRequest(7, { sweep: true, claimModelCall: () => false }),
     ).resolves.toBe('deferred');
@@ -2248,9 +2296,14 @@ describe('trusted reviewer sweep dedupe', () => {
 
   it('records one marker after a failed model review and never a review', async () => {
     const client = withComments([]);
-    const handler = new TrustedReviewerWebhookHandler(client, config, async () => {
-      throw new GitHubAppError('review_provider_mismatch');
-    });
+    const handler = new TrustedReviewerWebhookHandler(
+      client,
+      config,
+      async () => {
+        throw new GitHubAppError('review_provider_mismatch');
+      },
+      cloudMode,
+    );
     await expect(handler.reviewPullRequest(7, { sweep: true })).rejects.toMatchObject({
       code: 'review_provider_mismatch',
     });
@@ -2269,9 +2322,14 @@ describe('trusted reviewer sweep dedupe', () => {
 
   it('does not write a second marker when a targeted rerun fails again', async () => {
     const client = withComments([marker('review_provider_mismatch')]);
-    const handler = new TrustedReviewerWebhookHandler(client, config, async () => {
-      throw new GitHubAppError('review_provider_mismatch');
-    });
+    const handler = new TrustedReviewerWebhookHandler(
+      client,
+      config,
+      async () => {
+        throw new GitHubAppError('review_provider_mismatch');
+      },
+      cloudMode,
+    );
     await expect(handler.reviewPullRequest(7)).rejects.toMatchObject({
       code: 'review_provider_mismatch',
     });
@@ -2282,9 +2340,14 @@ describe('trusted reviewer sweep dedupe', () => {
     'writes no marker for the provider refusal %s',
     async (code) => {
       const client = withComments([]);
-      const handler = new TrustedReviewerWebhookHandler(client, config, async () => {
-        throw new GitHubAppError(code);
-      });
+      const handler = new TrustedReviewerWebhookHandler(
+        client,
+        config,
+        async () => {
+          throw new GitHubAppError(code);
+        },
+        cloudMode,
+      );
       await expect(handler.reviewPullRequest(7, { sweep: true })).rejects.toMatchObject({ code });
       expect(client.createIssueComment).not.toHaveBeenCalled();
     },
@@ -2300,7 +2363,7 @@ describe('trusted reviewer sweep dedupe', () => {
       head: { sha: ++calls === 1 ? headSha : 'e'.repeat(40) },
       base: { sha: baseSha, ref: 'test' },
     }));
-    const handler = new TrustedReviewerWebhookHandler(client, config, approve);
+    const handler = new TrustedReviewerWebhookHandler(client, config, approve, cloudMode);
     await expect(handler.reviewPullRequest(7, { sweep: true })).rejects.toMatchObject({
       code: 'pull_request_changed_during_review',
     });
@@ -2311,9 +2374,14 @@ describe('trusted reviewer sweep dedupe', () => {
   it('keeps the original error when the marker write fails', async () => {
     const client = withComments([]);
     vi.mocked(client.createIssueComment).mockRejectedValue(new GitHubAppError('github_http_403'));
-    const handler = new TrustedReviewerWebhookHandler(client, config, async () => {
-      throw new GitHubAppError('invalid_model_review');
-    });
+    const handler = new TrustedReviewerWebhookHandler(
+      client,
+      config,
+      async () => {
+        throw new GitHubAppError('invalid_model_review');
+      },
+      cloudMode,
+    );
     await expect(handler.reviewPullRequest(7, { sweep: true })).rejects.toMatchObject({
       code: 'invalid_model_review',
     });
@@ -2323,7 +2391,7 @@ describe('trusted reviewer sweep dedupe', () => {
   it('writes no marker when the failure came before the model call was claimed', async () => {
     const client = withComments([]);
     vi.mocked(client.getPullRequest).mockRejectedValue(new GitHubAppError('github_http_502'));
-    const handler = new TrustedReviewerWebhookHandler(client, config, approve);
+    const handler = new TrustedReviewerWebhookHandler(client, config, approve, cloudMode);
     await expect(handler.reviewPullRequest(7, { sweep: true })).rejects.toMatchObject({
       code: 'github_http_502',
     });

@@ -1,4 +1,6 @@
 import { GitHubAppClient, GitHubAppError, type OpenPullRequestSummary } from './github-app.js';
+import { readVerifiedBlob } from './local/fetcher.js';
+import { isAsciiLetterCode, isDigitCode, isPositiveDecimal } from './local/text-shape.js';
 import { isModelProviderStopCode } from './model-errors.js';
 import { isReviewSizeLimitCode } from './review-limits.js';
 import { readReviewerMode, runsCloudReview } from './review-model.js';
@@ -11,6 +13,7 @@ import {
   reviewModelBindingId,
   reviewProviderSpec,
 } from './review-provider.js';
+import { readCommittedReviewerMode } from './reviewer-mode-lock.js';
 import { providerReviewModel, TrustedReviewerWebhookHandler } from './trusted-reviewer.js';
 
 export function isScheduledReviewSweep(env: Readonly<Record<string, string | undefined>>): boolean {
@@ -119,6 +122,38 @@ export async function runTrustedReviewSweep(input: {
   return failures;
 }
 
+const POLICY_VERSION_PUNCTUATION: ReadonlySet<string> = new Set(['.', '_', ':', '-']);
+const BOT_LOGIN_SUFFIX = '[bot]';
+
+/** 1 to 128 ASCII letters, digits, dot, underscore, colon or hyphen. */
+export function isPolicyVersionLabel(value: string): boolean {
+  if (value.length === 0 || value.length > 128) return false;
+  for (let index = 0; index < value.length; index++) {
+    const code = value.charCodeAt(index);
+    if (
+      !(
+        isAsciiLetterCode(code) ||
+        isDigitCode(code) ||
+        POLICY_VERSION_PUNCTUATION.has(value[index] ?? '')
+      )
+    )
+      return false;
+  }
+  return true;
+}
+
+/** A GitHub App bot login: ASCII letters, digits or hyphens, then [bot]. */
+export function isAppBotLogin(value: string): boolean {
+  if (!value.endsWith(BOT_LOGIN_SUFFIX)) return false;
+  const name = value.slice(0, -BOT_LOGIN_SUFFIX.length);
+  if (name.length === 0) return false;
+  for (let index = 0; index < name.length; index++) {
+    const code = name.charCodeAt(index);
+    if (!(isAsciiLetterCode(code) || isDigitCode(code) || code === 0x2d)) return false;
+  }
+  return true;
+}
+
 export interface ReviewerModelConfig {
   provider: ReviewProviderId;
   apiKey: string;
@@ -153,8 +188,7 @@ export function readReviewerModelConfig(
   if (!isValidReviewModel(spec.id, model))
     throw new Error(`REVIEW_MODEL is not a valid ${spec.id} model name`);
   const policyVersion = read('REVIEW_POLICY_VERSION');
-  if (!/^[A-Za-z0-9._:-]{1,128}$/.test(policyVersion))
-    throw new Error('invalid REVIEW_POLICY_VERSION');
+  if (!isPolicyVersionLabel(policyVersion)) throw new Error('invalid REVIEW_POLICY_VERSION');
   return {
     provider: spec.id,
     apiKey,
@@ -173,7 +207,7 @@ function required(name: string): string {
 function positiveInteger(name: string): number {
   const value = required(name);
   const parsed = Number(value);
-  if (!(/^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(parsed)))
+  if (!(isPositiveDecimal(value) && Number.isSafeInteger(parsed)))
     throw new Error(`${name} must be a positive integer`);
   return parsed;
 }
@@ -193,7 +227,7 @@ async function main(): Promise<void> {
     id: positiveInteger('GITHUB_REVIEWER_BOT_ID'),
     login: required('GITHUB_REVIEWER_BOT_LOGIN'),
   };
-  if (!/^[A-Za-z0-9-]+\[bot\]$/.test(reviewer.login))
+  if (!isAppBotLogin(reviewer.login))
     throw new Error('GITHUB_REVIEWER_BOT_LOGIN must name a GitHub App bot');
   const { provider, apiKey, model, policyVersion } = readReviewerModelConfig(process.env);
   const reviewModel = providerReviewModel({ provider, apiKey, model, policyVersion });
@@ -209,6 +243,8 @@ async function main(): Promise<void> {
     github,
     { repositoryId, reviewer, policyVersion, model: reviewModel.boundModel },
     (snapshot) => reviewModel.review(snapshot),
+    (baseSha) =>
+      readCommittedReviewerMode(github, (entry) => readVerifiedBlob(github, entry), baseSha),
   );
   const scheduled = isScheduledReviewSweep(process.env);
   let pullRequests: number[];

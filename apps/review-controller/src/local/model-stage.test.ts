@@ -34,6 +34,7 @@ const config: LaptopReviewerConfig = {
   maxModelInputBytes: 512 * 1024,
   maxModelOutputBytes: 64 * 1024,
   modelTimeoutMs: 600_000,
+  qualificationSha256: null,
 };
 const LAPTOP = { REVEALFLEET_REVIEWER_MODE: 'laptop' };
 
@@ -280,11 +281,15 @@ describe('laptop model stage', () => {
       'review_no_reviewable_text',
     );
     const verdict = await readLaptopVerdict(out, { manifest, manifestSha256 });
-    expect(verdict.verdict).toBe('REQUEST_CHANGES');
+    expect(verdict.verdict).toBe('NEEDS_HUMAN');
+    expect(verdict.codes).toContain('review_no_reviewable_text');
+    expect(verdict.codes).not.toContain('review_output_invalid');
   });
 
   it('makes no call when the request would exceed the input cap', async () => {
-    const { directory, manifestSha256 } = await stage([{ path: 'big.md', head: 'x'.repeat(8000) }]);
+    const { directory, manifest, manifestSha256 } = await stage([
+      { path: 'big.md', head: 'x'.repeat(8000) },
+    ]);
     const { runner, requests } = fakeRunner(() => replyFor(manifestSha256));
     const result = await runLaptopModelStage({
       env: LAPTOP,
@@ -295,6 +300,8 @@ describe('laptop model stage', () => {
     });
     expect(requests).toHaveLength(0);
     expect(result.status === 'written' && result.record.stageError).toBe('review_input_too_large');
+    const read = await readLaptopVerdict(out, { manifest, manifestSha256 });
+    expect(read).toMatchObject({ verdict: 'NEEDS_HUMAN', codes: ['review_input_too_large'] });
   });
 
   it('records review_model_failed without the error text when the backend throws', async () => {

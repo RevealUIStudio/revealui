@@ -223,13 +223,16 @@ class StrictJsonParser {
     } else {
       throw new StrictJsonError('invalid_number');
     }
+    let integerToken = true;
     if (this.index < this.text.length && this.text.charCodeAt(this.index) === DOT) {
+      integerToken = false;
       this.index++;
       if (this.skipDigits() === 0) throw new StrictJsonError('invalid_number');
     }
     if (this.index < this.text.length) {
       const code = this.text.charCodeAt(this.index);
       if (code === LOWER_E || code === UPPER_E) {
+        integerToken = false;
         this.index++;
         if (this.index < this.text.length) {
           const sign = this.text.charCodeAt(this.index);
@@ -240,6 +243,9 @@ class StrictJsonParser {
     }
     const value = Number(this.text.slice(start, this.index));
     if (!Number.isFinite(value)) throw new StrictJsonError('invalid_number');
+    // An integer token past 2 to the 53 would round silently (P3-2), so it is
+    // refused rather than read as a nearby value.
+    if (integerToken && !Number.isSafeInteger(value)) throw new StrictJsonError('invalid_number');
     return value;
   }
 

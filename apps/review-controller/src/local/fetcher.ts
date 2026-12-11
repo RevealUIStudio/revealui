@@ -7,6 +7,7 @@ import {
   MAX_REVIEW_FILES,
 } from '../review-limits.js';
 import { type ReviewerMode, readReviewerMode } from '../review-model.js';
+import { committedReviewerModeInTree } from '../reviewer-mode-lock.js';
 import { buildChangedFileManifest } from '../snapshot.js';
 import {
   LAPTOP_MANIFEST_VERSION,
@@ -44,7 +45,9 @@ export type LaptopSkipReason =
   | 'draft'
   | 'fork_or_foreign_head'
   | 'foreign_base'
-  | 'base_not_test';
+  | 'base_not_test'
+  /** The committed reviewer mode at the base commit is not laptop (P2-1). */
+  | 'mode_lock_not_laptop';
 
 /** Text of one blob that was read and is valid UTF-8, keyed by the sha256 of its bytes. */
 export interface LaptopContentBlob {
@@ -66,7 +69,9 @@ interface ReadBlob {
 /**
  * Read the exact snapshot of one pull request into test, run the deterministic
  * prechecks and build the manifest. Fork pull requests, drafts and any head
- * outside this repository are skipped before any tree or file read.
+ * outside this repository are skipped before any tree or file read. A base
+ * commit whose committed reviewer mode is not laptop is skipped before any
+ * file content is read.
  */
 export async function fetchLaptopReviewInput(
   client: LaptopFetchClient,
@@ -110,6 +115,12 @@ export async function fetchLaptopReviewInput(
     client.getTree(headTreeSha),
     client.getTree(baseTreeSha),
   ]);
+  // Mode exclusivity: the laptop reviews a head only when the base commit
+  // itself names laptop, read before any file content.
+  const committedMode = await committedReviewerModeInTree(baseTree, (entry) =>
+    readVerifiedBlob(client, entry),
+  );
+  if (committedMode !== 'laptop') return skip('mode_lock_not_laptop');
   const changed = buildChangedFileManifest(files, baseTree, headTree);
 
   const markerEntry = baseTree.find((entry) => entry.path === SECURITY_PATHS_FILE);

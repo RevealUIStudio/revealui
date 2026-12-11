@@ -55,6 +55,16 @@ describe('strict JSON parser', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
+  it('refuses an integer token that would round past 2 to the 53 (P3-2)', () => {
+    expect(failure('9007199254740991')).toBe('parsed');
+    expect(failure('-9007199254740991')).toBe('parsed');
+    expect(failure('9007199254740992')).toBe('invalid_number');
+    expect(failure('{"line":9007199254740993}')).toBe('invalid_number');
+    expect(failure('-9007199254740993')).toBe('invalid_number');
+    expect(failure('1.5')).toBe('parsed');
+    expect(failure('1e3')).toBe('parsed');
+  });
+
   it('limits nesting depth', () => {
     const deep = (levels: number) => `${'['.repeat(levels)}${']'.repeat(levels)}`;
     expect(failure(deep(STRICT_JSON_MAX_DEPTH))).toBe('parsed');
