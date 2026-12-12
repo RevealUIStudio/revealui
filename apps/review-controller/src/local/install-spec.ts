@@ -37,7 +37,16 @@ export interface InstallConfig {
   /** The GitHub API addresses for the fetch and post stages; empty leaves them unrestricted. */
   githubAddresses: readonly string[];
   fetchIntervalSeconds: number;
+  /**
+   * Hand the model unit one API key as the systemd credential model-api-key
+   * (Mode B, for example the OpenRouter runner). Off by default: a local
+   * backend in private network mode needs no key.
+   */
+  modelCredential: boolean;
 }
+
+/** The systemd credential name of the model API key, and its file name under the credentials directory. */
+export const MODEL_API_KEY_CREDENTIAL = 'model-api-key';
 
 export function defaultInstallConfig(overrides: Partial<InstallConfig> = {}): InstallConfig {
   return {
@@ -52,6 +61,7 @@ export function defaultInstallConfig(overrides: Partial<InstallConfig> = {}): In
     modelNetwork: { mode: 'allowlist', addresses: [] },
     githubAddresses: [],
     fetchIntervalSeconds: 300,
+    modelCredential: false,
     ...overrides,
   };
 }
@@ -181,11 +191,16 @@ export function checkInstallConfig(config: InstallConfig): InstallConfig {
     config.fetchIntervalSeconds > 86_400
   )
     bad();
+  if (typeof config.modelCredential !== 'boolean') bad();
   return config;
 }
 
 function cliPath(config: InstallConfig): string {
   return `${config.codeRoot}/apps/review-controller/dist/laptop/cli.js`;
+}
+
+function modelCredentialPath(config: InstallConfig): string {
+  return `${config.etcDir}/credentials/${MODEL_API_KEY_CREDENTIAL}`;
 }
 
 function configJsonPath(config: InstallConfig): string {
@@ -283,6 +298,17 @@ export function installSpec(input: InstallConfig): InstallSpec {
       mode: 0o600,
       purpose: 'the reviewer App key, handed to the post unit as a credential',
     },
+    ...(config.modelCredential
+      ? [
+          {
+            path: modelCredentialPath(config),
+            owner: 'root',
+            group: 'root',
+            mode: 0o600,
+            purpose: 'the model API key, handed to the model unit as the credential model-api-key',
+          },
+        ]
+      : []),
     {
       path: `${config.anchorDir}/anchor.pub`,
       owner: 'root',
@@ -412,6 +438,11 @@ export function renderUnits(config: InstallConfig): RenderedUnit[] {
       `Environment=GROK_HOME=${config.modelState}/grok`,
       'Environment=LANG=C.UTF-8',
       'Environment=PATH=/usr/local/bin:/usr/bin:/bin',
+      // Mode B only: the key reaches the model command as a file under
+      // CREDENTIALS_DIRECTORY, never as an environment value or an argument.
+      ...(config.modelCredential
+        ? [`LoadCredential=${MODEL_API_KEY_CREDENTIAL}:${modelCredentialPath(config)}`]
+        : []),
       `ExecStart=${cli} model --spool-in ${spool}/in --out ${spool}/out --config ${configPath} --backend-config ${config.etcDir}/model-backend.json`,
       `ReadOnlyPaths=${spool}/in`,
       `ReadWritePaths=${spool}/out ${config.modelState}`,

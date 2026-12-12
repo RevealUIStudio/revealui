@@ -319,3 +319,48 @@ async function realpathOf(path: string): Promise<string> {
   const { realpath } = await import('node:fs/promises');
   return realpath(path);
 }
+
+describe('subprocess model backend: OpenRouter Mode B config', () => {
+  const openRouter = (overrides: Partial<SubprocessModelConfig> = {}): SubprocessModelConfig => ({
+    boundModel: 'openrouter.anthropic.claude-sonnet-5.5',
+    argv: [
+      '/usr/bin/node',
+      '/opt/rvw/app/apps/review-controller/dist/laptop/cli.js',
+      'openrouter-run',
+      '--model',
+      'anthropic/claude-sonnet-5.5',
+      '--credential-name',
+      'model-api-key',
+    ],
+    input: 'stdin',
+    envAllow: ['CREDENTIALS_DIRECTORY'],
+    env: {},
+    credentialEnv: ['CREDENTIALS_DIRECTORY'],
+    reply: { kind: 'stdout' },
+    timeoutMs: 1000,
+    maxStdoutBytes: 1024,
+    maxStderrBytes: 1024,
+    ...overrides,
+  });
+
+  it('accepts CREDENTIALS_DIRECTORY only when it is named in credentialEnv', () => {
+    expect(checkSubprocessModelConfig(openRouter())).toMatchObject({ input: 'stdin' });
+    expect(() => checkSubprocessModelConfig(openRouter({ credentialEnv: undefined }))).toThrow(
+      'invalid_model_backend_config',
+    );
+    expect(() => checkSubprocessModelConfig(openRouter({ credentialEnv: [] }))).toThrow(
+      'invalid_model_backend_config',
+    );
+  });
+
+  it('hands the child the credentials directory path and nothing else from the parent', () => {
+    const env = buildSubprocessEnvironment(openRouter(), {
+      CREDENTIALS_DIRECTORY: '/run/credentials/rvw-model.service',
+      OPENROUTER_API_KEY: 'must-not-pass',
+      HOME: '/var/lib/rvw-model',
+      PATH: '/usr/bin',
+    });
+    expect(env).toEqual({ CREDENTIALS_DIRECTORY: '/run/credentials/rvw-model.service' });
+    expect(buildSubprocessEnvironment(openRouter(), {})).toEqual({});
+  });
+});
