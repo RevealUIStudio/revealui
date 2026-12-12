@@ -432,7 +432,13 @@ export async function rotateSession(
       metadata: options?.metadata,
     });
   } catch (err: unknown) {
-    if (err instanceof DatabaseError || err instanceof TokenError) {
+    // Re-throw known errors. AccountInactiveError must stay typed (403
+    // ACCOUNT_INACTIVE) instead of being wrapped as a 500 DatabaseError.
+    if (
+      err instanceof AccountInactiveError ||
+      err instanceof DatabaseError ||
+      err instanceof TokenError
+    ) {
       throw err;
     }
     logger.error('Unexpected error in rotateSession');

@@ -5,8 +5,8 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AccountInactiveError } from '../server/errors.js';
-import { createSession, deleteSession, getSession } from '../server/session.js';
+import { AccountInactiveError, DatabaseError } from '../server/errors.js';
+import { createSession, deleteSession, getSession, rotateSession } from '../server/session.js';
 import { hashToken } from '../utils/token.js';
 
 // Mock database client
@@ -152,6 +152,19 @@ describe('Session Management', () => {
       mockLimit.mockReturnValueOnce([{ status: 'suspended', deletedAt: null }]);
 
       await expect(createSession('user-123')).rejects.toBeInstanceOf(AccountInactiveError);
+      expect(mockInsert).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('rotateSession', () => {
+    it('rethrows AccountInactiveError directly instead of wrapping it as DatabaseError', async () => {
+      mockLimit.mockReturnValueOnce([{ status: 'suspended', deletedAt: null }]);
+
+      const error = await rotateSession('user-123').catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(AccountInactiveError);
+      expect(error).not.toBeInstanceOf(DatabaseError);
+      expect(error).toMatchObject({ code: 'ACCOUNT_INACTIVE', statusCode: 403 });
       expect(mockInsert).not.toHaveBeenCalled();
     });
   });
