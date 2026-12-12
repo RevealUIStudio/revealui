@@ -1,0 +1,2 @@
+# Paths scanned for client, prospect, person and vendor names (fixtures included).
+*

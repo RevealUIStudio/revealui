@@ -127,7 +127,7 @@ A stranger can clone one of the four public Next.js GitHub twins onto **their** 
 
 Buttons live on [revealui.com/templates](https://revealui.com/templates). Each button is `https://vercel.com/new/clone?repository-url=…` pointed at `RevealUIStudio/revealui-template-*`. Required env: `POSTGRES_URL`, `REVEALUI_SECRET`, `REVEALUI_PUBLIC_SERVER_URL`, `NEXT_PUBLIC_SERVER_URL`. After the first deploy, set the two public URL vars to the Vercel host and redeploy.
 
-This path does not buy a Vercel add-on and does not provision Neon through Vercel `stores`. There is **no** live `vercel.com/templates` listing URL. Owner submit steps: [VERCEL-TEMPLATE-OWNER-PUBLISH.md](../distribution/VERCEL-TEMPLATE-OWNER-PUBLISH.md). Config-as-code: [deployment/vercel/README.md](https://github.com/RevealUIStudio/revealui/blob/test/deployment/vercel/README.md).
+This path does not buy a Vercel add-on and does not provision Neon through Vercel `stores`. There is **no** live `vercel.com/templates` listing URL. Listing submission is handled by the RevealUI team. Config-as-code: [deployment/vercel/README.md](https://github.com/RevealUIStudio/revealui/blob/test/deployment/vercel/README.md).
 
 In-monorepo CLI templates also ship a customer `vercel.json` (`framework: nextjs`, or Vite + SPA rewrite for `starter-native`) so `npx create-revealui` projects can `vercel` deploy without copying Studio app settings.
 
