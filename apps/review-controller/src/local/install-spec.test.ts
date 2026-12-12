@@ -13,6 +13,7 @@ import {
   isCidr,
   isModelAllowlist,
   isSafeUnitPath,
+  MODEL_API_KEY_CREDENTIAL,
   type RenderedUnit,
   renderUnits,
   SPOOL_LEAF_MODE,
@@ -652,5 +653,81 @@ describe('file system probe', () => {
     expect(await probe.stat(join(root, 'missing'))).toBeNull();
     expect(await probe.readText(join(root, 'missing'))).toBeNull();
     expect((await probe.stat(passwd))?.kind).toBe('file');
+  });
+});
+
+describe('install spec: model API key credential (Mode B)', () => {
+  const keyPath = '/etc/rvw/credentials/model-api-key';
+  const otherUnits = ['rvw-fetch.service', 'rvw-post.service', 'rvw-fetch.timer'];
+
+  it('is off by default: no LoadCredential on the model unit and no extra owner file', () => {
+    expect(defaultInstallConfig().modelCredential).toBe(false);
+    const spec = installSpec(config());
+    expect(spec.ownerFiles.map((file) => file.path)).not.toContain(keyPath);
+    expect(spec.ownerFiles).toHaveLength(4);
+    const model = directives(unitNamed(renderUnits(config()), 'rvw-model.service'));
+    expect(model.get('LoadCredential')).toBeUndefined();
+  });
+
+  it('when on, adds one LoadCredential line to the model unit and nothing else anywhere', () => {
+    const on = renderUnits(config({ modelCredential: true }));
+    const off = renderUnits(config());
+    const model = directives(unitNamed(on, 'rvw-model.service'));
+    expect(MODEL_API_KEY_CREDENTIAL).toBe('model-api-key');
+    expect(model.get('LoadCredential')).toEqual([`model-api-key:${keyPath}`]);
+    const onLines = unitNamed(on, 'rvw-model.service').content.split('\n');
+    const offLines = unitNamed(off, 'rvw-model.service').content.split('\n');
+    expect(onLines.filter((line) => !line.startsWith('LoadCredential='))).toEqual(offLines);
+    for (const name of otherUnits)
+      expect(unitNamed(on, name).content).toBe(unitNamed(off, name).content);
+    // The credentials directory stays hidden from the stage code itself.
+    expect(model.get('InaccessiblePaths')?.[0]?.split(' ')).toContain('/etc/rvw/credentials');
+  });
+
+  it('when on, checks the key as a root owned 0600 owner file, in either network mode', () => {
+    for (const modelNetwork of [
+      { mode: 'private' as const },
+      { mode: 'allowlist' as const, addresses: ['203.0.113.7'] },
+    ]) {
+      const spec = installSpec(config({ modelCredential: true, modelNetwork }));
+      expect(spec.ownerFiles).toHaveLength(5);
+      expect(spec.ownerFiles.find((file) => file.path === keyPath)).toMatchObject({
+        owner: 'root',
+        group: 'root',
+        mode: 0o600,
+      });
+    }
+  });
+
+  it('rejects a flag that is not a boolean', () => {
+    expect(() =>
+      checkInstallConfig(config({ modelCredential: 'yes' as unknown as boolean })),
+    ).toThrow('invalid_install_config');
+  });
+
+  it('reports the missing key as pending, then a loose mode or owner as drift, and never writes it', async () => {
+    const host = fakeHost();
+    const spec = installSpec(config({ modelCredential: true }));
+    await applyInstall(await planInstall(spec, host.probe), host.executor);
+    expect(host.log.some((line) => line.includes('model-api-key'))).toBe(false);
+    const missing = await checkInstall(spec, host.probe);
+    expect(missing.find((issue) => issue.subject === keyPath)).toMatchObject({
+      code: 'owner_file_missing',
+      pending: true,
+    });
+    host.paths.set(keyPath, { kind: 'file', owner: 'root', group: 'rvw-model', mode: 0o640 });
+    const loose = await checkInstall(spec, host.probe);
+    expect(
+      loose
+        .filter((issue) => issue.subject === keyPath)
+        .map((issue) => [issue.code, issue.pending]),
+    ).toEqual([
+      ['path_group', false],
+      ['path_mode', false],
+    ]);
+    host.paths.set(keyPath, { kind: 'file', owner: 'root', group: 'root', mode: 0o600 });
+    expect((await checkInstall(spec, host.probe)).some((issue) => issue.subject === keyPath)).toBe(
+      false,
+    );
   });
 });

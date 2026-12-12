@@ -37,6 +37,11 @@ import {
   runLaptopModelStage,
 } from './model-stage.js';
 import {
+  defaultOpenRouterRunDeps,
+  type OpenRouterRunDeps,
+  runOpenRouter,
+} from './openrouter-runner.js';
+import {
   AUDIT_LOG_FILE,
   laptopPosterGitHubClient,
   POSTER_LOCK_FILE,
@@ -67,12 +72,15 @@ import { runLaptopToolOffProbe } from './tool-off-probe.js';
  *   audit-checkpoint emit a candidate (poster user) or sign one (owner)
  *   audit-prune      drop entries older than 90 days behind a signed checkpoint
  *   install          dry run, check or apply the users, spool and unit files
+ *   openrouter-run   the OpenRouter model command (Mode B), run by the model
+ *                    stage from model-backend.json, never by a unit directly
  *
  * Output is one JSON line per result made of codes and numbers only: never a
  * secret, a title, a branch, file text or model text. Errors print a code,
  * never a message. Nothing here reads a credential from the command line or
- * the environment: the App key arrives as a systemd credential file or on
- * stdin, and the model command is a root owned file.
+ * the environment: the App key and the model API key arrive as systemd
+ * credential files (the App key may also come on stdin), and the model
+ * command is a root owned file.
  */
 export const CLI_SUBCOMMANDS = [
   'fetch',
@@ -83,6 +91,7 @@ export const CLI_SUBCOMMANDS = [
   'audit-checkpoint',
   'audit-prune',
   'install',
+  'openrouter-run',
 ] as const;
 
 export class CliUsageError extends Error {
@@ -106,6 +115,8 @@ export interface CliDeps {
     privateKey: string;
   }) => GitHubAppClient;
   modelRunner: (config: SubprocessModelConfig) => LaptopModelRunner;
+  /** Stdin, the credential file, fetch and raw output for openrouter-run. Tests inject fakes. */
+  openRouter?: OpenRouterRunDeps;
 }
 
 export function defaultCliDeps(): CliDeps {
@@ -658,7 +669,7 @@ function addressList(value: string | undefined): string[] {
 async function commandInstall(argv: string[], deps: CliDeps): Promise<number> {
   const flags = parseFlags(argv, {
     values: ['code-root', 'model-allow', 'github-allow', 'model-network', 'interval'],
-    switches: ['check', 'dry-run', 'apply'],
+    switches: ['check', 'dry-run', 'apply', 'model-credential'],
   });
   const modes = ['check', 'dry-run', 'apply'].filter((name) => flags.has(name));
   if (modes.length > 1) throw new CliUsageError('conflicting_install_modes');
@@ -670,6 +681,7 @@ async function commandInstall(argv: string[], deps: CliDeps): Promise<number> {
   if (interval !== undefined)
     overrides.fetchIntervalSeconds = positiveInt(interval, 'invalid_interval');
   overrides.githubAddresses = addressList(flags.get('github-allow'));
+  overrides.modelCredential = flags.has('model-credential');
   const network = flags.get('model-network') ?? 'allowlist';
   if (network !== 'allowlist' && network !== 'private')
     throw new CliUsageError('invalid_model_network');
@@ -731,6 +743,8 @@ export async function runLaptopCli(argv: readonly string[], deps: CliDeps): Prom
         return await commandAuditPrune(rest, deps);
       case 'install':
         return await commandInstall(rest, deps);
+      case 'openrouter-run':
+        return await runOpenRouter(rest, deps.openRouter ?? defaultOpenRouterRunDeps(deps.env));
       default:
         deps.err(canonicalJson({ error: 'unknown_command', commands: CLI_SUBCOMMANDS }));
         return 2;

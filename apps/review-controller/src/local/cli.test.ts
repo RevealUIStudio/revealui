@@ -561,4 +561,102 @@ describe('laptop cli', () => {
       expect(JSON.parse(h.out.at(-1) ?? '{}')).toMatchObject({ command: 'install' });
     });
   });
+  describe('openrouter-run', () => {
+    it('is a listed subcommand and fails closed with a code when the credential is missing', async () => {
+      const h = harness({});
+      await runLaptopCli(['bogus'], h.deps);
+      expect(h.err.join('')).toContain('openrouter-run');
+      const out: string[] = [];
+      const err: string[] = [];
+      let fetched = 0;
+      h.deps.openRouter = {
+        env: {},
+        readInput: async () => Buffer.from('SYSTEM\n\nPROMPT'),
+        readCredential: async () => Buffer.from('k'),
+        fetchImpl: async () => {
+          fetched++;
+          return new Response('{}');
+        },
+        writeOut: (text) => out.push(text),
+        writeErr: (text) => err.push(text),
+      };
+      const argv = [
+        'openrouter-run',
+        '--model',
+        'anthropic/claude-sonnet-5.5',
+        '--credential-name',
+        'model-api-key',
+      ];
+      expect(await runLaptopCli(argv, h.deps)).toBe(1);
+      expect(JSON.parse(err[0] ?? '{}')).toEqual({
+        command: 'openrouter-run',
+        error: 'credential_not_provided',
+      });
+      expect(out).toEqual([]);
+      expect(fetched).toBe(0);
+      expect(await runLaptopCli(['openrouter-run', '--model', 'x/y'], h.deps)).toBe(2);
+    });
+
+    it('loads the sample OpenRouter backend file as is', async () => {
+      const { config: configPath, backend } = await writeConfigs();
+      const { loadLaptopReviewerConfig } = await import('./laptop-config.js');
+      const config = await loadLaptopReviewerConfig(configPath);
+      const sample = {
+        boundModel: 'openrouter.anthropic.claude-sonnet-5.5',
+        argv: [
+          '/usr/bin/node',
+          '/opt/rvw/app/apps/review-controller/dist/laptop/cli.js',
+          'openrouter-run',
+          '--model',
+          'anthropic/claude-sonnet-5.5',
+          '--credential-name',
+          'model-api-key',
+        ],
+        input: 'stdin',
+        envAllow: ['CREDENTIALS_DIRECTORY'],
+        env: {},
+        credentialEnv: ['CREDENTIALS_DIRECTORY'],
+        reply: { kind: 'stdout' },
+      };
+      await writeFile(backend, JSON.stringify(sample));
+      const loaded = await loadModelBackendConfig(backend, config);
+      const { checkSubprocessModelConfig } = await import('./subprocess-model.js');
+      expect(checkSubprocessModelConfig(loaded)).toMatchObject({
+        boundModel: sample.boundModel,
+        argv: sample.argv,
+        credentialEnv: ['CREDENTIALS_DIRECTORY'],
+      });
+    });
+  });
+
+  describe('install with the model credential', () => {
+    it('adds the model API key to the owner files only with --model-credential', async () => {
+      const keyPath = '/etc/rvw/credentials/model-api-key';
+      const subjects = async (extra: string[]) => {
+        const h = harness({});
+        await runLaptopCli(
+          [
+            'install',
+            '--check',
+            '--model-network',
+            'private',
+            '--code-root',
+            join(root, 'code'),
+            ...extra,
+          ],
+          h.deps,
+        );
+        return h.out.map((value) => (JSON.parse(value) as { subject?: string }).subject);
+      };
+      expect(await subjects([])).not.toContain(keyPath);
+      expect(await subjects(['--model-credential'])).toContain(keyPath);
+      const h = harness({});
+      expect(
+        await runLaptopCli(
+          ['install', '--dry-run', '--model-allow', '203.0.113.7', '--model-credential'],
+          h.deps,
+        ),
+      ).toBe(0);
+    });
+  });
 });
