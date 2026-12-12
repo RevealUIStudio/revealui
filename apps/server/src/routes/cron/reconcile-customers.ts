@@ -47,6 +47,11 @@
  * and do not write an orphan alert. Neither skip updates or deletes an
  * existing `customer.orphaned` row.
  *
+ * Because a dry-run stamp suppresses the alert, each tick also counts the
+ * customers it skipped that way. The count is returned as `skippedDryRun` in
+ * the response and written in the completion summary log, so a spike in
+ * skipped dry-run customers is visible instead of silent.
+ *
  * Bounded batch: process up to 100 Stripe customers per cron tick. If
  * pagination would have continued beyond the batch, log a WARN so ops
  * knows the next tick has more work.
@@ -172,7 +177,14 @@ app.post('/reconcile-customers', async (c) => {
 
   if (customers.length === 0) {
     return c.json(
-      { scanned: 0, orphaned: 0, alerted: 0, hasMore: page.has_more, results: [] },
+      {
+        scanned: 0,
+        orphaned: 0,
+        alerted: 0,
+        skippedDryRun: 0,
+        hasMore: page.has_more,
+        results: [],
+      },
       200,
     );
   }
@@ -181,6 +193,7 @@ app.post('/reconcile-customers', async (c) => {
   const results: CustomerScanResult[] = [];
   let orphanedCount = 0;
   let alertedCount = 0;
+  let skippedDryRunCount = 0;
 
   for (const customer of customers) {
     // Stripe SDK types `deleted` only on the DeletedCustomer subtype; the
@@ -246,6 +259,7 @@ app.post('/reconcile-customers', async (c) => {
     // Dry-run customers are rehearsals, not product orphans. Leave any
     // existing customer.orphaned row untouched: this path only skips the insert.
     if (isDryRunCustomer(customer.metadata)) {
+      skippedDryRunCount += 1;
       logger.info(`[reconcile-customers] skipped dry-run customer ${customer.id}`, {
         customerId: customer.id,
         reason: 'dry-run-metadata',
@@ -339,6 +353,16 @@ app.post('/reconcile-customers', async (c) => {
     }
   }
 
+  // Completion summary: one info line per tick with the scan counts. A dry-run
+  // stamp suppresses the orphan alert, so `skippedDryRun` is reported here to
+  // make a rise in skipped customers visible to ops.
+  logger.info('[reconcile-customers] scan complete', {
+    scanned: customers.length,
+    orphaned: orphanedCount,
+    alerted: alertedCount,
+    skippedDryRun: skippedDryRunCount,
+  });
+
   // Pagination signal: if Stripe says there's more we didn't pull, log a
   // WARN so ops knows backlogs are deeper than one tick.
   if (page.has_more) {
@@ -357,6 +381,7 @@ app.post('/reconcile-customers', async (c) => {
       scanned: customers.length,
       orphaned: orphanedCount,
       alerted: alertedCount,
+      skippedDryRun: skippedDryRunCount,
       hasMore: page.has_more,
       durationMs: Date.now() - startedAt,
       results,
