@@ -43,6 +43,12 @@ export interface InstallConfig {
    * backend in private network mode needs no key.
    */
   modelCredential: boolean;
+  /**
+   * Pass the qualification record /etc/rvw/qualification.json to the post
+   * stage (--qualification), so a pinned qualificationSha256 can be checked
+   * and an APPROVE can be posted. Off by default: the post unit is unchanged.
+   */
+  qualificationFile: boolean;
 }
 
 /** The systemd credential name of the model API key, and its file name under the credentials directory. */
@@ -62,6 +68,7 @@ export function defaultInstallConfig(overrides: Partial<InstallConfig> = {}): In
     githubAddresses: [],
     fetchIntervalSeconds: 300,
     modelCredential: false,
+    qualificationFile: false,
     ...overrides,
   };
 }
@@ -192,6 +199,7 @@ export function checkInstallConfig(config: InstallConfig): InstallConfig {
   )
     bad();
   if (typeof config.modelCredential !== 'boolean') bad();
+  if (typeof config.qualificationFile !== 'boolean') bad();
   return config;
 }
 
@@ -201,6 +209,10 @@ function cliPath(config: InstallConfig): string {
 
 function modelCredentialPath(config: InstallConfig): string {
   return `${config.etcDir}/credentials/${MODEL_API_KEY_CREDENTIAL}`;
+}
+
+function qualificationPath(config: InstallConfig): string {
+  return `${config.etcDir}/qualification.json`;
 }
 
 function configJsonPath(config: InstallConfig): string {
@@ -309,6 +321,18 @@ export function installSpec(input: InstallConfig): InstallSpec {
           },
         ]
       : []),
+    ...(config.qualificationFile
+      ? [
+          {
+            path: qualificationPath(config),
+            owner: 'root',
+            group: 'root',
+            mode: 0o644,
+            purpose:
+              'the qualification record read by the post stage, pinned by sha256 in the config',
+          },
+        ]
+      : []),
     {
       path: `${config.anchorDir}/anchor.pub`,
       owner: 'root',
@@ -393,6 +417,9 @@ export function renderUnits(config: InstallConfig): RenderedUnit[] {
   const cli = `${config.nodePath} ${cliPath(config)}`;
   const configPath = configJsonPath(config);
   const anchorArgs = `--anchor-dir ${config.anchorDir}`;
+  const qualificationArgs = config.qualificationFile
+    ? ` --qualification ${qualificationPath(config)}`
+    : '';
   const hiddenFromAll = [`${config.etcDir}/credentials`];
   const fetchService = unit([
     [
@@ -470,7 +497,7 @@ export function renderUnits(config: InstallConfig): RenderedUnit[] {
       'Environment=REVEALFLEET_REVIEWER_MODE=laptop',
       `EnvironmentFile=${config.etcDir}/post.env`,
       `LoadCredential=app-key:${config.etcDir}/credentials/post-app-key.pem`,
-      `ExecStart=${cli} post --spool-in ${spool}/in --out ${spool}/out --state ${config.postState} --config ${configPath} --backend-config ${config.etcDir}/model-backend.json ${anchorArgs}`,
+      `ExecStart=${cli} post --spool-in ${spool}/in --out ${spool}/out --state ${config.postState} --config ${configPath} --backend-config ${config.etcDir}/model-backend.json${qualificationArgs} ${anchorArgs}`,
       `ReadOnlyPaths=${spool}/in ${spool}/out ${config.anchorDir}`,
       `ReadWritePaths=${config.postState}`,
       `InaccessiblePaths=${config.modelState} ${hiddenFromAll.join(' ')}`,

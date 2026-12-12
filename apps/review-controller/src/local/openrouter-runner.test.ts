@@ -167,10 +167,10 @@ describe('openrouter-run', () => {
         model: OPENROUTER_PINNED_MODEL,
         input: 'P',
         store: false,
-        temperature: 0,
         max_output_tokens: OPENROUTER_RUN_MAX_OUTPUT_TOKENS,
         provider: { ...openRouterPinnedRouting(), data_collection: 'deny' },
       });
+      expect('temperature' in body).toBe(false);
       expect('tools' in body).toBe(false);
       expect('tool_choice' in body).toBe(false);
       expect(body.provider).toMatchObject({ zdr: true, allow_fallbacks: false });
