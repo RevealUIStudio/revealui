@@ -39,8 +39,11 @@
  * user or subscription match still wins. Otherwise the scan records
  * `skipped-studio-consultation` and does not write an orphan alert.
  *
- * Dry-run customers are stamped with metadata key `dry_run` set to a
- * non-empty value other than `false`. Those scans record `skipped-dry-run`
+ * Dry-run customers are stamped with metadata key `dry_run` set to an
+ * explicit dry-run value (`true`, `1`, `yes` or `dry_run`, compared after
+ * trimming and lowercasing). Any other value, including `false`, `False`,
+ * `0`, `no`, `off` and an empty string, still alerts. Those scans record
+ * `skipped-dry-run`
  * and do not write an orphan alert. Neither skip updates or deletes an
  * existing `customer.orphaned` row.
  *
@@ -74,6 +77,12 @@ const ORPHAN_EVENT_TYPE = 'customer.orphaned';
 const STUDIO_CONSULTATION_DEAL_PREFIX = 'consultation_';
 /** Dry-run Stripe customers are stamped with this metadata key. */
 const DRY_RUN_METADATA_KEY = 'dry_run';
+/**
+ * Values of `metadata.dry_run` that mark a dry run, compared after trimming
+ * and lowercasing. Only these explicit values suppress an orphan alert, so
+ * a falsy or unknown stamp such as `False`, `0`, `no` or `off` still alerts.
+ */
+const DRY_RUN_TRUE_VALUES: ReadonlySet<string> = new Set(['true', '1', 'yes', 'dry_run']);
 
 interface CustomerScanResult {
   customerId: string;
@@ -95,7 +104,10 @@ function isStudioConsultationInvoiceCustomer(
 
 function isDryRunCustomer(metadata: Stripe.Metadata | null | undefined): boolean {
   const dryRun = metadata?.[DRY_RUN_METADATA_KEY];
-  return typeof dryRun === 'string' && dryRun.length > 0 && dryRun !== 'false';
+  if (typeof dryRun !== 'string') {
+    return false;
+  }
+  return DRY_RUN_TRUE_VALUES.has(dryRun.trim().toLowerCase());
 }
 
 app.post('/reconcile-customers', async (c) => {

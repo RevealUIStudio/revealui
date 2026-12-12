@@ -714,6 +714,59 @@ describe('reconcile-customers Studio Consultation skip', () => {
     expect(hoisted.insertMock).not.toHaveBeenCalled();
   });
 
+  // Only explicit dry-run stamps suppress the orphan alert. Each case runs the
+  // same scan as the tests above: no local user row, no subscription row.
+  async function scanDryRunValue(value: string) {
+    const customer = makeStripeCustomer({
+      id: 'cus_dry_run_value',
+      metadata: { dry_run: value },
+    });
+    hoisted.customersListMock.mockResolvedValueOnce(makeStripeListResponse([customer]));
+    hoisted.getClientMock.mockReturnValue(
+      buildDbMock({
+        selectQueue: [
+          { table: 'users', rows: [] },
+          { table: 'accountSubscriptions', rows: [] },
+          { table: 'unreconciledWebhooks', rows: [] },
+        ],
+      }),
+    );
+
+    const res = await invoke(GOOD_SECRET);
+    expect(res.status).toBe(200);
+    return (await res.json()) as {
+      orphaned: number;
+      alerted: number;
+      results: Array<{ customerId: string; outcome: string }>;
+    };
+  }
+
+  it.each(['true', 'TRUE', ' true ', '1', 'yes', 'Yes', 'dry_run', ' DRY_RUN '])(
+    'skips a customer whose dry_run metadata is the explicit dry-run value %j',
+    async (value) => {
+      const body = await scanDryRunValue(value);
+
+      expect(body.orphaned).toBe(0);
+      expect(body.alerted).toBe(0);
+      expect(body.results[0]?.outcome).toBe('skipped-dry-run');
+      expect(hoisted.insertMock).not.toHaveBeenCalled();
+      expect(hoisted.sendCronFailureAlert).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['False', 'FALSE', ' false ', '0', 'no', 'NO', 'off', 'Off', '', '   ', 'maybe'])(
+    'still alerts when dry_run metadata is %j, which is not an explicit dry-run value',
+    async (value) => {
+      const body = await scanDryRunValue(value);
+
+      expect(body.orphaned).toBe(1);
+      expect(body.alerted).toBe(1);
+      expect(body.results[0]?.outcome).toBe('orphan-newly-alerted');
+      expect(body.results[0]?.customerId).toBe('cus_dry_run_value');
+      expect(hoisted.insertMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('skips a studio deal customer without changing an existing orphan row', async () => {
     const consultation = makeStripeCustomer({
       id: 'cus_consultation_existing',
