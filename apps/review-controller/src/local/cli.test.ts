@@ -501,6 +501,7 @@ describe('laptop cli', () => {
   describe('qualify', () => {
     it('runs the tool-off probe and the fixtures, and only reports a pin it did not write', async () => {
       const { config, backend } = await writeConfigs();
+      const configBefore = await readFile(config);
       const workRoot = join(root, 'work');
       await mkdir(workRoot);
       const h = harness({}, {}, 'not a verdict');
@@ -525,9 +526,8 @@ describe('laptop cli', () => {
         'adversarial.json',
         'tool-off-probe.json',
       ]);
-      expect(JSON.parse(await readFile(config, 'utf8'))).toMatchObject({
-        qualificationSha256: null,
-      });
+      // qualify reports a pin; it never writes one into the config file.
+      expect(await readFile(config)).toEqual(configBefore);
     });
   });
 

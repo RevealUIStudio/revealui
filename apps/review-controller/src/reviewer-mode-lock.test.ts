@@ -38,9 +38,9 @@ describe('committed reviewer mode (P2-1)', () => {
     expect(parseCommittedReviewerMode(text)).toBe('off');
   });
 
-  it('ships as off in this repository, so neither reviewer runs until a gated change', async () => {
+  it('ships as laptop in this repository, so only the laptop reviewer runs', async () => {
     const text = await readFile(new URL('../config/reviewer-mode.json', import.meta.url), 'utf8');
-    expect(parseCommittedReviewerMode(text)).toBe('off');
+    expect(parseCommittedReviewerMode(text)).toBe('laptop');
   });
 
   it('counts only a regular blob at the exact path', async () => {
