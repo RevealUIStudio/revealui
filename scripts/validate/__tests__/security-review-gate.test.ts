@@ -1,7 +1,8 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   buildOwnerOverrideComment,
@@ -123,6 +124,68 @@ describe('classifyFiles — shared SECURITY_PATHS source (GAP-404)', () => {
   });
 });
 
+describe('classifyFiles: client leak scanner surfaces', () => {
+  it.each([
+    '.github/workflows/check-client-leaks.yml',
+    '.github/workflows/check-client-leaks-publisher.yml',
+    '.gitleaks.issues.toml',
+    'scripts/check-client-leaks.sh',
+    '.github/workflows/issue-leak-scan.yml',
+  ])('flags %s as a security path', (file) => {
+    expect(classifyFiles([file])).toEqual([file]);
+  });
+
+  it('keeps code-owner review on the scanner and its rule file', () => {
+    const owners = readFileSync(join(__dirname, '../../../.github/CODEOWNERS'), 'utf8');
+    for (const pattern of ['/scripts/check-client-leaks.sh', '/.gitleaks.issues.toml']) {
+      expect(owners.split('\n')).toContain(`${pattern} @joshua-v-dev @RevealUIStudio`);
+    }
+  });
+
+  it('does not flag unrelated leak tooling', () => {
+    expect(classifyFiles(['scripts/leak-scan/README.md', 'docs/gitleaks.md'])).toEqual([]);
+  });
+});
+
+describe('classifyFiles: reviewer surfaces', () => {
+  it.each([
+    '.github/workflows/trusted-reviewer.yml',
+    'apps/review-controller/src/trusted-reviewer.ts',
+    'apps/review-controller/config/allowlist.json',
+    'scripts/review-laptop/rvw-session',
+    'scripts/review-laptop/rvw-approve',
+    'scripts/review-laptop/units/rvw-session.service',
+  ])('flags %s as a security path', (file) => {
+    expect(classifyFiles([file])).toEqual([file]);
+  });
+
+  it.each([
+    'scripts/review-laptop/',
+    'apps/review-controller/',
+    '.github/workflows/trusted-reviewer',
+  ])('lists the %s marker', (marker) => {
+    expect(SECURITY_PATHS).toContain(marker);
+  });
+
+  it('keeps code-owner review on the reviewer code paths', () => {
+    const owners = readFileSync(join(__dirname, '../../../.github/CODEOWNERS'), 'utf8');
+    for (const pattern of ['/apps/review-controller/', '/scripts/review-laptop/']) {
+      expect(owners.split('\n')).toContain(`${pattern} @joshua-v-dev @RevealUIStudio`);
+    }
+    expect(owners.split('\n')).toContain('/.github/workflows/ @joshua-v-dev @RevealUIStudio');
+  });
+
+  it('does not flag unrelated review tooling', () => {
+    expect(
+      classifyFiles([
+        'scripts/review/README.md',
+        'scripts/review-laptops.md',
+        'docs/review-laptop.md',
+      ]),
+    ).toEqual([]);
+  });
+});
+
 describe('classifyFiles: validator data, validator runner, and main CI workflow', () => {
   const marked = [
     'scripts/validate/raw-sql-allowlist.json',
@@ -141,7 +204,7 @@ describe('classifyFiles: validator data, validator runner, and main CI workflow'
       classifyFiles([
         'scripts/validate/raw-sql.ts',
         'scripts/sync/secret-path-drift.ts',
-        'scripts/ci/__tests__/run-base-validators.test.ts',
+        'scripts/cleanup/run-base-validators.ts',
         '.github/workflows/deploy-test.yml',
       ]),
     ).toEqual([]);
@@ -948,5 +1011,111 @@ describe('oversized and misbound receipts fail closed', () => {
     expect(
       verifyPrOwnerRecord(data, 91, target, discussion, undefined, undefined, foreign),
     ).toMatchObject({ action: 'hold', reason: 'wrong-context' });
+  });
+});
+
+describe('promotion coverage reads feature receipts with the receipt token', () => {
+  const { receiptRunnerFor, ghReceipt } = require('../security-review-gate.cjs');
+  const sha = 'b'.repeat(40);
+  const receiptPath = `receipts/${target}/91/${featureHead}`;
+
+  function run(receiptToken: string) {
+    const calls: Array<{ args: string[]; token: unknown }> = [];
+    const ghImpl = (args: string[], token?: unknown) => {
+      calls.push({ args, token });
+      if (args[0] === 'pr')
+        return JSON.stringify({
+          labels: [],
+          author: { login: 'owner' },
+          headRefOid: featureHead,
+          mergedAt: '2026-11-29T01:00:00Z',
+        });
+      const endpoint = args.find((arg) => arg.startsWith('repos/')) ?? '';
+      if (endpoint.includes(receiptPath)) {
+        // The private receipts repository 404s unless the receipt token is used.
+        if (token !== 'receipt-token') throw new Error('HTTP 404');
+        return 'exact-head-receipt';
+      }
+      if (endpoint.includes('/commits/') && endpoint.includes('/pulls?'))
+        return JSON.stringify([
+          [
+            {
+              number: 91,
+              merged_at: '2026-11-29T01:00:00Z',
+              base: { repo: { full_name: target } },
+              head: { sha: featureHead },
+            },
+          ],
+        ]);
+      if (endpoint.includes('/comments?') || endpoint.includes('/reviews?')) return '[[]]';
+      if (endpoint.endsWith('/commits')) return `${sha}\n`;
+      throw new Error(`unexpected endpoint ${endpoint}`);
+    };
+    vi.stubEnv('REVIEW_RECEIPT_REPO', 'receipt-host/receipts');
+    vi.stubEnv('REVIEW_RECEIPT_REF', 'receipts');
+    vi.stubEnv('REVIEW_RECEIPT_TOKEN', receiptToken);
+    const rows = fetchCommitPulls(sha, target, 99, ghImpl, {
+      allowedSigners: 'anchor',
+      verifyImpl: ({ comments }: { comments: Array<{ body: string }> }) =>
+        comments[0]?.body === 'exact-head-receipt' ? { ok: true } : { ok: false, reason: 'bad' },
+    });
+    return { rows, calls };
+  }
+
+  it('covers the commits of a merged feature pull request with a valid receipt at its head', () => {
+    const { rows, calls } = run('receipt-token');
+    expect(rows).toEqual([{ number: 91, hasVerdict: true }]);
+    const receiptCall = calls.find((call) => call.args.some((arg) => arg.includes(receiptPath)));
+    expect(receiptCall?.token).toBe('receipt-token');
+  });
+
+  it('does not cover the commits when the receipt read is refused', () => {
+    expect(run('').rows).toEqual([{ number: 91, hasVerdict: false }]);
+  });
+
+  it('swaps the plain gh wrapper for the token-aware receipt runner', () => {
+    expect(receiptRunnerFor(undefined)).toBe(ghReceipt);
+    const injected = () => '';
+    expect(receiptRunnerFor(injected)).toBe(injected);
+  });
+});
+
+describe('receipt token under workflow_run', () => {
+  const { receiptTokenHold } = require('../security-review-gate.cjs');
+  const script = fileURLToPath(new URL('../security-review-gate.cjs', import.meta.url));
+
+  it('holds with a clear reason when the token is empty under workflow_run', () => {
+    for (const token of ['', '   ', undefined]) {
+      const reason = receiptTokenHold({
+        GITHUB_EVENT_NAME: 'workflow_run',
+        REVIEW_RECEIPT_TOKEN: token,
+      });
+      expect(reason).toMatch(/^HOLD: REVIEW_RECEIPT_TOKEN is empty/);
+    }
+    expect(
+      receiptTokenHold({
+        GITHUB_EVENT_NAME: 'workflow_run',
+        REVIEW_RECEIPT_TOKEN: 'receipt-token',
+      }),
+    ).toBe('');
+    expect(receiptTokenHold({ GITHUB_EVENT_NAME: 'pull_request', REVIEW_RECEIPT_TOKEN: '' })).toBe(
+      '',
+    );
+  });
+
+  it('fails the gate run instead of passing or skipping', () => {
+    const result = spawnSync(process.execPath, [script, '--pr', '1', '--repo', target], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GITHUB_EVENT_NAME: 'workflow_run',
+        REVIEW_RECEIPT_TOKEN: '',
+        GH_TOKEN: '',
+      },
+      timeout: 20000,
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('HOLD: REVIEW_RECEIPT_TOKEN is empty');
+    expect(result.stdout).not.toContain('no review gate');
   });
 });
