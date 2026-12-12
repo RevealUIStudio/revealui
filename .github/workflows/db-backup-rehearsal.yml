@@ -1,0 +1,79 @@
+name: Database backup rehearsal
+
+# Synthetic restore rehearsal for the manual backup path.
+# Runs on pull requests that touch the backup workflow or scripts.
+# Uses an empty Postgres 18 service with the vector extension.
+# No repository secrets and no production data.
+# This workflow does not enable the manual backup workflow.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [test, main]
+    paths:
+      - ".github/workflows/db-backup.yml"
+      - ".github/workflows/db-backup-rehearsal.yml"
+      - "scripts/db-backup/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "24"
+  PNPM_VERSION: "10.28.2"
+
+jobs:
+  rehearse:
+    name: Synthetic restore rehearsal
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: rehearsal
+          POSTGRES_PASSWORD: rehearsal
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U rehearsal"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+        env:
+          SKIP_ENV_VALIDATION: "true"
+
+      - name: Install PostgreSQL 18 client and age
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y age
+          bash scripts/db-backup/install-pg18-client.sh
+
+      - name: Rehearse restore
+        env:
+          REHEARSAL_ADMIN_URL: postgresql://rehearsal:rehearsal@localhost:5432/postgres
+          SKIP_ENV_VALIDATION: "true"
+        run: bash scripts/db-backup/rehearse.sh
