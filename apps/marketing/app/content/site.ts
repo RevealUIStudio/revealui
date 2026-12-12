@@ -54,7 +54,7 @@ export type Metrics = typeof METRICS;
 
 export const SITE = {
   brand: 'RevealUI',
-  brandTagline: 'Build your business on software you can run yourself.',
+  brandTagline: 'Take the agents you built to production, on your own domain.',
   urls: {
     signup: 'https://admin.revealui.com/signup',
     admin: 'https://admin.revealui.com',
