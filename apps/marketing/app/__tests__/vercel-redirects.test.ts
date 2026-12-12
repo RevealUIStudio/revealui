@@ -6,6 +6,7 @@ import {
   PRODUCT_BLOG_HOPS,
   pointsAtDocsBlog,
 } from '../../../../packages/contracts/src/nav-docs-boundary.ts';
+import { marketingShellPlan } from '../lib/write-marketing-shells.server';
 
 interface VercelCondition {
   type: string;
@@ -27,6 +28,8 @@ interface VercelRewrite {
 }
 
 interface VercelConfig {
+  trailingSlash?: boolean;
+  cleanUrls?: boolean;
   redirects?: VercelRedirect[];
   rewrites?: VercelRewrite[];
 }
@@ -117,14 +120,17 @@ describe('marketing vercel.json redirects', () => {
     expect(wildcard?.permanent).toBe(true);
   });
 
-  it('308s /quote and /calculator to /pricing before the SPA rewrite', () => {
+  it('308s /quote and /calculator to /pricing as host redirects', () => {
     const config = readVercelConfig();
     const redirects = config.redirects ?? [];
     const rewrites = config.rewrites ?? [];
     const spaFallback = rewrites.find(
       (entry) => entry.source === '/(.*)' && entry.destination === '/index.html',
     );
-    expect(spaFallback, 'the SPA catch-all rewrite must remain after redirects').toBeDefined();
+    expect(
+      spaFallback,
+      'unknown paths must 404 instead of rewriting to index.html',
+    ).toBeUndefined();
 
     for (const source of ['/quote', '/calculator'] as const) {
       const redirect = redirects.find((entry) => entry.source === source);
@@ -133,6 +139,51 @@ describe('marketing vercel.json redirects', () => {
       expect(redirect?.destination.includes('revealuistudio.com')).toBe(false);
       expect(redirect?.permanent).toBe(true);
       expect(rewrites.some((entry) => entry.source === source)).toBe(false);
+    }
+  });
+
+  it('serves clean URLs without a trailing slash and folds /index.html into /', () => {
+    const config = readVercelConfig();
+    expect(config.trailingSlash).toBe(false);
+    expect(config.cleanUrls).toBe(true);
+    const index = (config.redirects ?? []).find((entry) => entry.source === '/index.html');
+    expect(index?.destination).toBe('/');
+    expect(index?.permanent).toBe(true);
+    expect(
+      (config.rewrites ?? []).some((entry) => entry.destination === '/index.html'),
+      'no rewrite may serve the home shell for another path',
+    ).toBe(false);
+    for (const entry of config.redirects ?? []) {
+      if (entry.destination.startsWith('/') && entry.destination.length > 1) {
+        expect(entry.destination.endsWith('/'), entry.destination).toBe(false);
+      }
+    }
+  });
+
+  it('covers every client route with an HTML shell or a host redirect', () => {
+    const app = readFileSync(path.resolve(process.cwd(), 'app/App.tsx'), 'utf8');
+    const marker = "path: '";
+    const routes: string[] = [];
+    let from = 0;
+    while (from < app.length) {
+      const at = app.indexOf(marker, from);
+      if (at === -1) {
+        break;
+      }
+      const start = at + marker.length;
+      const end = app.indexOf("'", start);
+      routes.push(app.slice(start, end));
+      from = end + 1;
+    }
+    expect(routes.length).toBeGreaterThan(20);
+    const shells = new Set(['/', ...marketingShellPlan().map((shell) => shell.path)]);
+    const sources = new Set((readVercelConfig().redirects ?? []).map((entry) => entry.source));
+    for (const routePath of routes) {
+      if (routePath === '/*notfound' || shells.has(routePath) || sources.has(routePath)) {
+        continue;
+      }
+      expect(routePath, `${routePath} has no shell or redirect`).toBe('/blog/:slug');
+      expect(sources.has('/blog/:path*')).toBe(true);
     }
   });
 
