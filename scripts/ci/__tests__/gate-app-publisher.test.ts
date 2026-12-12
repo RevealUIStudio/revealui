@@ -259,7 +259,7 @@ describe('publish-check App binding', () => {
   });
 
   it('is success only when the opener and the gate both succeeded', () => {
-    expect(closeConclusion('success', 'success')).toBe('success');
+    expect(closeConclusion({ outcome: 'success', opened: 'success' })).toBe('success');
     for (const [outcome, opened] of [
       ['failure', 'success'],
       ['cancelled', 'success'],
@@ -270,9 +270,38 @@ describe('publish-check App binding', () => {
       ['success', 'skipped'],
       ['success', ''],
     ]) {
-      expect(closeConclusion(outcome ?? '', opened)).toBe('failure');
+      expect(closeConclusion({ outcome: outcome ?? '', opened })).toBe('failure');
     }
-    expect(closeConclusion('success', undefined)).toBe('success');
+    expect(closeConclusion({ outcome: 'success', opened: undefined })).toBe('success');
+  });
+
+  it('keeps the opener rule ahead of the resolve and skip base rules', () => {
+    for (const opened of ['failure', 'cancelled', 'skipped', '']) {
+      expect(
+        closeConclusion({
+          outcome: 'success',
+          opened,
+          resolveOutcome: 'success',
+          base: 'main',
+          skipBases: 'main',
+        }),
+      ).toBe('failure');
+      expect(
+        closeConclusion({ outcome: 'success', opened, resolveOutcome: 'success', base: 'test' }),
+      ).toBe('failure');
+    }
+    expect(
+      closeConclusion({ outcome: 'success', opened: 'success', resolveOutcome: 'failure' }),
+    ).toBe('failure');
+    expect(
+      closeConclusion({
+        outcome: 'success',
+        opened: 'success',
+        resolveOutcome: 'success',
+        base: 'test',
+        skipBases: 'main',
+      }),
+    ).toBe('success');
   });
 });
 

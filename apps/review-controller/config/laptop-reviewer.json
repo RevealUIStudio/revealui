@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "promptVersion": "laptop-review-v1",
+  "maxModelInputBytes": 524288,
+  "maxModelOutputBytes": 65536,
+  "modelTimeoutMs": 600000,
+  "qualificationSha256": "0c8c5431cd7e5a1e9f111f6d5de67d6316d79a92573279d4632383f7f80af76c"
+}

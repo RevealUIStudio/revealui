@@ -10,7 +10,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { NEVER_SERVE, readVisibility } from "./served-docs.mjs";
+import { isNeverServeBasename, readVisibility } from "./served-docs.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const docsProRoot = join(here, "..", "public", "docs-pro");
@@ -38,7 +38,7 @@ async function walk(dir) {
     if (!ent.isFile()) continue;
     if (!(ent.name.endsWith(".md") || ent.name.endsWith(".mdx"))) continue;
     const rel = relative(publicRoot, full);
-    if (NEVER_SERVE.has(basename(full))) {
+    if (isNeverServeBasename(basename(full))) {
       problems.push(
         `${rel} — NEVER_SERVE basename under docs-pro (remove or relocate)`,
       );
