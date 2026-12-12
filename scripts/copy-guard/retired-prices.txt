@@ -1,0 +1,10 @@
+# id | literal (fixed substring) | replacement or fix
+# Retired prices and tier names. Public copy must use the current offer instead.
+# Current offer: Owner Edition $1,900 + $380/yr, Max $950/yr, Domain add-on $297,
+# Consultation $300/hr, Pilot $3,997, Launch $14,500, Care $1,997/mo, Adapter $2,497.
+pro-perpetual-1499|Pro Perpetual|use the current offer; Pro Perpetual is retired
+pro-perpetual-price|$1,499|use the current offer; the $1,499 Pro Perpetual price is retired
+max-yearly-799|$799|Max yearly is $950/yr now; $799 is retired
+max-perpetual|Max Perpetual|Max is $950/yr now; Max Perpetual is retired
+enterprise-tier|Enterprise tier|no Enterprise tier is sold; drop it or name the current offer
+adapter-only-link|Adapter-only link|Adapter is $2,497; drop the old Adapter-only link wording

@@ -28,6 +28,8 @@
   },
   "scripts": {
     "build": "tsup",
+    "build:laptop": "tsup --config tsup.laptop.config.ts",
+    "laptop": "node dist/laptop/cli.js",
     "db:migrate": "pnpm --filter @revealui/db build && drizzle-kit migrate --config=drizzle.config.ts",
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",

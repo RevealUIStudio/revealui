@@ -1291,7 +1291,7 @@ GET /.well-known/marketplace.json
 
 # Enterprise tier
 
-Customers buy the Enterprise tier of RevealUI as a **license plus studio support** on admin.revealui.com (Contact sales / inquire, not a public monthly SKU). The customer self-hosts. See [Enterprise](./ENTERPRISE.md).
+Customers buy Enterprise from RevealUI as a **license plus studio support** on admin.revealui.com (Contact sales / inquire, not a public monthly SKU). The customer self-hosts. See [Enterprise](./ENTERPRISE.md).
 
 - **License (this tier)**: EdDSA-signed JWT, support, and Enterprise entitlements. Studio does **not** operate a dedicated customer VM on `revealui.com` infrastructure.
 - **Self-host**: You deploy on your own infrastructure. See [Enterprise](./ENTERPRISE.md) and [Deployment](./guides/deployment.md).

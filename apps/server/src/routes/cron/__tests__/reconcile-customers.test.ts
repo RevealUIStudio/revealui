@@ -228,11 +228,17 @@ describe('reconcile-customers empty Stripe response', () => {
     hoisted.getClientMock.mockReturnValue(buildDbMock({ selectQueue: [] }));
     hoisted.customersListMock.mockResolvedValueOnce(makeStripeListResponse([]));
     const res = await invoke(GOOD_SECRET);
-    const body = (await res.json()) as { scanned: number; orphaned: number; alerted: number };
+    const body = (await res.json()) as {
+      scanned: number;
+      orphaned: number;
+      alerted: number;
+      skippedDryRun: number;
+    };
     expect(res.status).toBe(200);
     expect(body.scanned).toBe(0);
     expect(body.orphaned).toBe(0);
     expect(body.alerted).toBe(0);
+    expect(body.skippedDryRun).toBe(0);
     expect(hoisted.insertMock).not.toHaveBeenCalled();
   });
 });
@@ -607,6 +613,298 @@ describe('reconcile-customers Studio Consultation skip', () => {
     expect(hoisted.insertMock).not.toHaveBeenCalled();
     expect(hoisted.sendCronFailureAlert).not.toHaveBeenCalled();
     expect(hoisted.logger.error).not.toHaveBeenCalled();
+  });
+
+  it('skips a dry-run metadata customer and does not write or change orphan rows', async () => {
+    const dryRun = makeStripeCustomer({
+      id: 'cus_dry_run_1',
+      email: 'rehearsal@example.com',
+      metadata: { dry_run: 'true' },
+    });
+    hoisted.customersListMock.mockResolvedValueOnce(makeStripeListResponse([dryRun]));
+    const update = vi.fn(() => {
+      throw new Error('must not update existing rows');
+    });
+    const remove = vi.fn(() => {
+      throw new Error('must not delete existing rows');
+    });
+    const db = buildDbMock({
+      selectQueue: [
+        { table: 'users', rows: [] },
+        { table: 'accountSubscriptions', rows: [] },
+      ],
+    });
+    hoisted.getClientMock.mockReturnValue({ ...db, update, delete: remove });
+
+    const res = await invoke(GOOD_SECRET);
+    const body = (await res.json()) as {
+      orphaned: number;
+      alerted: number;
+      results: Array<{ customerId: string; email: string | null; outcome: string }>;
+    };
+
+    expect(res.status).toBe(200);
+    expect(body.orphaned).toBe(0);
+    expect(body.alerted).toBe(0);
+    expect(body.results).toEqual([
+      {
+        customerId: 'cus_dry_run_1',
+        email: 'rehearsal@example.com',
+        outcome: 'skipped-dry-run',
+      },
+    ]);
+    expect(hoisted.insertMock).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+    expect(hoisted.logger.error).not.toHaveBeenCalled();
+    expect(hoisted.sendCronFailureAlert).not.toHaveBeenCalled();
+    expect(hoisted.logger.info).toHaveBeenCalledWith(
+      expect.stringContaining('cus_dry_run_1'),
+      expect.objectContaining({
+        customerId: 'cus_dry_run_1',
+        reason: 'dry-run-metadata',
+      }),
+    );
+  });
+
+  it('still alerts when dry_run metadata is explicitly false', async () => {
+    const orphan = makeStripeCustomer({
+      id: 'cus_not_dry_run',
+      metadata: { dry_run: 'false' },
+    });
+    hoisted.customersListMock.mockResolvedValueOnce(makeStripeListResponse([orphan]));
+    hoisted.getClientMock.mockReturnValue(
+      buildDbMock({
+        selectQueue: [
+          { table: 'users', rows: [] },
+          { table: 'accountSubscriptions', rows: [] },
+          { table: 'unreconciledWebhooks', rows: [] },
+        ],
+      }),
+    );
+
+    const res = await invoke(GOOD_SECRET);
+    const body = (await res.json()) as {
+      orphaned: number;
+      alerted: number;
+      results: Array<{ customerId: string; outcome: string }>;
+    };
+
+    expect(body.orphaned).toBe(1);
+    expect(body.alerted).toBe(1);
+    expect(body.results[0]?.outcome).toBe('orphan-newly-alerted');
+    expect(body.results[0]?.customerId).toBe('cus_not_dry_run');
+    expect(hoisted.insertMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('still matches a dry-run metadata customer when a users row exists', async () => {
+    const dryRun = makeStripeCustomer({
+      id: 'cus_dry_run_user',
+      metadata: { dry_run: 'dry_run' },
+    });
+    hoisted.customersListMock.mockResolvedValueOnce(makeStripeListResponse([dryRun]));
+    hoisted.getClientMock.mockReturnValue(
+      buildDbMock({
+        selectQueue: [{ table: 'users', rows: [{ id: 'usr_local_dry' }] }],
+      }),
+    );
+
+    const res = await invoke(GOOD_SECRET);
+    const body = (await res.json()) as {
+      orphaned: number;
+      results: Array<{ outcome: string }>;
+    };
+
+    expect(body.orphaned).toBe(0);
+    expect(body.results[0]?.outcome).toBe('matched');
+    expect(hoisted.insertMock).not.toHaveBeenCalled();
+  });
+
+  // Only explicit dry-run stamps suppress the orphan alert. Each case runs the
+  // same scan as the tests above: no local user row, no subscription row.
+  async function scanDryRunValue(value: string) {
+    const customer = makeStripeCustomer({
+      id: 'cus_dry_run_value',
+      metadata: { dry_run: value },
+    });
+    hoisted.customersListMock.mockResolvedValueOnce(makeStripeListResponse([customer]));
+    hoisted.getClientMock.mockReturnValue(
+      buildDbMock({
+        selectQueue: [
+          { table: 'users', rows: [] },
+          { table: 'accountSubscriptions', rows: [] },
+          { table: 'unreconciledWebhooks', rows: [] },
+        ],
+      }),
+    );
+
+    const res = await invoke(GOOD_SECRET);
+    expect(res.status).toBe(200);
+    return (await res.json()) as {
+      orphaned: number;
+      alerted: number;
+      skippedDryRun: number;
+      results: Array<{ customerId: string; outcome: string }>;
+    };
+  }
+
+  it.each(['true', 'TRUE', ' true ', '1', 'yes', 'Yes', 'dry_run', ' DRY_RUN '])(
+    'skips a customer whose dry_run metadata is the explicit dry-run value %j',
+    async (value) => {
+      const body = await scanDryRunValue(value);
+
+      expect(body.orphaned).toBe(0);
+      expect(body.alerted).toBe(0);
+      expect(body.skippedDryRun).toBe(1);
+      expect(body.results[0]?.outcome).toBe('skipped-dry-run');
+      expect(hoisted.insertMock).not.toHaveBeenCalled();
+      expect(hoisted.sendCronFailureAlert).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['False', 'FALSE', ' false ', '0', 'no', 'NO', 'off', 'Off', '', '   ', 'maybe'])(
+    'still alerts when dry_run metadata is %j, which is not an explicit dry-run value',
+    async (value) => {
+      const body = await scanDryRunValue(value);
+
+      expect(body.orphaned).toBe(1);
+      expect(body.alerted).toBe(1);
+      expect(body.skippedDryRun).toBe(0);
+      expect(body.results[0]?.outcome).toBe('orphan-newly-alerted');
+      expect(body.results[0]?.customerId).toBe('cus_dry_run_value');
+      expect(hoisted.insertMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('counts skipped dry-run customers in the response and the completion summary log', async () => {
+    const dryRunA = makeStripeCustomer({ id: 'cus_count_dry_a', metadata: { dry_run: 'true' } });
+    const dryRunB = makeStripeCustomer({ id: 'cus_count_dry_b', metadata: { dry_run: 'yes' } });
+    const orphan = makeStripeCustomer({ id: 'cus_count_orphan' });
+    const matched = makeStripeCustomer({ id: 'cus_count_matched' });
+    hoisted.customersListMock.mockResolvedValueOnce(
+      makeStripeListResponse([dryRunA, dryRunB, orphan, matched]),
+    );
+    hoisted.getClientMock.mockReturnValue(
+      buildDbMock({
+        selectQueue: [
+          // dry-run A path
+          { table: 'users', rows: [] },
+          { table: 'accountSubscriptions', rows: [] },
+          // dry-run B path
+          { table: 'users', rows: [] },
+          { table: 'accountSubscriptions', rows: [] },
+          // orphan path
+          { table: 'users', rows: [] },
+          { table: 'accountSubscriptions', rows: [] },
+          { table: 'unreconciledWebhooks', rows: [] },
+          // matched path
+          { table: 'users', rows: [{ id: 'usr_local_count' }] },
+        ],
+      }),
+    );
+
+    const res = await invoke(GOOD_SECRET);
+    const body = (await res.json()) as {
+      scanned: number;
+      orphaned: number;
+      alerted: number;
+      skippedDryRun: number;
+    };
+
+    expect(res.status).toBe(200);
+    expect(body.scanned).toBe(4);
+    expect(body.orphaned).toBe(1);
+    expect(body.alerted).toBe(1);
+    expect(body.skippedDryRun).toBe(2);
+    expect(hoisted.insertMock).toHaveBeenCalledTimes(1);
+    expect(hoisted.logger.info).toHaveBeenCalledWith('[reconcile-customers] scan complete', {
+      scanned: 4,
+      orphaned: 1,
+      alerted: 1,
+      skippedDryRun: 2,
+    });
+  });
+
+  it('reports skippedDryRun 0 when no customer is skipped as a dry run', async () => {
+    const orphan = makeStripeCustomer({ id: 'cus_count_none_orphan' });
+    const consultation = makeStripeCustomer({
+      id: 'cus_count_none_consultation',
+      metadata: { deal: 'consultation_2026_09_24' },
+    });
+    const matchedDryRun = makeStripeCustomer({
+      id: 'cus_count_none_matched',
+      metadata: { dry_run: 'true' },
+    });
+    hoisted.customersListMock.mockResolvedValueOnce(
+      makeStripeListResponse([orphan, consultation, matchedDryRun]),
+    );
+    hoisted.getClientMock.mockReturnValue(
+      buildDbMock({
+        selectQueue: [
+          // orphan path
+          { table: 'users', rows: [] },
+          { table: 'accountSubscriptions', rows: [] },
+          { table: 'unreconciledWebhooks', rows: [] },
+          // consultation skip path
+          { table: 'users', rows: [] },
+          { table: 'accountSubscriptions', rows: [] },
+          // dry-run stamp but a local user row, so it stays matched and uncounted
+          { table: 'users', rows: [{ id: 'usr_local_none' }] },
+        ],
+      }),
+    );
+
+    const res = await invoke(GOOD_SECRET);
+    const body = (await res.json()) as {
+      scanned: number;
+      orphaned: number;
+      alerted: number;
+      skippedDryRun: number;
+    };
+
+    expect(res.status).toBe(200);
+    expect(body.scanned).toBe(3);
+    expect(body.orphaned).toBe(1);
+    expect(body.alerted).toBe(1);
+    expect(body.skippedDryRun).toBe(0);
+    expect(hoisted.logger.info).toHaveBeenCalledWith(
+      '[reconcile-customers] scan complete',
+      expect.objectContaining({ skippedDryRun: 0 }),
+    );
+  });
+
+  it('skips a studio deal customer without changing an existing orphan row', async () => {
+    const consultation = makeStripeCustomer({
+      id: 'cus_consultation_existing',
+      metadata: STUDIO_CONSULTATION_METADATA,
+    });
+    hoisted.customersListMock.mockResolvedValueOnce(makeStripeListResponse([consultation]));
+    const update = vi.fn(() => {
+      throw new Error('must not update existing rows');
+    });
+    const remove = vi.fn(() => {
+      throw new Error('must not delete existing rows');
+    });
+    const db = buildDbMock({
+      selectQueue: [
+        { table: 'users', rows: [] },
+        { table: 'accountSubscriptions', rows: [] },
+      ],
+    });
+    hoisted.getClientMock.mockReturnValue({ ...db, update, delete: remove });
+
+    const res = await invoke(GOOD_SECRET);
+    const body = (await res.json()) as {
+      orphaned: number;
+      results: Array<{ customerId: string; outcome: string }>;
+    };
+
+    expect(body.orphaned).toBe(0);
+    expect(body.results[0]?.outcome).toBe('skipped-studio-consultation');
+    expect(body.results[0]?.customerId).toBe('cus_consultation_existing');
+    expect(hoisted.insertMock).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it('still matches a consultation-metadata customer when an accountSubscriptions row exists', async () => {

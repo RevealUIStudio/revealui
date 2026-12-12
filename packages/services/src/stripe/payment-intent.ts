@@ -118,7 +118,7 @@ export const createPaymentIntent = async (
       customer: stripeCustomerID,
       amount: total,
       currency: 'usd',
-      payment_method_types: ['card'],
+      allowed_payment_method_types: ['card'],
     };
 
     // 10-minute idempotency window prevents duplicate charges from double-clicks

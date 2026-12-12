@@ -1,0 +1,57 @@
+name: Copy guard
+
+# Blocking checks for dashes and retired prices in public copy. This workflow references no
+# secret, so it can run on pull requests and pushes.
+# Vendor or competitor names run in copy-guard-vendor.yml, which is triggered only by push to
+# test and main. Client and person names stay in the existing "Client / prospect name leak scan" job.
+# The checker is the base commit's copy of scripts/copy-guard on pull requests, so a change
+# to it cannot grade itself. Dashes and retired prices only fail on lines a change adds
+# (--added-lines-only), because the legacy tree still holds many.
+
+on:
+  push:
+    branches: [test, main]
+  pull_request:
+    branches: [test, main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  dash-and-price:
+    name: Copy guard (dashes and retired prices)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout tree to scan
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          path: scan-tree
+
+      - name: Checkout trusted checker
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: |
+            scripts/copy-guard
+          sparse-checkout-cone-mode: false
+          path: trusted-checker
+
+      - name: Scan added lines
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [ ! -f trusted-checker/scripts/copy-guard/copy_guard.py ]; then
+            echo "::notice::scripts/copy-guard is not on the base commit yet; skipped for this bootstrap change"
+            exit 0
+          fi
+          # A new branch push has an all-zero before sha: fall back to the parent.
+          case "$BASE_SHA" in ""|0000000000000000000000000000000000000000) BASE_SHA="$(git -C scan-tree rev-parse HEAD~1)";; esac
+          python3 trusted-checker/scripts/copy-guard/copy_guard.py --repo scan-tree --checks dash,price \
+            --diff-base "$BASE_SHA" --added-lines-only --pr-title-env PR_TITLE
