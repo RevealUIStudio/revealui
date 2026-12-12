@@ -205,7 +205,7 @@ app.openapi(checkoutRoute, async (c) => {
         // subscription_data.metadata below.
         metadata: { tier: resolvedTier, revealui_user_id: user.id, ...paidSupportCheckoutMetadata },
         custom_text: paidSupportCheckoutText,
-        payment_method_types: ['card'],
+        allowed_payment_method_types: ['card'],
         billing_address_collection: 'required',
         tax_id_collection: { enabled: true },
         // Required by Stripe when tax_id_collection is enabled AND an existing
@@ -1206,7 +1206,7 @@ app.openapi(perpetualCheckoutRoute, async (c) => {
         customer: customerId,
         mode: 'payment',
         custom_text: paidSupportCheckoutText,
-        payment_method_types: ['card'],
+        allowed_payment_method_types: ['card'],
         billing_address_collection: 'required',
         tax_id_collection: { enabled: true },
         // Required by Stripe when tax_id_collection is enabled AND an existing
@@ -1342,7 +1342,7 @@ app.openapi(supportRenewalCheckoutRoute, async (c) => {
         customer: customerId,
         mode: 'payment',
         custom_text: paidSupportCheckoutText,
-        payment_method_types: ['card'],
+        allowed_payment_method_types: ['card'],
         billing_address_collection: 'required',
         tax_id_collection: { enabled: true },
         // Required by Stripe when tax_id_collection is enabled AND an existing

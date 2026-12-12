@@ -33,7 +33,7 @@ catalog:
   react-dom: 19.2.9
   react-markdown: ^10.1.0
   remark-gfm: ^4.0.1
-  stripe: ^22.3.0
+  stripe: 23.2.0
   tailwindcss: ^4.3.2
   tsup: ^8.5.1
   tsx: ^4.23.0
