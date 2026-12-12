@@ -588,6 +588,7 @@ describe('studio-auth routes', () => {
           tokenExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30d future
         },
       ]);
+      mockSelectResults.push([{ id: 'user-001' }]); // active account check
       const app = createApp();
 
       const res = await app.request('/studio-auth/refresh', {
