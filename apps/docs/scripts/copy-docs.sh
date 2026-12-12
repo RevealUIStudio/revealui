@@ -17,4 +17,4 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "[docs-publish] clean leftover generated markdown under apps/docs/public/"
 node "$SCRIPT_DIR/clean-public-mirror.mjs"
-echo "   Edit monorepo docs/ only. See public/DOCS-PUBLISH-PLANE.txt"
+echo "   Edit monorepo docs/ only. See PUBLISH-PLANE.txt"

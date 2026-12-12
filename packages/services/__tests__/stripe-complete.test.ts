@@ -244,7 +244,7 @@ describe('Stripe Complete Payment Tests', () => {
       const paymentIntent = await mockStripe.paymentIntents.create({
         amount: 2000, // $20.00
         currency: 'usd',
-        payment_method_types: ['card'],
+        allowed_payment_method_types: ['card'],
       });
 
       expect(paymentIntent.id).toMatch(/^pi_/);
