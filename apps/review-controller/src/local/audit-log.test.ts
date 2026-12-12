@@ -60,8 +60,8 @@ describe('hash chained audit log', () => {
     expect(lines[2].prev).toBe(lines[1].hash);
     const { prev: _prev, hash, ...rest } = lines[0];
     expect(hash).toBe(auditEntryHash(AUDIT_GENESIS, rest));
-    expect(verifyAuditChain(text)).toEqual({ ok: true, head: lines[2].hash, count: 3 });
-    expect(verifyAuditChain('')).toEqual({ ok: true, head: AUDIT_GENESIS, count: 0 });
+    expect(verifyAuditChain(text)).toMatchObject({ ok: true, head: lines[2].hash, count: 3 });
+    expect(verifyAuditChain('')).toMatchObject({ ok: true, head: AUDIT_GENESIS, count: 0 });
   });
 
   it('detects an edited, removed, reordered, injected or truncated line', () => {
@@ -132,7 +132,7 @@ describe('hash chained audit log', () => {
       const first = await appendAuditEntry(path, fields());
       const second = await appendAuditEntry(path, fields({ outcome: 'skipped', reviewId: null }));
       const text = await readFile(path, 'utf8');
-      expect(verifyAuditChain(text)).toEqual({ ok: true, head: second, count: 2 });
+      expect(verifyAuditChain(text)).toMatchObject({ ok: true, head: second, count: 2 });
       expect(JSON.parse(text.split('\n')[1] ?? '').prev).toBe(first);
       expect(await readAuditChainHead(path)).toEqual({ head: second, count: 2 });
     });

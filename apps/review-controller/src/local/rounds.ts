@@ -251,18 +251,27 @@ export function roundStatePath(stateRoot: string, repository: string, pullReques
   return join(stateRoot, ROUNDS_DIRECTORY, roundStateFileName(repository, pullRequest));
 }
 
-export async function loadRoundState(
+/** The state and whether its file existed. A missing file is an empty state, flagged. */
+export async function loadRoundStateChecked(
   stateRoot: string,
   repository: string,
   pullRequest: number,
-): Promise<LaptopRoundState> {
+): Promise<{ state: LaptopRoundState; existed: boolean }> {
   const bytes = await readPrivateFile(
     roundStatePath(stateRoot, repository, pullRequest),
     ROUND_STATE_MAX_BYTES,
   );
   return bytes === null
-    ? emptyRoundState(repository, pullRequest)
-    : parseRoundState(bytes, repository, pullRequest);
+    ? { state: emptyRoundState(repository, pullRequest), existed: false }
+    : { state: parseRoundState(bytes, repository, pullRequest), existed: true };
+}
+
+export async function loadRoundState(
+  stateRoot: string,
+  repository: string,
+  pullRequest: number,
+): Promise<LaptopRoundState> {
+  return (await loadRoundStateChecked(stateRoot, repository, pullRequest)).state;
 }
 
 export async function saveRoundState(stateRoot: string, state: LaptopRoundState): Promise<void> {

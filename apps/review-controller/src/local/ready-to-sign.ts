@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { GitHubAppError } from '../github-app.js';
 import { isAuditCode } from './audit-log.js';
+import { LAPTOP_REVIEW_REPOSITORY } from './fetcher.js';
 import { ensurePrivateDirectory, writeFileAtomic } from './private-file.js';
 import type { LaptopRoundState } from './rounds.js';
 import { isObjectIdShape } from './text-shape.js';
@@ -46,6 +47,8 @@ const REASON_TEXT: Readonly<Record<string, string>> = Object.freeze({
   round_limit_reached: 'the change request round limit was reached, no further automatic review',
   post_outcome_unknown: 'a post did not settle, so it is unknown whether GitHub took the review',
   round_state_full: 'too many review entries for one pull request',
+  round_state_lost:
+    'the local round state file was missing although the audit log shows earlier activity, so nothing more is posted until you look',
   fix_round_touches_gated_path:
     'a fix round touches a reviewer, gate, workflow or security path, so automatic re-review stopped',
 });
@@ -54,14 +57,37 @@ function isPullRequestNumber(value: number): boolean {
   return Number.isSafeInteger(value) && value > 0;
 }
 
+/** Where the prepared payload is written, from the checked pull request and head only. */
+export function receiptPayloadPath(pullRequest: number, headSha: string): string {
+  if (!(isPullRequestNumber(pullRequest) && isObjectIdShape(headSha)))
+    throw new GitHubAppError('invalid_ready_item');
+  return `/tmp/owner-override-${pullRequest}-${headSha.slice(0, 12)}.payload`;
+}
+
 /**
- * The receipt command, built only from the numeric pull request. It is
- * printed, never run. The owner's own sign-receipt flow binds the head after
- * the owner checks it against the live pull request.
+ * Step one of the owner's receipt flow, built only from the numeric pull
+ * request and the checked head sha. It is printed, never run. The head is
+ * pinned: the command stops before it prepares anything when the live head
+ * of the pull request is not exactly the printed head, so a payload can only
+ * ever be written for the head that was reviewed (Security P3-3 from #3229).
+ * The helper it calls is the repository's signed-override prepare command,
+ * which never signs.
  */
-export function receiptCommand(pullRequest: number): string {
-  if (!isPullRequestNumber(pullRequest)) throw new GitHubAppError('invalid_ready_item');
-  return `sign-receipt ${pullRequest}`;
+export function receiptCommand(pullRequest: number, headSha: string): string {
+  const payload = receiptPayloadPath(pullRequest, headSha);
+  const live = `gh pr view ${pullRequest} --repo ${LAPTOP_REVIEW_REPOSITORY} --json headRefOid --jq .headRefOid`;
+  const prepare = `pnpm exec tsx scripts/gates/signed-override/cli.ts prepare --repo ${LAPTOP_REVIEW_REPOSITORY} --pr ${pullRequest} --gate sec-review --out ${payload}`;
+  return `test "$(${live})" = ${headSha} && ${prepare}`;
+}
+
+/**
+ * Step two: sign the prepared payload in the owner's own terminal. It runs
+ * only when the payload names the same head, so a payload for another head is
+ * never signed by this command.
+ */
+export function receiptSignCommand(pullRequest: number, headSha: string): string {
+  const payload = receiptPayloadPath(pullRequest, headSha);
+  return `grep -qF "head=${headSha} " ${payload} && ssh-keygen -Y sign -n revealfleet-override -f ~/.ssh/id_revealfleet_override ${payload}`;
 }
 
 /** The latest posted APPROVE or COMMENT per pull request, and every escalation. */
@@ -137,8 +163,14 @@ export function renderReadyToSign(input: ReadyToSignInput): string {
       lines.push('- A Security second look is required before you sign.');
     else if (item.event === 'COMMENT')
       lines.push('- The reviewer is not qualified to approve, so this was posted as a comment.');
-    lines.push('- Receipt command, to run yourself after the checks above:', '');
-    lines.push(`    ${receiptCommand(item.pullRequest)}`, '');
+    lines.push(`- Head to sign for, pinned in both commands below: ${item.headSha}`);
+    lines.push('- Step 1, prepare the payload (stops unless the live head is that head):', '');
+    lines.push(`    ${receiptCommand(item.pullRequest, item.headSha)}`, '');
+    lines.push(
+      '- Step 2, sign it in your own terminal (stops unless the payload names that head):',
+      '',
+    );
+    lines.push(`    ${receiptSignCommand(item.pullRequest, item.headSha)}`, '');
   }
   if (input.escalations.length > 0) {
     lines.push('## Needs you', '');
