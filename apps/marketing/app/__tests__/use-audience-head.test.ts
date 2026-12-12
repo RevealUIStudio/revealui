@@ -83,7 +83,7 @@ describe('useAudienceHead — non-technical audience', () => {
 describe('useAudienceHead — technical audience', () => {
   it('sets document.title to the technical headline', () => {
     renderHook(() => useAudienceHead('technical'));
-    expect(document.title).toBe('RevealUI | Build your business on software you can run yourself.');
+    expect(document.title).toBe(HOME_HERO.seo.title);
   });
 
   it('does not mutate link[rel=canonical]', () => {
@@ -96,9 +96,7 @@ describe('useAudienceHead — technical audience', () => {
     renderHook(() => useAudienceHead('technical'));
     expect(
       document.querySelector<HTMLMetaElement>('meta[property="og:description"]')?.content,
-    ).toBe(
-      `${HOME_HERO.subtitle.sentence1} ${HOME_HERO.subtitle.sentence2} ${HOME_HERO.subtitle.support}`,
-    );
+    ).toBe(HOME_HERO.seo.ogDescription);
   });
 
   it('sets document.documentElement.dataset.audience to technical', () => {
@@ -131,7 +129,7 @@ describe('useAudienceHead — audience switch', () => {
       rerender({ audience: 'technical' });
     });
 
-    expect(document.title).toBe('RevealUI | Build your business on software you can run yourself.');
+    expect(document.title).toBe(HOME_HERO.seo.title);
     expect(document.documentElement.dataset.audience).toBe('technical');
   });
 
@@ -181,6 +179,6 @@ describe('useAudienceHead — query previews and return navigation', () => {
       'https://revealui.com/',
     );
     rerender({ hero: HOME_HERO });
-    expect(document.title).toBe(`RevealUI | ${HOME_HERO.h1}`);
+    expect(document.title).toBe(HOME_HERO.seo.title);
   });
 });

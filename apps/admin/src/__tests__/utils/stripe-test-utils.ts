@@ -109,7 +109,7 @@ export function createMockWebhookEvent(
       object: data as Stripe.Event.Data.Object,
       previous_attributes: {},
     },
-    api_version: '2024-06-20',
+    api_version: '2026-11-18.endive',
   } as Stripe.Event;
 }
 

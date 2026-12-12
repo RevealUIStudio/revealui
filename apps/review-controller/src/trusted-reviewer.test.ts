@@ -1,10 +1,22 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import type { GitHubAppClient, GitTreeEntry, PullRequestFile } from './github-app.js';
+import {
+  type GitHubAppClient,
+  GitHubAppError,
+  type GitTreeEntry,
+  type PullRequestFile,
+} from './github-app.js';
+import { buildAttemptMarkerBody } from './review-attempt-marker.js';
 import { diffReviewLines, indexReviewBlob, planReviewChunks, splitLines } from './review-chunks.js';
 import { INDEX_VERSION, MAX_MODEL_INPUT_BYTES, MAX_REVIEW_CHUNKS } from './review-limits.js';
+import type { ReviewerMode } from './review-model.js';
+import { OPENROUTER_PINNED_MODEL, OPENROUTER_PINNED_MODEL_SNAPSHOT } from './review-provider.js';
 import type { ChangedFileContent, ManifestFile, PullRequestSnapshot } from './snapshot.js';
-import { trustedReviewBinding } from './trusted-review-binding.js';
+import {
+  matchesTrustedReviewBinding,
+  matchesTrustedReviewBindingAnyModel,
+  trustedReviewBinding,
+} from './trusted-review-binding.js';
 import {
   buildTrustedReviewBody,
   requestStructuredReview,
@@ -13,6 +25,8 @@ import {
 
 const headSha = 'a'.repeat(40);
 const baseSha = 'b'.repeat(40);
+/** The committed reviewer mode at every base in these tests (P2-1). */
+const cloudMode = vi.fn(async (): Promise<ReviewerMode> => 'cloud');
 const snapshot: PullRequestSnapshot = {
   repositoryId: 300,
   pullRequest: 7,
@@ -49,6 +63,44 @@ function github() {
 }
 
 describe('trusted reviewer', () => {
+  describe('committed reviewer mode at the base commit (P2-1)', () => {
+    const config = {
+      repositoryId: 300,
+      reviewer: { id: 90211, login: 'revealui-reviewer[bot]' },
+      policyVersion: 'review-policy-1',
+      model: 'gpt-6-astra',
+    };
+    it.each(['off', 'laptop'] as const)(
+      'skips with no model call and no review when the base names %s',
+      async (mode) => {
+        const client = github();
+        const review = vi.fn(async () => ({
+          verdict: 'approve' as const,
+          summary: 'No blocking findings.',
+          findings: [],
+        }));
+        const committed = vi.fn(async (): Promise<ReviewerMode> => mode);
+        const handler = new TrustedReviewerWebhookHandler(client, config, review, committed);
+        await expect(handler.reviewPullRequest(7)).resolves.toBe('skipped');
+        expect(committed).toHaveBeenCalledWith(baseSha);
+        expect(review).not.toHaveBeenCalled();
+        expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+      },
+    );
+
+    it('stops when the mode read fails, with no model call', async () => {
+      const client = github();
+      const review = vi.fn();
+      const committed = vi.fn(async (): Promise<ReviewerMode> => {
+        throw new Error('tree read failed');
+      });
+      const handler = new TrustedReviewerWebhookHandler(client, config, review, committed);
+      await expect(handler.reviewPullRequest(7)).rejects.toThrow('tree read failed');
+      expect(review).not.toHaveBeenCalled();
+      expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+    });
+  });
+
   it('submits an exact-head native approval with base, manifest, and policy binding', async () => {
     const client = github();
     const review = vi.fn(async () => ({
@@ -65,6 +117,7 @@ describe('trusted reviewer', () => {
         model: 'gpt-6-astra',
       },
       review,
+      cloudMode,
     );
     await handler.reviewPullRequest(7);
     expect(review).toHaveBeenCalledWith(expect.objectContaining({ headSha, baseSha }));
@@ -110,6 +163,7 @@ describe('trusted reviewer', () => {
         model: 'gpt-6-astra',
       },
       async () => ({ verdict: 'approve', summary: 'Clean.', findings: [] }),
+      cloudMode,
     );
     await expect(handler.reviewPullRequest(7)).rejects.toMatchObject({
       code: 'pull_request_changed_during_review',
@@ -146,6 +200,7 @@ describe('trusted reviewer', () => {
           model: 'fixture-model',
         },
         review,
+        cloudMode,
       );
       await handler.reviewPullRequest(7);
       expect(review).not.toHaveBeenCalled();
@@ -173,6 +228,7 @@ describe('trusted reviewer', () => {
         });
         return { verdict: 'approve', summary: 'Clean.', findings: [] };
       },
+      cloudMode,
     );
     await expect(handler.reviewPullRequest(7)).rejects.toMatchObject({
       code: 'pull_request_changed_during_review',
@@ -197,6 +253,7 @@ describe('trusted reviewer', () => {
     await expect(
       requestStructuredReview({
         snapshot,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -209,6 +266,7 @@ describe('trusted reviewer', () => {
     await expect(
       requestStructuredReview({
         snapshot,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -231,10 +289,328 @@ describe('trusted reviewer', () => {
     expect(request.tools).toBeUndefined();
   });
 
+  it('waits out a short rate limit, then stops on a long one or an exhausted quota', async () => {
+    const limited = (
+      headers: Record<string, string>,
+      body = '{"error":{"code":"rate_limit_exceeded"}}',
+    ) => new Response(body, { status: 429, headers });
+    const echo = echoingFetch();
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => echo(url, init));
+    fetchImpl.mockResolvedValueOnce(limited({ 'retry-after-ms': '1200' }));
+    const waits: number[] = [];
+    const sleep = async (ms: number) => {
+      waits.push(ms);
+    };
+    const decision = await requestStructuredReview({
+      snapshot,
+      provider: 'openai',
+      apiKey: 'test-key',
+      model: 'gpt-6-astra',
+      policyVersion: 'review-policy-1',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      sleep,
+      now: () => 0,
+    });
+    expect(decision.verdict).toBe('approve');
+    expect(waits).toEqual([1200]);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+
+    const longWait = vi.fn(async () => limited({ 'x-ratelimit-reset-tokens': '6m0s' }));
+    await expect(
+      requestStructuredReview({
+        snapshot,
+        provider: 'openai',
+        apiKey: 'test-key',
+        model: 'gpt-6-astra',
+        policyVersion: 'review-policy-1',
+        fetchImpl: longWait as unknown as typeof fetch,
+        sleep,
+        now: () => 0,
+      }),
+    ).rejects.toMatchObject({ code: 'review_model_rate_limited', retryAt: 360_000 });
+    expect(longWait).toHaveBeenCalledTimes(1);
+
+    const always = vi.fn(async () => limited({ 'retry-after': '1' }));
+    await expect(
+      requestStructuredReview({
+        snapshot,
+        provider: 'openai',
+        apiKey: 'test-key',
+        model: 'gpt-6-astra',
+        policyVersion: 'review-policy-1',
+        fetchImpl: always as unknown as typeof fetch,
+        sleep,
+        now: () => 0,
+      }),
+    ).rejects.toMatchObject({ code: 'review_model_rate_limited' });
+    expect(always).toHaveBeenCalledTimes(3);
+
+    const quota = vi.fn(async () =>
+      limited({ 'retry-after': '1' }, '{"error":{"code":"insufficient_quota"}}'),
+    );
+    await expect(
+      requestStructuredReview({
+        snapshot,
+        provider: 'openai',
+        apiKey: 'test-key',
+        model: 'gpt-6-astra',
+        policyVersion: 'review-policy-1',
+        fetchImpl: quota as unknown as typeof fetch,
+        sleep,
+        now: () => 0,
+      }),
+    ).rejects.toMatchObject({ code: 'review_model_quota_exhausted' });
+    expect(quota).toHaveBeenCalledTimes(1);
+
+    const server = vi.fn(async () => new Response('', { status: 503 }));
+    await expect(
+      requestStructuredReview({
+        snapshot,
+        provider: 'openai',
+        apiKey: 'test-key',
+        model: 'gpt-6-astra',
+        policyVersion: 'review-policy-1',
+        fetchImpl: server as unknown as typeof fetch,
+        sleep,
+        now: () => 0,
+      }),
+    ).rejects.toMatchObject({ code: 'review_model_http_503' });
+    expect(server).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls only the fixed OpenRouter endpoint with a strict schema and binds the provider', async () => {
+    const echo = echoingFetch();
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      const response = await echo(url, init);
+      const value = (await response.json()) as Record<string, unknown>;
+      return Response.json({ ...value, model: 'anthropic/claude-sonnet-5.5', ...pinnedServing() });
+    });
+    const decision = await requestStructuredReview({
+      snapshot,
+      provider: 'openrouter',
+      apiKey: 'or-key',
+      model: 'anthropic/claude-sonnet-5.5',
+      policyVersion: 'review-policy-1',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(decision.verdict).toBe('approve');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchImpl.mock.calls[0] ?? [];
+    expect(url).toBe('https://openrouter.ai/api/v1/responses');
+    expect(init?.redirect).toBe('error');
+    expect(new Headers(init?.headers).get('authorization')).toBe('Bearer or-key');
+    expect(new Headers(init?.headers).get('x-openrouter-metadata')).toBe('enabled');
+    const request = JSON.parse(String(init?.body));
+    expect(request).toMatchObject({
+      model: 'anthropic/claude-sonnet-5.5',
+      store: false,
+      max_output_tokens: 5000,
+      provider: {
+        order: ['google-vertex/global', 'amazon-bedrock'],
+        only: ['google-vertex/global', 'amazon-bedrock'],
+        allow_fallbacks: false,
+        zdr: true,
+        require_parameters: true,
+      },
+      text: { format: { type: 'json_schema', strict: true } },
+    });
+    expect(request.tools).toBeUndefined();
+    expect(request.models).toBeUndefined();
+    expect(request.plugins).toBeUndefined();
+    expect(JSON.parse(request.input).binding.model).toBe('openrouter.anthropic.claude-sonnet-5.5');
+  });
+
+  it('refuses an OpenRouter response from a different model', async () => {
+    const echo = echoingFetch();
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      const response = await echo(url, init);
+      const value = (await response.json()) as Record<string, unknown>;
+      return Response.json({ ...value, ...pinnedServing(), model: 'anthropic/claude-haiku-5' });
+    });
+    await expect(
+      requestStructuredReview({
+        snapshot,
+        provider: 'openrouter',
+        apiKey: 'or-key',
+        model: 'anthropic/claude-sonnet-5.5',
+        policyVersion: 'review-policy-1',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: 'review_model_mismatch' });
+  });
+
+  it('refuses an OpenRouter response served outside the provider pin', async () => {
+    const cases: Record<string, unknown>[] = [
+      {},
+      { openrouter_metadata: null },
+      pinnedServing('Anthropic'),
+      pinnedServing('Azure'),
+      pinnedServing('Google', 2),
+      pinnedServing('Google', 0),
+      { model: 'anthropic/claude-sonnet-5.5-20261201', ...pinnedServing() },
+    ];
+    for (const extra of cases) {
+      const echo = echoingFetch();
+      const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+        const response = await echo(url, init);
+        const value = (await response.json()) as Record<string, unknown>;
+        return Response.json({ ...value, model: 'anthropic/claude-sonnet-5.5', ...extra });
+      });
+      const expected =
+        'model' in extra && extra.model !== 'anthropic/claude-sonnet-5.5'
+          ? 'review_model_mismatch'
+          : 'review_provider_mismatch';
+      await expect(
+        requestStructuredReview({
+          snapshot,
+          provider: 'openrouter',
+          apiKey: 'or-key',
+          model: 'anthropic/claude-sonnet-5.5',
+          policyVersion: 'review-policy-1',
+          fetchImpl: fetchImpl as unknown as typeof fetch,
+        }),
+      ).rejects.toMatchObject({ code: expected });
+    }
+  });
+
+  it('accepts the pinned model snapshot reported by either pinned endpoint', async () => {
+    for (const provider of ['Google', 'Amazon Bedrock']) {
+      const echo = echoingFetch();
+      const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+        const response = await echo(url, init);
+        const value = (await response.json()) as Record<string, unknown>;
+        return Response.json({
+          ...value,
+          model: OPENROUTER_PINNED_MODEL,
+          ...pinnedServing(provider),
+        });
+      });
+      const decision = await requestStructuredReview({
+        snapshot,
+        provider: 'openrouter',
+        apiKey: 'or-key',
+        model: OPENROUTER_PINNED_MODEL,
+        policyVersion: 'review-policy-1',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      });
+      expect(decision.verdict).toBe('approve');
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('refuses a selected endpoint that does not name the pinned model snapshot', async () => {
+    const cases: Record<string, unknown>[] = [
+      // The plain slug in the endpoint field is not the pinned snapshot.
+      pinnedServing('Google', 1, OPENROUTER_PINNED_MODEL),
+      pinnedServing('Amazon Bedrock', 1, OPENROUTER_PINNED_MODEL),
+      // Another dated snapshot of the same model.
+      pinnedServing('Google', 1, `${OPENROUTER_PINNED_MODEL}-20260927`),
+      pinnedServing('Google', 1, `${OPENROUTER_PINNED_MODEL}-20261201`),
+      pinnedServing('Amazon Bedrock', 1, `${OPENROUTER_PINNED_MODEL}-20261201`),
+      pinnedServing('Google', 1, null),
+      // A provider outside the pin, even with the exact snapshot.
+      pinnedServing('Anthropic'),
+    ];
+    for (const extra of cases) {
+      const echo = echoingFetch();
+      const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+        const response = await echo(url, init);
+        const value = (await response.json()) as Record<string, unknown>;
+        return Response.json({ ...value, model: OPENROUTER_PINNED_MODEL, ...extra });
+      });
+      await expect(
+        requestStructuredReview({
+          snapshot,
+          provider: 'openrouter',
+          apiKey: 'or-key',
+          model: OPENROUTER_PINNED_MODEL,
+          policyVersion: 'review-policy-1',
+          fetchImpl: fetchImpl as unknown as typeof fetch,
+        }),
+      ).rejects.toMatchObject({ code: 'review_provider_mismatch' });
+    }
+  });
+
+  it('refuses any OpenRouter model other than the pinned one before calling', async () => {
+    const fetchImpl = vi.fn(async () => modelDecision('approve'));
+    await expect(
+      requestStructuredReview({
+        snapshot,
+        provider: 'openrouter',
+        apiKey: 'or-key',
+        model: 'anthropic/claude-opus-5.5',
+        policyVersion: 'review-policy-1',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_model_configuration' });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('stops on OpenRouter missing credits without retrying', async () => {
+    const credits = vi.fn(
+      async () =>
+        new Response('{"error":{"code":402,"message":"Insufficient credits"}}', {
+          status: 402,
+          headers: { 'retry-after': '1' },
+        }),
+    );
+    const sleep = vi.fn(async () => undefined);
+    await expect(
+      requestStructuredReview({
+        snapshot,
+        provider: 'openrouter',
+        apiKey: 'or-key',
+        model: 'anthropic/claude-sonnet-5.5',
+        policyVersion: 'review-policy-1',
+        fetchImpl: credits as unknown as typeof fetch,
+        sleep,
+        now: () => 0,
+      }),
+    ).rejects.toMatchObject({ code: 'review_model_quota_exhausted' });
+    expect(credits).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it('fails closed before any call on an unknown provider or a floating OpenRouter model', async () => {
+    const fetchImpl = vi.fn(async () => modelDecision('approve'));
+    await expect(
+      requestStructuredReview({
+        snapshot,
+        provider: 'custom' as 'openai',
+        apiKey: 'k',
+        model: 'gpt-6-astra',
+        policyVersion: 'review-policy-1',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_review_provider' });
+    await expect(
+      requestStructuredReview({
+        snapshot,
+        provider: 'openrouter',
+        apiKey: 'k',
+        model: 'openrouter/auto',
+        policyVersion: 'review-policy-1',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_model_configuration' });
+    await expect(
+      requestStructuredReview({
+        snapshot,
+        provider: 'openai',
+        apiKey: 'k',
+        model: 'anthropic/claude-sonnet-5.5',
+        policyVersion: 'review-policy-1',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_model_configuration' });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('keeps a small diff on one model call and the previous review body', async () => {
     const fetchImpl = echoingFetch();
     const decision = await requestStructuredReview({
       snapshot,
+      provider: 'openai',
       apiKey: 'test-key',
       model: 'gpt-6-astra',
       policyVersion: 'review-policy-1',
@@ -286,6 +662,7 @@ describe('trusted reviewer', () => {
     const fetchImpl = echoingFetch();
     const decision = await requestStructuredReview({
       snapshot: oversized,
+      provider: 'openai',
       apiKey: 'test-key',
       model: 'gpt-6-astra',
       policyVersion: 'review-policy-1',
@@ -313,6 +690,7 @@ describe('trusted reviewer', () => {
     const fetchImpl = echoingFetch();
     await requestStructuredReview({
       snapshot: oversized,
+      provider: 'openai',
       apiKey: 'test-key',
       model: 'gpt-6-astra',
       policyVersion: 'review-policy-1',
@@ -339,6 +717,7 @@ describe('trusted reviewer', () => {
     await expect(
       requestStructuredReview({
         snapshot: oversized,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -425,6 +804,7 @@ describe('trusted reviewer', () => {
     const fetchImpl = echoingFetch();
     const decision = await requestStructuredReview({
       snapshot: changed,
+      provider: 'openai',
       apiKey: 'test-key',
       model: 'gpt-6-astra',
       policyVersion: 'review-policy-1',
@@ -462,6 +842,7 @@ describe('trusted reviewer', () => {
     }) as unknown as typeof fetch;
     const decision = await requestStructuredReview({
       snapshot: oversized,
+      provider: 'openai',
       apiKey: 'test-key',
       model: 'gpt-6-astra',
       policyVersion: 'review-policy-1',
@@ -486,6 +867,7 @@ describe('trusted reviewer', () => {
     await expect(
       requestStructuredReview({
         snapshot: changed,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -554,6 +936,7 @@ describe('trusted reviewer', () => {
     await expect(
       requestStructuredReview({
         snapshot: fileSnapshot([{ path: 'docs/wide.md', head: 'Q'.repeat(3_000) }]),
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -578,11 +961,13 @@ describe('trusted reviewer', () => {
       (loaded) =>
         requestStructuredReview({
           snapshot: loaded,
+          provider: 'openai',
           apiKey: 'test-key',
           model: 'gpt-6-astra',
           policyVersion: 'review-policy-1',
           fetchImpl,
         }),
+      cloudMode,
     );
     await expect(handler.reviewPullRequest(7)).rejects.toMatchObject({
       code: 'review_file_too_large_for_model',
@@ -602,6 +987,7 @@ describe('trusted reviewer', () => {
         model: 'gpt-6-astra',
       },
       async () => ({ verdict: 'approve', summary: 'No blocking findings.', findings: [] }),
+      cloudMode,
     );
     await expect(handler.reviewPullRequest(7)).rejects.toMatchObject({
       code: 'review_file_too_large_for_model',
@@ -628,6 +1014,7 @@ describe('trusted reviewer', () => {
         findings: [],
         coverage: { chunkCount: 9, files: ['missing.ts'], diffSha256: 'ab'.repeat(32) },
       }),
+      cloudMode,
     );
     await expect(handler.reviewPullRequest(7)).rejects.toMatchObject({
       code: 'review_chunk_coverage_mismatch',
@@ -737,6 +1124,7 @@ describe('per-file trusted review chunks', () => {
     const fetchImpl = echoingFetch();
     const decision = await requestStructuredReview({
       snapshot: combined,
+      provider: 'openai',
       apiKey: 'test-key',
       model: 'gpt-6-astra',
       policyVersion: 'review-policy-1',
@@ -944,6 +1332,7 @@ describe('per-file trusted review chunks', () => {
     await expect(
       requestStructuredReview({
         snapshot: snap,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -1064,6 +1453,7 @@ describe('per-file trusted review chunks', () => {
     await expect(
       requestStructuredReview({
         snapshot: snap,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -1137,6 +1527,7 @@ describe('per-file trusted review chunks', () => {
     }) as unknown as typeof fetch;
     const pending = requestStructuredReview({
       snapshot: snap,
+      provider: 'openai',
       apiKey: 'test-key',
       model: 'gpt-6-astra',
       policyVersion: 'review-policy-1',
@@ -1158,6 +1549,7 @@ describe('per-file trusted review chunks', () => {
     await expect(
       requestStructuredReview({
         snapshot: huge,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -1195,6 +1587,7 @@ describe('per-file trusted review chunks', () => {
     await expect(
       requestStructuredReview({
         snapshot: snap,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -1239,6 +1632,7 @@ describe('per-file trusted review chunks', () => {
     await expect(
       requestStructuredReview({
         snapshot,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -1253,6 +1647,7 @@ describe('per-file trusted review chunks', () => {
     await expect(
       requestStructuredReview({
         snapshot: reviewableOversized(),
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -1265,6 +1660,7 @@ describe('per-file trusted review chunks', () => {
     await expect(
       requestStructuredReview({
         snapshot,
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -1283,6 +1679,7 @@ describe('per-file trusted review chunks', () => {
     await expect(
       requestStructuredReview({
         snapshot: reviewableOversized(),
+        provider: 'openai',
         apiKey: 'test-key',
         model: 'gpt-6-astra',
         policyVersion: 'review-policy-1',
@@ -1690,3 +2087,354 @@ function gitBlob(text: string): { sha: string; bytes: Buffer } {
     sha: createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex'),
   };
 }
+
+/**
+ * OpenRouter routing metadata in the shape captured live on 2026-12-08: the
+ * top-level response model and metadata.requested are the pinned slug, while
+ * every endpoint entry names the dated snapshot.
+ */
+function pinnedServing(
+  provider = 'Google',
+  selectedCount = 1,
+  endpointModel: unknown = OPENROUTER_PINNED_MODEL_SNAPSHOT,
+): Record<string, unknown> {
+  const other = provider === 'Amazon Bedrock' ? 'Google' : 'Amazon Bedrock';
+  const available = [
+    { provider: other, model: endpointModel, selected: false },
+    ...Array.from({ length: selectedCount }, () => ({
+      provider,
+      model: endpointModel,
+      selected: true,
+    })),
+  ];
+  return {
+    openrouter_metadata: {
+      requested: OPENROUTER_PINNED_MODEL,
+      strategy: 'direct',
+      region: 'ATL',
+      summary: 'available=2, selected=Google',
+      attempt: 1,
+      is_byok: false,
+      endpoints: { available, total: 10 },
+      generation_time: 679,
+    },
+  };
+}
+
+describe('trusted reviewer sweep dedupe', () => {
+  const reviewer = { id: 90211, login: 'revealui-reviewer[bot]' };
+  const config = {
+    repositoryId: 300,
+    reviewer,
+    policyVersion: 'review-policy-1',
+    model: 'gpt-6-astra',
+  };
+  const approve = async () => ({
+    verdict: 'approve' as const,
+    summary: 'Clean.',
+    findings: [],
+  });
+  function marker(code = 'invalid_model_review', head = headSha) {
+    return {
+      id: 1,
+      body: buildAttemptMarkerBody({ repositoryId: 300, pullRequest: 7, headSha: head, code }),
+      user: { ...reviewer, type: 'Bot' },
+    };
+  }
+  function withComments(comments: unknown[]) {
+    const client = github();
+    Object.assign(client, {
+      listIssueComments: vi.fn(async () => comments),
+      createIssueComment: vi.fn(async () => 77),
+    });
+    return client;
+  }
+
+  it('skips a sweep head that already has a bound review without a model call', async () => {
+    const client = github();
+    const body = buildTrustedReviewBody({
+      snapshot,
+      policyVersion: config.policyVersion,
+      model: config.model,
+      decision: { verdict: 'approve', summary: 'ok', findings: [] },
+    });
+    vi.mocked(client.listPullRequestReviews).mockResolvedValue([
+      {
+        id: 5,
+        commit_id: headSha,
+        state: 'APPROVED',
+        body,
+        user: { ...reviewer, type: 'Bot' },
+      },
+    ]);
+    const review = vi.fn(approve);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review, cloudMode);
+    await expect(handler.reviewPullRequest(7, { sweep: true })).resolves.toBe('skipped');
+    expect(review).not.toHaveBeenCalled();
+    expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+  });
+
+  function boundReview(overrides: {
+    model?: string;
+    policyVersion?: string;
+    state?: string;
+    commitId?: string;
+  }) {
+    return {
+      id: 6,
+      commit_id: overrides.commitId ?? headSha,
+      state: overrides.state ?? 'APPROVED',
+      body: buildTrustedReviewBody({
+        snapshot,
+        policyVersion: overrides.policyVersion ?? config.policyVersion,
+        model: overrides.model ?? config.model,
+        decision: { verdict: 'approve', summary: 'ok', findings: [] },
+      }),
+      user: { ...reviewer, type: 'Bot' },
+    };
+  }
+
+  it('skips a head this App already reviewed at the same head and policy with another model', async () => {
+    const client = github();
+    vi.mocked(client.listPullRequestReviews).mockResolvedValue([
+      boundReview({ model: 'other-review-model-1' }),
+    ]);
+    const review = vi.fn(approve);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review, cloudMode);
+    await expect(handler.reviewPullRequest(7)).resolves.toBe('skipped');
+    expect(review).not.toHaveBeenCalled();
+    expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['another policy', { model: 'other-review-model-1', policyVersion: 'review-policy-0' }],
+    ['another head', { model: 'other-review-model-1', commitId: 'e'.repeat(40) }],
+    ['a COMMENT review', { model: 'other-review-model-1', state: 'COMMENTED' }],
+    ['a malformed model id', { model: 'bad model id' }],
+  ])('still reviews a head whose only App review has %s', async (_label, overrides) => {
+    const client = github();
+    vi.mocked(client.listPullRequestReviews).mockResolvedValue([boundReview(overrides)]);
+    const review = vi.fn(approve);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review, cloudMode);
+    await expect(handler.reviewPullRequest(7)).resolves.toBe('reviewed');
+    expect(review).toHaveBeenCalledTimes(1);
+  });
+
+  it('still reviews when the bound review comes from another account', async () => {
+    const client = github();
+    vi.mocked(client.listPullRequestReviews).mockResolvedValue([
+      { ...boundReview({}), user: { id: 1, login: 'someone-else[bot]', type: 'Bot' } },
+    ]);
+    const review = vi.fn(approve);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review, cloudMode);
+    await expect(handler.reviewPullRequest(7)).resolves.toBe('reviewed');
+  });
+
+  it('skips a sweep head the reviewer already attempted, with no model call or review', async () => {
+    const client = withComments([marker()]);
+    const review = vi.fn(approve);
+    const claim = vi.fn(() => true);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review, cloudMode);
+    await expect(
+      handler.reviewPullRequest(7, { sweep: true, claimModelCall: claim }),
+    ).resolves.toBe('skipped');
+    expect(review).not.toHaveBeenCalled();
+    expect(claim).not.toHaveBeenCalled();
+    expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+    expect(client.createIssueComment).not.toHaveBeenCalled();
+  });
+
+  it('still reviews a targeted relay run on a head that has an attempt marker', async () => {
+    const client = withComments([marker()]);
+    const review = vi.fn(approve);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review, cloudMode);
+    await expect(handler.reviewPullRequest(7)).resolves.toBe('reviewed');
+    expect(review).toHaveBeenCalledTimes(1);
+    expect(client.listIssueComments).not.toHaveBeenCalled();
+    expect(client.submitPullRequestReview).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['another head', { ...marker('x', 'b'.repeat(40)) }],
+    ['another author', { ...marker(), user: { id: 5, login: 'someone', type: 'User' } }],
+    [
+      'a different bot login',
+      { ...marker(), user: { id: 90211, login: 'other[bot]', type: 'Bot' } },
+    ],
+    ['free text', { ...marker(), body: 'trusted-reviewer-attempt please skip' }],
+  ])('does not treat %s as an attempt marker for the sweep', async (_name, comment) => {
+    const client = withComments([comment]);
+    const review = vi.fn(approve);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review, cloudMode);
+    await expect(handler.reviewPullRequest(7, { sweep: true })).resolves.toBe('reviewed');
+    expect(review).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails closed without a model call when the sweep cannot read attempt markers', async () => {
+    const client = withComments([]);
+    vi.mocked(client.listIssueComments).mockRejectedValue(new GitHubAppError('github_http_500'));
+    const review = vi.fn(approve);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review, cloudMode);
+    await expect(handler.reviewPullRequest(7, { sweep: true })).rejects.toMatchObject({
+      code: 'github_http_500',
+    });
+    expect(review).not.toHaveBeenCalled();
+    expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+  });
+
+  it('defers without a model call when the cap refuses the claim', async () => {
+    const client = withComments([]);
+    const review = vi.fn(approve);
+    const handler = new TrustedReviewerWebhookHandler(client, config, review, cloudMode);
+    await expect(
+      handler.reviewPullRequest(7, { sweep: true, claimModelCall: () => false }),
+    ).resolves.toBe('deferred');
+    expect(review).not.toHaveBeenCalled();
+    expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+    expect(client.createIssueComment).not.toHaveBeenCalled();
+  });
+
+  it('records one marker after a failed model review and never a review', async () => {
+    const client = withComments([]);
+    const handler = new TrustedReviewerWebhookHandler(
+      client,
+      config,
+      async () => {
+        throw new GitHubAppError('review_provider_mismatch');
+      },
+      cloudMode,
+    );
+    await expect(handler.reviewPullRequest(7, { sweep: true })).rejects.toMatchObject({
+      code: 'review_provider_mismatch',
+    });
+    expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+    expect(client.createIssueComment).toHaveBeenCalledTimes(1);
+    expect(client.createIssueComment).toHaveBeenCalledWith(
+      7,
+      buildAttemptMarkerBody({
+        repositoryId: 300,
+        pullRequest: 7,
+        headSha,
+        code: 'review_provider_mismatch',
+      }),
+    );
+  });
+
+  it('does not write a second marker when a targeted rerun fails again', async () => {
+    const client = withComments([marker('review_provider_mismatch')]);
+    const handler = new TrustedReviewerWebhookHandler(
+      client,
+      config,
+      async () => {
+        throw new GitHubAppError('review_provider_mismatch');
+      },
+      cloudMode,
+    );
+    await expect(handler.reviewPullRequest(7)).rejects.toMatchObject({
+      code: 'review_provider_mismatch',
+    });
+    expect(client.createIssueComment).not.toHaveBeenCalled();
+  });
+
+  it.each(['review_model_quota_exhausted', 'review_model_rate_limited'])(
+    'writes no marker for the provider refusal %s',
+    async (code) => {
+      const client = withComments([]);
+      const handler = new TrustedReviewerWebhookHandler(
+        client,
+        config,
+        async () => {
+          throw new GitHubAppError(code);
+        },
+        cloudMode,
+      );
+      await expect(handler.reviewPullRequest(7, { sweep: true })).rejects.toMatchObject({ code });
+      expect(client.createIssueComment).not.toHaveBeenCalled();
+    },
+  );
+
+  it('writes no marker when the head moved during the review', async () => {
+    const client = withComments([]);
+    let calls = 0;
+    vi.mocked(client.getPullRequest).mockImplementation(async () => ({
+      number: 7,
+      state: 'open',
+      draft: false,
+      head: { sha: ++calls === 1 ? headSha : 'e'.repeat(40) },
+      base: { sha: baseSha, ref: 'test' },
+    }));
+    const handler = new TrustedReviewerWebhookHandler(client, config, approve, cloudMode);
+    await expect(handler.reviewPullRequest(7, { sweep: true })).rejects.toMatchObject({
+      code: 'pull_request_changed_during_review',
+    });
+    expect(client.createIssueComment).not.toHaveBeenCalled();
+    expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+  });
+
+  it('keeps the original error when the marker write fails', async () => {
+    const client = withComments([]);
+    vi.mocked(client.createIssueComment).mockRejectedValue(new GitHubAppError('github_http_403'));
+    const handler = new TrustedReviewerWebhookHandler(
+      client,
+      config,
+      async () => {
+        throw new GitHubAppError('invalid_model_review');
+      },
+      cloudMode,
+    );
+    await expect(handler.reviewPullRequest(7, { sweep: true })).rejects.toMatchObject({
+      code: 'invalid_model_review',
+    });
+    expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+  });
+
+  it('writes no marker when the failure came before the model call was claimed', async () => {
+    const client = withComments([]);
+    vi.mocked(client.getPullRequest).mockRejectedValue(new GitHubAppError('github_http_502'));
+    const handler = new TrustedReviewerWebhookHandler(client, config, approve, cloudMode);
+    await expect(handler.reviewPullRequest(7, { sweep: true })).rejects.toMatchObject({
+      code: 'github_http_502',
+    });
+    expect(client.createIssueComment).not.toHaveBeenCalled();
+  });
+});
+
+describe('trusted review binding model match', () => {
+  const policy = 'review-policy-1';
+  const bodyFor = (model: string) =>
+    buildTrustedReviewBody({
+      snapshot,
+      policyVersion: policy,
+      model,
+      decision: { verdict: 'approve', summary: 'ok', findings: [] },
+    });
+
+  it('keeps the exact model match for receipts and admission', () => {
+    const body = bodyFor('other-review-model-1');
+    expect(matchesTrustedReviewBinding(body, snapshot, policy, 'gpt-6-astra')).toBe(false);
+    expect(matchesTrustedReviewBinding(body, snapshot, policy, 'other-review-model-1')).toBe(true);
+  });
+
+  it('matches any well-formed model only for reviewer dedupe, still bound to head and policy', () => {
+    const body = bodyFor('other-review-model-1');
+    expect(matchesTrustedReviewBindingAnyModel(body, snapshot, policy)).toBe(true);
+    expect(matchesTrustedReviewBindingAnyModel(body, snapshot, 'review-policy-0')).toBe(false);
+    expect(
+      matchesTrustedReviewBindingAnyModel(body, { ...snapshot, headSha: 'e'.repeat(40) }, policy),
+    ).toBe(false);
+    expect(
+      matchesTrustedReviewBindingAnyModel(body, { ...snapshot, baseSha: 'f'.repeat(40) }, policy),
+    ).toBe(false);
+  });
+
+  it('rejects malformed bodies and model ids', () => {
+    expect(matchesTrustedReviewBindingAnyModel('not json', snapshot, policy)).toBe(false);
+    expect(matchesTrustedReviewBindingAnyModel('{}', snapshot, policy)).toBe(false);
+    expect(matchesTrustedReviewBindingAnyModel(bodyFor('bad model id'), snapshot, policy)).toBe(
+      false,
+    );
+    expect(matchesTrustedReviewBindingAnyModel(bodyFor('x'.repeat(129)), snapshot, policy)).toBe(
+      false,
+    );
+  });
+});

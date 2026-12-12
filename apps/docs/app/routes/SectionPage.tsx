@@ -6,6 +6,7 @@ import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { NotFoundPage } from '../components/NotFoundPage';
 import { useWildcardPath } from '../hooks/useWildcardPath';
 import { applyDocHead, setRobotsNoindex } from '../lib/head';
+import { titleFromMarkdown } from '../lib/route-paths';
 import { slugToPath } from '../lib/slug-manifest';
 import { loadMarkdownFile, parseFrontmatter, renderMarkdown } from '../utils/markdown';
 import type { DocSection } from '../utils/paths';
@@ -104,19 +105,20 @@ function SectionContent({ section, title }: SectionPageProps) {
   }, [path, section, title]);
 
   // Per-page head: frontmatter title/description when present, else the
-  // section title. The crawl-time defaults live in index.html; this keeps
+  // page H1, else the section title. The crawl-time defaults live in index.html; this keeps
   // SPA navigation in sync. noindex is folded here so the robots tag stays
   // in sync with the head state without a second effect.
   useEffect(() => {
     if (loading || error !== null) {
       return;
     }
-    const { data } = parseFrontmatter(content);
-    const fmTitle = typeof data.title === 'string' ? data.title.trim() : '';
-    const fmDescription = typeof data.description === 'string' ? data.description.trim() : '';
+    // Same rule as the build-time shell: frontmatter title, else the page H1,
+    // else the section title.
+    const page = titleFromMarkdown(content, title);
     applyDocHead({
-      title: fmTitle === '' ? title : fmTitle,
-      description: fmDescription,
+      title: notFound ? 'Not Found' : page.title,
+      description: notFound ? '' : page.description,
+      noindex: notFound,
     });
     setRobotsNoindex(notFound);
     return () => setRobotsNoindex(false);

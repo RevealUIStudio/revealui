@@ -55,9 +55,10 @@ function getStripe(): Stripe {
   }
 
   _stripe = new Stripe(secretKey, {
-    // Auto-track the SDK's pinned API version (currently dahlia, ~2026-04-22).
-    // Stripe.API_VERSION is a literal-typed string — upgrading the SDK
-    // moves all sites in lock-step instead of leaving stale date stamps.
+    // Auto-track the SDK's pinned API version (stripe-node 23.2.0 pins
+    // 2026-11-18.endive). Stripe.API_VERSION is a literal-typed string.
+    // Upgrading the SDK moves all sites in lock-step instead of leaving
+    // stale date stamps.
     apiVersion: Stripe.API_VERSION,
   });
   return _stripe;

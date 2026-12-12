@@ -41,7 +41,7 @@ The Gate-5 test key (`revealui/dev/stripe/secret-key`) and test webhook secret (
 
 - [ ] Gate-5 conversion walkthrough passed (checkout opens + webhook fulfills in test mode).
 - [ ] Coherence-guard PRs merged to `main`: [#1441](https://github.com/RevealUIStudio/revealui/pull/1441), [#1443](https://github.com/RevealUIStudio/revealui/pull/1443). (Also [#1444](https://github.com/RevealUIStudio/revealui/pull/1444) pricing-CORS, [#1442](https://github.com/RevealUIStudio/revealui/pull/1442) toml dupes.)
-- [ ] **Live webhook `apiVersion` is correct.** The handoff flagged a live endpoint with a stale `apiVersion`. In the Stripe Dashboard (LIVE mode) → Developers → Webhooks, confirm the live endpoint's API version matches the SDK's pinned version (`Stripe.API_VERSION`), or delete + recreate it. If recreated, copy the new signing secret into `revvault set revealui/prod/stripe/webhook-secret-live`.
+- [ ] **Live webhook `apiVersion` is correct.** The handoff flagged a live endpoint with a stale `apiVersion`. In the Stripe Dashboard (LIVE mode) → Developers → Webhooks, confirm the live endpoint's API version matches the SDK's pinned version (`Stripe.API_VERSION`, currently `2026-11-18.endive`), or delete + recreate it. If recreated, copy the new signing secret into `revvault set revealui/prod/stripe/webhook-secret-live`. Endpoint `api_version` is pinned on the Stripe account and is not changed by this SDK upgrade.
 - [ ] `SENTRY_DSN` and the other `REQUIRED_IN_PRODUCTION_HOSTED` vars are set in the live Vercel env (now enforced at cold start by `apps/server/src/lib/validate-startup.ts` once #1443 is live).
 - [ ] Owner sign-off to flip `STRIPE_LIVE_MODE=true`.
 
