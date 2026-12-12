@@ -166,7 +166,9 @@ export function openRouterRunRequestBody(model: string, prompt: string): Record<
     model,
     input: prompt,
     store: false,
-    temperature: 0,
+    // No temperature: the pinned zero retention endpoints do not list it in
+    // supported_parameters, and require_parameters true then finds no endpoint
+    // and OpenRouter answers HTTP 404.
     max_output_tokens: OPENROUTER_RUN_MAX_OUTPUT_TOKENS,
     // No tools key at all: the model is offered nothing it could call.
     provider: { ...openRouterPinnedRouting(), data_collection: 'deny' },

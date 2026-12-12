@@ -731,3 +731,90 @@ describe('install spec: model API key credential (Mode B)', () => {
     );
   });
 });
+
+describe('install spec: post stage qualification record', () => {
+  const qualificationPath = '/etc/rvw/qualification.json';
+  const otherUnits = ['rvw-fetch.service', 'rvw-model.service', 'rvw-fetch.timer'];
+  const postExec = (units: RenderedUnit[]): string =>
+    directives(unitNamed(units, 'rvw-post.service')).get('ExecStart')?.[0] ?? '';
+
+  it('is off by default: the post unit and the owner files are unchanged', () => {
+    expect(defaultInstallConfig().qualificationFile).toBe(false);
+    expect(postExec(renderUnits(config()))).not.toContain('--qualification');
+    const spec = installSpec(config());
+    expect(spec.ownerFiles.map((file) => file.path)).not.toContain(qualificationPath);
+    expect(spec.ownerFiles).toHaveLength(4);
+  });
+
+  it('when on, passes --qualification to the post unit only and changes nothing else', () => {
+    const on = renderUnits(config({ qualificationFile: true }));
+    const off = renderUnits(config());
+    expect(postExec(on)).toContain(
+      ` --backend-config /etc/rvw/model-backend.json --qualification ${qualificationPath} --anchor-dir /var/lib/rvw-audit-anchor`,
+    );
+    const onLines = unitNamed(on, 'rvw-post.service').content.split('\n');
+    const offLines = unitNamed(off, 'rvw-post.service').content.split('\n');
+    expect(onLines.filter((line) => !line.startsWith('ExecStart='))).toEqual(
+      offLines.filter((line) => !line.startsWith('ExecStart=')),
+    );
+    expect(onLines).toHaveLength(offLines.length);
+    for (const name of otherUnits)
+      expect(unitNamed(on, name).content).toBe(unitNamed(off, name).content);
+    // Read like model-backend.json: /etc is read only under ProtectSystem=strict, no extra ReadOnlyPaths.
+    const post = directives(unitNamed(on, 'rvw-post.service'));
+    expect(post.get('ReadOnlyPaths')).toEqual(
+      directives(unitNamed(off, 'rvw-post.service')).get('ReadOnlyPaths'),
+    );
+    expect(post.get('ProtectSystem')).toEqual(['strict']);
+  });
+
+  it('when on, checks the record as a root owned 0644 owner file', () => {
+    const spec = installSpec(config({ qualificationFile: true }));
+    expect(spec.ownerFiles).toHaveLength(5);
+    expect(spec.ownerFiles.find((file) => file.path === qualificationPath)).toMatchObject({
+      owner: 'root',
+      group: 'root',
+      mode: 0o644,
+    });
+    expect(
+      installSpec(config({ qualificationFile: true, modelCredential: true })).ownerFiles,
+    ).toHaveLength(6);
+  });
+
+  it('rejects a flag that is not a boolean', () => {
+    expect(() =>
+      checkInstallConfig(config({ qualificationFile: 'yes' as unknown as boolean })),
+    ).toThrow('invalid_install_config');
+  });
+
+  it('reports the missing record as pending, then a loose mode or owner as drift, and never writes it', async () => {
+    const host = fakeHost();
+    const spec = installSpec(config({ qualificationFile: true }));
+    await applyInstall(await planInstall(spec, host.probe), host.executor);
+    expect(host.log.some((line) => line.includes('qualification.json'))).toBe(false);
+    const missing = await checkInstall(spec, host.probe);
+    expect(missing.find((issue) => issue.subject === qualificationPath)).toMatchObject({
+      code: 'owner_file_missing',
+      pending: true,
+    });
+    host.paths.set(qualificationPath, {
+      kind: 'file',
+      owner: 'rvw-post',
+      group: 'root',
+      mode: 0o666,
+    });
+    const loose = await checkInstall(spec, host.probe);
+    expect(
+      loose
+        .filter((issue) => issue.subject === qualificationPath)
+        .map((issue) => [issue.code, issue.pending]),
+    ).toEqual([
+      ['path_owner', false],
+      ['path_mode', false],
+    ]);
+    host.paths.set(qualificationPath, { kind: 'file', owner: 'root', group: 'root', mode: 0o644 });
+    expect(
+      (await checkInstall(spec, host.probe)).some((issue) => issue.subject === qualificationPath),
+    ).toBe(false);
+  });
+});

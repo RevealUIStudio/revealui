@@ -659,4 +659,49 @@ describe('laptop cli', () => {
       ).toBe(0);
     });
   });
+
+  describe('install with the qualification record', () => {
+    it('adds the qualification record to the owner files only with install --qualification', async () => {
+      const qualificationPath = '/etc/rvw/qualification.json';
+      const subjects = async (extra: string[]) => {
+        const h = harness({});
+        await runLaptopCli(
+          [
+            'install',
+            '--check',
+            '--model-network',
+            'private',
+            '--code-root',
+            join(root, 'code'),
+            ...extra,
+          ],
+          h.deps,
+        );
+        return h.out.map((value) => (JSON.parse(value) as { subject?: string }).subject);
+      };
+      expect(await subjects([])).not.toContain(qualificationPath);
+      expect(await subjects(['--qualification'])).toContain(qualificationPath);
+      expect(await subjects(['--model-credential', '--qualification'])).toContain(
+        qualificationPath,
+      );
+      const h = harness({});
+      expect(
+        await runLaptopCli(
+          [
+            'install',
+            '--dry-run',
+            '--model-allow',
+            '203.0.113.7',
+            '--model-credential',
+            '--qualification',
+          ],
+          h.deps,
+        ),
+      ).toBe(0);
+      const bad = harness({});
+      expect(
+        await runLaptopCli(['install', '--dry-run', '--qualification', '/etc/rvw/x'], bad.deps),
+      ).toBe(2);
+    });
+  });
 });
