@@ -33,7 +33,7 @@ describe.skipIf(!hasStripeKey)('Stripe Integration Tests', () => {
 
     // Cleanup all created resources
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-      apiVersion: '2024-06-20',
+      apiVersion: Stripe.API_VERSION,
     });
 
     // CRITICAL FIX: Stripe prices are immutable - cannot be deactivated
@@ -67,7 +67,7 @@ describe.skipIf(!hasStripeKey)('Stripe Integration Tests', () => {
 
   it('should create and cleanup test customer', async () => {
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-      apiVersion: '2024-06-20',
+      apiVersion: Stripe.API_VERSION,
     });
 
     try {
@@ -85,7 +85,7 @@ describe.skipIf(!hasStripeKey)('Stripe Integration Tests', () => {
 
   it('should create payment intent with real product/price', async () => {
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-      apiVersion: '2024-06-20',
+      apiVersion: Stripe.API_VERSION,
     });
 
     try {
@@ -116,7 +116,7 @@ describe.skipIf(!hasStripeKey)('Stripe Integration Tests', () => {
         customer: customer.id,
         amount: 1000,
         currency: 'usd',
-        payment_method_types: ['card'],
+        allowed_payment_method_types: ['card'],
       });
 
       expect(paymentIntent.id).toMatch(/^pi_/);

@@ -1,10 +1,4 @@
-import {
-  Button,
-  GitHubIcon,
-  IconArrowRight,
-  MarketingSection,
-  ReceiptCard,
-} from '@revealui/presentation';
+import { Button, IconArrowRight, MarketingSection, ReceiptCard } from '@revealui/presentation';
 import { useLocation } from '@revealui/router';
 import { HOME_GET_STARTED } from '../../content/home';
 import {
@@ -107,7 +101,6 @@ export function Hero() {
               className="w-full gap-2 sm:w-auto"
             >
               <a href={hero.cta.secondary.href} target="_blank" rel="noopener noreferrer">
-                <GitHubIcon className="size-4" />
                 {hero.cta.secondary.label}
               </a>
             </Button>

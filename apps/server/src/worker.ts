@@ -52,6 +52,10 @@ import {
   installAuditStorage,
 } from './lib/audit-storage.js';
 import { startWorkerSentryHeartbeat } from './lib/cron-sentry-monitors.js';
+import {
+  startForgeEntitlementSync,
+  syncForgeEntitlementAtBoot,
+} from './lib/forge-entitlement-sync.js';
 import { hydrateInferenceConfigs } from './lib/hydrate-inference-configs.js';
 import { runHostedLicenseCanary } from './lib/license-canary.js';
 import {
@@ -94,6 +98,15 @@ validateLicenseAtStartup()
   .then(() => auditStorageSelfTest())
   .then(() => runHostedLicenseCanary())
   .then(() => initializeLicense())
+  .then(async (tier) => {
+    // Forge only (no-op in hosted or unset mode): project the verified key onto
+    // account, licenses row, entitlement row and memberships. Non-fatal; the
+    // license gate above has already passed.
+    await syncForgeEntitlementAtBoot();
+    // Keep the projection current for users created after boot.
+    startForgeEntitlementSync();
+    return tier;
+  })
   .then((tier) => {
     logger.info(`License tier: ${tier}`);
     return validateStripeTaxConfigAtStartup().catch(() => {

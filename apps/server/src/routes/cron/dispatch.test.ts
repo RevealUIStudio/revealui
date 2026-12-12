@@ -22,6 +22,7 @@ const hoisted = vi.hoisted(() => {
       return callback();
     }),
     captureCheckIn: vi.fn(),
+    flush: vi.fn(async (_timeout?: number) => true),
   };
 
   return {
@@ -96,6 +97,14 @@ const FAKE_SENTRY_DSN = 'https://example@o0.ingest.sentry.io/0';
 beforeEach(() => {
   hoisted.forwarded.length = 0;
   vi.clearAllMocks();
+  hoisted.sentry.withMonitor.mockImplementation(
+    (slug: string, callback: () => unknown, _config?: unknown) => {
+      void slug;
+      void _config;
+      return callback();
+    },
+  );
+  hoisted.sentry.flush.mockImplementation(async () => true);
   setEnv();
   delete process.env.SENTRY_DSN;
   delete process.env.SENTRY_CRON_DISPATCH_SLUG;
@@ -240,6 +249,7 @@ describe('dispatch Sentry cron monitors', () => {
     });
     expect(res.status).toBe(200);
     expect(hoisted.sentry.withMonitor).not.toHaveBeenCalled();
+    expect(hoisted.sentry.flush).not.toHaveBeenCalled();
   });
 
   it('checks in the dispatch monitor and each monitored job when SENTRY_DSN is set', async () => {
@@ -301,5 +311,107 @@ describe('dispatch Sentry cron monitors', () => {
     const res = await invokeDispatch({ method: 'GET' });
     expect(res.status).toBe(401);
     expect(hoisted.sentry.withMonitor).not.toHaveBeenCalled();
+    expect(hoisted.sentry.flush).not.toHaveBeenCalled();
+  });
+
+  it.each(['GET', 'POST'] as const)(
+    'flushes Sentry with 2000 after the dispatch monitor resolves on %s',
+    async (method) => {
+      setEnv({ SENTRY_DSN: FAKE_SENTRY_DSN });
+      let dispatchMonitorResolved = false;
+      hoisted.sentry.withMonitor.mockImplementation(
+        async (slug: string, callback: () => unknown) => {
+          const result = await callback();
+          if (slug === 'vercel-cron-dispatch') dispatchMonitorResolved = true;
+          return result;
+        },
+      );
+      hoisted.sentry.flush.mockImplementation((timeout: number) => {
+        expect(dispatchMonitorResolved).toBe(true);
+        expect(timeout).toBe(2000);
+        return Promise.resolve(true);
+      });
+
+      const res = await invokeDispatch({
+        method,
+        headers:
+          method === 'GET'
+            ? { Authorization: `Bearer ${CRON_SECRET}` }
+            : { 'X-Cron-Secret': REVEALUI_CRON_SECRET },
+      });
+
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { status: string; failed: number; jobs: number };
+      expect(body.status).toBe('ok');
+      expect(body.failed).toBe(0);
+      expect(body.jobs).toBeGreaterThan(0);
+      expect(hoisted.sentry.flush).toHaveBeenCalledTimes(1);
+      expect(hoisted.sentry.flush).toHaveBeenCalledWith(2000);
+    },
+  );
+
+  it('still flushes when the monitored dispatch run throws', async () => {
+    setEnv({ SENTRY_DSN: FAKE_SENTRY_DSN });
+    hoisted.sentry.withMonitor.mockImplementation(async (slug: string, callback: () => unknown) => {
+      const result = await callback();
+      if (slug === 'vercel-cron-dispatch') {
+        throw new Error('dispatch run failed');
+      }
+      return result;
+    });
+
+    const res = await invokeDispatch({
+      method: 'GET',
+      headers: { Authorization: `Bearer ${CRON_SECRET}` },
+    });
+
+    expect(hoisted.sentry.flush).toHaveBeenCalledTimes(1);
+    expect(hoisted.sentry.flush).toHaveBeenCalledWith(2000);
+    expect(res.status).toBe(500);
+    expect(await res.text()).toBe('Internal Server Error');
+  });
+
+  it('keeps the monitor error when flush rejects after a thrown run', async () => {
+    setEnv({ SENTRY_DSN: FAKE_SENTRY_DSN });
+    hoisted.sentry.withMonitor.mockImplementation(async (slug: string, callback: () => unknown) => {
+      const result = await callback();
+      if (slug === 'vercel-cron-dispatch') {
+        throw new Error('dispatch run failed');
+      }
+      return result;
+    });
+    hoisted.sentry.flush.mockRejectedValue(new Error('flush failed'));
+
+    const res = await invokeDispatch({
+      method: 'POST',
+      headers: { 'X-Cron-Secret': REVEALUI_CRON_SECRET },
+    });
+
+    expect(hoisted.sentry.flush).toHaveBeenCalledWith(2000);
+    expect(res.status).toBe(500);
+    expect(await res.text()).toBe('Internal Server Error');
+  });
+
+  it.each([
+    { label: 'false', setup: () => hoisted.sentry.flush.mockResolvedValue(false) },
+    {
+      label: 'a rejection',
+      setup: () => hoisted.sentry.flush.mockRejectedValue(new Error('flush failed')),
+    },
+  ])('keeps the 200 dispatch response when Sentry.flush returns $label', async ({ setup }) => {
+    setEnv({ SENTRY_DSN: FAKE_SENTRY_DSN });
+    setup();
+
+    const res = await invokeDispatch({
+      method: 'POST',
+      headers: { 'X-Cron-Secret': REVEALUI_CRON_SECRET },
+    });
+
+    expect(hoisted.sentry.flush).toHaveBeenCalledWith(2000);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { status: string; failed: number; jobs: number };
+    expect(body.status).toBe('ok');
+    expect(body.failed).toBe(0);
+    expect(body.jobs).toBeGreaterThan(0);
   });
 });

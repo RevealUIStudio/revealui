@@ -5,12 +5,16 @@
 /.github/CODEOWNERS @joshua-v-dev @RevealUIStudio
 /.github/workflows/ @joshua-v-dev @RevealUIStudio
 /scripts/validate/ @joshua-v-dev @RevealUIStudio
+/apps/review-controller/ @joshua-v-dev @RevealUIStudio
+/scripts/review-laptop/ @joshua-v-dev @RevealUIStudio
 
 # Push admission, bootstrap, cleanup, and executable/dependency entry points.
 /.husky/pre-push @joshua-v-dev @RevealUIStudio
 /scripts/git-hooks/ @joshua-v-dev @RevealUIStudio
 /packages/scripts/exec.ts @joshua-v-dev @RevealUIStudio
 /scripts/gates/ @joshua-v-dev @RevealUIStudio
+/scripts/check-client-leaks.sh @joshua-v-dev @RevealUIStudio
+/.gitleaks.issues.toml @joshua-v-dev @RevealUIStudio
 **/package.json @joshua-v-dev @RevealUIStudio
 
 # Authentication, authorization, licensing, money, and governed API surfaces.

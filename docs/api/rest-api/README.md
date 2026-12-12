@@ -23,7 +23,12 @@ audience: user
 
 ## Authentication
 
-RevealUI uses **session-based authentication** (no JWTs). Sign in via `POST /auth/sign-in` to receive a `revealui-session` cookie. Include this cookie in all subsequent requests. Routes marked 🔒 require an active session.
+RevealUI supports two ways to authenticate (no JWTs).
+
+- **Sessions** (browsers and the admin dashboard): sign in via `POST /auth/sign-in` to receive a `revealui-session` cookie. Include this cookie in all subsequent requests.
+- **Device bearer tokens** (CLI, desktop and MCP clients): send `Authorization: Bearer rvui_dev_...`. A device token is accepted only while it is active and unexpired, and it can be revoked at any time (`DELETE /studio-auth/revoke` for the calling token, `DELETE /studio-auth/devices/:deviceId` for a device). A device token that is present but invalid is rejected with 401 on routes that require auth; the request does not fall back to the session cookie.
+
+Routes marked 🔒 require an active session or a valid device token.
 
 ---
 

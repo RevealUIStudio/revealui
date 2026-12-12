@@ -2,6 +2,7 @@ import { PRODUCT_BLOG_HOPS, studioBlogPostHref } from '@revealui/contracts/nav-d
 import { Routes, useParams, useRouter } from '@revealui/router';
 import { useRef } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { MOVED_TITLE, NOT_FOUND_TITLE, NOTICE_ROUTE_META, ROUTE_META } from './content/route-meta';
 import { SITE } from './content/site';
 import { RootLayout } from './layouts/RootLayout';
 import { useRouteMetaTitle } from './lib/use-route-meta-title';
@@ -41,20 +42,10 @@ const MovedFairSource = moved(`${DOCS}/fair-source`);
 const MovedRoadmap = moved(`${DOCS}/roadmap`);
 const MovedSla = moved('/support-terms');
 function MovedHipaa() {
-  return (
-    <MovedPage
-      to="/security"
-      notice="A dedicated current HIPAA guide is not available here. Read our security disclosures and contact us about your deployment requirements."
-    />
-  );
+  return <MovedPage to="/security" notice={NOTICE_ROUTE_META['/legal/hipaa'].description} />;
 }
 function MovedSubprocessors() {
-  return (
-    <MovedPage
-      to="/privacy"
-      notice="A dedicated current subprocessor registry is not available here. Read our privacy disclosures and contact us for your procurement review."
-    />
-  );
+  return <MovedPage to="/privacy" notice={NOTICE_ROUTE_META['/legal/subprocessors'].description} />;
 }
 
 function MovedBlogPost() {
@@ -76,29 +67,22 @@ export function App() {
       {
         path: '/products',
         component: ProductsPage,
-        meta: {
-          title: 'Products | RevealUI',
-          description: 'Compare self-hosted RevealUI licenses and supported features.',
-        },
+        meta: ROUTE_META['/products'],
       },
       {
         path: '/philosophy',
         component: MovedPhilosophy,
-        meta: { title: 'Moved | RevealUI' },
+        meta: { title: MOVED_TITLE },
       },
       {
         path: '/local-ai',
         component: MovedLocalAi,
-        meta: { title: 'Moved | RevealUI' },
+        meta: { title: MOVED_TITLE },
       },
       {
         path: '/pricing',
         component: PricingPage,
-        meta: {
-          title: 'Pricing | RevealUI',
-          description:
-            'Compare Free, Pro, Max, and perpetual licenses. Hosting and model usage are separate costs.',
-        },
+        meta: ROUTE_META['/pricing'],
       },
       {
         path: '/upgrade',
@@ -108,140 +92,98 @@ export function App() {
       {
         path: '/services',
         component: MovedServices,
-        meta: { title: 'Moved | RevealUI' },
+        meta: { title: MOVED_TITLE },
       },
       {
         path: '/for-operators',
         component: MovedServices,
-        meta: { title: 'Moved | RevealUI' },
+        meta: { title: MOVED_TITLE },
       },
-      { path: '/blog', component: MovedBlog, meta: { title: 'Moved | RevealUI' } },
-      { path: '/blog/:slug', component: MovedBlogPost, meta: { title: 'Moved | RevealUI' } },
+      { path: '/blog', component: MovedBlog, meta: { title: MOVED_TITLE } },
+      { path: '/blog/:slug', component: MovedBlogPost, meta: { title: MOVED_TITLE } },
       {
         path: '/contact',
         component: ContactPage,
-        meta: {
-          title: 'Contact | RevealUI',
-          description:
-            'Ask about a RevealUI license, product support, or your deployment requirements.',
-        },
+        meta: ROUTE_META['/contact'],
       },
       {
         path: '/fair-source',
         component: MovedFairSource,
-        meta: { title: 'Moved | RevealUI' },
+        meta: { title: MOVED_TITLE },
       },
       {
         path: '/for-operators/how-it-works',
         component: MovedHowItWorks,
-        meta: { title: 'Moved | RevealUI' },
+        meta: { title: MOVED_TITLE },
       },
       {
         path: '/for-operators/managed',
         component: MovedManaged,
-        meta: { title: 'Moved | RevealUI' },
+        meta: { title: MOVED_TITLE },
       },
-      { path: '/roadmap', component: MovedRoadmap, meta: { title: 'Moved | RevealUI' } },
+      { path: '/roadmap', component: MovedRoadmap, meta: { title: MOVED_TITLE } },
       {
         path: '/claims',
         component: ClaimsPage,
-        meta: {
-          title: 'Claims and evidence | RevealUI',
-          description:
-            'Covered marketing statements and their cited evidence, with the limits of our automated checks.',
-        },
+        meta: ROUTE_META['/claims'],
       },
       {
         path: '/privacy',
         component: PrivacyPage,
-        meta: {
-          title: 'Privacy Policy | RevealUI',
-          description:
-            'How RevealUI collects and uses personal information, and how to contact us about your rights.',
-        },
+        meta: ROUTE_META['/privacy'],
       },
       {
         path: '/cookies',
         component: CookiesPage,
-        meta: {
-          title: 'Cookie Policy | RevealUI',
-          description: 'The cookies and optional analytics used on revealui.com.',
-        },
+        meta: ROUTE_META['/cookies'],
       },
       {
         path: '/legal/hipaa',
         component: MovedHipaa,
-        meta: { title: 'Moved | RevealUI' },
+        meta: { title: MOVED_TITLE },
       },
       {
         path: '/terms',
         component: TermsPage,
-        meta: {
-          title: 'Terms of Service | RevealUI',
-          description:
-            'RevealUI software and subscription terms. Review license and renewal conditions before purchasing.',
-        },
+        meta: ROUTE_META['/terms'],
       },
       {
         path: '/security',
         component: SecurityPage,
-        meta: {
-          title: 'Security | RevealUI',
-          description:
-            'RevealUI security disclosures, reporting contacts, and deployment responsibilities.',
-        },
+        meta: ROUTE_META['/security'],
       },
       {
         path: '/support',
         component: SupportPage,
-        meta: {
-          title: 'Support | RevealUI',
-          description:
-            'How to get RevealUI product support, published response commitments, and scope.',
-        },
+        meta: ROUTE_META['/support'],
       },
       {
         path: '/support-terms',
         component: SlaPage,
-        meta: {
-          title: 'Support Terms | RevealUI',
-          description:
-            'RevealUI support terms: email support response times, who they cover, and the limits of support coverage.',
-        },
+        meta: ROUTE_META['/support-terms'],
       },
-      { path: '/sla', component: MovedSla, meta: { title: 'Moved | RevealUI' } },
+      { path: '/sla', component: MovedSla, meta: { title: MOVED_TITLE } },
       {
         path: '/refund-policy',
         component: RefundPolicyPage,
-        meta: {
-          title: 'Refund Policy | RevealUI',
-          description: 'RevealUI product refund conditions and how to request a refund.',
-        },
+        meta: ROUTE_META['/refund-policy'],
       },
       {
         path: '/status',
         component: StatusPage,
-        meta: {
-          title: 'Status | RevealUI',
-          description:
-            'Check current API health endpoint reachability and read the limits of the check.',
-        },
+        meta: ROUTE_META['/status'],
       },
       {
         path: '/templates',
         component: TemplatesPage,
-        meta: {
-          title: 'Templates | RevealUI',
-          description:
-            'Supported RevealUI templates and the configuration each starting point needs.',
-        },
+        meta: ROUTE_META['/templates'],
       },
       {
         path: '/legal/subprocessors',
         component: MovedSubprocessors,
-        meta: { title: 'Moved | RevealUI' },
+        meta: { title: MOVED_TITLE },
       },
-      { path: '/*notfound', component: NotFoundPage, meta: { title: '404 | RevealUI' } },
+      { path: '/*notfound', component: NotFoundPage, meta: { title: NOT_FOUND_TITLE } },
     ]);
     registered.current = true;
   }

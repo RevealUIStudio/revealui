@@ -93,8 +93,10 @@ describe('landing payment and Enterprise honesty', () => {
   });
 
   it('leads the homepage with docs and keeps the free license door on the teaser', () => {
-    expect(HOME_HERO.cta.primary.label).toBe('Read the docs');
-    expect(HOME_HERO.cta.primary.href).toBe('https://docs.revealui.com');
+    expect(HOME_HERO.cta.primary.label).toBe('Get started');
+    expect(HOME_HERO.cta.primary.href).toBe('https://admin.revealui.com/signup');
+    expect(HOME_HERO.cta.secondary.label).toBe('Work with the Studio');
+    expect(HOME_HERO.cta.secondary.href).toBe('https://revealuistudio.com');
     expect(HOME_GET_STARTED.cta.primary.label).toBe('Read the docs');
     expect(HOME_GET_STARTED.cta.secondary.label).toBe('License account');
     expect(HOME_GET_STARTED.cta.secondary.href).toContain('/signup');
@@ -107,18 +109,20 @@ describe('landing payment and Enterprise honesty', () => {
 
 describe('Auditor voice and live-hero honesty', () => {
   it('uses the locked known-for H1 and concrete subtitle', () => {
-    expect(HOME_HERO.h1).toBe('Build your business on software you can run yourself.');
+    expect(HOME_HERO.h1).toBe('Take the agents you built to production, on your own domain.');
     expect(HOME_HERO.subtitle.sentence1).toBe(
-      'RevealUI brings People, Content, Offers, Payments, and Agents into one self-hosted runtime.',
+      'RevealUI is a self-hosted AI agent runtime that runs your agents, content, offers and payments on your own domain.',
     );
     expect(HOME_HERO.subtitle.sentence2).toBe(
-      'Start with the MIT-licensed core. Add Pro for agent tools, memory, and MCP integrations.',
+      'Agent tool calls and tasks leave receipts you can check, and you keep control of your stack.',
     );
     expect(HOME_HERO.subtitle.support).toBe(
       'Use accounts and infrastructure you control. Hosting, database services, and model usage are separate costs.',
     );
-    expect(INDEX_HTML.includes(HOME_HERO.subtitle.sentence1)).toBe(true);
-    expect(INDEX_HTML).toContain('Hosting and model usage are separate costs.');
+    expect(INDEX_HTML).toContain(HOME_HERO.seo.description);
+    expect(INDEX_HTML).toContain(HOME_HERO.seo.ogDescription);
+    expect(INDEX_HTML).toContain(`<title>${HOME_HERO.seo.title}</title>`);
+    expect(INDEX_HTML).not.toMatch(/MCP integrations|\bfree\b/i);
   });
 
   it('keeps the locked problem heading', () => {
