@@ -38,7 +38,7 @@ export const METRICS = {
    */
   mcpServers: 12,
   /** Drizzle pgTable declarations across packages/db/src/schema/. Source: claim-drift countDbTables. */
-  dbTables: 124,
+  dbTables: 128,
   /** License split. Source: claim-drift licenseSplit. */
   licenseSplit: {
     /** MIT-licensed packages. */
