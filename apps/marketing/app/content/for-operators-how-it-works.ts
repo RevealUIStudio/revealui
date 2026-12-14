@@ -49,7 +49,7 @@ export const FO_HIW_STEPS = {
     {
       number: '01',
       title: 'Discovery call.',
-      body: "30 minutes, free. We walk through what you're building and whether RevealUI Studio is the right team for it. If we are, we move to scope. If we're not, we tell you and point you somewhere that is.",
+      body: "30 minutes. We walk through what you're building and whether RevealUI Studio is the right team for it. If we are, we move to scope. If we're not, we tell you and point you somewhere that is.",
     },
     {
       number: '02',
@@ -128,7 +128,7 @@ export const FO_HIW_TIMELINE = {
 
 export const FO_HIW_CLOSING = {
   heading: 'Ready to scope it?',
-  body: 'Book the discovery call. 30 minutes, free. We walk through your business and decide whether we are the right team for it.',
+  body: 'Book a 30-minute intro. We walk through your business and decide whether we are the right team for it.',
   primaryCta: {
     label: 'Book a build call',
     href: AGENCY_CONTACT,

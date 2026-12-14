@@ -188,7 +188,7 @@ const tools = await createToolsFromMcpClient(client, {
   server sees a clean non-response, not a crashed protocol.
 
 **Progress events** are forwarded from the server's
-`notifications/progress` stream with the namespace + tool name stamped
+`notifications/progress` stream with the namespace + tool name recorded
 for multi-client attribution. Resource + prompt meta-tools also emit
 (via their own `notifications/progress` flows).
 

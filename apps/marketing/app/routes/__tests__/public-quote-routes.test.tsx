@@ -41,16 +41,16 @@ describe('public product catalog routes', () => {
   it('home explains the product and account creation with the catalog teaser', () => {
     const { container } = renderRouted(<HomePage />);
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
-    const startFree = screen.getAllByRole('link', { name: /start free/i });
-    expect(startFree.length).toBeGreaterThan(0);
-    expect(startFree.every((link) => link.getAttribute('href') === SITE.urls.signup)).toBe(true);
-    expect(screen.getByRole('link', { name: 'Create a RevealUI account' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Get started' })).toHaveAttribute(
       'href',
       SITE.urls.signup,
     );
-    expect(screen.getByRole('link', { name: 'Inspect the source' })).toHaveAttribute(
+    const startFree = screen.getAllByRole('link', { name: 'Start free' });
+    expect(startFree.length).toBeGreaterThan(0);
+    expect(startFree.every((link) => link.getAttribute('href') === SITE.urls.signup)).toBe(true);
+    expect(screen.getByRole('link', { name: 'Work with the Studio' })).toHaveAttribute(
       'href',
-      SITE.urls.repo,
+      SITE.urls.agency,
     );
     expect(screen.getByText('Keep a foundation you can reuse.')).toBeInTheDocument();
     expect(screen.queryByRole('radio')).toBeNull();

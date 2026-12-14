@@ -433,7 +433,7 @@ describe('GAP-448 P2-T1 Agency Founding Kit e2e dry-run', () => {
 
     const body = serializeKitArtifactForDownload(artifact);
     expect(body).toContain('maxSites');
-    expect(body).toContain('Agency Founding Kit');
+    expect(body).toContain('RevealUI kit package');
     expect(body).not.toMatch(/BEGIN PRIVATE KEY/i);
     expect(body).not.toContain('REVEALUI_LICENSE_PRIVATE_KEY');
     expect(JSON.stringify(artifact)).not.toContain(privateKeyPem.split('\n')[1] ?? 'PRIVATE');

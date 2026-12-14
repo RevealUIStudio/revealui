@@ -2,7 +2,7 @@ import { Badge } from '@revealui/presentation';
 import type React from 'react';
 
 export const MARKETPLACE_PREVIEW_COPY =
-  'RevMarket execution is preview-only. Agent skills are not run; sandbox stubs fail closed instead of faking success.';
+  'Marketplace execution is preview-only. Agent skills are not run; sandbox stubs fail closed instead of faking success.';
 
 export function MarketplacePreviewBanner(): React.ReactElement {
   return (

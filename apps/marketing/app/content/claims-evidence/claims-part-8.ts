@@ -34,7 +34,7 @@ export const claimsPart8: readonly ClaimEntry[] = [
   {
     file: 'nav.ts',
     exportPath: 'FOOTER_SOLO_OPERATOR_NOTE',
-    text: 'Built by one engineer in Tennessee. See our SLA for response times.',
+    text: 'Built by one engineer in Tennessee. See our support terms for response times.',
     evidence: [NAV_CONTENT, LEGAL_SLA_CONTENT],
   },
   {
@@ -239,7 +239,7 @@ export const claimsPart8: readonly ClaimEntry[] = [
   {
     file: 'legal/support.ts',
     exportPath: 'SUPPORT_META.notice.body',
-    text: `For account-specific issues, billing, or anything sensitive, email support. ${PAID_SUPPORT_POLICY.summary}. Full detail, including protection for earlier agreements, is on our SLA page.`,
+    text: `For account-specific issues, billing, or anything sensitive, email support. ${PAID_SUPPORT_POLICY.emailResponse} Full detail, including protection for earlier agreements, is on our support terms page.`,
     evidence: [
       PAID_SUPPORT_POLICY_CONTENT,
       PAID_SUPPORT_POLICY_RENDERED_TEST,
@@ -256,7 +256,7 @@ export const claimsPart8: readonly ClaimEntry[] = [
   {
     file: 'legal/sla.ts',
     exportPath: 'SLA_META.notice.body',
-    text: `${PAID_SUPPORT_POLICY.summary}. Our license and download infrastructure targets 99% monthly uptime. Live status is at revealui.com/status.`,
+    text: `${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.priorityResponse} ${PAID_SUPPORT_POLICY.infrastructure} Live status is at revealui.com/status.`,
     evidence: [
       PAID_SUPPORT_POLICY_CONTENT,
       PAID_SUPPORT_POLICY_RENDERED_TEST,

@@ -63,7 +63,7 @@ feature/* ──PR──▶ test ──PR──▶ main
 
 ## Package Map
 
-### Apps (6)
+### Apps (7)
 | App | Port | Framework | Purpose |
 |-----|------|-----------|---------|
 | server | 3004 | Hono | REST API (OpenAPI + Swagger) |
@@ -71,6 +71,7 @@ feature/* ──PR──▶ test ──PR──▶ main
 | docs | 3002 | Vite/React | Documentation site (docs.revealui.com) |
 | marketing | 3000 | Vite/React | Product marketing site (revealui.com) |
 | license-signer | n/a | Hono | Internal license-signing service |
+| review-controller | 8080 | Hono | Internal shadow-mode review receipt controller |
 | rsc-poc | n/a | Next.js | In-tree RSC experiment (not a customer app) |
 
 > Note: the RevealUI Studio agency site (revealuistudio.com) lives in a
@@ -83,7 +84,7 @@ feature/* ──PR──▶ test ──PR──▶ main
 |---------|---------|
 | @revealui/core | admin engine, REST API, auth, rich text, admin UI, plugins |
 | @revealui/contracts | Zod schemas + TypeScript types (single source of truth) |
-| @revealui/db | Drizzle ORM schema (124 tables) on NeonDB (Postgres); Supabase was removed (ADR 2026-05-01) |
+| @revealui/db | Drizzle ORM schema (128 tables) on NeonDB (Postgres); Supabase was removed (ADR 2026-05-01) |
 | @revealui/auth | Session auth, password reset, rate limiting |
 | @revealui/presentation | Native UI components in `packages/presentation/src/components/` (Tailwind v4, zero external UI deps; `@revealui/tokens` + `tailwind-merge`, vendored `cn`/`cva`) |
 | @revealui/router | Lightweight file-based router with SSR |

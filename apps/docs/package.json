@@ -36,7 +36,7 @@
     "node": ">=24.13.0"
   },
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && node scripts/check-docs-dist-guard.mjs --dist",
     "build:slug-manifest": "tsx scripts/build-slug-manifest.ts",
     "check:links": "tsx scripts/check-links.ts",
     "clean": "rm -rf .next dist .turbo && node scripts/clean-public-mirror.mjs",
@@ -52,7 +52,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "vercel-build": "cd ../.. && pnpm turbo build --filter=docs",
-    "check:docs-pro-boundary": "node scripts/check-docs-pro-boundary.mjs"
+    "check:docs-pro-boundary": "node scripts/check-docs-pro-boundary.mjs",
+    "check:docs-dist-guard": "node scripts/check-docs-dist-guard.mjs"
   },
   "type": "module"
 }

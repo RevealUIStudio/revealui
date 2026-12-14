@@ -19,7 +19,7 @@ Centralized MCP server infrastructure, configuration, and documentation for Reve
 
 This package contains everything MCP-related:
 
-- **14 MCP Servers** - Code Validator, Contracts Introspection, RevealUI Docs, Knowledge Graph, Neon, Next.js DevTools, Playwright, RevealUI Content, RevealUI Email, RevealUI Memory, RevealUI Stripe, Stripe, Vercel, and the Adapter base (BaseAdapter with retry and idempotency, plus the Vercel/Stripe/Neon adapter subclasses). This roster matches the CI counter in `scripts/validate/claim-drift.ts` (adapter counted, the underscore-prefixed email-provider and kg-principal utilities not); the count is enforced by `pnpm validate:claims`. Of the 14, nine are RevealUI-authored and five are first-party launchers that start vendor MCP server packages.
+- **12 MCP Servers** - the servers `revealui-mcp` actually launches, from the `SERVERS` map in `packages/mcp/src/cli.ts`: By category: payments (`stripe`), billing (`revealui-stripe`), databases (`neon`), app hosting (`vercel`), browser testing (`playwright`), web framework tooling (`next-devtools`), content (`revealui-content`), email (`revealui-email`), memory (`revealui-memory`), docs (`docs`), contracts introspection (`contracts`), and knowledge graph (`knowledge-graph`). The code validator is repo-only (tsx, excluded from the build) and is not in the launcher. `adapter.ts` is a base class, not a server. The count is enforced by `pnpm validate:claims` via `countMCPServers()`. Six are RevealUI-authored stdio servers; five are launchers that start an upstream MCP package; knowledge-graph is a first-party launcher.
 - **MCPHypervisor (incubating)** - Multi-server process manager in source (`src/hypervisor.ts`). Not started by apps at boot today (ADR-007). Use `revealui-mcp` / per-server launchers for day-to-day attach.
 - **Configuration Templates** - For Claude Code / Claude Desktop
 - **Utilities** - Config management, database adapters
@@ -66,7 +66,7 @@ packages/mcp/
 ├── src/
 │   ├── servers/          # MCP server implementations (run `ls packages/mcp/src/servers/` for the current list)
 │   │   ├── code-validator.ts   ← AI code standards enforcer
-│   │   └── …                   ← Neon, Next.js DevTools, Playwright, RevealUI-*, Stripe, Supabase, Vercel
+│   │   └── …                   ← database, web framework tooling, browser testing, RevealUI-*, payments, app hosting
 │   ├── config/           # Configuration utilities (index.ts, config.json)
 │   └── adapters/         # Database adapters (db.ts)
 ├── configs/              # Template configurations
@@ -96,16 +96,16 @@ Prevents AI-generated technical debt by validating code before it's written.
 tsx packages/mcp/src/servers/code-validator.ts
 ```
 
-### 2. Vercel
+### 2. App hosting
 **Status:** Available (requires API key)
 
-Deploy and manage Vercel projects.
+Deploy and manage app hosting projects.
 
 ```bash
 tsx packages/mcp/src/servers/vercel.ts
 ```
 
-### 3. Stripe
+### 3. Payments
 **Status:** Available (requires API key)
 
 Payment processing and billing operations.
@@ -114,7 +114,7 @@ Payment processing and billing operations.
 tsx packages/mcp/src/servers/stripe.ts
 ```
 
-### 4. Neon
+### 4. Database
 **Status:** Available (requires API key)
 
 Database operations and SQL queries.
@@ -123,7 +123,7 @@ Database operations and SQL queries.
 tsx packages/mcp/src/servers/neon.ts
 ```
 
-### 5. Playwright
+### 5. Browser testing
 **Status:** Available
 
 Browser automation and web scraping.
@@ -132,10 +132,10 @@ Browser automation and web scraping.
 tsx packages/mcp/src/servers/playwright.ts
 ```
 
-### 6. Next.js DevTools
+### 6. Web framework tooling
 **Status:** Available
 
-Next.js 16+ runtime diagnostics and automation.
+Runtime diagnostics and automation for current web framework versions.
 
 ```bash
 tsx packages/mcp/src/servers/next-devtools.ts
@@ -167,13 +167,13 @@ See [configs/README.md](./configs/README.md) for details.
 ```env
 # Code Validator (no env vars needed)
 
-# Vercel MCP
+# App hosting MCP
 VERCEL_API_KEY=vercel_...
 
-# Stripe MCP
+# Payments MCP
 STRIPE_SECRET_KEY=sk_test_...
 
-# Neon MCP
+# Database MCP
 NEON_API_KEY=neon_...
 ```
 
@@ -254,10 +254,10 @@ This package consolidates MCP code from multiple locations:
 
 ## License
 
-FSL-1.1-MIT (Fair Source — converts to MIT after 2 years). See [LICENSE](../../LICENSE).
+FSL-1.1-MIT (Fair Source). The 1.x line converts to the MIT license on April 8, 2028. See [LICENSE](../../LICENSE).
 
 ---
 
 **Status:** ✅ Consolidated and Active
-**Servers:** 13 available (ground truth: `pnpm validate:claims` — source of truth is `packages/mcp/src/servers/`)
+**Servers:** 12 available (ground truth: the `SERVERS` map in `packages/mcp/src/cli.ts`, which is what `revealui-mcp` launches).
 **Last Updated:** 2026-05-03

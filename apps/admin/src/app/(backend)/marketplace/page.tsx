@@ -90,7 +90,7 @@ export default function MarketplacePage() {
         <div className="border-b border-border bg-card px-6 py-4">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-xl font-semibold text-foreground">RevMarket</h1>
+              <h1 className="text-xl font-semibold text-foreground">Marketplace</h1>
               <p className="mt-0.5 text-sm text-muted-foreground">
                 Browse published agents (preview). Execution is not live.
               </p>

@@ -23,7 +23,12 @@ audience: user
 
 ## Authentication
 
-RevealUI uses **session-based authentication** (no JWTs). Sign in via `POST /auth/sign-in` to receive a `revealui-session` cookie. Include this cookie in all subsequent requests. Routes marked 🔒 require an active session.
+RevealUI supports two ways to authenticate (no JWTs).
+
+- **Sessions** (browsers and the admin dashboard): sign in via `POST /auth/sign-in` to receive a `revealui-session` cookie. Include this cookie in all subsequent requests.
+- **Device bearer tokens** (CLI, desktop and MCP clients): send `Authorization: Bearer rvui_dev_...`. A device token is accepted only while it is active and unexpired, and it can be revoked at any time (`DELETE /studio-auth/revoke` for the calling token, `DELETE /studio-auth/devices/:deviceId` for a device). A device token that is present but invalid is rejected with 401 on routes that require auth; the request does not fall back to the session cookie.
+
+Routes marked 🔒 require an active session or a valid device token.
 
 ---
 
@@ -58,7 +63,7 @@ RevealUI uses **session-based authentication** (no JWTs). Sign in via `POST /aut
 - [maintenance](#maintenance)
 - [marketplace](#marketplace)
 - [pricing](#pricing)
-- [revmarket](#revmarket)
+- [Tool catalog](#tool-catalog)
 - [Collaboration](#collaboration)
 - [Agent Collaboration](#agent-collaboration)
 
@@ -6524,7 +6529,7 @@ Returns: current depth by state, per-handler counts over the last 24 hours (comp
 
 **List coordination sessions across the agent fleet (admin-only)**
 
-Returns sessions from the Neon coordination_sessions table joined with agent info. Default scope is "active" (sessions with ended_at IS NULL). Empty result when no daemon writes have landed yet — the surface is intentionally tolerant of the no-data case so admins can deploy this before any daemon is configured.
+Returns sessions from the Neon coordination_sessions table joined with agent info. Default scope is "active" (sessions with ended_at IS NULL). Empty result when no daemon writes have landed yet; the surface is intentionally tolerant of the no-data case so admins can deploy this before any daemon is configured.
 
 **Query parameters**
 
@@ -6540,6 +6545,572 @@ Returns sessions from the Neon coordination_sessions table joined with agent inf
 - `200`  -  Paginated coordination sessions
 - `401`  -  Unauthorized
 - `403`  -  Forbidden
+
+---
+
+### `GET` `/api/admin/crm/organizations`
+
+**List CRM organizations**
+
+**Query parameters**
+
+| Name | Type | Required | Default | Description |
+|------|------|:--------:|---------|-------------|
+| `limit` | `integer` | - | `20` |  |
+| `offset` | `integer` | - | `0` |  |
+| `includeArchived` | `string` | - |  -  |  |
+| `q` | `string` | - |  -  |  |
+
+**Responses**
+
+- `200`  -  Organizations
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/admin/crm/organizations`
+
+**Create a CRM organization**
+
+**Request body** (JSON)
+
+| Field | Type | Required | Description |
+|-------|------|:--------:|-------------|
+| `name` | `string` | ✓ |  |
+| `domain` | `string` | - |  |
+| `notes` | `string` | - |  |
+
+**Responses**
+
+- `201`  -  Organization created
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `GET` `/api/admin/crm/organizations/{id}`
+
+**Get a CRM organization**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Responses**
+
+- `200`  -  Organization
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `PATCH` `/api/admin/crm/organizations/{id}`
+
+**Update a CRM organization**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Request body** (JSON)
+
+| Field | Type | Required | Description |
+|-------|------|:--------:|-------------|
+| `name` | `string` | - |  |
+| `domain` | `string` | - |  |
+| `notes` | `string` | - |  |
+
+**Responses**
+
+- `200`  -  Organization updated
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `GET` `/api/admin/crm/contacts`
+
+**List CRM contacts**
+
+**Query parameters**
+
+| Name | Type | Required | Default | Description |
+|------|------|:--------:|---------|-------------|
+| `limit` | `integer` | - | `20` |  |
+| `offset` | `integer` | - | `0` |  |
+| `includeArchived` | `string` | - |  -  |  |
+| `q` | `string` | - |  -  |  |
+| `organizationId` | `string` | - |  -  |  |
+
+**Responses**
+
+- `200`  -  Contacts
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/admin/crm/contacts`
+
+**Create a CRM contact (never an auth user)**
+
+**Request body** (JSON)
+
+| Field | Type | Required | Description |
+|-------|------|:--------:|-------------|
+| `organizationId` | `string` | - |  |
+| `displayName` | `string` | ✓ |  |
+| `email` | `string (email)` | - |  |
+| `title` | `string` | - |  |
+| `source` | `string` | - |  |
+
+**Responses**
+
+- `201`  -  Contact created
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `GET` `/api/admin/crm/contacts/{id}`
+
+**Get a CRM contact**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Responses**
+
+- `200`  -  Contact
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `PATCH` `/api/admin/crm/contacts/{id}`
+
+**Update a CRM contact**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Request body** (JSON)
+
+| Field | Type | Required | Description |
+|-------|------|:--------:|-------------|
+| `organizationId` | `string` | - |  |
+| `displayName` | `string` | - |  |
+| `email` | `string (email)` | - |  |
+| `title` | `string` | - |  |
+| `source` | `string` | - |  |
+
+**Responses**
+
+- `200`  -  Contact updated
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `GET` `/api/admin/crm/deals`
+
+**List CRM deals**
+
+**Query parameters**
+
+| Name | Type | Required | Default | Description |
+|------|------|:--------:|---------|-------------|
+| `limit` | `integer` | - | `20` |  |
+| `offset` | `integer` | - | `0` |  |
+| `includeArchived` | `string` | - |  -  |  |
+| `stage` | `string` | - |  -  |  |
+| `ownerId` | `string` | - |  -  |  |
+
+**Responses**
+
+- `200`  -  Deals
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/admin/crm/deals`
+
+**Create a CRM deal owned by the calling operator**
+
+**Request body** (JSON)
+
+| Field | Type | Required | Description |
+|-------|------|:--------:|-------------|
+| `organizationId` | `string` | - |  |
+| `primaryContactId` | `string` | - |  |
+| `title` | `string` | ✓ |  |
+| `amountCents` | `integer` | - |  |
+| `nextActionNote` | `string` | - |  |
+| `source` | `string` | - |  |
+| `sourceRef` | `string` | - |  |
+| `attribution` | `object` | - |  |
+| `consultationBookingId` | `string` | - |  |
+| `linkedSiteId` | `string` | - |  |
+| `nextActionAt` | `string` | - |  |
+| `stage` | `string` | - |  |
+
+**Responses**
+
+- `201`  -  Deal created
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `GET` `/api/admin/crm/deals/{id}`
+
+**Get a CRM deal**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Responses**
+
+- `200`  -  Deal
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `PATCH` `/api/admin/crm/deals/{id}`
+
+**Update non-stage fields of a CRM deal**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Request body** (JSON)
+
+| Field | Type | Required | Description |
+|-------|------|:--------:|-------------|
+| `organizationId` | `string` | - |  |
+| `primaryContactId` | `string` | - |  |
+| `title` | `string` | - |  |
+| `amountCents` | `integer` | - |  |
+| `nextActionNote` | `string` | - |  |
+| `source` | `string` | - |  |
+| `sourceRef` | `string` | - |  |
+| `attribution` | `object` | - |  |
+| `consultationBookingId` | `string` | - |  |
+| `linkedSiteId` | `string` | - |  |
+| `nextActionAt` | `string` | - |  |
+
+**Responses**
+
+- `200`  -  Deal updated
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/admin/crm/deals/{id}/stage`
+
+**Move a CRM deal to another stage (writes one stage_change activity)**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Request body** (JSON)
+
+| Field | Type | Required | Description |
+|-------|------|:--------:|-------------|
+| `to` | `string` | ✓ |  |
+| `reason` | `string` | - |  |
+
+**Responses**
+
+- `200`  -  Stage moved
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `GET` `/api/admin/crm/deals/{id}/activities`
+
+**List activities on a CRM deal, newest first**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Query parameters**
+
+| Name | Type | Required | Default | Description |
+|------|------|:--------:|---------|-------------|
+| `limit` | `integer` | - | `20` |  |
+| `offset` | `integer` | - | `0` |  |
+
+**Responses**
+
+- `200`  -  Activities
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/admin/crm/deals/{id}/activities`
+
+**Log a note, call, email summary or meeting on a CRM deal**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Request body** (JSON)
+
+| Field | Type | Required | Description |
+|-------|------|:--------:|-------------|
+| `kind` | `string` | ✓ |  |
+| `body` | `string` | ✓ |  |
+
+**Responses**
+
+- `201`  -  Activity logged
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/admin/crm/organizations/{id}/archive`
+
+**Archive a CRM organization**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Responses**
+
+- `200`  -  archive done
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/admin/crm/organizations/{id}/restore`
+
+**Restore a CRM organization**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Responses**
+
+- `200`  -  restore done
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/admin/crm/contacts/{id}/archive`
+
+**Archive a CRM contact**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Responses**
+
+- `200`  -  archive done
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/admin/crm/contacts/{id}/restore`
+
+**Restore a CRM contact**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Responses**
+
+- `200`  -  restore done
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/admin/crm/deals/{id}/archive`
+
+**Archive a CRM deal**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Responses**
+
+- `200`  -  archive done
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/admin/crm/deals/{id}/restore`
+
+**Restore a CRM deal**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Responses**
+
+- `200`  -  restore done
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
 
 ---
 
@@ -6746,7 +7317,7 @@ Returns: current depth by state, per-handler counts over the last 24 hours (comp
 
 **List coordination sessions across the agent fleet (admin-only)**
 
-Returns sessions from the Neon coordination_sessions table joined with agent info. Default scope is "active" (sessions with ended_at IS NULL). Empty result when no daemon writes have landed yet — the surface is intentionally tolerant of the no-data case so admins can deploy this before any daemon is configured.
+Returns sessions from the Neon coordination_sessions table joined with agent info. Default scope is "active" (sessions with ended_at IS NULL). Empty result when no daemon writes have landed yet; the surface is intentionally tolerant of the no-data case so admins can deploy this before any daemon is configured.
 
 **Query parameters**
 
@@ -6762,6 +7333,572 @@ Returns sessions from the Neon coordination_sessions table joined with agent inf
 - `200`  -  Paginated coordination sessions
 - `401`  -  Unauthorized
 - `403`  -  Forbidden
+
+---
+
+### `GET` `/api/v1/admin/crm/organizations`
+
+**List CRM organizations**
+
+**Query parameters**
+
+| Name | Type | Required | Default | Description |
+|------|------|:--------:|---------|-------------|
+| `limit` | `integer` | - | `20` |  |
+| `offset` | `integer` | - | `0` |  |
+| `includeArchived` | `string` | - |  -  |  |
+| `q` | `string` | - |  -  |  |
+
+**Responses**
+
+- `200`  -  Organizations
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/v1/admin/crm/organizations`
+
+**Create a CRM organization**
+
+**Request body** (JSON)
+
+| Field | Type | Required | Description |
+|-------|------|:--------:|-------------|
+| `name` | `string` | ✓ |  |
+| `domain` | `string` | - |  |
+| `notes` | `string` | - |  |
+
+**Responses**
+
+- `201`  -  Organization created
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `GET` `/api/v1/admin/crm/organizations/{id}`
+
+**Get a CRM organization**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Responses**
+
+- `200`  -  Organization
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `PATCH` `/api/v1/admin/crm/organizations/{id}`
+
+**Update a CRM organization**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Request body** (JSON)
+
+| Field | Type | Required | Description |
+|-------|------|:--------:|-------------|
+| `name` | `string` | - |  |
+| `domain` | `string` | - |  |
+| `notes` | `string` | - |  |
+
+**Responses**
+
+- `200`  -  Organization updated
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `GET` `/api/v1/admin/crm/contacts`
+
+**List CRM contacts**
+
+**Query parameters**
+
+| Name | Type | Required | Default | Description |
+|------|------|:--------:|---------|-------------|
+| `limit` | `integer` | - | `20` |  |
+| `offset` | `integer` | - | `0` |  |
+| `includeArchived` | `string` | - |  -  |  |
+| `q` | `string` | - |  -  |  |
+| `organizationId` | `string` | - |  -  |  |
+
+**Responses**
+
+- `200`  -  Contacts
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/v1/admin/crm/contacts`
+
+**Create a CRM contact (never an auth user)**
+
+**Request body** (JSON)
+
+| Field | Type | Required | Description |
+|-------|------|:--------:|-------------|
+| `organizationId` | `string` | - |  |
+| `displayName` | `string` | ✓ |  |
+| `email` | `string (email)` | - |  |
+| `title` | `string` | - |  |
+| `source` | `string` | - |  |
+
+**Responses**
+
+- `201`  -  Contact created
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `GET` `/api/v1/admin/crm/contacts/{id}`
+
+**Get a CRM contact**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Responses**
+
+- `200`  -  Contact
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `PATCH` `/api/v1/admin/crm/contacts/{id}`
+
+**Update a CRM contact**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Request body** (JSON)
+
+| Field | Type | Required | Description |
+|-------|------|:--------:|-------------|
+| `organizationId` | `string` | - |  |
+| `displayName` | `string` | - |  |
+| `email` | `string (email)` | - |  |
+| `title` | `string` | - |  |
+| `source` | `string` | - |  |
+
+**Responses**
+
+- `200`  -  Contact updated
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `GET` `/api/v1/admin/crm/deals`
+
+**List CRM deals**
+
+**Query parameters**
+
+| Name | Type | Required | Default | Description |
+|------|------|:--------:|---------|-------------|
+| `limit` | `integer` | - | `20` |  |
+| `offset` | `integer` | - | `0` |  |
+| `includeArchived` | `string` | - |  -  |  |
+| `stage` | `string` | - |  -  |  |
+| `ownerId` | `string` | - |  -  |  |
+
+**Responses**
+
+- `200`  -  Deals
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/v1/admin/crm/deals`
+
+**Create a CRM deal owned by the calling operator**
+
+**Request body** (JSON)
+
+| Field | Type | Required | Description |
+|-------|------|:--------:|-------------|
+| `organizationId` | `string` | - |  |
+| `primaryContactId` | `string` | - |  |
+| `title` | `string` | ✓ |  |
+| `amountCents` | `integer` | - |  |
+| `nextActionNote` | `string` | - |  |
+| `source` | `string` | - |  |
+| `sourceRef` | `string` | - |  |
+| `attribution` | `object` | - |  |
+| `consultationBookingId` | `string` | - |  |
+| `linkedSiteId` | `string` | - |  |
+| `nextActionAt` | `string` | - |  |
+| `stage` | `string` | - |  |
+
+**Responses**
+
+- `201`  -  Deal created
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `GET` `/api/v1/admin/crm/deals/{id}`
+
+**Get a CRM deal**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Responses**
+
+- `200`  -  Deal
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `PATCH` `/api/v1/admin/crm/deals/{id}`
+
+**Update non-stage fields of a CRM deal**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Request body** (JSON)
+
+| Field | Type | Required | Description |
+|-------|------|:--------:|-------------|
+| `organizationId` | `string` | - |  |
+| `primaryContactId` | `string` | - |  |
+| `title` | `string` | - |  |
+| `amountCents` | `integer` | - |  |
+| `nextActionNote` | `string` | - |  |
+| `source` | `string` | - |  |
+| `sourceRef` | `string` | - |  |
+| `attribution` | `object` | - |  |
+| `consultationBookingId` | `string` | - |  |
+| `linkedSiteId` | `string` | - |  |
+| `nextActionAt` | `string` | - |  |
+
+**Responses**
+
+- `200`  -  Deal updated
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/v1/admin/crm/deals/{id}/stage`
+
+**Move a CRM deal to another stage (writes one stage_change activity)**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Request body** (JSON)
+
+| Field | Type | Required | Description |
+|-------|------|:--------:|-------------|
+| `to` | `string` | ✓ |  |
+| `reason` | `string` | - |  |
+
+**Responses**
+
+- `200`  -  Stage moved
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `GET` `/api/v1/admin/crm/deals/{id}/activities`
+
+**List activities on a CRM deal, newest first**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Query parameters**
+
+| Name | Type | Required | Default | Description |
+|------|------|:--------:|---------|-------------|
+| `limit` | `integer` | - | `20` |  |
+| `offset` | `integer` | - | `0` |  |
+
+**Responses**
+
+- `200`  -  Activities
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/v1/admin/crm/deals/{id}/activities`
+
+**Log a note, call, email summary or meeting on a CRM deal**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Request body** (JSON)
+
+| Field | Type | Required | Description |
+|-------|------|:--------:|-------------|
+| `kind` | `string` | ✓ |  |
+| `body` | `string` | ✓ |  |
+
+**Responses**
+
+- `201`  -  Activity logged
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/v1/admin/crm/organizations/{id}/archive`
+
+**Archive a CRM organization**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Responses**
+
+- `200`  -  archive done
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/v1/admin/crm/organizations/{id}/restore`
+
+**Restore a CRM organization**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Responses**
+
+- `200`  -  restore done
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/v1/admin/crm/contacts/{id}/archive`
+
+**Archive a CRM contact**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Responses**
+
+- `200`  -  archive done
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/v1/admin/crm/contacts/{id}/restore`
+
+**Restore a CRM contact**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Responses**
+
+- `200`  -  restore done
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/v1/admin/crm/deals/{id}/archive`
+
+**Archive a CRM deal**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Responses**
+
+- `200`  -  archive done
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
+
+---
+
+### `POST` `/api/v1/admin/crm/deals/{id}/restore`
+
+**Restore a CRM deal**
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|------|------|:--------:|-------------|
+| `id` | `string` | ✓ |  |
+
+**Responses**
+
+- `200`  -  restore done
+- `400`  -  Invalid request
+- `401`  -  Authentication required
+- `403`  -  Operator access required
+- `404`  -  Not found, or the CRM is disabled
+- `409`  -  Conflict with the current record state
+- `422`  -  Referenced record not found
+- `500`  -  Request failed; a write is rolled back
 
 ---
 
@@ -7571,7 +8708,7 @@ Returns subscription tiers, credit bundles, and perpetual license pricing. Price
 
 ---
 
-## revmarket
+## Tool catalog
 
 ### `GET` `/api/revmarket/agents`
 

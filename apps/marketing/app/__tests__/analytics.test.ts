@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HOME_HERO } from '../content/home';
+import { ROUTE_META } from '../content/route-meta';
+import { DOCUMENT_HEAD_EVENT } from '../lib/document-head';
 
 const UMAMI_URL = 'https://revealui-umami.fly.dev';
 const UMAMI_WEBSITE_ID = 'ae84350d-1ea1-4515-b921-a6b14854d457';
@@ -325,19 +328,34 @@ describe('Umami traffic sink', () => {
     expect((body.payload as Record<string, unknown>).name).toBeUndefined();
   });
 
-  it('sends a second pageview on SPA history.pushState', async () => {
+  it('sends the SPA pageview after the route head updates, with the new title', async () => {
     stubUmamiEnv();
     const fetchMock = installUmamiStubs({ href: 'https://revealui.com/' });
+    document.title = HOME_HERO.seo.title;
     const { initAnalytics } = await import('../lib/analytics');
     initAnalytics();
     expect(fetchMock).toHaveBeenCalledOnce();
+    const first = await readFetchPayload(fetchMock, 0);
+    expect((first.body.payload as Record<string, unknown>).title).toBe(HOME_HERO.seo.title);
 
-    window.history.pushState(null, '', '/products');
+    // Navigation alone does not send: the title is still the previous page's.
+    window.history.pushState(null, '', '/pricing');
+    window.dispatchEvent(new Event('popstate'));
+    expect(fetchMock).toHaveBeenCalledOnce();
+
+    document.title = ROUTE_META['/pricing'].title;
+    document.dispatchEvent(new CustomEvent(DOCUMENT_HEAD_EVENT));
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const second = await readFetchPayload(fetchMock, 1);
     expect(second.url).toBe(UMAMI_SEND_ENDPOINT);
-    expect((second.body.payload as Record<string, unknown>).url).toBe('/products');
+    const payload = second.body.payload as Record<string, unknown>;
+    expect(payload.url).toBe('/pricing');
+    expect(payload.title).toBe('Pricing | RevealUI Self-Hosted AI Agents');
+
+    // A repeat head event for the same page does not double count.
+    document.dispatchEvent(new CustomEvent(DOCUMENT_HEAD_EVENT));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('does not load Vercel Web Analytics', async () => {

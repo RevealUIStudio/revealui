@@ -60,6 +60,23 @@ interface OpenAPISpec {
 
 const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options'] as const;
 
+/**
+ * Public heading for an OpenAPI tag. The tag name itself is an internal
+ * group id and stays unchanged (including `revmarket`). Paths stay
+ * `/api/revmarket/*` and `/api/v1/revmarket/*`.
+ */
+const PUBLIC_TAG_HEADINGS: Readonly<Record<string, string>> = {
+  revmarket: 'Tool catalog',
+};
+
+export function publicApiTagHeading(tagName: string): string {
+  return PUBLIC_TAG_HEADINGS[tagName] ?? tagName;
+}
+
+function publicApiTagAnchor(tagName: string): string {
+  return publicApiTagHeading(tagName).toLowerCase().replace(/\s+/g, '-');
+}
+
 function badge(method: string): string {
   return `\`${method.toUpperCase()}\``;
 }
@@ -100,7 +117,12 @@ function generateMarkdown(spec: OpenAPISpec): string {
   lines.push(
     `## Authentication`,
     ``,
-    `RevealUI uses **session-based authentication** (no JWTs). Sign in via \`POST /auth/sign-in\` to receive a \`revealui-session\` cookie. Include this cookie in all subsequent requests. Routes marked 🔒 require an active session.`,
+    `RevealUI supports two ways to authenticate (no JWTs).`,
+    ``,
+    `- **Sessions** (browsers and the admin dashboard): sign in via \`POST /auth/sign-in\` to receive a \`revealui-session\` cookie. Include this cookie in all subsequent requests.`,
+    `- **Device bearer tokens** (CLI, desktop and MCP clients): send \`Authorization: Bearer rvui_dev_...\`. A device token is accepted only while it is active and unexpired, and it can be revoked at any time (\`DELETE /studio-auth/revoke\` for the calling token, \`DELETE /studio-auth/devices/:deviceId\` for a device). A device token that is present but invalid is rejected with 401 on routes that require auth; the request does not fall back to the session cookie.`,
+    ``,
+    `Routes marked 🔒 require an active session or a valid device token.`,
     ``,
     `---`,
     ``,
@@ -128,8 +150,9 @@ function generateMarkdown(spec: OpenAPISpec): string {
   lines.push(`## Endpoints`, ``);
   for (const [tagName, endpoints] of byTag.entries()) {
     if (endpoints.length === 0) continue;
-    const anchor = tagName.toLowerCase().replace(/\s+/g, '-');
-    lines.push(`- [${tagName}](#${anchor})`);
+    const heading = publicApiTagHeading(tagName);
+    const anchor = publicApiTagAnchor(tagName);
+    lines.push(`- [${heading}](#${anchor})`);
   }
   lines.push(``, `---`, ``);
 
@@ -138,7 +161,7 @@ function generateMarkdown(spec: OpenAPISpec): string {
     if (endpoints.length === 0) continue;
 
     const tagMeta = spec.tags?.find((t) => t.name === tagName);
-    lines.push(`## ${tagName}`, ``);
+    lines.push(`## ${publicApiTagHeading(tagName)}`, ``);
     if (tagMeta?.description) lines.push(tagMeta.description, ``);
 
     for (const { method, path, op } of endpoints) {
