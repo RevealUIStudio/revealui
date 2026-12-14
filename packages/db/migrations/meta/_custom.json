@@ -219,6 +219,11 @@
       "tag": "0054_review_controller_receipt_immutable",
       "rationale": "Drizzle cannot express the append-only receipt trigger. This migration adds the database mutation guard after the generated receipt schema migration; its snapshot repeats the 0053 schema state unchanged.",
       "missingSnapshot": false
+    },
+    {
+      "tag": "0055_crm_mvp_tables",
+      "rationale": "Normal drizzle-kit generation (pnpm db:generate --name crm_mvp_tables) produced the SQL and snapshot from 0054. The only change to the generated SQL wraps each of the 8 crm foreign key ADD CONSTRAINT statements in the repository's duplicate_object guard, which drizzle-kit does not emit (same pattern as 0053). No snapshot content was manually edited.",
+      "missingSnapshot": false
     }
   ]
 }

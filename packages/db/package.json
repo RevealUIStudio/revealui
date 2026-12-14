@@ -1,7 +1,7 @@
 {
   "name": "@revealui/db",
   "version": "0.12.1",
-  "description": "Drizzle ORM schema (124 tables) for RevealUI on NeonDB (Postgres). Ships with RevealUI.",
+  "description": "Drizzle ORM schema (128 tables) for RevealUI on NeonDB (Postgres). Ships with RevealUI.",
   "license": "MIT",
   "dependencies": {
     "@neondatabase/serverless": "catalog:",
@@ -180,6 +180,11 @@
       "types": "./dist/generated/zod-schemas.d.ts",
       "import": "./dist/generated/zod-schemas.js",
       "default": "./dist/generated/zod-schemas.js"
+    },
+    "./queries/crm": {
+      "types": "./dist/queries/crm.d.ts",
+      "import": "./dist/queries/crm.js",
+      "default": "./dist/queries/crm.js"
     },
     "./queries/tickets": {
       "types": "./dist/queries/tickets.d.ts",

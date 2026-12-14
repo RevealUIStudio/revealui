@@ -20,6 +20,7 @@
 
 import { resolveSentryEnvironment } from '@revealui/core/sentry-environment';
 import * as Sentry from '@sentry/node';
+import { sentryHygieneOptions } from './lib/sentry-scrub.js';
 
 // Initialize Sentry before all other imports for proper instrumentation
 // (mirrors apps/server/src/index.ts). The Vercel entry initializes
@@ -30,14 +31,9 @@ if (process.env.SENTRY_DSN) {
     dsn: process.env.SENTRY_DSN,
     environment: resolveSentryEnvironment(process.env),
     tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
-    beforeSend(event) {
-      if (process.env.NODE_ENV !== 'production') return null;
-      if (event.request?.headers) {
-        const { cookie: _, authorization: __, ...safe } = event.request.headers;
-        event.request.headers = safe;
-      }
-      return event;
-    },
+    // One shared scrub (lib/sentry-scrub.ts) for error events, transactions and
+    // breadcrumbs, and no request body capture; see that file for what it covers.
+    ...sentryHygieneOptions(),
   });
 }
 
@@ -52,6 +48,10 @@ import {
   installAuditStorage,
 } from './lib/audit-storage.js';
 import { startWorkerSentryHeartbeat } from './lib/cron-sentry-monitors.js';
+import {
+  startForgeEntitlementSync,
+  syncForgeEntitlementAtBoot,
+} from './lib/forge-entitlement-sync.js';
 import { hydrateInferenceConfigs } from './lib/hydrate-inference-configs.js';
 import { runHostedLicenseCanary } from './lib/license-canary.js';
 import {
@@ -94,6 +94,15 @@ validateLicenseAtStartup()
   .then(() => auditStorageSelfTest())
   .then(() => runHostedLicenseCanary())
   .then(() => initializeLicense())
+  .then(async (tier) => {
+    // Forge only (no-op in hosted or unset mode): project the verified key onto
+    // account, licenses row, entitlement row and memberships. Non-fatal; the
+    // license gate above has already passed.
+    await syncForgeEntitlementAtBoot();
+    // Keep the projection current for users created after boot.
+    startForgeEntitlementSync();
+    return tier;
+  })
   .then((tier) => {
     logger.info(`License tier: ${tier}`);
     return validateStripeTaxConfigAtStartup().catch(() => {

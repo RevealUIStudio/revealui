@@ -182,6 +182,27 @@ function gh(args) {
 }
 
 /**
+ * Runner for receipt object reads. The plain `gh` wrapper ignores the receipt
+ * token, so it is swapped for the token-aware ghReceipt path; an injected test
+ * runner is kept as is and receives the token as its second argument.
+ */
+function receiptRunnerFor(ghImpl) {
+  return !ghImpl || ghImpl === gh ? ghReceipt : ghImpl;
+}
+
+/**
+ * Under workflow_run the receipt token is required. Dependabot-triggered runs
+ * and misconfigured repositories get no repository secrets, and without the
+ * token every receipt read 404s against the private receipts repository. The
+ * gate holds with a clear reason instead of passing or skipping.
+ */
+function receiptTokenHold(env = process.env) {
+  if (String(env.GITHUB_EVENT_NAME || '') !== 'workflow_run') return '';
+  if (String(env.REVIEW_RECEIPT_TOKEN || '').trim()) return '';
+  return 'HOLD: REVIEW_RECEIPT_TOKEN is empty in this workflow_run job, so review receipts cannot be read. Runs without repository secrets (for example Dependabot-triggered runs) do not pass or skip this gate.';
+}
+
+/**
  * The REST list-files endpoint stops at 3000 files. A diff at (or past) that
  * ceiling cannot be classified honestly, so `hitsForFiles` fails closed there.
  */
@@ -413,7 +434,7 @@ function fetchCommitPulls(sha, repo, excludePrNumber, ghImpl = gh, options = {})
       const discussion = fetchPrDiscussion(number, repo, ghImpl);
       const receiptBody = Object.hasOwn(options, 'receiptBody')
         ? options.receiptBody
-        : fetchReviewReceipt(repo, number, data.headRefOid, ghImpl).body;
+        : fetchReviewReceipt(repo, number, data.headRefOid, options.receiptGhImpl || receiptRunnerFor(ghImpl)).body;
       const decision = verifyPrOwnerRecord(data, number, repo, discussion, options.allowedSigners, options.verifyImpl, receiptBody);
       cache.set(number, { head: data.headRefOid, merged: Boolean(data.mergedAt), decision, commits: fetchPrCommitShas(number, repo, ghImpl) });
     }
@@ -483,6 +504,12 @@ function buildPromoteCoverage(prNumber, repo, ghImpl, options = {}) {
 }
 
 function runPrMode(prNumber, repo, expectHead = '') {
+  const tokenHold = receiptTokenHold();
+  if (tokenHold) {
+    process.stderr.write(`${tokenHold}\n`);
+    process.exitCode = 1;
+    return;
+  }
   let target = repo;
   try {
     target = repo || gh(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']).trim();
@@ -616,6 +643,9 @@ module.exports = {
   receiptSigners,
   REVIEW_RECEIPT_MAX_BYTES,
   fetchCommitPulls,
+  receiptRunnerFor,
+  receiptTokenHold,
+  ghReceipt,
   fetchPrCommitShas,
   PR_COMMIT_LIST_CEILING,
   fetchPrFiles,

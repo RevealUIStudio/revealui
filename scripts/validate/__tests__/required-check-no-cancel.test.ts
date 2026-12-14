@@ -18,6 +18,7 @@ describe('required-check workflows do not cancel in-flight runs', () => {
     '.github/workflows/security.yml',
     '.github/workflows/security-review-gate.yml',
     '.github/workflows/trusted-gate-judge.yml',
+    '.github/workflows/check-client-leaks-publisher.yml',
   ])('%s sets cancel-in-progress: false', (rel) => {
     const yml = readFileSync(path.join(repoRoot, rel), 'utf8');
     const block = concurrencyBlock(yml);
@@ -31,7 +32,6 @@ describe('required PR checks rerun after a base branch edit', () => {
     '.github/workflows/ci.yml',
     '.github/workflows/docker.yml',
     '.github/workflows/no-submodules.yml',
-    '.github/workflows/check-client-leaks.yml',
     '.github/workflows/backflow-main-into-test.yml',
     '.github/workflows/pr-event-relay.yml',
   ])('%s includes edited without dropping ordinary PR events', (rel) => {

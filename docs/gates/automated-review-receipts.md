@@ -140,16 +140,57 @@ owner-signature gate remain in force. The reviewer workflow is dormant unless
 `REVEALFLEET_REVIEWER_APP_ID` is configured as a repository variable. It also
 requires `REVEALFLEET_REVIEWER_INSTALLATION_ID`,
 `REVEALFLEET_REVIEWER_BOT_ID`, `REVEALFLEET_REVIEWER_BOT_LOGIN`,
-`REVEALFLEET_REVIEW_MODEL`, and `REVEALFLEET_REVIEW_POLICY_VERSION` as
-repository variables and `REVEALFLEET_REVIEWER_APP_PRIVATE_KEY` and
-`REVEALFLEET_REVIEWER_OPENAI_API_KEY` as Actions secrets. The controller's
+`REVEALFLEET_REVIEW_PROVIDER`, `REVEALFLEET_REVIEW_MODEL`, and
+`REVEALFLEET_REVIEW_POLICY_VERSION` as repository variables and
+`REVEALFLEET_REVIEWER_APP_PRIVATE_KEY` as an Actions secret, plus the model
+key for the chosen provider: `REVEALFLEET_REVIEWER_OPENAI_API_KEY` for
+`openai` or `REVEALFLEET_REVIEWER_OPENROUTER_API_KEY` for `openrouter`.
+Provider endpoints are a fixed allowlist in
+`apps/review-controller/src/review-provider.ts`; no endpoint is configurable,
+and an unknown provider or a missing key stops the run. The review binding
+records the bound model identifier: the bare model name for `openai`, and
+`openrouter.<vendor>.<model>` for `openrouter` (for example
+`openrouter.anthropic.claude-sonnet-5.5` for `anthropic/claude-sonnet-5.5`).
+The receipt `system` label follows the same identifier. The OpenRouter path is
+pinned in `review-provider.ts`: `REVEALFLEET_REVIEW_MODEL` must equal the
+pinned model, requests route only to the pinned zero data retention
+endpoints with fallbacks off, and a response whose model or serving provider
+(reported in `openrouter_metadata`) is outside the pin fails with
+`review_model_mismatch` or `review_provider_mismatch`. The top-level response
+`model` must equal the pinned slug `anthropic/claude-sonnet-5.5`, and
+`openrouter_metadata.requested`, when present, must equal it too, but the
+selected endpoint entry in
+`openrouter_metadata.endpoints.available` names the dated snapshot
+`anthropic/claude-sonnet-5.5-20260928` (observed live on 2026-12-08). That
+entry must equal this exact snapshot; the plain slug or another date in the
+endpoint entry fails with `review_provider_mismatch`. Changing the model, the
+endpoints, or the pinned snapshot is a reviewed code change. The controller's
 separate Fly app must receive matching `REVIEW_RECEIPT_REVIEWER_LOGIN`,
 `REVIEW_RECEIPT_REVIEWER_ID`, `REVIEW_RECEIPT_REVIEWER_MODEL`, and
 `REVIEW_RECEIPT_REVIEWER_POLICY_VERSION` settings before positive shadow
-evidence can be evaluated. Neither App's private key is shared with the other.
+evidence can be evaluated. `REVIEW_RECEIPT_REVIEWER_MODEL` must equal the
+bound model identifier, not the raw provider slug. Neither App's private key is shared with the other.
 Before the later organization move, verify the reviewer and controller App
 installations still target the same repository ID, then update their configured
 repository full name and any changed installation IDs through normal review.
+
+The scheduled sweep of the trusted reviewer is a bounded backstop and is
+written to cost little. It lists open same-repository pull requests into
+`test`, skips drafts and pull requests with no activity for
+`SWEEP_MAX_PULL_REQUEST_AGE_DAYS` (3) days, and sends at most
+`SWEEP_MAX_MODEL_REVIEWS` (3) pull requests to the model per run, most recently
+active first; the rest wait for the next run. It never calls the model for a
+head that already has a review from the reviewer bound to that exact head, or
+an attempt marker. After a review fails past the model call, the reviewer
+leaves one pull request comment whose first line is
+`trusted-reviewer-attempt` followed by a JSON record of the repository, pull
+request, head SHA and failure code. The sweep trusts that comment only from the
+reviewer bot identity and only for the exact head. The marker is a skip signal
+and never a review: it never feeds a receipt, and a missing marker costs at
+most one extra model call. Provider refusals and a head that moved during the
+review leave no marker. A targeted relay run for one pull request ignores the
+marker, so rerunning the PR Event Relay workflow reviews on demand, and a new
+head is always eligible.
 
 The owning replacement is the existing trusted review-gate and disposition
 path. Replace per-PR human grants with an independently produced receipt,
