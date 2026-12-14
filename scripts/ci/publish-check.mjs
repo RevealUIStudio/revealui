@@ -9,15 +9,21 @@
  *         $GITHUB_OUTPUT.
  *   close --name <check name> --sha <head sha> --outcome <step outcome>
  *         [--id <check id>] [--summary-file <path>] [--opened <job result>]
+ *         [--resolve-outcome <step outcome>] [--base <ref>] [--skip-bases <refs>]
  *         Completes the check run. The conclusion is success only when the
  *         outcome is exactly "success"; anything else (failure, skipped,
- *         cancelled, empty) is failure. Without an id it creates a completed
- *         failure check run so a missing open never leaves an older success
- *         standing as the latest result.
+ *         cancelled, empty) is failure. With --resolve-outcome, anything but
+ *         an exact "success" for the resolve step is failure, whatever the
+ *         gate outcome. Only after a successful resolve, a --base listed in
+ *         --skip-bases (space separated) closes as skipped, for a gate that is
+ *         not evaluated on that base. Without an id it creates a completed
+ *         check run so a missing open never leaves an older success standing
+ *         as the latest result. With --opened (gate publisher App leg), the
+ *         conclusion is success only when the opener job result is also
+ *         exactly "success"; this is checked first, so a failed opener is
+ *         failure even on a skip base.
  *
  * Env: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_SERVER_URL.
- *         With --opened (gate publisher App leg), the conclusion is success
- *         only when the opener job result is also exactly "success".
  *
  * Optional EXPECT_APP_ID: when set (gate publisher App leg), every check run
  * the API returns must belong to that App id and to the exact --sha, or the
@@ -32,7 +38,11 @@ import { fileURLToPath } from 'node:url';
 
 const SHA_RE = /^[0-9a-f]{40}$/;
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
-const ALLOWED_NAMES = new Set(['Security review gate', 'Trusted gate judge']);
+const ALLOWED_NAMES = new Set([
+  'Security review gate',
+  'Trusted gate judge',
+  'Client / prospect name leak scan',
+]);
 const SUMMARY_MAX = 60000;
 const APP_GATE_NAME = 'Security review gate';
 
@@ -45,14 +55,23 @@ export function conclusionFor(outcome) {
 }
 
 /**
- * App leg close: success only when both the opener job and the gate job
- * succeeded. Without --opened the GitHub Actions mapping is unchanged.
- * @param {string} outcome
- * @param {string | undefined} opened
- * @returns {'success' | 'failure'}
+ * Close conclusion for a gate check. With opened (gate publisher App leg),
+ * anything but an exact "success" for the opener job is failure, whatever
+ * else succeeded. With resolveOutcome (check opened before the pull request
+ * was resolved), a resolve failure is always failure, so an older success on
+ * the same head never stays the latest result; only after a successful resolve
+ * does a base listed in skipBases close as skipped. Without either flag the
+ * GitHub Actions mapping is unchanged.
+ * @param {{ outcome?: string, opened?: string, resolveOutcome?: string, base?: string, skipBases?: string }} input
+ * @returns {'success' | 'failure' | 'skipped'}
  */
-export function closeConclusion(outcome, opened) {
+export function closeConclusion({ outcome = '', opened, resolveOutcome, base = '', skipBases = '' }) {
   if (opened !== undefined && opened !== 'success') return 'failure';
+  if (resolveOutcome !== undefined) {
+    if (resolveOutcome !== 'success') return 'failure';
+    const skip = skipBases.split(/\s+/).filter(Boolean);
+    if (base && skip.includes(base)) return 'skipped';
+  }
   return conclusionFor(outcome);
 }
 
@@ -192,8 +211,18 @@ export async function run(argv, env = process.env) {
     process.stdout.write(`opened ${args.name} on ${args.sha}\n`);
     return { mode: 'open', id };
   }
-  const conclusion = closeConclusion(args.outcome ?? '', args.opened);
-  const summary = readSummary(args['summary-file'] ?? '') || `Gate step outcome: ${args.outcome || 'none'}.`;
+  const conclusion = closeConclusion({
+    outcome: args.outcome ?? '',
+    opened: args.opened,
+    resolveOutcome: args['resolve-outcome'],
+    base: args.base ?? '',
+    skipBases: args['skip-bases'] ?? '',
+  });
+  const fallback =
+    conclusion === 'skipped'
+      ? `Not evaluated for base ${args.base}.`
+      : `Gate step outcome: ${args.outcome || 'none'}; resolve outcome: ${args['resolve-outcome'] ?? 'n/a'}.`;
+  const summary = readSummary(args['summary-file'] ?? '') || fallback;
   const output = { title: `${args.name}: ${conclusion}`, summary: `\`\`\`\n${summary}\n\`\`\`` };
   const body = { status: 'completed', conclusion, output, details_url: detailsUrl, external_id: runId };
   if (args.id && expected) {
@@ -210,7 +239,7 @@ export async function run(argv, env = process.env) {
 
 async function main() {
   const result = await run(process.argv.slice(2));
-  if (result.conclusion && result.conclusion !== 'success') process.exitCode = 1;
+  if (result.conclusion === 'failure') process.exitCode = 1;
 }
 
 const thisFile = fileURLToPath(import.meta.url);

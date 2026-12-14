@@ -463,6 +463,51 @@ describe('GitHub App API client', () => {
     });
   });
 
+  it('submits a COMMENT review and requires GitHub to report it as COMMENTED', async () => {
+    const respond = (state: string) =>
+      vi.fn<typeof fetch>(async (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : input.toString());
+        if (url.pathname.endsWith('/access_tokens')) return tokenResponse();
+        if (init?.method === 'POST' && url.pathname.endsWith('/reviews'))
+          return Response.json(
+            {
+              id: 92,
+              commit_id: 'a'.repeat(40),
+              state,
+              user: { id: 90211, login: 'revealui-reviewer[bot]', type: 'Bot' },
+            },
+            { status: 200 },
+          );
+        return Response.json({ error: 'unexpected' }, { status: 404 });
+      });
+    const reviewer = (fetchImpl: typeof fetch) =>
+      new GitHubAppClient(
+        {
+          appId: 101,
+          installationId: 201,
+          repositoryId: 300,
+          repositoryFullName: 'RevealUIStudio/revealui',
+          privateKey: pem,
+          role: 'reviewer',
+        },
+        fetchImpl,
+        () => now,
+      );
+    const input = {
+      pullNumber: 7,
+      commitId: 'a'.repeat(40),
+      event: 'COMMENT' as const,
+      body: '{}',
+      reviewer: { id: 90211, login: 'revealui-reviewer[bot]' },
+    };
+    const ok = respond('COMMENTED');
+    await expect(reviewer(ok).submitPullRequestReview(input)).resolves.toBe(92);
+    expect(JSON.parse(String(ok.mock.calls[1]?.[1]?.body))).toMatchObject({ event: 'COMMENT' });
+    await expect(
+      reviewer(respond('APPROVED')).submitPullRequestReview(input),
+    ).rejects.toMatchObject({ code: 'invalid_submitted_review_response' });
+  });
+
   it('reconciles only open same-repository pull requests targeting the protected base', async () => {
     const fetchImpl = vi.fn<typeof fetch>(async (input) => {
       const url = new URL(input instanceof Request ? input.url : input.toString());
@@ -489,6 +534,86 @@ describe('GitHub App API client', () => {
     const url = new URL(String(fetchImpl.mock.calls[1]?.[0]));
     expect(url.searchParams.get('state')).toBe('open');
     expect(url.searchParams.get('base')).toBe('test');
+  });
+
+  it('lists open pull requests with draft, activity and head fields for the sweep', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async (input) => {
+      const url = new URL(input instanceof Request ? input.url : input.toString());
+      if (url.pathname.endsWith('/access_tokens')) return tokenResponse();
+      if (url.pathname.endsWith('/pulls'))
+        return Response.json([
+          {
+            number: 7,
+            state: 'open',
+            draft: false,
+            updated_at: '2026-12-07T10:00:00Z',
+            base: { ref: 'test', repo: { id: 300 } },
+            head: { sha: 'a'.repeat(40), repo: { id: 300 } },
+          },
+          {
+            number: 8,
+            state: 'open',
+            draft: true,
+            updated_at: '2026-12-07T11:00:00Z',
+            base: { ref: 'test', repo: { id: 300 } },
+            head: { sha: 'b'.repeat(40), repo: { id: 999 } },
+          },
+        ]);
+      return Response.json({ error: 'unexpected' }, { status: 404 });
+    });
+    await expect(fixture(fetchImpl).listOpenPullRequests('test')).resolves.toEqual([
+      {
+        number: 7,
+        draft: false,
+        updatedAtMs: Date.parse('2026-12-07T10:00:00Z'),
+        headSha: 'a'.repeat(40),
+      },
+    ]);
+  });
+
+  it('stops the sweep list when a pull request lacks draft, activity or head fields', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async (input) => {
+      const url = new URL(input instanceof Request ? input.url : input.toString());
+      if (url.pathname.endsWith('/access_tokens')) return tokenResponse();
+      return Response.json([
+        {
+          number: 7,
+          state: 'open',
+          base: { ref: 'test', repo: { id: 300 } },
+          head: { repo: { id: 300 } },
+        },
+      ]);
+    });
+    await expect(fixture(fetchImpl).listOpenPullRequests('test')).rejects.toMatchObject({
+      code: 'invalid_pull_request_list',
+    });
+  });
+
+  it('reads and creates pull request comments', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input.toString());
+      if (url.pathname.endsWith('/access_tokens')) return tokenResponse();
+      if (init?.method === 'POST' && url.pathname.endsWith('/issues/7/comments'))
+        return Response.json({ id: 55 }, { status: 201 });
+      if (url.pathname.endsWith('/issues/7/comments'))
+        return Response.json([
+          { id: 1, body: null, user: { id: 5, login: 'someone', type: 'User' } },
+          {
+            id: 2,
+            body: 'text',
+            user: { id: 90211, login: 'revealui-reviewer[bot]', type: 'Bot' },
+          },
+        ]);
+      return Response.json({ error: 'unexpected' }, { status: 404 });
+    });
+    const client = fixture(fetchImpl);
+    await expect(client.listIssueComments(7)).resolves.toEqual([
+      { id: 1, body: '', user: { id: 5, login: 'someone', type: 'User' } },
+      { id: 2, body: 'text', user: { id: 90211, login: 'revealui-reviewer[bot]', type: 'Bot' } },
+    ]);
+    await expect(client.createIssueComment(7, 'hello')).resolves.toBe(55);
+    await expect(client.createIssueComment(7, '')).rejects.toThrow('invalid issue comment');
+    await expect(client.createIssueComment(0, 'x')).rejects.toThrow('invalid issue comment');
   });
 
   it('fetches complete paginated changed-file evidence and reuses the short-lived token', async () => {

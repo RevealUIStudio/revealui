@@ -82,7 +82,7 @@ app.openapi(
     description:
       'Returns sessions from the Neon coordination_sessions table joined with agent info. ' +
       'Default scope is "active" (sessions with ended_at IS NULL). Empty result when ' +
-      'no daemon writes have landed yet — the surface is intentionally tolerant of ' +
+      'no daemon writes have landed yet; the surface is intentionally tolerant of ' +
       'the no-data case so admins can deploy this before any daemon is configured.',
     request: { query: SessionsQuery },
     responses: {

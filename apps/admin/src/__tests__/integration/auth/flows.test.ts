@@ -111,7 +111,13 @@ describe('Authentication Flow Integration', () => {
     it('creates a new user with a session token', async () => {
       const email = 'newuser@example.com';
 
-      (mockDb.limit as ReturnType<typeof vi.fn>).mockResolvedValueOnce([]);
+      (mockDb.limit as ReturnType<typeof vi.fn>)
+        // existing-email lookup
+        .mockResolvedValueOnce([])
+        // existing OAuth account lookup
+        .mockResolvedValueOnce([])
+        // createSession account status read (inactive accounts get no session)
+        .mockResolvedValueOnce([{ status: 'active', deletedAt: null }]);
       (mockDb.returning as ReturnType<typeof vi.fn>)
         // user insert
         .mockResolvedValueOnce([
@@ -120,6 +126,7 @@ describe('Authentication Flow Integration', () => {
             email,
             name: 'New User',
             passwordHash: 'hashed',
+            status: 'active',
             createdAt: new Date(),
             updatedAt: new Date(),
           },
@@ -261,15 +268,20 @@ describe('Authentication Flow Integration', () => {
       const password = 'Correct123!';
       const hash = await captureHashFromSignUp(password);
 
-      (mockDb.limit as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
-        {
-          id: 'u-si-1',
-          email: 'user@example.com',
-          password: hash,
-          emailVerified: true,
-          createdAt: new Date(),
-        },
-      ]);
+      (mockDb.limit as ReturnType<typeof vi.fn>)
+        // user lookup
+        .mockResolvedValueOnce([
+          {
+            id: 'u-si-1',
+            email: 'user@example.com',
+            password: hash,
+            status: 'active',
+            emailVerified: true,
+            createdAt: new Date(),
+          },
+        ])
+        // createSession account status read (inactive accounts get no session)
+        .mockResolvedValueOnce([{ status: 'active', deletedAt: null }]);
       (mockDb.returning as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
         {
           id: 's-si-1',

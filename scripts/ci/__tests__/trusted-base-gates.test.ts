@@ -38,6 +38,10 @@ describe('gate scripts execute from the base commit', () => {
       ['.github/workflows/security.yml', 'name: Dependency Review'],
       ['.github/workflows/no-submodules.yml', 'name: Submodule Audit'],
       ['.github/workflows/check-client-leaks.yml', 'name: Client / prospect name leak scan'],
+      [
+        '.github/workflows/check-client-leaks-publisher.yml',
+        '--name "Client / prospect name leak scan"',
+      ],
       ['.github/workflows/security-review-gate.yml', '--name "Security review gate"'],
       ['.github/workflows/docker.yml', 'name: Docker images'],
       ['.github/workflows/backflow-merge-method-guard.yml', 'name: Backflow merge-commit policy'],

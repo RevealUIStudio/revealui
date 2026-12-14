@@ -15,7 +15,7 @@ vi.mock('@revealui/config', () => ({ default: {} }));
 vi.mock('stripe', () => {
   // Constructable default (a bare vi.fn returns a fresh object under `new`)
   // carrying the static API_VERSION that getStripe reads.
-  const StripeMock = Object.assign(vi.fn(), { API_VERSION: '2026-04-22' });
+  const StripeMock = Object.assign(vi.fn(), { API_VERSION: '2026-11-18.endive' });
   return { default: StripeMock };
 });
 
