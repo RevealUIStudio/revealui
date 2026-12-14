@@ -23,7 +23,11 @@ describe('products roster honesty', () => {
 
   it('lists the honest public catalog without Fleet get-started copy', () => {
     expect(PRODUCTS_PAGE_HERO.subtitle.includes('RevealFleet')).toBe(false);
-    expect(PRODUCTS_PAGE_HERO.subtitle.includes('Pro Perpetual')).toBe(true);
+    expect(PRODUCTS_PAGE_HERO.subtitle.includes('Owner Edition')).toBe(true);
+    expect(PRODUCTS_PAGE_HERO.subtitle.includes('Pro Perpetual')).toBe(false);
+    expect(PRODUCTS_PAGE_HERO.subtitle).toBe(
+      'Choose a license for your self-hosted AI agent runtime. Compare Free, Pro, Max, Owner Edition and Enterprise.',
+    );
     expect(PRODUCTS_PAGE_HERO.subtitle.toLowerCase().includes('enterprise')).toBe(true);
     expect(PRODUCTS_PAGE_HERO.subtitle.includes('Contact sales')).toBe(false);
   });

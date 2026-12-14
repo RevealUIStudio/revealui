@@ -47,7 +47,7 @@ scripts/
 ├── cli/                       # CLIs built on BaseCLI
 │   ├── _base.ts               # BaseCLI / ExecutingCLI / DispatcherCLI abstractions
 │   ├── scripts.ts             # `pnpm scripts` — interactive script explorer
-│   └── release.ts             # `pnpm release` — planning/status/version management
+│   └── release.ts             # `pnpm release`: planning/status/version management
 ├── analyze/                   # Read-only audits (any-types, console, emdash, palette)
 │   └── __tests__/
 ├── validate/                  # Pass/fail validation gates (see validate/README.md)

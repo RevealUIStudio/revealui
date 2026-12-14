@@ -1,5 +1,6 @@
 import {
   AGENT_ROUTES,
+  AUDIT_LOG_SCHEMA,
   AUDIT_SIGNING,
   AUDIT_SIGNING_TEST,
   AUTH_SESSIONS,
@@ -113,8 +114,156 @@ export const claimsPart1: readonly ClaimEntry[] = [
   {
     file: 'site.ts',
     exportPath: 'SITE.brandTagline',
-    text: 'Build your business on software you can run yourself.',
+    text: 'Take the agents you built to production, on your own domain.',
     evidence: [LICENSE_MIT, OPEN_WEIGHT, SELF_HOST],
+  },
+  {
+    file: 'home.ts',
+    exportPath: 'HOME_HERO.seo.title',
+    proofGrade: 'behavior',
+    text: 'Self-Hosted AI Agents in Production | RevealUI',
+    evidence: [SELF_HOST, DEPLOY_TARGETS],
+  },
+  {
+    file: 'home.ts',
+    exportPath: 'HOME_HERO.seo.description',
+    proofGrade: 'behavior',
+    text: 'A self-hosted AI agent runtime that runs your agents, content, offers and payments on your own domain. For agencies and builders running agents in production.',
+    evidence: [SELF_HOST, COLLECTIONS, BILLING, AGENT_ROUTES, THIS_SITE],
+  },
+  {
+    file: 'home.ts',
+    exportPath: 'HOME_HERO.seo.ogTitle',
+    proofGrade: 'outcome',
+    text: 'Take the agents you built to production, on your own domain',
+    evidence: [SELF_HOST, AGENT_ROUTES],
+  },
+  {
+    file: 'home.ts',
+    exportPath: 'HOME_HERO.seo.ogDescription',
+    proofGrade: 'behavior',
+    text: 'RevealUI is a self-hosted AI agent runtime for agencies and builders. Memory, receipts, payments and runbooks, on infrastructure you control.',
+    evidence: [
+      SELF_HOST,
+      MEMORY,
+      BILLING,
+      { ...AUDIT_SIGNING, note: 'receipts: signed audit rows for supported agent actions' },
+      DEPLOY_TARGETS,
+    ],
+  },
+  {
+    file: 'home.ts',
+    exportPath: 'HOME_SECTIONS[0].heading',
+    proofGrade: 'behavior',
+    text: 'Built for agentic work that has to keep running',
+    evidence: [SELF_HOST, AGENT_ROUTES, MEMORY],
+  },
+  {
+    file: 'home.ts',
+    exportPath: 'HOME_SECTIONS[0].body',
+    proofGrade: 'behavior',
+    text: 'Agent memory on a database you control, and a record of every run.',
+    evidence: [
+      { ...MEMORY, note: 'agent memory on a database you control' },
+      { ...POSTGRES, note: 'the database is your own Postgres' },
+      { ...AUDIT_LOG_SCHEMA, note: 'a record of every run: audit_log rows for supported actions' },
+      {
+        ...AUDIT_SIGNING_TEST,
+        note: 'a record of every run: signed audit rows verify offline when the signing key is set',
+      },
+    ],
+  },
+  {
+    file: 'home.ts',
+    exportPath: 'HOME_SECTIONS[1].heading',
+    proofGrade: 'behavior',
+    text: "Deliver client agents on the client's domain",
+    evidence: [SELF_HOST, DEPLOY_TARGETS],
+  },
+  {
+    file: 'home.ts',
+    exportPath: 'HOME_SECTIONS[1].body',
+    proofGrade: 'behavior',
+    text: 'Each client gets their own domain, accounts and records. You hand over a runbook, not a shared login.',
+    evidence: [
+      { ...SELF_HOST, note: 'each deployment runs on its own domain and accounts' },
+      {
+        ...DEPLOY_TARGETS,
+        note: 'the deployment guide and runbook cover one deployment per domain',
+      },
+    ],
+  },
+  {
+    file: 'home.ts',
+    exportPath: 'HOME_SECTIONS[2].heading',
+    proofGrade: 'behavior',
+    text: 'See what your agents did yesterday',
+    evidence: [AUDIT_LOG_SCHEMA, AUDIT_SIGNING],
+  },
+  {
+    file: 'home.ts',
+    exportPath: 'HOME_SECTIONS[2].body',
+    proofGrade: 'behavior',
+    text: 'Agent tool calls and tasks leave receipts you can check.',
+    evidence: [
+      {
+        kind: 'code',
+        ref: 'apps/server/src/lib/agent-tool-audit.ts',
+        note: 'agent tool calls append audit_log receipts (agent:tool:called and denied)',
+      },
+      {
+        kind: 'code',
+        ref: 'apps/server/src/lib/agent-dispatcher.ts',
+        note: 'agent tasks append audit_log receipts (agent:task:started, completed, and failed)',
+      },
+      {
+        ...AUDIT_SIGNING,
+        note: 'those receipt rows are signed when REVEALUI_AUDIT_SIGNING_KEY is set. Production hosted and forge boot require the key. Signing is not on until the key is provisioned.',
+      },
+      AUDIT_SIGNING_TEST,
+      AUDIT_LOG_SCHEMA,
+    ],
+  },
+  {
+    file: 'home.ts',
+    exportPath: 'HOME_SECTIONS[3].heading',
+    proofGrade: 'behavior',
+    text: 'Adapters connect agents to the tools you already use',
+    evidence: [MCP_SERVERS, AGENT_ROUTES],
+  },
+  {
+    file: 'home.ts',
+    exportPath: 'HOME_SECTIONS[3].body',
+    proofGrade: 'behavior',
+    text: 'One Adapter covers one tool category, such as calendar, payments or CRM, with a receipt and a runbook for each action.',
+    evidence: [
+      {
+        ...MCP_SERVERS,
+        note: 'an Adapter is one integration between the runtime and one tool category',
+      },
+      { ...AUDIT_SIGNING, note: 'a receipt for each action when audit signing is configured' },
+      DEPLOY_TARGETS,
+    ],
+  },
+  {
+    file: 'home.ts',
+    exportPath: 'HOME_SECTIONS[4].heading',
+    proofGrade: 'behavior',
+    text: 'Run it yourself, or have the Studio set it up',
+    evidence: [SELF_HOST, THIS_SITE],
+  },
+  {
+    file: 'home.ts',
+    exportPath: 'HOME_SECTIONS[4].body',
+    proofGrade: 'behavior',
+    text: 'Self-host any tier. Owner Edition licenses it for your domain, yours to keep.',
+    evidence: [
+      {
+        ...SELF_HOST,
+        note: "Self-host any tier: the runtime can be deployed on the buyer's infrastructure",
+      },
+      { ...TIER_GATES, note: 'tier resolution for Free, Pro, Max and Enterprise entitlements' },
+    ],
   },
   {
     file: 'home.ts',
@@ -127,7 +276,7 @@ export const claimsPart1: readonly ClaimEntry[] = [
     file: 'home.ts',
     exportPath: 'HOME_HERO.h1',
     proofGrade: 'outcome',
-    text: 'Build your business on software you can run yourself.',
+    text: 'Take the agents you built to production, on your own domain.',
     evidence: [
       {
         kind: 'code',
@@ -137,7 +286,7 @@ export const claimsPart1: readonly ClaimEntry[] = [
       {
         kind: 'test',
         ref: 'apps/marketing/app/__tests__/hero-variant.test.ts#serves the L1 default hero by default',
-        note: 'locks the known-for H1 as the homepage default after Brand LOCK 2026-09-15',
+        note: 'locks the product H1 as the homepage default after the 2026-12-07 Joshua lock',
       },
       LICENSE_MIT,
       SELF_HOST,
@@ -167,15 +316,33 @@ export const claimsPart1: readonly ClaimEntry[] = [
     file: 'home.ts',
     exportPath: 'HOME_HERO.subtitle.sentence1',
     proofGrade: 'outcome',
-    text: 'RevealUI brings People, Content, Offers, Payments, and Agents into one self-hosted runtime.',
-    evidence: [SELF_HOST, COLLECTIONS, RBAC_ABAC, BILLING, AGENT_ROUTES],
+    text: 'RevealUI is a self-hosted AI agent runtime that runs your agents, content, offers and payments on your own domain.',
+    evidence: [SELF_HOST, COLLECTIONS, RBAC_ABAC, BILLING, AGENT_ROUTES, MEMORY],
   },
   {
     file: 'home.ts',
     exportPath: 'HOME_HERO.subtitle.sentence2',
     proofGrade: 'outcome',
-    text: 'Start with the MIT-licensed core. Add Pro for agent tools, memory, and MCP integrations.',
-    evidence: [LICENSE_MIT, TIER_GATES, AGENT_ROUTES, MEMORY, MCP_SERVERS],
+    text: 'Agent tool calls and tasks leave receipts you can check, and you keep control of your stack.',
+    evidence: [
+      {
+        kind: 'code',
+        ref: 'apps/server/src/lib/agent-tool-audit.ts',
+        note: 'agent tool calls append audit_log receipts (agent:tool:called and denied)',
+      },
+      {
+        kind: 'code',
+        ref: 'apps/server/src/lib/agent-dispatcher.ts',
+        note: 'agent tasks append audit_log receipts (agent:task:started, completed, and failed)',
+      },
+      {
+        ...AUDIT_SIGNING,
+        note: 'those receipt rows are signed when REVEALUI_AUDIT_SIGNING_KEY is set. Production hosted and forge boot require the key. Signing is not on until the key is provisioned.',
+      },
+      AUDIT_SIGNING_TEST,
+      AUDIT_LOG_SCHEMA,
+      SELF_HOST,
+    ],
   },
   {
     file: 'home.ts',
@@ -786,7 +953,7 @@ export const claimsPart1: readonly ClaimEntry[] = [
     file: 'products.ts',
     exportPath: 'PRODUCTS_PAGE_HERO.subtitle',
     proofGrade: 'outcome',
-    text: 'Choose a license for your self-hosted RevealUI runtime. Compare Free, Pro, Max, Enterprise, and Pro Perpetual.',
+    text: 'Choose a license for your self-hosted AI agent runtime. Compare Free, Pro, Max, Owner Edition and Enterprise.',
     evidence: [REPO, SELF_HOST, TIER_GATES],
   },
   {

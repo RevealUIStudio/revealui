@@ -8,7 +8,9 @@
  * the marketing app uses (see apps/marketing/app/lib/og.ts).
  */
 
-const SITE_TITLE = 'RevealUI Documentation';
+import { DOCS_SITE_TITLE, docsCanonicalUrl, docsDocumentTitle } from './route-paths';
+
+const SITE_TITLE = DOCS_SITE_TITLE;
 
 /** Mirrors the static default in index.html; keep the two in sync. */
 const DEFAULT_DESCRIPTION =
@@ -32,6 +34,10 @@ export interface DocHead {
   title?: string;
   /** Meta description. Omitted/empty = site default. */
   description?: string;
+  /** Override the live pathname for the canonical. Defaults to window.location.pathname. */
+  pathname?: string;
+  /** Not-found views: noindex, nofollow and no canonical. */
+  noindex?: boolean;
 }
 
 function setMeta(attr: 'name' | 'property', key: string, value: string): void {
@@ -44,10 +50,29 @@ function setMeta(attr: 'name' | 'property', key: string, value: string): void {
   el.setAttribute('content', value);
 }
 
-/** Set or remove `<meta name="robots" content="noindex, nofollow">`. */
+function setLink(rel: string, href: string): void {
+  let el = document.head.querySelector(`link[rel="${rel}"]`);
+  if (el === null) {
+    el = document.createElement('link');
+    el.setAttribute('rel', rel);
+    document.head.appendChild(el);
+  }
+  el.setAttribute('href', href);
+}
+
+function removeCanonical(): void {
+  document.head.querySelector('link[rel="canonical"]')?.remove();
+  document.head.querySelector('meta[property="og:url"]')?.remove();
+}
+
+/**
+ * Set or remove `<meta name="robots" content="noindex, nofollow">`. A noindex
+ * view also drops the canonical, so a missing page never names itself.
+ */
 export function setRobotsNoindex(on: boolean): void {
   if (on) {
     setMeta('name', 'robots', 'noindex, nofollow');
+    removeCanonical();
     return;
   }
   document.head.querySelector('meta[name="robots"]')?.remove();
@@ -56,7 +81,7 @@ export function setRobotsNoindex(on: boolean): void {
 /** Apply per-page head state; omitted fields restore the site defaults. */
 export function applyDocHead(head: DocHead = {}): void {
   const pageTitle = head.title?.trim() ?? '';
-  const fullTitle = pageTitle === '' ? SITE_TITLE : `${pageTitle} · RevealUI Docs`;
+  const fullTitle = docsDocumentTitle(pageTitle);
   const rawDescription = head.description?.trim() ?? '';
   const description = rawDescription === '' ? DEFAULT_DESCRIPTION : rawDescription;
   const ogImage = buildOgUrl(pageTitle === '' ? SITE_TITLE : pageTitle);
@@ -69,4 +94,12 @@ export function applyDocHead(head: DocHead = {}): void {
   setMeta('name', 'twitter:title', fullTitle);
   setMeta('name', 'twitter:description', description);
   setMeta('name', 'twitter:image', ogImage);
+
+  if (head.noindex === true) {
+    setRobotsNoindex(true);
+    return;
+  }
+  const canonical = docsCanonicalUrl(head.pathname ?? window.location.pathname);
+  setLink('canonical', canonical);
+  setMeta('property', 'og:url', canonical);
 }

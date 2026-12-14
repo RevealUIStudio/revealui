@@ -51,6 +51,7 @@ import { requireTaskQuota } from './middleware/task-quota.js';
 import { createTenantMembershipValidator, tenantMiddleware } from './middleware/tenant.js';
 import { a2aRoutes, wellKnownRoutes } from './routes/a2a.js';
 import adminCoordinationRoute from './routes/admin/coordination.js';
+import adminCrmRoute, { crmFlagGate } from './routes/admin/crm.js';
 import adminInferenceConfigRoute from './routes/admin/inference-config.js';
 import adminLocalAiStatusRoute from './routes/admin/local-ai-status.js';
 import adminMarginRoute from './routes/admin/margin.js';
@@ -639,6 +640,12 @@ const waitlistLimit = rateLimitMiddleware({
 app.use('/api/waitlist', waitlistLimit);
 app.use('/api/v1/waitlist', waitlistLimit);
 
+// Studio CRM (operator-only, REVEALUI_CRM_ENABLED default off): the flag gate
+// runs ahead of auth, tenant, entitlement and CSRF, so a disabled CRM is a 404
+// for every method and caller. The route module re-checks the flag.
+app.use('/api/admin/crm/*', crmFlagGate);
+app.use('/api/v1/admin/crm/*', crmFlagGate);
+
 // Populate session if present (non-blocking  -  sets user context for all API routes)
 const optionalAuth = authMiddleware({ required: false });
 app.use('/api/*', optionalAuth);
@@ -922,6 +929,12 @@ app.patch('/api/provenance/*', writeProtected);
 app.patch('/api/v1/provenance/*', writeProtected);
 app.delete('/api/provenance/*', writeProtected);
 app.delete('/api/v1/provenance/*', writeProtected);
+// Studio CRM: every method requires a session (the flag gate is mounted earlier).
+// The route module re-checks the flag and the operator.
+app.post('/api/admin/crm/*', writeProtected);
+app.post('/api/v1/admin/crm/*', writeProtected);
+app.patch('/api/admin/crm/*', writeProtected);
+app.patch('/api/v1/admin/crm/*', writeProtected);
 app.get('/api/admin/*', writeProtected);
 app.get('/api/v1/admin/*', writeProtected);
 app.get('/api/billing/metrics', writeProtected);
@@ -1194,6 +1207,7 @@ app.route('/api/admin/inference/config', adminInferenceConfigRoute);
 app.route('/api/admin/local-ai/status', adminLocalAiStatusRoute);
 app.route('/api/admin/margin', adminMarginRoute);
 app.route('/api/admin/coordination', adminCoordinationRoute);
+app.route('/api/admin/crm', adminCrmRoute);
 app.route('/api/analytics', analyticsRoute);
 app.route('/api/nudges', nudgesRoute);
 app.route('/api/devkit', devkitRoute);
@@ -1283,6 +1297,7 @@ app.route('/api/v1/admin/inference/config', adminInferenceConfigRoute);
 app.route('/api/v1/admin/local-ai/status', adminLocalAiStatusRoute);
 app.route('/api/v1/admin/margin', adminMarginRoute);
 app.route('/api/v1/admin/coordination', adminCoordinationRoute);
+app.route('/api/v1/admin/crm', adminCrmRoute);
 app.route('/api/v1/analytics', analyticsRoute);
 app.route('/api/v1/nudges', nudgesRoute);
 app.route('/api/v1/devkit', devkitRoute);

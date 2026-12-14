@@ -386,6 +386,13 @@
       "when": 1791371180001,
       "tag": "0054_review_controller_receipt_immutable",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797116369250,
+      "tag": "0055_crm_mvp_tables",
+      "breakpoints": true
     }
   ]
 }
