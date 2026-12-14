@@ -181,6 +181,11 @@
       "import": "./dist/generated/zod-schemas.js",
       "default": "./dist/generated/zod-schemas.js"
     },
+    "./queries/crm": {
+      "types": "./dist/queries/crm.d.ts",
+      "import": "./dist/queries/crm.js",
+      "default": "./dist/queries/crm.js"
+    },
     "./queries/tickets": {
       "types": "./dist/queries/tickets.d.ts",
       "import": "./dist/queries/tickets.js",
