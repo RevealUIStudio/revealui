@@ -30,17 +30,19 @@ function joinDescribedBy(
   return tokens.length > 0 ? tokens.join(' ') : undefined;
 }
 
+/** ARIA props FormField forwards to the wrapped input. */
+type FieldAriaProps = {
+  'aria-invalid'?: boolean | 'true' | 'false';
+  'aria-describedby'?: string;
+};
+
 function withFieldAria(
-  child: ReactElement,
+  child: ReactElement<FieldAriaProps>,
   ariaInvalid: boolean | 'true' | 'false' | undefined,
   ariaDescribedBy: string | undefined,
 ): ReactElement {
-  const props = child.props as { 'aria-describedby'?: string };
-  const describedBy = joinDescribedBy(props['aria-describedby'], ariaDescribedBy);
-  const next: {
-    'aria-invalid'?: boolean | 'true' | 'false';
-    'aria-describedby'?: string;
-  } = {};
+  const describedBy = joinDescribedBy(child.props['aria-describedby'], ariaDescribedBy);
+  const next: FieldAriaProps = {};
   if (ariaInvalid !== undefined) next['aria-invalid'] = ariaInvalid;
   if (describedBy) next['aria-describedby'] = describedBy;
   return cloneElement(child, next);
@@ -63,7 +65,7 @@ export function PasswordInput({
   'aria-invalid': ariaInvalid,
   'aria-describedby': ariaDescribedBy,
 }: PasswordInputProps) {
-  const control = isValidElement(children)
+  const control = isValidElement<FieldAriaProps>(children)
     ? withFieldAria(children, ariaInvalid, ariaDescribedBy)
     : children;
   return (
