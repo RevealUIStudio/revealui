@@ -35,8 +35,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  NODE_VERSION: "24"
-  PNPM_VERSION: "10.28.2"
+  NODE_VERSION: "26.15.0"
+  PNPM_VERSION: "12.29.0"
   # Production tokens are not workflow env. Environment secrets are visible
   # only to jobs that name the production environment. The ref guard, detect,
   # design verify, and summary jobs do not receive them.

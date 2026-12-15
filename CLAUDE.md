@@ -19,8 +19,8 @@ Agentic business runtime. People, content, offers, payments, and agents  -  pre-
 **Phase 5  -  Agent-First Infrastructure** (post-Phase 4). Active tracks live in the internal coordination hub's master plan; the in-repo `docs/MASTER_PLAN.md` is a retired pointer stub (public roadmap: `docs/ROADMAP.md`).
 
 ## Stack
-- React 19, Next.js 16 (admin), Vite (docs / marketing), Hono (server), Node 24, TypeScript 6
-- pnpm 10, Turborepo, Biome 2, Vitest 4
+- React 19, Next.js 16 (admin), Vite (docs / marketing), Hono (server), Node 26, TypeScript 6
+- pnpm 12, Turborepo, Biome 2, Vitest 4
 - Drizzle ORM (NeonDB), Tailwind CSS v4
 - Cloudflare R2 (S3-compatible object storage; Vercel Blob was retired)
 - Lexical (rich text), ElectricSQL (sync), Stripe (payments)

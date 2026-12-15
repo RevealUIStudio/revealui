@@ -34,10 +34,10 @@ Edit monorepo **`docs/`** only. Do **not** author under `apps/docs/public/*.md`
 
 ## Stack
 
-- React 19, Next.js 16, Node 24, TypeScript 6
+- React 19, Next.js 16, Node 26, TypeScript 6
 - Hono (REST API with OpenAPI), Drizzle ORM (NeonDB)
 - Stripe (payments), Tailwind CSS v4, Lexical (rich text), ElectricSQL (sync)
-- pnpm 10, Turborepo, Biome 2, Vitest 4
+- pnpm 12, Turborepo, Biome 2, Vitest 4
 
 ## Discovery URLs
 

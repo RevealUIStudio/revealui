@@ -12,7 +12,7 @@ export async function generateDevContainer(projectPath: string): Promise<void> {
   // Create devcontainer.json
   const devcontainerConfig = {
     name: 'RevealUI Development',
-    image: 'mcr.microsoft.com/devcontainers/typescript-node:24',
+    image: 'mcr.microsoft.com/devcontainers/typescript-node:26',
     features: {
       'ghcr.io/devcontainers/features/common-utils:2': {
         installZsh: true,
@@ -93,7 +93,7 @@ volumes:
   await fs.writeFile(path.join(devcontainerDir, 'docker-compose.yml'), dockerCompose, 'utf-8');
 
   // Create Dockerfile
-  const dockerfile = `FROM mcr.microsoft.com/devcontainers/typescript-node:24
+  const dockerfile = `FROM mcr.microsoft.com/devcontainers/typescript-node:26
 
 # Install additional tools
 RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \\
@@ -126,7 +126,7 @@ This directory contains the Dev Container configuration for RevealUI.
 
 ## What's Included
 
-- Node.js 24.13.0
+- Node.js 26.15.0
 - pnpm package manager
 - PostgreSQL 16 with pgvector
 - VS Code extensions:

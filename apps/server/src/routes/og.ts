@@ -48,7 +48,7 @@ import satori from 'satori';
 // in production; `vercel.json` `includeFiles` ships the colocated copy into the
 // function. In dev (tsx, running from src/) the colocated file does not exist,
 // so fall back to the node_modules copy. `import.meta.resolve` is sync in
-// Node 20.6+ (engines requires >=24.13).
+// Node 20.6+ (engines requires >=26.15.0).
 function readResvgWasm() {
   // Prefer the copy emitted next to the built bundle by copy-resvg-wasm
   // (dist/index_bg.wasm). Fall back to the node_modules copy in dev (tsx from

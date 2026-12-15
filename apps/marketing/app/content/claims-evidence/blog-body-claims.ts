@@ -3371,7 +3371,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/getting-started',
     exportPath: 'body.4',
-    text: '**Node.js 24+**  -  check with `node --version`',
+    text: '**Node.js 26.15.0+**  -  check with `node --version`',
     evidence: [
       { kind: 'code', ref: 'docs/blog/08-getting-started.md', note: 'body source paragraph 4' },
       {
@@ -3384,7 +3384,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/getting-started',
     exportPath: 'body.5',
-    text: '**pnpm 10+**  -  check with `pnpm --version` (install with `corepack enable && corepack prepare pnpm@latest --activate`)',
+    text: '**pnpm 12+**  -  check with `pnpm --version` (install with `corepack enable && corepack prepare pnpm@latest --activate`)',
     evidence: [
       { kind: 'code', ref: 'docs/blog/08-getting-started.md', note: 'body source paragraph 5' },
       {

@@ -7,7 +7,7 @@ import path from 'node:path';
 
 export async function generateDevbox(projectPath: string): Promise<void> {
   const devboxConfig = {
-    packages: ['nodejs@24.13.0', 'pnpm@10.28.2', 'postgresql@16', 'stripe-cli@latest'],
+    packages: ['nodejs@26.15.0', 'pnpm@12.29.0', 'postgresql@16', 'stripe-cli@latest'],
     shell: {
       init_hook: [
         'corepack enable',
