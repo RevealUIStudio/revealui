@@ -70,9 +70,10 @@ jobs:
             packages/security/src/
           sparse-checkout-cone-mode: false
 
+      # No version input: this job installs from the BASE commit's package.json,
+      # so pnpm must come from that file's packageManager pin. The action
+      # refuses a version input that differs from the pin.
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
-        with:
-          version: ${{ env.PNPM_VERSION }}
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:

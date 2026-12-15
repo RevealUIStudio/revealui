@@ -103,7 +103,7 @@ jobs:
 
       - name: Regenerate admin visual snapshots
         if: inputs.suite != 'showcase'
-        run: npx playwright test --project=chromium e2e/visual-snapshots.e2e.ts --update-snapshots
+        run: pnpm exec playwright test --project=chromium e2e/visual-snapshots.e2e.ts --update-snapshots
         env:
           CI: "true"
           SKIP_ENV_VALIDATION: "true"
@@ -125,7 +125,7 @@ jobs:
 
       - name: Regenerate showcase visual snapshots
         if: inputs.suite != 'admin'
-        run: npx playwright test --project=chromium e2e/showcase-visual.e2e.ts --update-snapshots
+        run: pnpm exec playwright test --project=chromium e2e/showcase-visual.e2e.ts --update-snapshots
         env:
           CI: "true"
           DOCS_BASE_URL: "http://localhost:3002"

@@ -112,7 +112,7 @@
     "db:seed:fleet-marketing-home": "node --import tsx scripts/seed-fleet-marketing-home-page.ts",
     "db:verify:pages-canonical": "dotenv -- node --import tsx scripts/migrations/verify-pages-canonical.ts",
     "db:setup-test": "node --import tsx scripts/dev-tools/test-database.ts",
-    "deploy": "node --import tsx scripts/gates/ops/deploy.ts",
+    "deploy:vercel": "node --import tsx scripts/gates/ops/deploy.ts",
     "deps:check": "syncpack lint",
     "deps:circular": "turbo run typecheck 2>&1 | grep -i circular || echo 'No circular dependencies detected'",
     "deps:fix": "syncpack fix && syncpack format",

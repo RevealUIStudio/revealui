@@ -123,7 +123,7 @@ jobs:
         env:
           FETCH_LICENSE: "false"
         run: |
-          npx --yes @cyclonedx/cdxgen@12.8.4 \
+          pnpm dlx @cyclonedx/cdxgen@12.8.4 \
             -t pnpm \
             -o sbom.json \
             --spec-version 1.6 \

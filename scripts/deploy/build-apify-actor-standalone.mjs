@@ -51,7 +51,7 @@ const outDir = path.join(pkgDir, '.apify-build');
 // @revealui/security (Ed25519 receipt signing) and @revealui/ai (agent-loop
 // LLM client). These are the ONLY source of truth for what the standalone
 // actor ships -- they must match the versions guardrail-2 actually reviewed
-// (revealui#2202, #2206, this PR). Do NOT resolve these from `npm view`:
+// (revealui#2202, #2206, this PR). Do NOT resolve these from `pnpm view`:
 // that floats to whatever is latest on the public registry at build time, so
 // the moment either package publishes a new version, an unreviewed build of
 // the signing surface would silently reach `apify push` with no CI gate and
@@ -68,7 +68,7 @@ const REVIEWED_VERSIONS = {
 };
 
 // Fallback pins for the two THIRD-PARTY deps (not on the guardrail-2
-// sensitive-path list), used only if the live `npm view` lookup below fails
+// sensitive-path list), used only if the live `pnpm view` lookup below fails
 // (e.g. no network). Last verified against the public npm registry 2026-07-26.
 const FALLBACK_VERSIONS = {
   apify: '3.7.2',
@@ -77,7 +77,7 @@ const FALLBACK_VERSIONS = {
 
 function resolveVersion(pkgName) {
   try {
-    const version = execFileSync('npm', ['view', pkgName, 'version'], {
+    const version = execFileSync('pnpm', ['view', pkgName, 'version'], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     }).trim();
@@ -85,9 +85,9 @@ function resolveVersion(pkgName) {
     return version;
   } catch (err) {
     const fallback = FALLBACK_VERSIONS[pkgName];
-    if (!fallback) throw new Error(`npm view ${pkgName} version failed and no fallback pin exists: ${err.message}`);
+    if (!fallback) throw new Error(`pnpm view ${pkgName} version failed and no fallback pin exists: ${err.message}`);
     console.warn(
-      `[build-apify-actor] npm view ${pkgName} version failed (${err.message}); using fallback pin ${fallback}`,
+      `[build-apify-actor] pnpm view ${pkgName} version failed (${err.message}); using fallback pin ${fallback}`,
     );
     return fallback;
   }
@@ -100,12 +100,12 @@ function resolveVersion(pkgName) {
 function warnIfPinIsStale(pkgName, pinnedVersion) {
   let latest;
   try {
-    latest = execFileSync('npm', ['view', pkgName, 'version'], {
+    latest = execFileSync('pnpm', ['view', pkgName, 'version'], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     }).trim();
   } catch (err) {
-    console.warn(`[build-apify-actor] drift check for ${pkgName} skipped (npm view failed: ${err.message})`);
+    console.warn(`[build-apify-actor] drift check for ${pkgName} skipped (pnpm view failed: ${err.message})`);
     return;
   }
   if (latest && latest !== pinnedVersion) {
@@ -174,7 +174,7 @@ const standalonePackageJson = {
   scripts: { start: 'node dist/main.js' },
   // @revealui/security and @revealui/ai are pinned EXACT to REVIEWED_VERSIONS
   // above (first-party, guardrail-2-reviewed integration -- see that constant
-  // for why they never resolve from `npm view`). apify + zod are third-party
+  // for why they never resolve from `pnpm view`). apify + zod are third-party
   // and use a normal caret range against whatever npm reports as latest.
   dependencies: {
     '@revealui/security': securityVersion,

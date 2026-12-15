@@ -111,7 +111,7 @@ jobs:
         run: |
           echo "Building DB package (with dependencies) for drizzle-kit schema check..."
           pnpm turbo build --filter=@revealui/db
-          DRIZZLE_REQUIRE_URL=false npx drizzle-kit generate --config=packages/db/drizzle.config.ts 2>&1 || true
+          DRIZZLE_REQUIRE_URL=false pnpm exec drizzle-kit generate --config=packages/db/drizzle.config.ts 2>&1 || true
           DRIFT=$(git diff --name-only -- packages/db/migrations/)
           NEW=$(git ls-files --others --exclude-standard -- packages/db/migrations/)
           if [ -n "$DRIFT" ] || [ -n "$NEW" ]; then
