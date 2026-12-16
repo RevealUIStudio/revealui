@@ -57,6 +57,13 @@ const DENIED_COMMANDS = [
   'git push.*--force',
   'git reset --hard',
   'git clean -fd',
+  // Environment disclosure (defense in depth only; the real control is the
+  // allowlisted child env in safe-env.ts and the hosted tool gate)
+  '(^|[;&|(`]|\\$\\()\\s*env(\\s|$)',
+  '\\bprintenv\\b',
+  '(^|[;&|(`]|\\$\\()\\s*export(\\s|$)',
+  '(^|[;&|(`]|\\$\\()\\s*set(\\s|$)',
+  '/proc/[^\\s]*/environ',
   // Credential access
   'cat.*\\.env',
   'cat.*id_rsa',

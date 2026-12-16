@@ -5,6 +5,7 @@
 import { execSync } from 'node:child_process';
 import { z } from 'zod/v4';
 import type { Tool, ToolResult } from '../base.js';
+import { buildSafeEnv } from './safe-env.js';
 import { getSafetyConfig, validateCommand } from './safety.js';
 
 /** Default timeout: 30 seconds */
@@ -54,12 +55,12 @@ export const shellExecTool: Tool = {
         maxBuffer: MAX_OUTPUT_BYTES,
         encoding: 'utf8',
         stdio: ['pipe', 'pipe', 'pipe'],
-        env: {
-          ...process.env,
+        // Allowlisted env only: never hand the server environment to a model-chosen command.
+        env: buildSafeEnv({
           // Prevent interactive prompts
           CI: 'true',
           FORCE_COLOR: '0',
-        },
+        }),
       });
 
       const trimmed = output.trim();

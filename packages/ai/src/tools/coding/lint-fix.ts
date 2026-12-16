@@ -10,6 +10,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod/v4';
 import type { Tool, ToolResult } from '../base.js';
+import { buildSafeEnv } from './safe-env.js';
 import { getSafetyConfig } from './safety.js';
 
 /** Default timeout: 60 seconds */
@@ -254,11 +255,11 @@ export const lintFixTool: Tool = {
         maxBuffer: MAX_OUTPUT_BYTES,
         encoding: 'utf8',
         stdio: ['pipe', 'pipe', 'pipe'],
-        env: {
-          ...process.env,
+        // Allowlisted env only: linters and their plugins must not see server secrets.
+        env: buildSafeEnv({
           FORCE_COLOR: '0',
           NO_COLOR: '1',
-        },
+        }),
       });
     } catch (err) {
       const execErr = err as {

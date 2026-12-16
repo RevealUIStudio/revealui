@@ -11,6 +11,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod/v4';
 import type { Tool, ToolResult } from '../base.js';
+import { buildSafeEnv } from './safe-env.js';
 import { getSafetyConfig } from './safety.js';
 
 /** Default timeout: 120 seconds (tests can be slow) */
@@ -55,28 +56,68 @@ function detectFramework(projectRoot: string): TestFramework {
   return 'unknown';
 }
 
-/** Validate that an argument is safe for shell use (no metacharacters) */
-function isSafeShellArg(arg: string): boolean {
-  return /^[\w./@-]+$/.test(arg);
+/**
+ * Validate a user-supplied argument. Only plain path or name characters are
+ * allowed, and a leading dash is refused so the value can never be read as an
+ * option by the test framework. Metacharacters are rejected, not stripped.
+ */
+export function isSafeArg(arg: string): boolean {
+  return /^[\w./@][\w./@-]*$/.test(arg) && !arg.split('/').includes('..');
 }
 
-function buildCommand(framework: TestFramework, file?: string, grep?: string): string {
-  const safeFile = file && isSafeShellArg(file) ? file : undefined;
-  const fileArg = safeFile ? ` ${safeFile}` : '';
-  const safeGrep = grep && isSafeShellArg(grep) ? grep : undefined;
-  const grepArg = safeGrep ? ` -t "${safeGrep}"` : '';
+export interface TestCommand {
+  /** Executable to run (no shell is involved) */
+  file: string;
+  /** Argument vector passed as-is to the executable */
+  args: string[];
+  /** Human-readable form for results and logs only; never executed */
+  display: string;
+}
 
+export type BuildTestCommandResult =
+  | { ok: true; command: TestCommand }
+  | { ok: false; error: string };
+
+/**
+ * Build the test command as an argument vector. Returns an error when file or
+ * grep contain anything outside the safe character set.
+ */
+export function buildTestCommand(
+  framework: TestFramework,
+  file?: string,
+  grep?: string,
+): BuildTestCommandResult {
+  if (file !== undefined && file !== '' && !isSafeArg(file)) {
+    return {
+      ok: false,
+      error: 'Invalid file argument: only letters, digits, . / @ _ - are allowed',
+    };
+  }
+  if (grep !== undefined && grep !== '' && !isSafeArg(grep)) {
+    return {
+      ok: false,
+      error: 'Invalid grep argument: only letters, digits, . / @ _ - are allowed',
+    };
+  }
+  const fileArgs = file ? [file] : [];
+  let args: string[];
+  let exe = 'npx';
   switch (framework) {
     case 'vitest':
-      return `npx vitest run${fileArg}${safeGrep ? ` --reporter=verbose` : ''} --no-color`;
+      args = ['vitest', 'run', ...fileArgs, ...(grep ? ['--reporter=verbose'] : []), '--no-color'];
+      break;
     case 'jest':
-      return `npx jest${fileArg}${grepArg} --no-color --forceExit`;
+      args = ['jest', ...fileArgs, ...(grep ? ['-t', grep] : []), '--no-color', '--forceExit'];
+      break;
     case 'mocha':
-      return `npx mocha${fileArg}${grepArg} --no-color`;
+      args = ['mocha', ...fileArgs, ...(grep ? ['-t', grep] : []), '--no-color'];
+      break;
     default:
       // Try pnpm test as fallback
-      return `pnpm test${fileArg ? ` -- ${fileArg.trim()}` : ''}`;
+      exe = 'pnpm';
+      args = ['test', ...(file ? ['--', file] : [])];
   }
+  return { ok: true, command: { file: exe, args, display: [exe, ...args].join(' ') } };
 }
 
 function parseVitestOutput(output: string): TestSummary {
@@ -183,14 +224,16 @@ interface RunResult {
  * process group; killing the negative pid (`-pgid`) reaps the whole tree.
  */
 function runCommand(
-  command: string,
+  command: TestCommand,
   opts: { cwd: string; timeoutMs: number; maxBuffer: number; env: NodeJS.ProcessEnv },
 ): Promise<RunResult> {
   return new Promise<RunResult>((resolve) => {
-    const child = spawn(command, {
+    // No shell: the executable and its argument vector are passed directly, so
+    // shell metacharacters in arguments are never interpreted.
+    const child = spawn(command.file, command.args, {
       cwd: opts.cwd,
       env: opts.env,
-      shell: true,
+      shell: false,
       detached: true, // own process group so the whole tree is killable
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -266,18 +309,23 @@ export const testRunnerTool: Tool = {
     const timeoutMs = Math.min(timeout ?? DEFAULT_TIMEOUT_MS, 300_000);
 
     const framework = detectFramework(config.projectRoot);
-    const command = buildCommand(framework, file, grep);
+    const built = buildTestCommand(framework, file, grep);
+    if (!built.ok) {
+      return { success: false, error: built.error };
+    }
+    const spec = built.command;
+    const command = spec.display;
 
-    const { stdout, stderr, exitCode, timedOut } = await runCommand(command, {
+    const { stdout, stderr, exitCode, timedOut } = await runCommand(spec, {
       cwd: config.projectRoot,
       timeoutMs,
       maxBuffer: MAX_OUTPUT_BYTES,
-      env: {
-        ...process.env,
+      // Allowlisted env only: the test process must not see server secrets.
+      env: buildSafeEnv({
         CI: 'true',
         FORCE_COLOR: '0',
         NODE_OPTIONS: '--experimental-vm-modules',
-      },
+      }),
     });
 
     if (timedOut) {

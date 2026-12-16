@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { z } from 'zod/v4';
 import type { Tool, ToolResult } from '../base.js';
+import { buildSafeEnv } from './safe-env.js';
 import { getSafetyConfig } from './safety.js';
 
 const GIT_OPERATIONS = ['status', 'diff', 'diff_full', 'log', 'blame', 'show', 'branch'] as const;
@@ -19,11 +20,11 @@ function runGit(args: string[], cwd: string): string {
     timeout: 15_000,
     maxBuffer: MAX_OUTPUT,
     encoding: 'utf8',
-    env: {
-      ...process.env,
+    // Allowlisted env only; no credentials or server secrets reach git or its hooks.
+    env: buildSafeEnv({
       GIT_TERMINAL_PROMPT: '0',
       GIT_PAGER: 'cat',
-    },
+    }),
   }).trim();
 }
 

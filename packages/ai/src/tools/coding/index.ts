@@ -75,6 +75,27 @@ export interface CodingToolsConfig {
   onToolAudit?: ToolIntegrityAuditHandler;
 }
 
+/**
+ * Tools that can write files, run processes or change the working tree.
+ * Everything not listed here only reads inside the project root.
+ */
+export const WRITE_CAPABLE_CODING_TOOLS = [
+  'file_write',
+  'file_edit',
+  'shell_exec',
+  'git_ops',
+  'test_runner',
+  'lint_fix',
+] as const;
+
+/**
+ * True when the process runs on Vercel. Hosted serverless functions must never
+ * expose write or exec tools, whatever the caller asked for.
+ */
+function isHostedRuntime(): boolean {
+  return Boolean(process.env.VERCEL);
+}
+
 /** All coding tools in registration order */
 const ALL_CODING_TOOLS: Tool[] = [
   fileReadTool,
@@ -113,6 +134,13 @@ export function createCodingTools(config: CodingToolsConfig): Tool[] {
     );
   } else {
     tools = [...ALL_CODING_TOOLS];
+  }
+
+  // Hard stop, independent of any caller: on a hosted (Vercel) runtime only
+  // read-only tools are ever returned, even when include asks for more.
+  if (isHostedRuntime()) {
+    const writeCapable = new Set<string>(WRITE_CAPABLE_CODING_TOOLS);
+    tools = tools.filter((t) => !writeCapable.has(t.name));
   }
 
   return maybeWrapToolsWithIntegrityAudit(tools, config.onToolAudit);

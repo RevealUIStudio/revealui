@@ -38,6 +38,7 @@ import {
 import { createAgentEventLoggerIfEnabled } from '../lib/ai-observability-wire.js';
 import { createSkillProviderIfEnabled } from '../lib/ai-skills-wire.js';
 import { createAuditStore } from '../lib/audit-signer.js';
+import { resolveCodingToolInclude, writeCodingToolsEnabled } from '../lib/coding-tool-policy.js';
 import { asLLMNotConfigured } from '../lib/llm-not-configured.js';
 import { currentLowTrustMode } from '../lib/low-trust-mode.js';
 import { commitPrincipalTrust, trustRefusalReason } from '../lib/low-trust-run.js';
@@ -321,9 +322,6 @@ app.openapi(agentStreamRoute, async (c) => {
     // admin tools unavailable  -  agent will work without them
   }
 
-  // Read-only coding tools allowed for free tier (local inference)
-  const readOnlyCodingTools = ['file_read', 'file_glob', 'file_grep', 'project_context'];
-
   // Load coding tools when mode is 'coding'
   let codingTools: unknown[] = [];
   if (mode === 'coding' && !blockCodingSurface) {
@@ -350,8 +348,10 @@ app.openapi(agentStreamRoute, async (c) => {
         const rawCoding = createCodingTools({
           projectRoot,
           allowedPaths: process.env.CODING_ALLOWED_PATHS?.split(','),
-          // Local (free tier): only read-only tools (no file_write, file_edit, shell_exec, git_ops)
-          ...(isLocalOnly && { include: readOnlyCodingTools }),
+          // Default deny: read-only tools unless an explicit self-host opt-in is set
+          // (REVEALUI_ENABLE_WRITE_CODING_TOOLS=true, not on Vercel, not hosted).
+          // Always an explicit list so a missing include never means all tools.
+          include: resolveCodingToolInclude({ isLocalOnly, env: process.env as EnvMap }),
           onToolAudit: streamToolAudit('coding'),
         }) as Array<{ name: string; execute: (params: unknown) => Promise<unknown> }>;
         codingTools = applyAgentToolGovernance(rawCoding, governanceCtx('coding'));
@@ -552,9 +552,11 @@ app.openapi(agentStreamRoute, async (c) => {
     ? '\n\nYou are in free tier mode. You can read and search code but cannot make edits, run commands, or perform git operations. Upgrade to Pro for full coding capabilities.'
     : '';
 
+  // Read-only unless the explicit self-host opt-in loaded the write-capable tools.
+  const readOnlyCoding = isLocalOnly || !writeCodingToolsEnabled(process.env as EnvMap);
   const codingInstructions =
     mode === 'coding'
-      ? isLocalOnly
+      ? readOnlyCoding
         ? `\n\nYou have access to read-only coding tools for understanding the project:
 - Reading files (file_read)
 - Searching the codebase (file_grep for content, file_glob for files)
