@@ -68,8 +68,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NODE_VERSION: "24"
-  PNPM_VERSION: "10.28.2"
+  NODE_VERSION: "26.15.0"
+  PNPM_VERSION: "12.29.0"
 
 jobs:
   changes:
@@ -340,7 +340,7 @@ jobs:
       # --max-failures=8: stale goldens fail every page. Without a cap, 127
       # tests * CI retries used to hit timeout-minutes and report cancelled.
       - name: Run showcase visual regression
-        run: npx playwright test --project=chromium --max-failures=8 e2e/showcase-visual.e2e.ts
+        run: pnpm exec playwright test --project=chromium --max-failures=8 e2e/showcase-visual.e2e.ts
         env:
           CI: "true"
           DOCS_BASE_URL: "http://localhost:3002"
@@ -414,7 +414,7 @@ jobs:
       # accessibility regression is as blocking as a visual one. If the first
       # adoption run is noisy, set SHOWCASE_A11Y_SOFT=1 LOCALLY, fix, then land.
       - name: Run showcase accessibility
-        run: npx playwright test --project=chromium e2e/showcase-a11y.e2e.ts
+        run: pnpm exec playwright test --project=chromium e2e/showcase-a11y.e2e.ts
         env:
           CI: "true"
           DOCS_BASE_URL: "http://localhost:3002"
@@ -479,7 +479,7 @@ jobs:
           curl -sf http://localhost:3000 > /dev/null 2>&1 || \
             (echo "::error::Marketing app failed to start within 120s" && exit 1)
       - name: Run marketing axe
-        run: npx playwright test --project=chromium e2e/marketing-a11y.e2e.ts
+        run: pnpm exec playwright test --project=chromium e2e/marketing-a11y.e2e.ts
         env:
           CI: "true"
           MARKETING_BASE_URL: "http://localhost:3000"

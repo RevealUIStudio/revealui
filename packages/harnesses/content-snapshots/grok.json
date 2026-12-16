@@ -36,7 +36,7 @@
     },
     {
       "relativePath": ".grok/commands/new-package.md",
-      "sha256": "f7a9cec2fe1eafbb13ce7c0c96f98bedab85a864085d7facd20a9b8ed17b8c2c"
+      "sha256": "a98f5b596dbcb5577512361066ffc47875e4daf6146ae1cade683e77f08e8aee"
     },
     {
       "relativePath": ".grok/commands/stripe-best-practices.md",
@@ -72,7 +72,7 @@
     },
     {
       "relativePath": ".grok/rules/monorepo.md",
-      "sha256": "b0864ce8e71e80b23b87a740c0b22d18b583b71c4150713c973a8225bad9c494"
+      "sha256": "dd51f4ef8cb082c14c5aa5c971829c7c599070c754cc42a1f1fc084bf9df4b31"
     },
     {
       "relativePath": ".grok/rules/npm-oidc-publish.md",

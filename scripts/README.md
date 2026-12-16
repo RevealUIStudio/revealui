@@ -56,7 +56,7 @@ scripts/
 │   ├── security-gate.ts       # `pnpm gate:security`
 │   ├── test-coverage-gate.ts  # `pnpm coverage:check`
 │   ├── types-gate.ts          # `pnpm gate:types`
-│   └── ops/deploy.ts          # `pnpm deploy`
+│   └── ops/deploy.ts          # `pnpm deploy:vercel`
 ├── setup/                     # DB init, Stripe/billing, staging secrets, MCP setup
 │   └── __tests__/
 ├── dev-tools/                 # Dev + integration test utilities (see dev-tools/README.md)

@@ -16,8 +16,8 @@ permissions:
   issues: write
 
 env:
-  NODE_VERSION: "24"
-  PNPM_VERSION: "10.28.2"
+  NODE_VERSION: "26.15.0"
+  PNPM_VERSION: "12.29.0"
 
 jobs:
   check:

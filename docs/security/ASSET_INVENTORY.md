@@ -32,7 +32,7 @@ This inventory covers the RevealUI open-core monorepo (MIT core packages + Fair 
 
 | ID | Service | Type | Framework | Port (dev) | Hosting | Environment | Owner | Data Classification | Status |
 |----|---------|------|-----------|------------|---------|-------------|-------|---------------------|--------|
-| SVC-001 | api | REST API | Hono (Node 24) | 3004 | Vercel Serverless | Production | Founder | Internal | Active |
+| SVC-001 | api | REST API | Hono (Node 26) | 3004 | Vercel Serverless | Production | Founder | Internal | Active |
 | SVC-002 | admin | Web Application | Next.js 16 | 4000 | Vercel | Production | Founder | Internal | Active |
 | SVC-003 | marketing | Marketing Site | Next.js | 3000 | Vercel | Production | Founder | Public | Active |
 | SVC-004 | docs | Documentation | Vite + React | 3002 | Vercel | Production | Founder | Public | Active |

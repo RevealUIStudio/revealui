@@ -51,8 +51,8 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
-  NODE_VERSION: "24"
-  PNPM_VERSION: "10.28.2"
+  NODE_VERSION: "26.15.0"
+  PNPM_VERSION: "12.29.0"
   TURBO_TOKEN: ${{ secrets.TURBO_TOKEN || secrets.VERCEL_TOKEN }}
   TURBO_TEAM: ${{ vars.TURBO_TEAM || 'revealuistudio' }}
   PNPM_INSTALL_FLAGS: "--frozen-lockfile"
@@ -924,7 +924,7 @@ jobs:
           exit 1
 
       - name: Run E2E smoke tests
-        run: npx playwright test --project=chromium e2e/smoke.e2e.ts
+        run: pnpm exec playwright test --project=chromium e2e/smoke.e2e.ts
         env:
           CI: "true"
           SKIP_ENV_VALIDATION: "true"
@@ -1041,7 +1041,7 @@ jobs:
           exit 1
 
       - name: Run accessibility tests (fail on critical violations)
-        run: npx playwright test --project=chromium e2e/accessibility.e2e.ts
+        run: pnpm exec playwright test --project=chromium e2e/accessibility.e2e.ts
         env:
           CI: "true"
           SKIP_ENV_VALIDATION: "true"
@@ -1149,7 +1149,7 @@ jobs:
           exit 1
 
       - name: Run visual regression tests
-        run: npx playwright test --project=chromium e2e/visual-snapshots.e2e.ts
+        run: pnpm exec playwright test --project=chromium e2e/visual-snapshots.e2e.ts
         env:
           CI: "true"
           SKIP_ENV_VALIDATION: "true"

@@ -21,8 +21,8 @@ Let's start the clock.
 
 Before you begin, make sure you have the following installed and ready:
 
-- **Node.js 24+**  -  check with `node --version`
-- **pnpm 10+**  -  check with `pnpm --version` (install with `corepack enable && corepack prepare pnpm@latest --activate`)
+- **Node.js 26.15.0+**  -  check with `node --version`
+- **pnpm 12+**  -  check with `pnpm --version` (install with `corepack enable && corepack prepare pnpm@latest --activate`)
 - **A Stripe account**  -  [test mode](https://dashboard.stripe.com/test/apikeys) is fine for this tutorial
 - **A NeonDB account**  -  the [free tier](https://neon.tech) works perfectly
 
@@ -42,7 +42,7 @@ The CLI walks you through an 8-step setup wizard:
 
 ```
 @revealui/cli  [1/8] Validating Node.js version...
-@revealui/cli  Node.js version: v24.13.0
+@revealui/cli  Node.js version: v26.15.0
 
 @revealui/cli  [2/8] Configure your project
 ? What is your project name? my-business

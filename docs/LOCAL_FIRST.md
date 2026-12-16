@@ -51,7 +51,7 @@ In the RevealUI directory:
 direnv allow
 ```
 
-The Nix flake activates: Node 24, pnpm 10, Biome, and all build dependencies are available without any other installs.
+The Nix flake activates: Node 26, pnpm 12, Biome, and all build dependencies are available without any other installs.
 
 ## Step 2  -  Local inference (inference snaps or Ollama)
 
