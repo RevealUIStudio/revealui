@@ -13,9 +13,15 @@ name: CI
 #   - Admin / server / packages / lockfile / workflows / Dockerfiles / e2e
 #     still run the full suite.
 #   - A same-repo promotion (head ref exactly test, base ref main) skips the
-#     expensive suite. promotion-gate stays the thin policy check. Any other
-#     pull request into main runs the full suite. Push to main still runs
-#     the production suite.
+#     expensive suite only with proof of green: the exact PR head SHA must
+#     have a successful push run on refs/heads/test (app 15368) with every
+#     required result check and every push-scheduled suite job green
+#     (scripts/ci/promotion-proof.mjs, run from the base commit). Without
+#     that proof, or on any API error, it runs the full suite. A proven
+#     promotion still runs Integration Tests and Coverage, which never run
+#     on a push to test. promotion-gate stays the thin policy check. Any
+#     other pull request into main runs the full suite. Push to main still
+#     runs the production suite.
 #   - Push-to-test on a SHA that is already a test-targeting PR head skips
 #     the expensive suite (kills PR + push double-fire). Concurrency stays
 #     ref-keyed so we do not cancel a required check on the same SHA
@@ -65,12 +71,21 @@ jobs:
     name: Detect expensive-suite paths
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # actions and checks read: the promotion proof reads push runs and their
+    # check runs for the PR head SHA.
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      checks: read
     outputs:
       full_suite: ${{ steps.detect.outputs.full_suite }}
       reason: ${{ steps.detect.outputs.reason }}
+      promotion_proven: ${{ steps.detect.outputs.promotion_proven }}
     steps:
       # Classifier is a gate. On a pull request, run the base commit's copy.
-      # The file list still comes from the pull request API below.
+      # The file list still comes from the pull request API below. The
+      # promotion proof and its check list come from the same base checkout.
       - name: Checkout trusted classifier
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
@@ -79,6 +94,8 @@ jobs:
           fetch-depth: 1
           sparse-checkout: |
             scripts/ci/expensive-suite.mjs
+            scripts/ci/promotion-proof.mjs
+            scripts/ci/required-check-result.mjs
           sparse-checkout-cone-mode: false
           path: trusted-classifier
 
@@ -94,16 +111,33 @@ jobs:
           BEFORE_SHA: ${{ github.event.before }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
+          REPO_ID: ${{ github.repository_id }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REPO_ID: ${{ github.event.pull_request.head.repo.id }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           full_suite=true
           reason=default
+          promotion_proven=false
 
           promotion="$(node trusted-classifier/scripts/ci/expensive-suite.mjs --promotion-skip | tr -d '\r\n')"
           if [ "$promotion" = "promote-pr" ]; then
-            full_suite=false
-            reason=promote-pr
+            # Skip only with proof of green on this exact SHA. Anything but the
+            # exact line "proven" (including a missing script or a crash)
+            # keeps the full suite.
+            proof="unproven: base commit has no promotion proof script"
+            if [ -f trusted-classifier/scripts/ci/promotion-proof.mjs ]; then
+              proof="$(node trusted-classifier/scripts/ci/promotion-proof.mjs | tail -n 1 | tr -d '\r')" || proof="unproven: promotion proof script failed"
+            fi
+            echo "promotion proof: ${proof}"
+            if [ "$proof" = "proven" ]; then
+              full_suite=false
+              reason=promote-pr
+              promotion_proven=true
+            else
+              reason=promote-pr-unproven
+            fi
           elif [ "$EVENT_NAME" = "push" ] && [ "$REF" = "refs/heads/test" ]; then
             covered_count="$(gh api "repos/${REPO}/commits/${SHA}/pulls" \
               -H "Accept: application/vnd.github.groot-preview+json" \
@@ -133,8 +167,9 @@ jobs:
           {
             echo "full_suite=${full_suite}"
             echo "reason=${reason}"
+            echo "promotion_proven=${promotion_proven}"
           } >> "$GITHUB_OUTPUT"
-          echo "full_suite=${full_suite} reason=${reason}"
+          echo "full_suite=${full_suite} reason=${reason} promotion_proven=${promotion_proven}"
 
   # ---------------------------------------------------------------------------
   # GAP-428: seed GHCR mirrors before any job that uses service containers.
@@ -143,7 +178,7 @@ jobs:
   ensure-ci-images:
     name: Ensure CI service images (GHCR)
     needs: changes
-    if: needs.changes.outputs.full_suite == 'true'
+    if: needs.changes.outputs.full_suite == 'true' || needs.changes.outputs.promotion_proven == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -495,7 +530,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [quality, ensure-ci-images, changes]
-    if: needs.changes.outputs.full_suite == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+    # A proven promotion still runs it: a push to test never does, so there is
+    # no push-run evidence for this suite.
+    if: (needs.changes.outputs.full_suite == 'true' || needs.changes.outputs.promotion_proven == 'true') && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
 
     services:
       postgres:
@@ -555,7 +592,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [quality, changes]
-    if: needs.changes.outputs.full_suite == 'true' && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
+    # A proven promotion still runs it: a push to test never does, so there is
+    # no push-run evidence for this suite.
+    if: (needs.changes.outputs.full_suite == 'true' || needs.changes.outputs.promotion_proven == 'true') && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
 
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -1437,6 +1476,7 @@ jobs:
           CHECK: integration
           CHANGES: ${{ needs.changes.result }}
           FULL_SUITE: ${{ needs.changes.outputs.full_suite }}
+          PROMOTION_PROVEN: ${{ needs.changes.outputs.promotion_proven }}
           RESULT: ${{ needs.test-integration.result }}
           EVENT_NAME: ${{ github.event_name }}
           REF: ${{ github.ref }}
@@ -1603,6 +1643,7 @@ jobs:
           CHECK: coverage
           CHANGES: ${{ needs.changes.result }}
           FULL_SUITE: ${{ needs.changes.outputs.full_suite }}
+          PROMOTION_PROVEN: ${{ needs.changes.outputs.promotion_proven }}
           RESULT: ${{ needs.coverage.result }}
           REF: ${{ github.ref }}
           BASE_REF: ${{ github.base_ref }}
