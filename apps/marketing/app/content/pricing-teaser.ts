@@ -35,7 +35,7 @@ export const PRICING_TEASER_TIERS: readonly TeaserTier[] = [
     features: [
       'Sign-in and permissions',
       'Content APIs and admin components',
-      'Offers and Stripe integration',
+      'Offers and payments processor integration',
       'Core packages use the MIT license.',
     ],
     cta: 'Start free',
@@ -84,7 +84,7 @@ export const PRICING_TEASER_FOOTER = {
   moreLabel: 'See full pricing →',
   moreHref: '/pricing',
   caption: {
-    prefix: 'Deploys to Vercel, Cloudflare, Fly, Hetzner, or self-host.',
+    prefix: 'Deploys to a cloud host, an edge platform, a VPS provider, or self-host.',
     code: 'pnpm build',
     suffix: 'produces a standard Node bundle.',
   },

@@ -52,7 +52,7 @@ describe('usePaymentIntent', () => {
     await view.rerender(
       createElement(Probe, {
         enabled: true,
-        acceptedSupportPolicyRevision: '2026-10-04',
+        acceptedSupportPolicyRevision: '2026-12-01',
         fetchImpl,
       }),
     );
@@ -68,7 +68,7 @@ describe('usePaymentIntent', () => {
       createElement(Probe, {
         enabled: true,
         tier: 'max',
-        acceptedSupportPolicyRevision: '2026-10-04',
+        acceptedSupportPolicyRevision: '2026-12-01',
         fetchImpl,
       }),
     );
@@ -76,7 +76,7 @@ describe('usePaymentIntent', () => {
     expect(fetchImpl).toHaveBeenCalledWith(
       '/api/billing/payment-intent',
       expect.objectContaining({
-        body: JSON.stringify({ tier: 'max', acceptedSupportPolicyRevision: '2026-10-04' }),
+        body: JSON.stringify({ tier: 'max', acceptedSupportPolicyRevision: '2026-12-01' }),
       }),
     );
     await view.unmount();

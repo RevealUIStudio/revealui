@@ -29,8 +29,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  NODE_VERSION: "24"
-  PNPM_VERSION: "10.28.2"
+  NODE_VERSION: "26.15.0"
+  PNPM_VERSION: "12.29.0"
   # CI runners must not execute dev-machine git hooks: the husky pre-push gate
   # fired on the "Push tags" step (run 27389106334) and ran the full repo gate
   # inside the release runner — an environment the admin test suite was never
@@ -123,7 +123,7 @@ jobs:
         env:
           FETCH_LICENSE: "false"
         run: |
-          npx --yes @cyclonedx/cdxgen@12.8.4 \
+          pnpm dlx @cyclonedx/cdxgen@12.8.4 \
             -t pnpm \
             -o sbom.json \
             --spec-version 1.6 \

@@ -1,5 +1,4 @@
 import { PAID_SUPPORT_POLICY } from '@revealui/contracts/public-catalog';
-import { SITE } from '../site.js';
 import {
   AUDIT_LOG_SCHEMA,
   AUTH_SESSIONS,
@@ -216,19 +215,19 @@ export const claimsPart5: readonly ClaimEntry[] = [
   {
     file: 'legal/sla.ts',
     exportPath: 'SLA_META.intro',
-    text: 'RevealUI Studio is a solo-operated company. This page states our support response targets and infrastructure uptime commitment, who they cover, and how to report an issue.',
+    text: 'RevealUI Studio is a solo-operated company. This page states our support terms, who they cover, and how to report an issue.',
     evidence: [LEGAL_SLA_CONTENT],
   },
   {
     file: 'legal/sla.ts',
     exportPath: 'SLA_SECTIONS[0].listItems[0]',
-    text: PAID_SUPPORT_POLICY.standardResponse,
+    text: PAID_SUPPORT_POLICY.emailResponse,
     evidence: [PAID_SUPPORT_POLICY_CONTENT, PAID_SUPPORT_POLICY_RENDERED_TEST, LEGAL_SLA_CONTENT],
   },
   {
     file: 'legal/sla.ts',
     exportPath: 'SLA_SECTIONS[0].listItems[1]',
-    text: PAID_SUPPORT_POLICY.criticalResponse,
+    text: PAID_SUPPORT_POLICY.priorityResponse,
     evidence: [PAID_SUPPORT_POLICY_CONTENT, PAID_SUPPORT_POLICY_RENDERED_TEST, LEGAL_SLA_CONTENT],
   },
   {
@@ -246,20 +245,26 @@ export const claimsPart5: readonly ClaimEntry[] = [
   },
   {
     file: 'legal/sla.ts',
+    exportPath: 'SLA_SECTIONS[0].paragraphs[2]',
+    text: PAID_SUPPORT_POLICY.transition,
+    evidence: [PAID_SUPPORT_POLICY_CONTENT, PAID_SUPPORT_POLICY_RENDERED_TEST, LEGAL_SLA_CONTENT],
+  },
+  {
+    file: 'legal/sla.ts',
     exportPath: 'SLA_SECTIONS[1].paragraphs[0]',
-    text: 'For the license validation endpoint and the download and release endpoint, we target 99% uptime, measured monthly. That allows about 7.3 hours of downtime in an average month.',
+    text: PAID_SUPPORT_POLICY.infrastructure,
     evidence: [LEGAL_SLA_CONTENT],
   },
   {
     file: 'legal/sla.ts',
     exportPath: 'SLA_SECTIONS[1].paragraphs[1]',
-    text: 'If you self-host RevealUI, this uptime commitment covers our infrastructure (license validation, downloads, and updates), not your infrastructure. Your deployment runs on servers you control, and its uptime is your responsibility.',
+    text: 'Your deployment is your responsibility.',
     evidence: [LEGAL_SLA_CONTENT],
   },
   {
     file: 'legal/sla.ts',
     exportPath: 'SLA_SECTIONS[1].paragraphs[2]',
-    text: 'A hosted RevealUI product beyond license and download infrastructure does not yet carry a published uptime commitment. When that changes, this page will say so.',
+    text: 'RevealUI does not publish an uptime target. When that changes, this page will say so first.',
     evidence: [LEGAL_SLA_CONTENT],
   },
   {
@@ -284,7 +289,7 @@ export const claimsPart5: readonly ClaimEntry[] = [
   {
     file: 'legal/sla.ts',
     exportPath: 'SLA_SECTIONS[3].paragraphs[0]',
-    text: 'If license validation or a hosted service fails, contact support with the error and affected deployment. Availability depends on the configured deployment and service providers. Our Terms explain subscription cancellation and continued use of acquired perpetual versions.',
+    text: 'If license validation or a hosted service fails, contact support with the error and affected deployment. Availability depends on the configured deployment and service providers. Our Terms explain subscription cancellation and continued use of versions you have already received.',
     evidence: [LEGAL_SLA_CONTENT],
   },
   {
@@ -486,7 +491,7 @@ export const claimsPart5: readonly ClaimEntry[] = [
   {
     file: 'legal/support.ts',
     exportPath: 'SUPPORT_SECTIONS[1].paragraphs[0]',
-    text: `Email ${SITE.emails.support}. ${PAID_SUPPORT_POLICY.standardResponse} ${PAID_SUPPORT_POLICY.criticalResponse} Complex issues may need multiple rounds of correspondence after that first response. Full detail is on our SLA page at https://revealui.com/sla.`,
+    text: `${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.priorityResponse} Complex issues may need multiple rounds of correspondence after that first response. ${PAID_SUPPORT_POLICY.transition} Full detail is at https://revealui.com/support-terms.`,
     evidence: [
       PAID_SUPPORT_POLICY_CONTENT,
       PAID_SUPPORT_POLICY_RENDERED_TEST,
@@ -613,7 +618,7 @@ export const claimsPart5: readonly ClaimEntry[] = [
   {
     file: 'legal/support.ts',
     exportPath: 'SUPPORT_SECTIONS[3].listItems[5]',
-    text: 'We do not provide live phone or video support at the Pro tier. Email-and-async only.',
+    text: 'We do not provide live phone or video support. Pro and Max include community support; email support covers Care and Owner Edition while renewed.',
     evidence: [LEGAL_SUPPORT_CONTENT],
   },
   {
@@ -678,7 +683,7 @@ export const claimsPart5: readonly ClaimEntry[] = [
   {
     file: 'legal/support.ts',
     exportPath: 'SUPPORT_SECTIONS[6].paragraphs[0]',
-    text: `Every paid tier has the same prospective response targets: ${PAID_SUPPORT_POLICY.summary}. We do not offer a faster staffed tier. Earlier agreements retain their stated support commitments.`,
+    text: `${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.priorityResponse} ${PAID_SUPPORT_POLICY.transition}`,
     evidence: [
       PAID_SUPPORT_POLICY_CONTENT,
       PAID_SUPPORT_POLICY_RENDERED_TEST,
@@ -689,7 +694,7 @@ export const claimsPart5: readonly ClaimEntry[] = [
   {
     file: 'legal/support.ts',
     exportPath: 'SUPPORT_SECTIONS[6].paragraphs[1]',
-    text: 'Enterprise customers who need a dedicated Slack channel, a named technical contact, or scheduled architecture reviews should contact us before purchase to confirm scope and timeline.',
+    text: 'Enterprise customers who need a named technical contact or scheduled architecture reviews should contact us before purchase to confirm scope and timeline.',
     evidence: [LEGAL_SUPPORT_CONTENT, LEGAL_SLA_CONTENT],
   },
   {
@@ -823,7 +828,7 @@ export const claimsPart5: readonly ClaimEntry[] = [
   {
     file: 'legal/terms.ts',
     exportPath: 'TERMS_SECTIONS[3].subsections[5].paragraph',
-    text: `${PAID_SUPPORT_POLICY.summary}. ${PAID_SUPPORT_POLICY.coverage} ${PAID_SUPPORT_POLICY.applicability} See https://revealui.com/support and https://revealui.com/sla for hours, scope, and contact details.`,
+    text: `${PAID_SUPPORT_POLICY.emailResponse} ${PAID_SUPPORT_POLICY.coverage} ${PAID_SUPPORT_POLICY.applicability} See https://revealui.com/support and https://revealui.com/support-terms for hours, scope, and contact details.`,
     evidence: [PAID_SUPPORT_POLICY_CONTENT, PAID_SUPPORT_POLICY_RENDERED_TEST, LEGAL_TERMS_CONTENT],
   },
   {

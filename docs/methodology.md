@@ -89,7 +89,7 @@ Hooks architecture detail: `~/.claude/rules/hooks-architecture.md` (private).
 | Layer | Canonical choice |
 |-------|-----------------|
 | Language | TypeScript strict mode, ES Modules |
-| Package manager | pnpm 10 (legacy npm only for historical packages) |
+| Package manager | pnpm 12 (legacy npm only for historical packages) |
 | Test runner | Vitest (not Jest) |
 | Linter/formatter | Biome (not ESLint/Prettier) |
 | Dev shell | Nix flakes + direnv |

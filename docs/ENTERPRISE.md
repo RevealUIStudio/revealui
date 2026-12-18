@@ -9,14 +9,14 @@ category: guide
 
 # Enterprise
 
-Enterprise is a **license plus studio support**. Contact sales / inquire — it is not a public monthly SKU and not a Studio-operated customer VM.
+Enterprise is a **license plus studio support**. Contact sales / inquire. It is not a public monthly SKU and not a Studio-operated customer VM.
 
 Canonical tier language lives in [What is RevealUI?](./WHAT_IS.md). This page is the public Enterprise path. It is not named Forge.
 
 ## What you buy
 
-- **License** — EdDSA-signed JWT, support, and Enterprise entitlements on admin.revealui.com.
-- **You self-host** — Studio does not operate a dedicated customer VM on `revealui.com` infrastructure. See [Deployment](./guides/deployment.md) and [Quick Start](./QUICK_START.md).
+- **License**: EdDSA-signed JWT, support, and Enterprise entitlements on admin.revealui.com.
+- **You self-host**. Studio does not operate a dedicated customer VM on `revealui.com` infrastructure. See [Deployment](./guides/deployment.md) and [Quick Start](./QUICK_START.md).
 
 ## Limits
 

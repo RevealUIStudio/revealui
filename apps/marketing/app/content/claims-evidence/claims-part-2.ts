@@ -67,13 +67,13 @@ export const claimsPart2: readonly ClaimEntry[] = [
   {
     file: 'pricing.ts',
     exportPath: 'PRICING_AGENT_X402.body',
-    text: 'The HTTP 402 (x402) payment rail ships in the code and stays off by default. Built on the open x402 standard, with a Coinbase-compatible facilitator implemented. It is not included today: X402_ENABLED is off, and this is not a live payments product until an operator turns the flag on.',
+    text: 'The HTTP 402 (x402) payment rail ships in the code and stays off by default. Built on the open x402 standard, with a standards-compatible payment facilitator implemented. It is not included today: X402_ENABLED is off, and this is not a live payments product until an operator turns the flag on.',
     evidence: [X402, X402_FACILITATOR],
   },
   {
     file: 'pricing.ts',
     exportPath: 'PRICING_AGENT_MCP.body',
-    text: 'N production MCP servers for any MCP-capable IDE (Cursor, Claude Code, Copilot, Zed, and others), including Stripe, Neon, Vercel, Playwright, Next.js DevTools, pages and offers, and email. First-party servers ship today. Discovery via marketplace.json and the servers list is a preview; the third-party catalog, charging, and payouts are not open. (interpolated: N from METRICS.mcpServers)',
+    text: 'N production MCP servers for any MCP-capable IDE or coding assistant, including servers for coding tools, payments, databases, app hosting, browser testing, email, and docs. First-party servers ship today. Discovery via marketplace.json and the servers list is a preview; the third-party catalog, charging, and payouts are not open. (interpolated: N from METRICS.mcpServers)',
     match: 'path',
     evidence: [MCP_SERVERS],
   },
@@ -116,7 +116,7 @@ export const claimsPart2: readonly ClaimEntry[] = [
   {
     file: 'pricing.ts',
     exportPath: 'SUBSCRIPTION_TIERS[0].features[5]',
-    text: 'Local AI inference (Inference Snaps / Ollama)',
+    text: 'Local AI inference (open-model runtimes)',
     evidence: [OPEN_WEIGHT],
   },
   {
@@ -157,12 +157,6 @@ export const claimsPart2: readonly ClaimEntry[] = [
   },
   {
     file: 'pricing.ts',
-    exportPath: 'SUBSCRIPTION_TIERS[1].features[14]',
-    text: PAID_SUPPORT_POLICY.summary,
-    evidence: [PAID_SUPPORT_POLICY_CONTENT, PAID_SUPPORT_POLICY_RENDERED_TEST, SLA_PAGE],
-  },
-  {
-    file: 'pricing.ts',
     exportPath: 'SUBSCRIPTION_TIERS[1].cta',
     text: 'Start your 7-day free trial',
     evidence: [TRIAL],
@@ -187,6 +181,13 @@ export const claimsPart2: readonly ClaimEntry[] = [
   },
   {
     file: 'pricing.ts',
+    exportPath: 'SUBSCRIPTION_TIERS[1].features[7]',
+    proofGrade: 'behavior',
+    text: 'Built-in payments processor integration',
+    evidence: [BILLING, TIER_GATES],
+  },
+  {
+    file: 'pricing.ts',
     exportPath: 'SUBSCRIPTION_TIERS[1].features[6]',
     text: 'Signed audit log plus downloadable Merkle roots you verify offline',
     evidence: [
@@ -205,12 +206,6 @@ export const claimsPart2: readonly ClaimEntry[] = [
     exportPath: 'SUBSCRIPTION_TIERS[2].features[4]',
     text: '50,000 agent tasks/month included',
     evidence: [TIER_LIMITS],
-  },
-  {
-    file: 'pricing.ts',
-    exportPath: 'SUBSCRIPTION_TIERS[2].features[5]',
-    text: PAID_SUPPORT_POLICY.summary,
-    evidence: [PAID_SUPPORT_POLICY_CONTENT, PAID_SUPPORT_POLICY_RENDERED_TEST, SLA_PAGE],
   },
   {
     file: 'pricing.ts',
@@ -239,8 +234,8 @@ export const claimsPart2: readonly ClaimEntry[] = [
   {
     file: 'pricing.ts',
     exportPath: 'SUBSCRIPTION_TIERS[3].features[6]',
-    text: PAID_SUPPORT_POLICY.summary,
-    evidence: [PAID_SUPPORT_POLICY_CONTENT, PAID_SUPPORT_POLICY_RENDERED_TEST, SLA_PAGE],
+    text: 'Support scope agreed before purchase',
+    evidence: [PAID_SUPPORT_POLICY_CONTENT, SLA_PAGE],
   },
   {
     file: 'pricing.ts',
@@ -263,7 +258,7 @@ export const claimsPart2: readonly ClaimEntry[] = [
   {
     file: 'pricing.ts',
     exportPath: 'PUBLIC_PERPETUAL_TIERS[0].features[3]',
-    text: PAID_SUPPORT_POLICY.summary,
+    text: PAID_SUPPORT_POLICY.emailResponse,
     evidence: [PAID_SUPPORT_POLICY_CONTENT, PAID_SUPPORT_POLICY_RENDERED_TEST, SLA_PAGE],
   },
   {
@@ -383,15 +378,25 @@ export const claimsPart2: readonly ClaimEntry[] = [
   {
     file: 'pricing-faq.ts',
     exportPath: 'PRICING_FAQS[8].answer',
-    text: 'Enterprise is a license. Contact us to inquire. See /sla for support and uptime commitments. (interpolated: SITE.emails.support)',
+    text: 'Enterprise is a license. Contact us to inquire. See /support-terms for support terms. (interpolated: SITE.emails.support)',
     match: 'path',
     evidence: [COMMERCIAL_POLICY, SLA_PAGE],
   },
   {
     file: 'pricing-faq.ts',
     exportPath: 'PRICING_FAQS[9].answer',
-    text: 'RevealUI Studio ships RevealFleet. RevealUI is the lead product and the buyable runtime on this site. RevealFleet sits with the tools you already use: Stripe, Neon, Vercel, GitHub, Google Calendar, Gmail, and a BYO model. The catalog is Free, Pro at $49, Max at $99, Enterprise by inquiry, and Pro Perpetual at $1,499. RevVault is encrypted secret management inside Pro. It is not a separate paid SKU.',
-    evidence: [REPO, COMMERCIAL_POLICY, PRICING_FALLBACKS, REVVAULT_REPO],
+    text: 'RevealUI Studio ships RevealFleet. RevealUI is the lead product and the buyable runtime on this site. RevealFleet sits with the tools you already use: payments, database, hosting, git, calendar, mail, and a BYO model. The catalog is Free, Pro at $49/mo or $470/yr, Max at $99/mo or $950/yr, and Owner Edition at $1,900 one-time, then $380/yr renewal. Enterprise is by inquiry. RevVault is encrypted secret management inside Pro. It is not a separate paid SKU.',
+    evidence: [
+      REPO,
+      COMMERCIAL_POLICY,
+      PRICING_FALLBACKS,
+      REVVAULT_REPO,
+      {
+        kind: 'test',
+        ref: 'apps/marketing/app/content/__tests__/pricing-faq.test.ts#matches studio honesty: family name, buyable RevealUI catalog, RevVault inside Pro',
+        note: 'locks the RevealFleet FAQ answer: catalog prices, Owner Edition, and RevVault inside Pro',
+      },
+    ],
   },
   {
     file: 'pricing-faq.ts',
@@ -407,23 +412,9 @@ export const claimsPart2: readonly ClaimEntry[] = [
   },
   {
     file: 'for-operators.ts',
-    exportPath: 'FOR_OPERATORS_HERO.h1Lines[0]',
-    proofGrade: 'outcome',
-    text: 'Consultation, Pilot, or Launch',
-    evidence: [COMMERCIAL_POLICY],
-  },
-  {
-    file: 'for-operators.ts',
-    exportPath: 'FOR_OPERATORS_HERO.h1Lines[1]',
-    proofGrade: 'outcome',
-    text: 'on infrastructure you own.',
-    evidence: [COMMERCIAL_POLICY],
-  },
-  {
-    file: 'for-operators.ts',
     exportPath: 'FOR_OPERATORS_HERO.subtitle',
     proofGrade: 'outcome',
-    text: 'Studio books Consultation, Pilot, and Launch on Google Calendar. The runtime stays on infrastructure you own. These SKUs live on revealuistudio.com, not on the product catalog.',
+    text: 'Humans buy Studio work at revealuistudio.com. Book an intro there. This product site sells install and license tiers. Studio does not operate a customer VM.',
     match: 'path',
     evidence: [COMMERCIAL_POLICY, SELF_HOST],
   },
@@ -523,30 +514,16 @@ export const claimsPart2: readonly ClaimEntry[] = [
   },
   {
     file: 'for-operators.ts',
+    exportPath: 'FOR_OPERATORS_PRICING.heading',
+    proofGrade: 'outcome',
+    text: 'Studio work is not listed here.',
+    evidence: [COMMERCIAL_POLICY],
+  },
+  {
+    file: 'for-operators.ts',
     exportPath: 'FOR_OPERATORS_PRICING.body',
     proofGrade: 'outcome',
-    text: 'Engagements are fixed-bid and start with a discovery call that scopes the work. The numbers below are starting points, not final quotes.',
-    evidence: [COMMERCIAL_POLICY],
-  },
-  {
-    file: 'for-operators.ts',
-    exportPath: 'FOR_OPERATORS_PRICING.rungs[0].body',
-    proofGrade: 'outcome',
-    text: 'A scoped session with the founder. Booked on Google Calendar. This SKU lives on revealuistudio.com, not on the product catalog.',
-    evidence: [COMMERCIAL_POLICY],
-  },
-  {
-    file: 'for-operators.ts',
-    exportPath: 'FOR_OPERATORS_PRICING.rungs[1].body',
-    proofGrade: 'outcome',
-    text: 'One site on your domain and one receipted action you operate. Includes 1 Adapter. Stage B is included. You keep it. The domain pack is included. Credits 100% to Launch if you start Launch within 45 days of Pilot start. This SKU lives on revealuistudio.com, not on the product catalog.',
-    evidence: [COMMERCIAL_POLICY, SELF_HOST],
-  },
-  {
-    file: 'for-operators.ts',
-    exportPath: 'FOR_OPERATORS_PRICING.rungs[2].body',
-    proofGrade: 'outcome',
-    text: 'Architecture work happens inside Launch, with a runbook and 30-day async stabilization. Up to 3 Adapters included. Half now, half on delivery. This SKU lives on revealuistudio.com, not on the product catalog.',
+    text: 'Humans buy Studio work at revealuistudio.com. Book an intro there. This product site sells install and license tiers. Studio does not operate a customer VM.',
     evidence: [COMMERCIAL_POLICY],
   },
   {
@@ -662,7 +639,7 @@ export const claimsPart2: readonly ClaimEntry[] = [
     file: 'for-operators.ts',
     exportPath: 'FOR_OPERATORS_FAQ.items[3].answer',
     proofGrade: 'behavior',
-    text: '(interpolated: engagement prices from AGENCY_ENGAGEMENT_LADDER)',
+    text: 'Humans buy Studio work at revealuistudio.com. Book an intro there. This product site sells install and license tiers. Studio does not operate a customer VM.',
     match: 'path',
     evidence: [COMMERCIAL_POLICY],
   },

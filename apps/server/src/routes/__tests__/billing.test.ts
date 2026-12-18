@@ -322,10 +322,10 @@ describe('purchase support policy acceptance', () => {
       expect(res.status).toBe(200);
       const session = mockCheckoutSessionsCreate.mock.calls[0]?.[0];
       expect(session.custom_text.submit.message).toContain('By completing this purchase');
-      expect(session.custom_text.submit.message).toContain('2026-10-04');
+      expect(session.custom_text.submit.message).toContain('2026-12-01');
       expect(session.custom_text.submit.message).toContain('no backup support staff');
-      expect(session.metadata.support_policy_revision).toBe('2026-10-04');
-      expect(session.subscription_data.metadata.support_policy_revision).toBe('2026-10-04');
+      expect(session.metadata.support_policy_revision).toBe('2026-12-01');
+      expect(session.subscription_data.metadata.support_policy_revision).toBe('2026-12-01');
     },
   );
 
@@ -344,13 +344,13 @@ describe('purchase support policy acceptance', () => {
     const res = await createApp().request(
       post('/payment-intent', {
         tier: 'pro',
-        acceptedSupportPolicyRevision: '2026-10-04',
+        acceptedSupportPolicyRevision: '2026-12-01',
       }),
     );
     expect(res.status).toBe(200);
     expect(mockSubscriptionsCreate.mock.calls[0]?.[0].metadata).toEqual(
       expect.objectContaining({
-        support_policy_revision: '2026-10-04',
+        support_policy_revision: '2026-12-01',
         support_policy_acceptance: 'inline_explicit',
       }),
     );
@@ -371,13 +371,13 @@ describe('purchase support policy acceptance', () => {
         latest_invoice: { payment_intent: { client_secret: 'pi_retry' } },
       });
       const app = createApp();
-      const body = { tier: 'pro', acceptedSupportPolicyRevision: '2026-10-04' };
+      const body = { tier: 'pro', acceptedSupportPolicyRevision: '2026-12-01' };
       vi.setSystemTime(new Date('2026-10-05T04:00:00Z'));
       expect((await app.request(post('/payment-intent', body))).status).toBe(200);
       vi.setSystemTime(new Date('2026-10-05T04:01:00Z'));
       expect((await app.request(post('/payment-intent', body))).status).toBe(200);
       expect(mockSubscriptionsCreate.mock.calls[1]).toEqual(mockSubscriptionsCreate.mock.calls[0]);
-      expect(mockSubscriptionsCreate.mock.calls[0]?.[1].idempotencyKey).toContain('2026-10-04');
+      expect(mockSubscriptionsCreate.mock.calls[0]?.[1].idempotencyKey).toContain('2026-12-01');
     } finally {
       vi.useRealTimers();
     }
@@ -395,12 +395,12 @@ describe('purchase support policy acceptance', () => {
       const res = await createApp().request(post(path, { tier: 'pro' }));
       expect(res.status).toBe(200);
       const session = mockCheckoutSessionsCreate.mock.calls[0]?.[0];
-      expect(session.custom_text.submit.message).toContain('2026-10-04');
+      expect(session.custom_text.submit.message).toContain('2026-12-01');
       expect(session.custom_text.submit.message).toContain(
         'Earlier accepted agreements retain their commitments',
       );
-      expect(session.metadata.support_policy_revision).toBe('2026-10-04');
-      expect(session.payment_intent_data.metadata.support_policy_revision).toBe('2026-10-04');
+      expect(session.metadata.support_policy_revision).toBe('2026-12-01');
+      expect(session.payment_intent_data.metadata.support_policy_revision).toBe('2026-12-01');
     },
   );
 });

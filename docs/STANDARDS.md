@@ -1874,7 +1874,7 @@ jobs:
       - uses: pnpm/action-setup@v2
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '26.15.0'
 
       - run: pnpm install
       - run: pnpm --filter dev build

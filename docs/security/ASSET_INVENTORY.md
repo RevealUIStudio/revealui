@@ -32,7 +32,7 @@ This inventory covers the RevealUI open-core monorepo (MIT core packages + Fair 
 
 | ID | Service | Type | Framework | Port (dev) | Hosting | Environment | Owner | Data Classification | Status |
 |----|---------|------|-----------|------------|---------|-------------|-------|---------------------|--------|
-| SVC-001 | api | REST API | Hono (Node 24) | 3004 | Vercel Serverless | Production | Founder | Internal | Active |
+| SVC-001 | api | REST API | Hono (Node 26) | 3004 | Vercel Serverless | Production | Founder | Internal | Active |
 | SVC-002 | admin | Web Application | Next.js 16 | 4000 | Vercel | Production | Founder | Internal | Active |
 | SVC-003 | marketing | Marketing Site | Next.js | 3000 | Vercel | Production | Founder | Public | Active |
 | SVC-004 | docs | Documentation | Vite + React | 3002 | Vercel | Production | Founder | Public | Active |
@@ -46,7 +46,7 @@ This inventory covers the RevealUI open-core monorepo (MIT core packages + Fair 
 |----|---------|---------|----------|---------------------|
 | PKG-001 | @revealui/core | Admin engine, REST API, auth, rich text, plugins | npm | Public |
 | PKG-002 | @revealui/contracts | Zod schemas + TypeScript types (single source of truth) | npm | Public |
-| PKG-003 | @revealui/db | Drizzle ORM schema (124 tables) on NeonDB (Postgres) | npm | Public |
+| PKG-003 | @revealui/db | Drizzle ORM schema (128 tables) on NeonDB (Postgres) | npm | Public |
 | PKG-004 | @revealui/auth | Session auth, password reset, rate limiting | npm | Public |
 | PKG-005 | @revealui/presentation | 68 native UI components (Tailwind v4) | npm | Public |
 | PKG-006 | @revealui/router | Lightweight file-based router with SSR | npm | Public |
@@ -82,7 +82,7 @@ This inventory covers the RevealUI open-core monorepo (MIT core packages + Fair 
 
 ### 3.1 Data Categories by Store
 
-**NeonDB (DS-001):** Primary relational data across 124 tables.
+**NeonDB (DS-001):** Primary relational data across 128 tables.
 - User accounts, profiles, and PII (email, name)
 - Session tokens and password hashes (bcrypt, 12 rounds)
 - Content (pages, products, collections)
@@ -128,7 +128,7 @@ This inventory covers the RevealUI open-core monorepo (MIT core packages + Fair 
 | ID | Tool | Type | Trigger | Workflow File | Purpose |
 |----|------|------|---------|---------------|---------|
 | SEC-001 | GitHub Actions (CI) | CI/CD Orchestration | Push/PR to test, main | `ci.yml` | Quality gate: lint, typecheck, test, build |
-| SEC-002 | GitHub Actions (Deploy) | Deployment | Push to main, manual dispatch | `deploy.yml` | Production deployment to Vercel |
+| SEC-002 | GitHub Actions (Deploy) | Deployment | Push to main; manual dispatch of refs/heads/main only | `deploy.yml` | Production deployment to Vercel |
 | SEC-003 | GitHub Actions (Deploy Test) | Deployment | Manual dispatch | `deploy-test.yml` | Staging preview deployments |
 | SEC-004 | GitHub Actions (Release) | Package Publishing | Manual dispatch | `release.yml` | npm OIDC publish with SLSA B2 provenance |
 | SEC-005 | GitHub Actions (Release Canary) | Canary Publishing | Push to test | `release-canary.yml` | **DECOMMISSIONED 2026-05-20** — canary publish dropped, 2FA-bypass NPM_TOKEN retired |

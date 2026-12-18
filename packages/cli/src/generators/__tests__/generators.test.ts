@@ -146,13 +146,13 @@ describe('generateDevbox', () => {
   it('includes required Node.js package', async () => {
     await generateDevbox('/tmp/my-app');
     const content = JSON.parse(mockWriteFile.mock.calls[0][1] as string);
-    expect(content.packages).toContain('nodejs@24.13.0');
+    expect(content.packages).toContain('nodejs@26.15.0');
   });
 
   it('includes pnpm package', async () => {
     await generateDevbox('/tmp/my-app');
     const content = JSON.parse(mockWriteFile.mock.calls[0][1] as string);
-    expect(content.packages).toContain('pnpm@10.28.2');
+    expect(content.packages).toContain('pnpm@12.29.0');
   });
 
   it('includes postgresql package', async () => {

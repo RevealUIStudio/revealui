@@ -34,10 +34,10 @@ Edit monorepo **`docs/`** only. Do **not** author under `apps/docs/public/*.md`
 
 ## Stack
 
-- React 19, Next.js 16, Node 24, TypeScript 6
+- React 19, Next.js 16, Node 26, TypeScript 6
 - Hono (REST API with OpenAPI), Drizzle ORM (NeonDB)
 - Stripe (payments), Tailwind CSS v4, Lexical (rich text), ElectricSQL (sync)
-- pnpm 10, Turborepo, Biome 2, Vitest 4
+- pnpm 12, Turborepo, Biome 2, Vitest 4
 
 ## Discovery URLs
 
@@ -51,12 +51,10 @@ Edit monorepo **`docs/`** only. Do **not** author under `apps/docs/public/*.md`
 
 ## MCP Servers
 
-14 MCP servers ship with RevealUI — ground-truth count from `packages/mcp/src/servers/`, enforced by `pnpm validate:claims`:
+12 MCP servers ship with RevealUI. The ground-truth count is the keys in the `SERVERS` map in `packages/mcp/src/cli.ts` (what `revealui-mcp` launches), enforced by `pnpm validate:claims`:
 
-**External integrations:** Stripe, Neon, Vercel, Playwright (the Supabase MCP adapter was removed; agent database tooling uses Neon MCP — see `docs/ARCHITECTURE.md`)
-**Developer tools:** Code Validator, Contracts Introspection, RevealUI Docs, Next.js DevTools
-**RevealUI-native:** Content, Email, Memory, Knowledge Graph, Stripe-RevealUI
-**Adapter framework:** (shared across the above)
+**Launchable servers:** contracts, docs, knowledge-graph, neon, next-devtools, playwright, revealui-content, revealui-email, revealui-memory, revealui-stripe, stripe, and vercel.
+**Not in the launcher:** `adapter.ts` (a base class) and `code-validator.ts` (repo-only, excluded from the build).
 
 Full details in `docs/PRO.md`.
 
@@ -80,6 +78,16 @@ Full details in `docs/PRO.md`.
 ```bash
 npm create revealui
 ```
+
+## Merging into test
+
+Feature pull requests into `test` use merge commits only:
+
+```bash
+gh pr merge <number> --merge
+```
+
+Never pass `--squash`, `--rebase`, `--admin`, or `--auto`.
 
 ---
 

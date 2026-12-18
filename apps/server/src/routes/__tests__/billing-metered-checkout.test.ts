@@ -372,7 +372,7 @@ describe('POST /checkout — session metadata (license-issuance contract)', () =
     expect(sessionArgs.metadata).toEqual({
       tier: 'pro',
       revealui_user_id: 'user-metered',
-      support_policy_revision: '2026-10-04',
+      support_policy_revision: '2026-12-01',
       support_policy_acceptance: 'checkout_completion',
     });
     // subscription_data.metadata must stay in lockstep (durable fallback source).
@@ -380,7 +380,7 @@ describe('POST /checkout — session metadata (license-issuance contract)', () =
     expect(subData.metadata).toEqual({
       tier: 'pro',
       revealui_user_id: 'user-metered',
-      support_policy_revision: '2026-10-04',
+      support_policy_revision: '2026-12-01',
       support_policy_acceptance: 'checkout_completion',
     });
   });
@@ -397,7 +397,7 @@ describe('POST /checkout — session metadata (license-issuance contract)', () =
     expect(sessionArgs.metadata).toEqual({
       tier: 'max',
       revealui_user_id: 'user-metered',
-      support_policy_revision: '2026-10-04',
+      support_policy_revision: '2026-12-01',
       support_policy_acceptance: 'checkout_completion',
     });
   });

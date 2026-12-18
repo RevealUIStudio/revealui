@@ -23,21 +23,22 @@ export const METRICS = {
   /** Packages in `packages/` directories. Source: claim-drift countPackages. */
   packages: 33,
   /** Apps in `apps/`. Source: claim-drift countApps. */
-  apps: 6,
+  apps: 7,
   /** Workspaces (packages + apps). Source: claim-drift countWorkspaces. */
-  workspaces: 39,
+  workspaces: 40,
   /** Test files across the monorepo. Source: claim-drift countTestFiles. */
-  testFiles: 1470,
+  testFiles: 1571,
   /** UI components in `packages/presentation/`. Source: claim-drift countUIComponents. */
   uiComponents: 68,
   /**
-   * MCP servers in `packages/mcp/src/servers/*.ts` (excluding underscore-prefixed
-   * utilities). Includes `adapter.ts` (BaseAdapter + Vercel/Stripe/Neon concrete
-   * adapter subclasses). Source: claim-drift countMCPServers.
+   * MCP servers the product launches via revealui-mcp. Source: claim-drift
+   * countMCPServers, which counts keys in packages/mcp/src/cli.ts SERVERS.
+   * code-validator is repo-only and is not in the launcher. adapter.ts is a
+   * base class, not a server.
    */
-  mcpServers: 14,
+  mcpServers: 12,
   /** Drizzle pgTable declarations across packages/db/src/schema/. Source: claim-drift countDbTables. */
-  dbTables: 124,
+  dbTables: 128,
   /** License split. Source: claim-drift licenseSplit. */
   licenseSplit: {
     /** MIT-licensed packages. */
@@ -53,7 +54,7 @@ export type Metrics = typeof METRICS;
 
 export const SITE = {
   brand: 'RevealUI',
-  brandTagline: 'Build your business on software you can run yourself.',
+  brandTagline: 'Take the agents you built to production, on your own domain.',
   urls: {
     signup: 'https://admin.revealui.com/signup',
     admin: 'https://admin.revealui.com',

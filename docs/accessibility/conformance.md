@@ -758,7 +758,7 @@ Documentation: https://docs.revealui.com/showcase/split-auth-layout
 - WCAG 2.2 1.3.1 Info and Relationships
 - WCAG 2.2 1.4.3 Contrast (Minimum)
 
-**Notes** Set --tenant-brand-on when using a custom brand surface so brand text meets contrast.
+**Notes** Set --tenant-brand-on when using a tenant brand surface so brand text meets contrast.
 
 ### Stacked Layout
 

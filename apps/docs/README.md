@@ -19,7 +19,7 @@ Publish plane: `scripts/docs-publish.mjs` + Vite `docs-publish` plugin.
 - **Build:** emits the same set into `dist/` for static hosting
 - **Visibility:** fail-closed frontmatter (`scripts/served-docs.mjs`)
 
-See `public/DOCS-PUBLISH-PLANE.txt` and  
+See `PUBLISH-PLANE.txt` and  
 `docs/decisions/2026-07-29-docs-publish-plane-virtual-serve.md`.
 
 ## Features

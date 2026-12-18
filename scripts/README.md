@@ -47,7 +47,7 @@ scripts/
 ├── cli/                       # CLIs built on BaseCLI
 │   ├── _base.ts               # BaseCLI / ExecutingCLI / DispatcherCLI abstractions
 │   ├── scripts.ts             # `pnpm scripts` — interactive script explorer
-│   └── release.ts             # `pnpm release` — planning/status/version management
+│   └── release.ts             # `pnpm release`: planning/status/version management
 ├── analyze/                   # Read-only audits (any-types, console, emdash, palette)
 │   └── __tests__/
 ├── validate/                  # Pass/fail validation gates (see validate/README.md)
@@ -56,7 +56,7 @@ scripts/
 │   ├── security-gate.ts       # `pnpm gate:security`
 │   ├── test-coverage-gate.ts  # `pnpm coverage:check`
 │   ├── types-gate.ts          # `pnpm gate:types`
-│   └── ops/deploy.ts          # `pnpm deploy`
+│   └── ops/deploy.ts          # `pnpm deploy:vercel`
 ├── setup/                     # DB init, Stripe/billing, staging secrets, MCP setup
 │   └── __tests__/
 ├── dev-tools/                 # Dev + integration test utilities (see dev-tools/README.md)
