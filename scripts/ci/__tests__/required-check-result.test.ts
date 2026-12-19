@@ -93,6 +93,28 @@ describe('evaluateRequiredResult', () => {
     expect(decide({ ...base, check: 'docker', result: 'failure' }).ok).toBe(false);
   });
 
+  it('requires Integration Tests and Coverage on a proven promotion', () => {
+    const promotion = {
+      ...base,
+      fullSuite: 'false',
+      promotionProven: 'true',
+      eventName: 'pull_request',
+      ref: 'refs/pull/9/merge',
+      baseRef: 'main',
+    };
+    expect(decide({ ...promotion, check: 'integration', result: 'skipped' }).ok).toBe(false);
+    expect(decide({ ...promotion, check: 'coverage', result: 'skipped' }).ok).toBe(false);
+    expect(decide({ ...promotion, check: 'integration', result: 'success' }).ok).toBe(true);
+    expect(decide({ ...promotion, check: 'coverage', result: 'success' }).ok).toBe(true);
+    // The push-proven suites may stay skipped on that promotion.
+    expect(decide({ ...promotion, check: 'unit', result: 'skipped' }).ok).toBe(true);
+    // Without proof the old rule holds: an unscheduled skip is fine.
+    expect(
+      decide({ ...promotion, promotionProven: 'false', check: 'integration', result: 'skipped' })
+        .ok,
+    ).toBe(true);
+  });
+
   it('rejects an unknown check id', () => {
     expect(decide({ ...base, check: 'exit-zero' }).ok).toBe(false);
   });

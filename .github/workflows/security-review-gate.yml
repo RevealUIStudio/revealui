@@ -84,7 +84,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: '26.15.0'
+          node-version: '26.15.1'
 
       - name: Open check run on the exact head
         id: open
@@ -259,7 +259,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: '26.15.0'
+          node-version: '26.15.1'
 
       - name: Mint gate publisher App token (this repository, checks write only)
         id: app-token
@@ -358,7 +358,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: '26.15.0'
+          node-version: '26.15.1'
 
       - name: Mint gate publisher App token (this repository, checks write only)
         id: app-token

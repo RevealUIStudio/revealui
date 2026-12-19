@@ -245,7 +245,7 @@ Comprehensive troubleshooting guide for common RevealUI issues.
    - Check build logs for specific errors
 
 3. **Verify Node.js version**
-   - Ensure Vercel uses Node.js 26.15.0
+   - Ensure Vercel uses Node.js 26.15.1
    - Set in `package.json` or Vercel settings
 
 **See Also**: [Deployment Guide](./guides/deployment.md)

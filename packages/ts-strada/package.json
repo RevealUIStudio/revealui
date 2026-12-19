@@ -19,7 +19,7 @@
     "typescript": "6.0.3"
   },
   "engines": {
-    "node": ">=26.15.0"
+    "node": ">=26.15.1"
   },
   "scripts": {
     "test": "node -e \"const ts=require('@revealui/ts-strada'); if (typeof ts.createSourceFile!=='function') process.exit(1); console.log('strada', ts.version);\""

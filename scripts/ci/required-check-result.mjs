@@ -20,6 +20,9 @@ import { fileURLToPath } from 'node:url';
  * @property {string} eventName
  * @property {string} ref
  * @property {string} baseRef
+ * @property {string} [promotionProven] "true" when the changes job proved a
+ *   test to main promotion green on its push run (Integration Tests and
+ *   Coverage still run on that promotion PR)
  */
 
 /**
@@ -28,8 +31,12 @@ import { fileURLToPath } from 'node:url';
  * @property {string} message
  */
 
-/** @type {Record<string, string>} */
-const LABELS = {
+/**
+ * Required result check names. scripts/ci/promotion-proof.mjs reads this list
+ * for the proof of green on a promotion skip.
+ * @type {Record<string, string>}
+ */
+export const LABELS = {
   unit: 'Unit Tests',
   build: 'Build',
   migrations: 'Drizzle Migrations',
@@ -63,6 +70,7 @@ export function inputFromEnv(env) {
     eventName: env.EVENT_NAME ?? '',
     ref: env.REF ?? '',
     baseRef: env.BASE_REF ?? '',
+    promotionProven: env.PROMOTION_PROVEN ?? '',
   };
 }
 
@@ -92,10 +100,11 @@ export function evaluateRequiredResult(input) {
     return { ok: true, message: `${label} green` };
   }
 
+  const suiteScheduled = input.fullSuite === 'true' || input.promotionProven === 'true';
+
   if (input.check === 'integration') {
     const scheduled =
-      input.fullSuite === 'true' &&
-      (input.eventName === 'pull_request' || input.ref === 'refs/heads/main');
+      suiteScheduled && (input.eventName === 'pull_request' || input.ref === 'refs/heads/main');
     if (input.result === 'skipped' && !scheduled) {
       return {
         ok: true,
@@ -111,7 +120,7 @@ export function evaluateRequiredResult(input) {
 
   if (input.check === 'coverage') {
     const scheduled =
-      input.fullSuite === 'true' && (input.ref === 'refs/heads/main' || input.baseRef === 'main');
+      suiteScheduled && (input.ref === 'refs/heads/main' || input.baseRef === 'main');
     if (input.result === 'skipped' && !scheduled) {
       return {
         ok: true,

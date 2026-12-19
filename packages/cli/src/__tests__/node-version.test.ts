@@ -22,8 +22,8 @@ describe('validateNodeVersion', () => {
     Object.defineProperty(process, 'version', { value: originalVersion, writable: true });
   });
 
-  it('returns true for exact required version (v26.15.0)', () => {
-    Object.defineProperty(process, 'version', { value: 'v26.15.0', writable: true });
+  it('returns true for exact required version (v26.15.1)', () => {
+    Object.defineProperty(process, 'version', { value: 'v26.15.1', writable: true });
     expect(validateNodeVersion()).toBe(true);
   });
 
@@ -35,6 +35,11 @@ describe('validateNodeVersion', () => {
   it('returns true for higher major version (v27.0.0)', () => {
     Object.defineProperty(process, 'version', { value: 'v27.0.0', writable: true });
     expect(validateNodeVersion()).toBe(true);
+  });
+
+  it('returns false for lower patch version (v26.15.0)', () => {
+    Object.defineProperty(process, 'version', { value: 'v26.15.0', writable: true });
+    expect(validateNodeVersion()).toBe(false);
   });
 
   it('returns false for lower minor version (v26.14.9)', () => {
