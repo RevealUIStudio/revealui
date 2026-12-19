@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Isolated GitHub review-receipt controller for protected pull-request admission.",
   "dependencies": {
-    "@hono/node-server": ">=2.0.5",
+    "@hono/node-server": ">=2.1.13",
     "@revealui/db": "workspace:*",
     "@revealui/security": "workspace:*",
     "hono": "4.13.11",
