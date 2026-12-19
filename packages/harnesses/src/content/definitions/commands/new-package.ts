@@ -21,7 +21,7 @@ Create the following structure at \`packages/<name>/\`:
    - exports, main, types pointing to \`dist/\`
    - scripts: build, dev, lint, test, typecheck
    - publishConfig.access: \`public\` (or \`"private": true\` for Pro packages)
-   - engines.node: \`>=26.15.0\`
+   - engines.node: \`>=26.15.1\`
 
 2. \`tsconfig.json\` extending \`@revealui/dev/tsconfig\`
 

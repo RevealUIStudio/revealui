@@ -2,7 +2,7 @@
 # RevealUI Fleet — Admin (Next.js standalone)
 
 # Build stage
-FROM node:26.15.0-alpine AS base
+FROM node:26.15.1-alpine AS base
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
@@ -69,7 +69,7 @@ RUN pnpm turbo run build --filter=admin...
 # ---------------------------------------------------------------------------
 # Runtime stage — minimal image, production only
 # ---------------------------------------------------------------------------
-FROM node:26.15.0-alpine AS runner
+FROM node:26.15.1-alpine AS runner
 
 ENV NODE_ENV=production
 ENV REVEALUI_DEPLOYMENT_MODE=forge

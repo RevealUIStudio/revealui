@@ -3371,7 +3371,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/getting-started',
     exportPath: 'body.4',
-    text: '**Node.js 26.15.0+**  -  check with `node --version`',
+    text: '**Node.js 26.15.1+**  -  check with `node --version`',
     evidence: [
       { kind: 'code', ref: 'docs/blog/08-getting-started.md', note: 'body source paragraph 4' },
       {

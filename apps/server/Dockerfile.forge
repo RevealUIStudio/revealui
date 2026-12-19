@@ -2,7 +2,7 @@
 # RevealUI Fleet — API (Hono/Node.js)
 
 # Build stage
-FROM node:26.15.0-alpine AS build
+FROM node:26.15.1-alpine AS build
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
@@ -79,7 +79,7 @@ CMD ["pnpm", "exec", "drizzle-kit", "migrate"]
 # ---------------------------------------------------------------------------
 # Runtime stage — minimal image, production only
 # ---------------------------------------------------------------------------
-FROM node:26.15.0-alpine AS runner
+FROM node:26.15.1-alpine AS runner
 
 ENV NODE_ENV=production
 ENV REVEALUI_DEPLOYMENT_MODE=forge

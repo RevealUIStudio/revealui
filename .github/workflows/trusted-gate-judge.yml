@@ -85,7 +85,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: '26.15.0'
+          node-version: '26.15.1'
 
       # The check is opened before the resolve step, so a resolve failure
       # closes this head as failure instead of leaving an older success

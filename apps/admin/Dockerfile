@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Base stage with Node.js and pnpm
-FROM node:26.15.0-alpine AS base
+FROM node:26.15.1-alpine AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 COPY scripts/docker/install-pnpm.sh /usr/local/bin/install-pnpm

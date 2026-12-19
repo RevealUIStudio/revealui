@@ -42,7 +42,7 @@ permissions:
   contents: write
 
 env:
-  NODE_VERSION: 26.15.0
+  NODE_VERSION: 26.15.1
   PNPM_VERSION: 12.29.0
   PNPM_INSTALL_FLAGS: --frozen-lockfile
 

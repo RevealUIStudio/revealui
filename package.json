@@ -38,7 +38,7 @@
     "globals": "catalog:",
     "husky": "^9.1.7",
     "lint-staged": "^16.4.0",
-    "next": "^16.4.6",
+    "next": "^16.5.2",
     "next-devtools-mcp": "^0.4.0",
     "pg": "catalog:",
     "playwright": "^1.61.1",
@@ -57,7 +57,7 @@
     "@revealui/ts-strada": "workspace:*"
   },
   "engines": {
-    "node": ">=26.15.0"
+    "node": ">=26.15.1"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx}": [

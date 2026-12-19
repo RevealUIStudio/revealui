@@ -27,7 +27,7 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": ">=26.15.0"
+    "node": ">=26.15.1"
   },
   "experimental": true,
   "exports": {

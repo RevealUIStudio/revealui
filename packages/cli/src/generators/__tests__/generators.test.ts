@@ -146,7 +146,7 @@ describe('generateDevbox', () => {
   it('includes required Node.js package', async () => {
     await generateDevbox('/tmp/my-app');
     const content = JSON.parse(mockWriteFile.mock.calls[0][1] as string);
-    expect(content.packages).toContain('nodejs@26.15.0');
+    expect(content.packages).toContain('nodejs@26.15.1');
   });
 
   it('includes pnpm package', async () => {
