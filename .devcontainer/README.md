@@ -16,7 +16,7 @@ This directory contains the Dev Container configuration for RevealUI, enabling d
 - ✅ Are on **Windows or Mac** (Docker works everywhere)
 - ✅ Use **GitHub Codespaces** (native support)
 - ✅ Prefer **VS Code** as your primary editor
-- ✅ Need **Node.js 24.13.0 exactly** (matches CI)
+- ✅ Need **Node.js 26.15.1 exactly** (matches CI)
 - ✅ Want a **familiar Docker-based** workflow
 - ✅ Work on a **team with mixed operating systems**
 
@@ -24,7 +24,7 @@ This directory contains the Dev Container configuration for RevealUI, enabling d
 - ⚠️ Are on **Linux or NixOS-WSL** (faster, more lightweight)
 - ⚠️ Want **zero vendor lock-in** (no Docker dependency)
 - ⚠️ Prefer **native performance** over containers
-- ⚠️ Want **Node.js 24** with native performance (available in nixpkgs)
+- ⚠️ Want **Node.js 26** with native performance (nix follow-up: flake.nix still pins nodejs_24)
 
 **Comparison:** See [docs/ENVIRONMENT-VARIABLES-GUIDE.md](../docs/ENVIRONMENT-VARIABLES-GUIDE.md) for environment configuration details.
 
@@ -32,7 +32,7 @@ This directory contains the Dev Container configuration for RevealUI, enabling d
 
 **✅ Perfect for this project because:**
 - Works on **all platforms** (Windows, Mac, Linux)
-- **Exact Node.js 24.13.0** (matches CI environment)
+- **Exact Node.js 26.15.1** (matches CI environment)
 - **Native VS Code integration** (seamless experience)
 - **GitHub Codespaces ready** (cloud development)
 - **Service orchestration** (PostgreSQL, ElectricSQL, etc.)
@@ -67,8 +67,8 @@ This directory contains the Dev Container configuration for RevealUI, enabling d
 ## What's Included
 
 ### Tools & Runtimes
-- **Node.js 24.13.0** - Latest LTS with modern features
-- **pnpm 10.28.2** - Fast, disk-efficient package manager
+- **Node.js 26.15.1** - Latest LTS with modern features
+- **pnpm 12.29.0** - Fast, disk-efficient package manager
 - **PostgreSQL 16 with pgvector** - Database with vector search
 - **Electric SQL** - Real-time sync service
 - **Git** - Version control
@@ -191,8 +191,8 @@ pnpm db:seed      # Seed database
 Services:
 ┌─────────────────────────────────────┐
 │ app (Dev Container)                 │
-│ - Node.js 24.13.0                   │
-│ - pnpm 10.28.2                      │
+│ - Node.js 26.15.1                   │
+│ - pnpm 12.29.0                      │
 │ - VS Code extensions                │
 │ - Your workspace mounted            │
 └─────────────────────────────────────┘

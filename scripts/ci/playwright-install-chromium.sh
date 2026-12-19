@@ -16,4 +16,4 @@ if command -v sudo >/dev/null 2>&1; then
     || true
 fi
 
-npx playwright install --with-deps chromium
+pnpm exec playwright install --with-deps chromium

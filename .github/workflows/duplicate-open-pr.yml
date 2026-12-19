@@ -1,23 +1,34 @@
 name: duplicate-open-pr
 
-# Thin caller — logic lives in the org-shared composite action:
+# Thin caller. Logic lives in the org-shared composite action:
 #   RevealUIStudio/.github/.github/actions/duplicate-open-pr
-# Composite (not workflow_call) so the check context stays exactly
-# "duplicate-open-pr". Pin is an immutable commit SHA.
-# pull_request_target + no head checkout: Cursor snowflake branches still hit it.
+# Composite (not workflow_call) so the job stays exactly "duplicate-open-pr".
+# Pin is an immutable commit SHA.
+# Triggered by workflow_run of the unprivileged PR Event Relay, so it runs from
+# the default branch (a base-loaded PR trigger is blocked by default from
+# Dec 2, 2026) and Cursor snowflake branches still hit it. The action resolves
+# the open same-repo PR at the relay run's exact head through the API and
+# never checks out PR code.
 
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize]
+  workflow_run:
+    workflows: [PR Event Relay]
+    types: [completed]
 
 permissions:
   contents: read
   pull-requests: write
 
+concurrency:
+  group: duplicate-open-pr-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
 jobs:
   duplicate-open-pr:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: RevealUIStudio/.github/.github/actions/duplicate-open-pr@34a52a69e62234279f39b352fbefcadb92455b9e # .github#16 Jaccard duplicate lock
+      - uses: RevealUIStudio/.github/.github/actions/duplicate-open-pr@8356d2302384836e6d37ebb67918fe9d69af9886 # .github#28 relay resolution

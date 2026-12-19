@@ -1,71 +1,86 @@
 import { useEffect } from 'react';
 import { HOME_HERO } from '../content/home';
 import type { Audience } from './audience';
-
-interface AudienceSeo {
-  title: string;
-  description: string;
-  ogTitle: string;
-  ogDescription: string;
-  ogImage: string;
-  twitterTitle: string;
-  twitterDescription: string;
-  twitterImage: string;
-}
-
-const SEO: Record<Audience, AudienceSeo> = {
-  'non-technical': {
-    title: 'RevealUI | Consultation, Pilot, or Launch on infrastructure you own.',
-    description:
-      'Studio books Consultation, Pilot, and Launch on Google Calendar. The runtime stays on infrastructure you own. These SKUs live on revealuistudio.com.',
-    ogTitle: 'RevealUI | Consultation, Pilot, or Launch on infrastructure you own.',
-    ogDescription:
-      'Studio books Consultation, Pilot, and Launch on Google Calendar. The runtime stays on infrastructure you own. These SKUs live on revealuistudio.com.',
-    ogImage:
-      'https://api.revealui.com/api/og?title=RevealUI&description=Your%20business%2C%20delivered%20and%20yours%20to%20own.',
-    twitterTitle: 'RevealUI | Consultation, Pilot, or Launch on infrastructure you own.',
-    twitterDescription:
-      'Studio books Consultation, Pilot, and Launch on Google Calendar. The runtime stays on infrastructure you own. These SKUs live on revealuistudio.com.',
-    twitterImage:
-      'https://api.revealui.com/api/og?title=RevealUI&description=Your%20business%2C%20delivered%20and%20yours%20to%20own.',
-  },
-  technical: {
-    title: 'RevealUI | Build your business on software you can run yourself.',
-    // Title mirrors HOME_HERO.h1. Description mirrors the known-for subtitle.
-    description: `${HOME_HERO.subtitle.sentence1} ${HOME_HERO.subtitle.sentence2} ${HOME_HERO.subtitle.support}`,
-    ogTitle: 'RevealUI | Build your business on software you can run yourself.',
-    ogDescription: `${HOME_HERO.subtitle.sentence1} ${HOME_HERO.subtitle.sentence2}`,
-    ogImage:
-      'https://api.revealui.com/api/og?title=RevealUI&description=The%20agentic%20business%20runtime%20startups%20operate%20on%20their%20own%20domain.',
-    twitterTitle: 'RevealUI | Build your business on software you can run yourself.',
-    twitterDescription: `${HOME_HERO.subtitle.sentence1} ${HOME_HERO.subtitle.sentence2}`,
-    twitterImage:
-      'https://api.revealui.com/api/og?title=RevealUI&description=The%20agentic%20business%20runtime%20startups%20operate%20on%20their%20own%20domain.',
-  },
-};
+import { publishDocumentHead } from './document-head';
+import type { HomeHeroVariant } from './hero-variant';
 
 function setMeta(selector: string, attr: string, value: string): void {
   document.querySelector<HTMLElement>(selector)?.setAttribute(attr, value);
 }
 
-export function useAudienceHead(audience: Audience): void {
+/** Restore the home canonical and og:url, which the 404 view removes. */
+function restoreHomeCanonical(href: string): void {
+  let link = document.head.querySelector('link[rel="canonical"]');
+  if (link === null) {
+    link = document.createElement('link');
+    link.setAttribute('rel', 'canonical');
+    document.head.appendChild(link);
+  }
+  link.setAttribute('href', href);
+  let ogUrl = document.head.querySelector('meta[property="og:url"]');
+  if (ogUrl === null) {
+    ogUrl = document.createElement('meta');
+    ogUrl.setAttribute('property', 'og:url');
+    document.head.appendChild(ogUrl);
+  }
+  ogUrl.setAttribute('content', href);
+}
+
+/** Analytics hook: the live home H1 label, as a meta tag. Removed when absent. */
+export const H1_VARIANT_META_NAME = 'revealui:h1-variant';
+
+export function setH1Variant(value: string | null): void {
+  const existing = document.querySelector<HTMLMetaElement>(`meta[name="${H1_VARIANT_META_NAME}"]`);
+  if (value === null) {
+    existing?.remove();
+    return;
+  }
+  const tag = existing ?? document.createElement('meta');
+  tag.setAttribute('name', H1_VARIANT_META_NAME);
+  tag.setAttribute('content', value);
+  if (!existing) document.head.appendChild(tag);
+}
+
+/** Homepage metadata follows the selected hero and restores the home canonical. */
+export function useAudienceHead(audience: Audience, hero: HomeHeroVariant = HOME_HERO): void {
   useEffect(() => {
-    const seo = SEO[audience];
+    // The default hero carries the locked SEO fields. ?hero= previews keep the
+    // earlier behavior: the title and description follow the selected headline.
+    const isDefault = hero === HOME_HERO;
+    const title =
+      audience === 'technical'
+        ? isDefault
+          ? HOME_HERO.seo.title
+          : `RevealUI | ${hero.h1}`
+        : 'RevealUI | Implementation help from RevealUI Studio';
+    const description =
+      audience === 'technical'
+        ? isDefault
+          ? HOME_HERO.seo.description
+          : `${hero.subtitle.sentence1} ${hero.subtitle.sentence2} ${hero.subtitle.support}`
+        : 'Work with RevealUI Studio to review, test, or launch a business flow on your accounts. Implementation engagements are separate from RevealUI licenses.';
+    const ogTitle = audience === 'technical' && isDefault ? HOME_HERO.seo.ogTitle : title;
+    const ogDescription =
+      audience === 'technical' && isDefault ? HOME_HERO.seo.ogDescription : description;
+    const image = `https://api.revealui.com/api/og?title=RevealUI&description=${encodeURIComponent(audience === 'technical' ? hero.h1 : description)}`;
 
-    document.title = seo.title;
-
-    setMeta('meta[name="description"]', 'content', seo.description);
-    setMeta('meta[property="og:title"]', 'content', seo.ogTitle);
-    setMeta('meta[property="og:description"]', 'content', seo.ogDescription);
-    setMeta('meta[property="og:image"]', 'content', seo.ogImage);
-    setMeta('meta[name="twitter:title"]', 'content', seo.twitterTitle);
-    setMeta('meta[name="twitter:description"]', 'content', seo.twitterDescription);
-    setMeta('meta[name="twitter:image"]', 'content', seo.twitterImage);
+    document.title = title;
+    setMeta('meta[name="description"]', 'content', description);
+    setMeta('meta[property="og:title"]', 'content', ogTitle);
+    setMeta('meta[property="og:description"]', 'content', ogDescription);
+    setMeta('meta[property="og:image"]', 'content', image);
+    setMeta('meta[property="og:image:alt"]', 'content', title);
+    setMeta('meta[name="twitter:title"]', 'content', title);
+    setMeta('meta[name="twitter:description"]', 'content', ogDescription);
+    setH1Variant(audience === 'technical' && isDefault ? HOME_HERO.h1Variant : null);
+    setMeta('meta[name="twitter:image"]', 'content', image);
+    restoreHomeCanonical('https://revealui.com');
+    document.head.querySelector('meta[name="robots"]')?.remove();
 
     document.documentElement.dataset.audience = audience;
-
     document.dispatchEvent(
       new CustomEvent('revealui:audience', { detail: { audience }, bubbles: false }),
     );
-  }, [audience]);
+    publishDocumentHead();
+  }, [audience, hero]);
 }

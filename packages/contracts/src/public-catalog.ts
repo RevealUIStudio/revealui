@@ -61,8 +61,36 @@ export interface PricingResponse {
   services: ServiceOffering[];
 }
 
-/** Same email SLA for every paid tier. Matches /sla: no Slack, no per-tier hours. */
-export const PAID_TIER_SUPPORT = 'Email support (24h weekday / 4h if unusable)' as const;
+/**
+ * Locked email support line. It is scoped: Care clients and Owner Edition while
+ * renewed. Do not restate a bare "replies within 1 business day" anywhere else.
+ */
+export const SCOPED_EMAIL_SUPPORT =
+  'Email support: replies within 1 business day for Care and for Owner Edition while renewed.' as const;
+
+/**
+ * Prospective paid-support policy, shared by catalog and published policy pages.
+ * The revision identifies the text; publication, not this date, starts its scope.
+ * It does not rewrite commitments in an earlier accepted agreement.
+ */
+export const PAID_SUPPORT_POLICY = {
+  revision: '2026-12-01',
+  summary:
+    'Support response time: replies within 1 business day for Care and for Owner Edition while renewed.',
+  standardResponse:
+    'Support response time: replies within 1 business day for Care and for Owner Edition while renewed.',
+  emailResponse: SCOPED_EMAIL_SUPPORT,
+  priorityResponse: 'Care clients get priority support during business hours.',
+  infrastructure: 'You run it on your infrastructure. Care includes monitoring and incident help.',
+  transition: 'If you signed before this change, your current terms apply until renewal.',
+  coverage:
+    'RevealUI Studio is operated by one person, with no backup support staff or on-call rotation. These response times are targets, not guaranteed response times or guaranteed coverage.',
+  applicability:
+    'This support policy (revision 2026-12-01) applies to new purchases made after it is published. Agreements accepted before publication retain their stated support commitments; this policy does not reduce them.',
+} as const;
+
+/** Scoped email-channel line. Pro and Max cards do not use it; they list community support. Care adds priority support during business hours. */
+export const PAID_TIER_SUPPORT = PAID_SUPPORT_POLICY.emailResponse;
 
 export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
   {
@@ -75,7 +103,7 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
       'Up to 3 users/editors',
       'Session-based auth',
       'Basic real-time sync',
-      'Local AI inference (Inference Snaps / Ollama)',
+      'Local AI inference (open-model runtimes)',
       'Community support',
       'Full source code access',
     ],
@@ -95,14 +123,14 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
       'AI agents (local + cloud via RevealUI harness)',
       'Full AI memory (working + episodic + vector)',
       'Signed audit log plus downloadable Merkle roots you verify offline',
-      'Built-in Stripe payments',
+      'Built-in payments processor integration',
       'Full real-time sync',
       'Monitoring dashboard',
       'Custom domain mapping',
       '10,000 agent tasks/month included',
       'RevVault desktop app (encrypted secret management)',
       'RevVault rotation engine (automated credential lifecycle)',
-      PAID_TIER_SUPPORT,
+      'Community support',
       'Full source code access',
     ],
     cta: 'Start your 7-day free trial',
@@ -119,7 +147,7 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
       'Up to 100 users/editors',
       'Unattended inference (open-model inference configuration)',
       '50,000 agent tasks/month included',
-      PAID_TIER_SUPPORT,
+      'Community support',
       'Full source code access',
     ],
     cta: 'Start your 7-day free trial',
@@ -137,7 +165,7 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
       'Session-based auth + OAuth',
       'Supported open-model configurations',
       'Unlimited agent tasks',
-      PAID_TIER_SUPPORT,
+      'Support scope agreed before purchase',
       'Annual pricing available',
       'Full source code access',
     ],
@@ -158,15 +186,26 @@ export const BOOK_INTRO_HREF =
 export const CONSULTATION_PRICE = '$300' as const;
 
 /**
- * Studio middle SKU price on revealuistudio.com. Public name is Pilot.
- * Not a revealui.com catalog SKU. The $1,500 list is retired.
- * 100% credit toward Launch within 45 days.
- * The export name PROOF_SPRINT_PRICE stays so existing imports keep working.
+ * Studio Pilot price on revealuistudio.com. Not a revealui.com catalog SKU.
+ * The $1,500 list is retired. Includes 1 Adapter.
+ * 100% credit toward Launch within 45 days of Pilot start.
  */
-export const PROOF_SPRINT_PRICE = '$3,997' as const;
+export const PILOT_PRICE = '$3,997' as const;
 
-/** Same value as PROOF_SPRINT_PRICE. Marketing imports this name. */
-export const PILOT_PRICE = PROOF_SPRINT_PRICE;
+/** Catalog id for the Pilot engagement. */
+export const PILOT_SERVICE_ID = 'pilot' as const;
+
+/**
+ * @deprecated use PILOT_PRICE. Retired public name for the same $3,997 amount.
+ * Kept so existing imports keep working during the agency migration.
+ */
+export const PROOF_SPRINT_PRICE = PILOT_PRICE;
+
+/**
+ * @deprecated use PILOT_SERVICE_ID. Retired catalog id.
+ * findFounderServiceOffering still accepts this value.
+ */
+export const PROOF_SPRINT_SERVICE_ID = 'proof-sprint' as const;
 
 /**
  * Studio Launch on revealuistudio.com. Not a revealui.com catalog SKU.
@@ -215,7 +254,8 @@ export const PUBLIC_PERPETUAL_TIERS: PerpetualTier[] = [
     features: [
       'All Pro tier features',
       'License key never expires',
-      '1 year priority support included',
+      '1 year email support included',
+      PAID_TIER_SUPPORT,
       'All Pro updates released during support period',
     ],
     renewal: '$149/yr for continued support',

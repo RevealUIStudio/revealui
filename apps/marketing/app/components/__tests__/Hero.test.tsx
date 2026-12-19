@@ -2,8 +2,15 @@ import '@testing-library/jest-dom/vitest';
 import { Router, RouterProvider } from '@revealui/router';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { HOME_GET_STARTED, HOME_HERO } from '../../content/home';
+import {
+  HOME_GET_STARTED,
+  HOME_HERO,
+  HOME_HERO_FOUNDATION,
+  HOME_HERO_L2,
+  HOME_HERO_OWNERSHIP,
+} from '../../content/home';
 import { RECEIPT_HERO_CAPTION, RECEIPT_HERO_TITLE } from '../../content/receipt';
+import { HomePage } from '../../routes/HomePage';
 import { Hero } from '../landing/Hero';
 
 afterEach(cleanup);
@@ -41,8 +48,10 @@ describe('Hero (product homepage)', () => {
     renderHero();
     const proof = screen.getByText(HOME_HERO.subtitle.sentence2);
     expect(proof.className).toContain('text-body');
-    expect(proof.textContent ?? '').toContain('MIT-licensed core');
-    expect(proof.textContent ?? '').toContain('Add Pro');
+    expect(proof.textContent ?? '').toContain(
+      'Agent tool calls and tasks leave receipts you can check',
+    );
+    expect(proof.textContent ?? '').not.toContain('MCP');
     expect(proof.textContent ?? '').not.toContain('outcome validation');
     expect(proof.textContent ?? '').not.toContain('proof of work');
     expect(screen.getByText(HOME_HERO.subtitle.support)).toBeInTheDocument();
@@ -58,15 +67,15 @@ describe('Hero (product homepage)', () => {
     );
   });
 
-  it('shows Start free, GitHub, and the create-revealui command', () => {
+  it('shows the docs link, GitHub, and the create-revealui command', () => {
     renderHero();
-    expect(screen.getByRole('link', { name: 'Create a RevealUI account' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Get started' })).toHaveAttribute(
       'href',
       HOME_HERO.cta.primary.href,
     );
-    expect(screen.getByRole('link', { name: 'Inspect the source' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Work with the Studio' })).toHaveAttribute(
       'href',
-      HOME_HERO.cta.secondary.href,
+      'https://revealuistudio.com',
     );
     expect(screen.getByText(HOME_GET_STARTED.cli.command[0] ?? 'npx')).toBeInTheDocument();
   });
@@ -99,5 +108,23 @@ describe('Hero (product homepage)', () => {
     const backdrop = container.querySelector('[data-slot="hero-background"]');
     expect(backdrop).toBeTruthy();
     expect(backdrop?.parentElement).toBe(section);
+  });
+});
+
+describe('HomePage query previews', () => {
+  it.each([
+    ['foundation', HOME_HERO_FOUNDATION],
+    ['ownership', HOME_HERO_OWNERSHIP],
+    ['l2', HOME_HERO_L2],
+  ] as const)('keeps the visible %s headline and document title consistent', (variant, hero) => {
+    window.history.replaceState({}, '', `/?hero=${variant}`);
+    render(
+      <RouterProvider router={new Router()}>
+        <HomePage />
+      </RouterProvider>,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: hero.h1 })).toBeInTheDocument();
+    expect(document.title).toBe(`RevealUI | ${hero.h1}`);
+    expect(screen.getByText(hero.subtitle.support)).toBeInTheDocument();
   });
 });

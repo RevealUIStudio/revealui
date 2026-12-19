@@ -1,7 +1,7 @@
 {
   "name": "@revealui/db",
   "version": "0.12.1",
-  "description": "Drizzle ORM schema (124 tables) for RevealUI on NeonDB (Postgres). Ships with RevealUI.",
+  "description": "Drizzle ORM schema (128 tables) for RevealUI on NeonDB (Postgres). Ships with RevealUI.",
   "license": "MIT",
   "dependencies": {
     "@neondatabase/serverless": "catalog:",
@@ -23,7 +23,7 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": ">=24.13.0"
+    "node": ">=26.15.1"
   },
   "exports": {
     ".": {
@@ -45,6 +45,11 @@
       "types": "./dist/schema/index.d.ts",
       "import": "./dist/schema/index.js",
       "default": "./dist/schema/index.js"
+    },
+    "./review-controller": {
+      "types": "./dist/review-controller.d.ts",
+      "import": "./dist/review-controller.js",
+      "default": "./dist/review-controller.js"
     },
     "./client": {
       "types": "./dist/client/index.d.ts",
@@ -175,6 +180,11 @@
       "types": "./dist/generated/zod-schemas.d.ts",
       "import": "./dist/generated/zod-schemas.js",
       "default": "./dist/generated/zod-schemas.js"
+    },
+    "./queries/crm": {
+      "types": "./dist/queries/crm.d.ts",
+      "import": "./dist/queries/crm.js",
+      "default": "./dist/queries/crm.js"
     },
     "./queries/tickets": {
       "types": "./dist/queries/tickets.d.ts",
@@ -343,8 +353,8 @@
   "scripts": {
     "build": "tsc",
     "clean": "rm -rf dist",
-    "db:backfill-migrations": "tsx src/scripts/backfill-migrations.ts",
-    "db:cleanup": "tsx src/scripts/cleanup-expired.ts",
+    "db:backfill-migrations": "node --import tsx src/scripts/backfill-migrations.ts",
+    "db:cleanup": "node --import tsx src/scripts/cleanup-expired.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
@@ -354,9 +364,9 @@
     "db:stop:studio": "systemctl --user stop drizzle-studio && bash systemd/clear-env.sh",
     "dev": "tsc --watch",
     "generate:all": "pnpm generate:types && pnpm generate:zod && pnpm generate:contracts",
-    "generate:contracts": "tsx src/types/generate-contracts.ts",
-    "generate:types": "tsx src/types/generate.ts",
-    "generate:zod": "tsx src/types/generate-zod-schemas.ts",
+    "generate:contracts": "node --import tsx src/types/generate-contracts.ts",
+    "generate:types": "node --import tsx src/types/generate.ts",
+    "generate:zod": "node --import tsx src/types/generate-zod-schemas.ts",
     "lint": "biome check .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage --coverage.reporter=json-summary --coverage.reporter=html --coverage.reporter=text",

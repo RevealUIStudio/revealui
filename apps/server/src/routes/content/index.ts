@@ -37,6 +37,7 @@
 import type { DatabaseClient } from '@revealui/db/client';
 import { OpenAPIHono } from '@revealui/openapi';
 import batchRoutes from './batch.js';
+import consultationDomainRoutes from './consultation-domain.js';
 import exportRoutes from './export.js';
 import globalsRoutes from './globals.js';
 import mediaRoutes from './media.js';
@@ -52,6 +53,8 @@ import usersRoutes from './users.js';
 export type ContentVariables = {
   db: DatabaseClient;
   user?: { id: string; role: string };
+  /** Set by request-id middleware on the parent app. Absent in isolated route tests. */
+  requestId?: string;
 };
 
 const app = new OpenAPIHono<{ Variables: ContentVariables }>();
@@ -59,6 +62,7 @@ const app = new OpenAPIHono<{ Variables: ContentVariables }>();
 app.route('/', postsRoutes);
 app.route('/', mediaRoutes);
 app.route('/', sitesRoutes);
+app.route('/', consultationDomainRoutes);
 app.route('/', pagesRoutes);
 app.route('/', globalsRoutes);
 app.route('/', sessionsRoutes);

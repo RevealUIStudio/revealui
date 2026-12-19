@@ -2,12 +2,34 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vite';
+import { writeMarketingShells } from './app/lib/write-marketing-shells.server';
+
+/**
+ * After the client build, write one HTML shell per route (its own title,
+ * description, canonical, and social tags) plus a noindex 404.html. The host
+ * serves `/pricing` from `pricing.html` (cleanUrls) and unknown paths from
+ * `404.html` with a 404 status.
+ */
+function marketingShellsPlugin(): Plugin {
+  let outDir = '';
+  return {
+    name: 'marketing-route-shells',
+    apply: 'build',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    async closeBundle() {
+      await writeMarketingShells(outDir);
+    },
+  };
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
-  plugins: [tailwindcss(), react()],
+  plugins: [tailwindcss(), react(), marketingShellsPlugin()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './app'),

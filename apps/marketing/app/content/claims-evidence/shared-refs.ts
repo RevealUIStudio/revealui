@@ -287,7 +287,7 @@ export const FEATURES_MATRIX: EvidenceRef = {
 export const X402_FACILITATOR: EvidenceRef = {
   kind: 'code',
   ref: 'packages/paywall/src/x402',
-  note: 'Coinbase-compatible USDC-on-Base facilitator; gated behind X402_ENABLED, default off',
+  note: 'x402-compatible USDC-on-Base facilitator; gated behind X402_ENABLED, default off',
 };
 export const COMMERCIAL_POLICY: EvidenceRef = {
   kind: 'url',
@@ -399,7 +399,7 @@ export const REVSKILLS_REPO: EvidenceRef = {
 export const ROADMAP: EvidenceRef = {
   kind: 'url',
   ref: 'https://revealui.com/roadmap',
-  note: 'RevMarket is Planned; third-party publishing is roadmap-only, not yet shipped',
+  note: 'Third-party publishing is roadmap-only, not yet shipped',
 };
 
 // ── claims-ratchet 2026-07-12 evidence (narrative funnel cluster) ─────────────
@@ -625,4 +625,16 @@ export const LICENSE_RUNTIME_GATE_TEST: EvidenceRef = {
   kind: 'test',
   ref: 'apps/server/src/middleware/__tests__/license.test.ts#denies Free callers for ai (agent-tasks /agents stay Pro-gated)',
   note: 'hosted requireFeature denies Free on Pro-gated routes; packages stay ungated',
+};
+
+export const PAID_SUPPORT_POLICY_CONTENT: EvidenceRef = {
+  kind: 'code',
+  ref: 'packages/contracts/src/public-catalog.ts',
+  note: 'PAID_SUPPORT_POLICY revision 2026-12-01: prospective best-effort targets and protection for earlier accepted agreements',
+};
+
+export const PAID_SUPPORT_POLICY_RENDERED_TEST: EvidenceRef = {
+  kind: 'test',
+  ref: 'apps/marketing/app/routes/__tests__/legal-catalog-copy.test.tsx',
+  note: 'rendered support, SLA, and terms pages disclose prospective targets, solo coverage, and preservation of earlier agreements',
 };

@@ -1,11 +1,11 @@
 # RevealUI Documentation
 
-> Documentation for RevealUI — the agentic business runtime. Architecture, primitives, deployment, fleet composition, and agent integration. Honest status throughout.
+> Your self-hosted AI agent runtime, on your own domain. Start with a Consultation, prove it with a Pilot, own it with Launch. Documentation for architecture, primitives, deployment, fleet composition, and agent integration. Honest status throughout.
 
 ## Start here
 
 - [Index](https://docs.revealui.com/INDEX): Top-level documentation map
-- [Quick start](https://docs.revealui.com/QUICK_START): `npx create-revealui@latest my-app` — local stack in 60 seconds
+- [Quick start](https://docs.revealui.com/QUICK_START): `npx create-revealui@latest my-app` (local stack in 60 seconds)
 - [Architecture](https://docs.revealui.com/ARCHITECTURE): Five primitives, app + package map, package boundaries
 - [What works today](https://docs.revealui.com/WHAT_WORKS_TODAY): Honest tested-vs-stub-vs-absent status
 
@@ -20,7 +20,7 @@
 ## The fleet
 
 - [RevealFleet](https://docs.revealui.com/REVEALFLEET): Family name for RevealUI Studio software. Not a catalog SKU and not for sale.
-- [Pro packages](https://docs.revealui.com/PRO): `@revealui/ai`, `@revealui/engines`, `@revealui/harnesses`, `@revealui/mcp`, `@revealui/services` (FSL-1.1-MIT — source-visible, auto-MIT after 2 years)
+- [Pro packages](https://docs.revealui.com/PRO): `@revealui/ai`, `@revealui/engines`, `@revealui/harnesses`, `@revealui/mcp`, `@revealui/services` (FSL-1.1-MIT, source-visible. The 1.x line converts to the MIT license on April 8, 2028.)
 - [Enterprise](https://docs.revealui.com/ENTERPRISE): License plus studio support. You self-host. Inquire / Contact sales. Not a hosted VM.
 - [Component catalog](https://docs.revealui.com/COMPONENT_CATALOG): UI components shipped in `@revealui/presentation`
 - [Examples](https://docs.revealui.com/EXAMPLES): Code examples
@@ -47,8 +47,8 @@
 
 ## Status (honest, pre-launch)
 
-- 0 paying customers; A- (8.7/10) on internal honest grading
-- **Stripe** runs in TEST mode in production; live mode gated on billing-readiness audit (see `WHAT_WORKS_TODAY`)
-- **RevealUI Fleet** runtime images are on GHCR (`revealui-api`, `revealui-admin`, `revealui-migrate`) and pull anonymously. A license JWT is still required to run a stamped kit.
+- 0 paying customers.
+- **Stripe** live mode is on for product billing.
+- **RevealUI Fleet** runtime images are on GHCR (`revealui-api`, `revealui-admin`, `revealui-migrate`) and pull anonymously. A license JWT is still required to run a kit.
 - **Ubuntu Inference Snaps** integration in progress; **Ollama** is the shipped open-model path
 - **Supabase** being phased out in favor of NeonDB + ElectricSQL (vector store consolidation in flight)

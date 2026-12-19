@@ -8,10 +8,11 @@
  * Output: docs/api/rest-api/README.md
  */
 
+import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import app, { openApiConfiguration } from '../../apps/server/src/app.js';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { phaseConcurrency } from '../utils/resource-admission.js';
 import { assertOpenApi30Compatible } from './openapi-30-compat.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -59,6 +60,23 @@ interface OpenAPISpec {
 
 const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options'] as const;
 
+/**
+ * Public heading for an OpenAPI tag. The tag name itself is an internal
+ * group id and stays unchanged (including `revmarket`). Paths stay
+ * `/api/revmarket/*` and `/api/v1/revmarket/*`.
+ */
+const PUBLIC_TAG_HEADINGS: Readonly<Record<string, string>> = {
+  revmarket: 'Tool catalog',
+};
+
+export function publicApiTagHeading(tagName: string): string {
+  return PUBLIC_TAG_HEADINGS[tagName] ?? tagName;
+}
+
+function publicApiTagAnchor(tagName: string): string {
+  return publicApiTagHeading(tagName).toLowerCase().replace(/\s+/g, '-');
+}
+
 function badge(method: string): string {
   return `\`${method.toUpperCase()}\``;
 }
@@ -99,7 +117,12 @@ function generateMarkdown(spec: OpenAPISpec): string {
   lines.push(
     `## Authentication`,
     ``,
-    `RevealUI uses **session-based authentication** (no JWTs). Sign in via \`POST /auth/sign-in\` to receive a \`revealui-session\` cookie. Include this cookie in all subsequent requests. Routes marked 🔒 require an active session.`,
+    `RevealUI supports two ways to authenticate (no JWTs).`,
+    ``,
+    `- **Sessions** (browsers and the admin dashboard): sign in via \`POST /auth/sign-in\` to receive a \`revealui-session\` cookie. Include this cookie in all subsequent requests.`,
+    `- **Device bearer tokens** (CLI, desktop and MCP clients): send \`Authorization: Bearer rvui_dev_...\`. A device token is accepted only while it is active and unexpired, and it can be revoked at any time (\`DELETE /studio-auth/revoke\` for the calling token, \`DELETE /studio-auth/devices/:deviceId\` for a device). A device token that is present but invalid is rejected with 401 on routes that require auth; the request does not fall back to the session cookie.`,
+    ``,
+    `Routes marked 🔒 require an active session or a valid device token.`,
     ``,
     `---`,
     ``,
@@ -127,8 +150,9 @@ function generateMarkdown(spec: OpenAPISpec): string {
   lines.push(`## Endpoints`, ``);
   for (const [tagName, endpoints] of byTag.entries()) {
     if (endpoints.length === 0) continue;
-    const anchor = tagName.toLowerCase().replace(/\s+/g, '-');
-    lines.push(`- [${tagName}](#${anchor})`);
+    const heading = publicApiTagHeading(tagName);
+    const anchor = publicApiTagAnchor(tagName);
+    lines.push(`- [${heading}](#${anchor})`);
   }
   lines.push(``, `---`, ``);
 
@@ -137,7 +161,7 @@ function generateMarkdown(spec: OpenAPISpec): string {
     if (endpoints.length === 0) continue;
 
     const tagMeta = spec.tags?.find((t) => t.name === tagName);
-    lines.push(`## ${tagName}`, ``);
+    lines.push(`## ${publicApiTagHeading(tagName)}`, ``);
     if (tagMeta?.description) lines.push(tagMeta.description, ``);
 
     for (const { method, path, op } of endpoints) {
@@ -219,16 +243,47 @@ function generateMarkdown(spec: OpenAPISpec): string {
   return lines.join('\n');
 }
 
-const sourceSpec = app.getOpenAPIDocument(openApiConfiguration);
-assertOpenApi30Compatible(sourceSpec);
-const spec = sourceSpec as unknown as OpenAPISpec;
-// The drift gate redirects both artifacts to temporary paths; normal
-// generation refreshes the checked-in snapshot with this same producer.
-writeFileSync(specOutputPath, `${JSON.stringify(sourceSpec, null, 2)}\n`);
+export async function generateApiDocs(): Promise<void> {
+  // Build the supported registry dependency graph before importing its exports.
+  // This also bounds standalone generation and the nested drift-gate build.
+  const cap = phaseConcurrency(2);
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(
+      'pnpm',
+      ['turbo', 'run', 'build', '--filter=server^...', `--concurrency=${cap}`],
+      {
+        cwd: repoRoot,
+        stdio: 'inherit',
+      },
+    );
+    child.once('error', reject);
+    child.once('close', (code, signal) => {
+      if (code === 0) resolve();
+      else reject(new Error(`API dependency graph failed (${signal ?? code}).`));
+    });
+  });
+  const { default: app, openApiConfiguration } = await import('../../apps/server/src/app.js');
+  const sourceSpec = app.getOpenAPIDocument(openApiConfiguration);
+  assertOpenApi30Compatible(sourceSpec);
+  const spec = sourceSpec as unknown as OpenAPISpec;
+  // The drift gate redirects both artifacts to temporary paths; normal
+  // generation refreshes the checked-in snapshot with this same producer.
+  mkdirSync(dirname(specOutputPath), { recursive: true });
+  writeFileSync(specOutputPath, `${JSON.stringify(sourceSpec, null, 2)}\n`);
 
-const markdown = generateMarkdown(spec);
-mkdirSync(dirname(outputPath), { recursive: true });
-writeFileSync(outputPath, markdown);
+  const markdown = generateMarkdown(spec);
+  mkdirSync(dirname(outputPath), { recursive: true });
+  writeFileSync(outputPath, markdown);
 
-console.log(`✓ Generated: ${outputPath}`);
-console.log(`  ${Object.keys(spec.paths).length} endpoints across ${spec.tags?.length ?? 0} tags`);
+  console.log(`✓ Generated: ${outputPath}`);
+  console.log(
+    `  ${Object.keys(spec.paths).length} endpoints across ${spec.tags?.length ?? 0} tags`,
+  );
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  generateApiDocs().catch((error: unknown) => {
+    console.error('API documentation generation failed:', error);
+    process.exitCode = 1;
+  });
+}

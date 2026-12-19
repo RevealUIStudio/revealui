@@ -41,7 +41,7 @@
             # Node.js ecosystem
             nodejs
             nodePackages.pnpm
-            # Note: Corepack removed - pnpm 10+ has built-in version management
+            # Note: Corepack removed. pnpm switches to the packageManager version itself
 
             # Security
             gitleaks
@@ -378,7 +378,7 @@ PGHBA
 
           shellHook = ''
             echo "CI Environment - Minimal dependencies"
-            # Note: corepack enable removed - pnpm 10+ manages its own version
+            # Note: corepack enable removed. pnpm manages its own version
             export NODE_ENV="test"
           '';
         };

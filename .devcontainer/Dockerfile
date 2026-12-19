@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/devcontainers/typescript-node:24-bookworm
+FROM mcr.microsoft.com/devcontainers/typescript-node:26-bookworm
 
 # Install additional system dependencies
 RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
@@ -10,6 +10,7 @@ RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
     && rm -rf /var/lib/apt/lists/*
 
 # Install pnpm (version managed by packageManager field in package.json)
-RUN npm install -g pnpm@10.28.2
+COPY scripts/docker/install-pnpm.sh /usr/local/bin/install-pnpm
+RUN install-pnpm
 
 USER node

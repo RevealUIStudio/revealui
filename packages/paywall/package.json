@@ -34,6 +34,7 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@revealui/dev": "workspace:*",
+    "jsdom": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "tsup": "catalog:",
@@ -41,7 +42,7 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": ">=24.13.0"
+    "node": ">=26.15.1"
   },
   "exports": {
     ".": {

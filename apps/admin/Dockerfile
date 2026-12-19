@@ -1,10 +1,11 @@
 # syntax=docker/dockerfile:1
 
 # Base stage with Node.js and pnpm
-FROM node:24-alpine AS base
+FROM node:26.15.1-alpine AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable && corepack prepare pnpm@10.28.2 --activate
+COPY scripts/docker/install-pnpm.sh /usr/local/bin/install-pnpm
+RUN install-pnpm
 WORKDIR /app
 
 # Dependencies stage
@@ -35,6 +36,7 @@ COPY packages/paywall/package.json ./packages/paywall/
 COPY packages/presentation/package.json ./packages/presentation/
 COPY packages/resilience/package.json ./packages/resilience/
 COPY packages/secrets/package.json ./packages/secrets/
+COPY packages/scripts/package.json ./packages/scripts/
 COPY packages/security/package.json ./packages/security/
 COPY packages/services/package.json ./packages/services/
 COPY packages/setup/package.json ./packages/setup/

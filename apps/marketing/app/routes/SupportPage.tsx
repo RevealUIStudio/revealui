@@ -21,7 +21,7 @@ export function SupportPage() {
             {' · '}
             <a href={`mailto:${SITE.emails.support}`}>{SITE.emails.support}</a>
             {' · '}
-            <a href="/sla">SLA</a>.
+            <a href="/support-terms">Support terms</a>.
           </>
         ),
       }}

@@ -1,42 +1,48 @@
 ---
 visibility: public
 status: verified
-title: "Service level commitments"
-description: "Published RevealUI Studio support and uptime commitments."
+title: "Support terms"
+description: "Published RevealUI Studio support terms."
 category: legal
 audience: user
 ---
 
-This page is the published support and license-infra commitment. It does not invent a new number.
+This page is the published support commitment. It does not invent a new number.
 
-Owner source for the numbers: the SLA target decision recorded as Option B (2026-04-16). Public copy last updated on that page: 12 July 2026.
+Support policy revision: **2026-12-01**, maintained in `PAID_SUPPORT_POLICY` in `packages/contracts/src/public-catalog.ts`. The existing maintenance-notice commitment remains in effect.
 
-RevealUI Studio is a solo-operated company. The commitments below are what we can hold on a bad week.
+Public copy last updated: 1 December 2026.
+
+RevealUI Studio is a solo-operated company with no backup support staff or on-call rotation. Email support: replies within 1 business day for Care and for Owner Edition while renewed.
+
+This support policy (revision 2026-12-01) applies to new purchases made after it is published. Agreements accepted before publication retain their stated support commitments; this policy does not reduce them.
 
 ---
 
 ## The short version
 
-We respond within 24 hours during U.S. business hours, and within 4 hours for anything critical. License validation and download/release infrastructure target **99% monthly uptime**. Live status: [revealui.com/status](https://revealui.com/status).
+Email support: replies within 1 business day for Care and for Owner Edition while renewed. Care clients get priority support during business hours. You run it on your infrastructure. Care includes monitoring and incident help. Live status: [revealui.com/status](https://revealui.com/status).
 
 ---
 
 ## Support response times
 
-- **Business hours:** respond within 24 hours, Monday through Friday, 9am to 5pm U.S. Central Time, excluding weekends and U.S. federal holidays.
-- **Critical issues:** respond within 4 hours, any day. A critical issue is one where your data is at risk or you cannot use the product you purchased at all.
+- Email support: replies within 1 business day for Care and for Owner Edition while renewed.
+- Care clients get priority support during business hours.
 
-These targets apply to email sent to support@revealui.com. They are the same for every paid tier today. There is no faster staffed tier and no Slack on-call rotation.
+These terms apply to email sent to support@revealui.com. Email support: replies within 1 business day for Care and for Owner Edition while renewed. Care clients get priority support during business hours. Earlier accepted agreements retain their stated response commitments.
+
+If you signed before this change, your current terms apply until renewal.
 
 ---
 
-## Infrastructure uptime
+## Uptime and monitoring
 
-For the **license validation** endpoint and the **download and release** endpoint, we target 99% uptime, measured monthly. That is as much as 7.3 hours of downtime in a month before we would consider ourselves out of this commitment.
+You run it on your infrastructure. Care includes monitoring and incident help.
 
-If you self-host RevealUI, this uptime commitment covers **our** infrastructure (license validation, downloads, and updates), not yours. Your Compose/Vercel/Fly deployment is your responsibility. See [Deployment](./guides/deployment.md).
+Your deployment is your responsibility. See [Deployment](./guides/deployment.md).
 
-A hosted RevealUI product beyond license and download infrastructure does **not** yet carry a published uptime commitment. When that changes, this page will say so first.
+RevealUI does not publish an uptime target. When that changes, this page will say so first.
 
 ---
 
@@ -48,16 +54,21 @@ When we need to take infrastructure down for planned maintenance, we give at lea
 
 ## License service down
 
-If a self-hosted installation cannot reach the license validation service, a previously validated license keeps working for 7 days while we fix the outage. Full legal detail is in the Terms of Service.
+The API middleware can retain previously verified status for the exact signed
+license grant for up to seven days during an authority outage. This evidence is
+currently held in process memory: a restart loses it, and a grant without prior
+verification fails closed. Restart-safe continuity is not part of this published
+commitment. The Terms describe continued use of versions you have already received and
+the limits of support coverage.
 
 ---
 
 ## What this is not
 
-- Not a 99.9% / 99.99% promise.
-- Not an Enterprise-only number. Paid tiers share the same response commitment.
+- Not an uptime percentage promise.
+- Not an Enterprise-only term. Email support: replies within 1 business day for Care and for Owner Edition while renewed. Care clients get priority support during business hours.
 - Not a credit schedule. Service credits are not published as a formula on this page.
-- Not a claim about your self-hosted collab WebSocket, Neon project, or object store.
+- Not a claim about your self-hosted collab WebSocket, database project, or object store.
 
 ---
 
@@ -66,4 +77,4 @@ If a self-hosted installation cannot reach the license validation service, a pre
 - [Status](https://revealui.com/status)
 - [Deployment](./guides/deployment.md)
 - [Enterprise](./ENTERPRISE.md)
-- [Enterprise SSO status](./FORGE_SSO_SETUP.md) — operator preview; [#449](https://github.com/RevealUIStudio/revealui/issues/449)
+- [Enterprise SSO status](./FORGE_SSO_SETUP.md): operator preview; [#449](https://github.com/RevealUIStudio/revealui/issues/449)

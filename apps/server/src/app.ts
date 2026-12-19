@@ -8,7 +8,7 @@ import { configureClientIp } from '@revealui/security';
 import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { logger as honoLogger } from 'hono/logger';
-import { queryBillingStatusByCustomerId, querySupportExpiry } from './lib/billing-status.js';
+import { queryBillingStatusForLicense, querySupportExpiry } from './lib/billing-status.js';
 import { createLazyHonoRoute } from './lib/lazy-hono-route.js';
 import { resolveSelfApiBaseUrl } from './lib/self-api-url.js';
 /**
@@ -51,6 +51,7 @@ import { requireTaskQuota } from './middleware/task-quota.js';
 import { createTenantMembershipValidator, tenantMiddleware } from './middleware/tenant.js';
 import { a2aRoutes, wellKnownRoutes } from './routes/a2a.js';
 import adminCoordinationRoute from './routes/admin/coordination.js';
+import adminCrmRoute, { crmFlagGate } from './routes/admin/crm.js';
 import adminInferenceConfigRoute from './routes/admin/inference-config.js';
 import adminLocalAiStatusRoute from './routes/admin/local-ai-status.js';
 import adminMarginRoute from './routes/admin/margin.js';
@@ -639,6 +640,12 @@ const waitlistLimit = rateLimitMiddleware({
 app.use('/api/waitlist', waitlistLimit);
 app.use('/api/v1/waitlist', waitlistLimit);
 
+// Studio CRM (operator-only, REVEALUI_CRM_ENABLED default off): the flag gate
+// runs ahead of auth, tenant, entitlement and CSRF, so a disabled CRM is a 404
+// for every method and caller. The route module re-checks the flag.
+app.use('/api/admin/crm/*', crmFlagGate);
+app.use('/api/v1/admin/crm/*', crmFlagGate);
+
 // Populate session if present (non-blocking  -  sets user context for all API routes)
 const optionalAuth = authMiddleware({ required: false });
 app.use('/api/*', optionalAuth);
@@ -662,17 +669,17 @@ app.use('/api/v1/*', entitlementMiddleware());
 app.use('/api/*', csrfMiddleware());
 app.use('/api/v1/*', csrfMiddleware());
 
-// License status enforcement  -  catches revoked/expired licenses (5-minute DB cache)
-const licenseStatusCheck = checkLicenseStatus(async (customerId) => {
-  return queryBillingStatusByCustomerId(getClient(), customerId);
+// License status enforcement  -  catches revoked/expired licenses (30-second default DB cache)
+const licenseStatusCheck = checkLicenseStatus(async (payload) => {
+  return queryBillingStatusForLicense(getClient(), payload);
 });
 app.use('/api/*', licenseStatusCheck);
 app.use('/api/v1/*', licenseStatusCheck);
 
 // Report perpetual support/update coverage without changing purchased runtime access.
 // License revocation remains enforced by licenseStatusCheck above.
-const supportExpiryCheck = checkSupportExpiry(async (customerId) => {
-  return querySupportExpiry(getClient(), customerId);
+const supportExpiryCheck = checkSupportExpiry(async (payload) => {
+  return querySupportExpiry(getClient(), payload);
 });
 app.use('/api/*', supportExpiryCheck);
 app.use('/api/v1/*', supportExpiryCheck);
@@ -725,13 +732,18 @@ app.post('/api/v1/billing/portal', requireFeature('payments', { mode: 'entitleme
 // Permissions are defined in packages/core/src/security/authorization.ts (CommonRoles).
 // ---------------------------------------------------------------------------
 
-// Content mutations: editor+ can create/update, admin+ can delete
-app.post('/api/content/*', requirePermission('content', 'create'));
-app.post('/api/v1/content/*', requirePermission('content', 'create'));
-app.patch('/api/content/*', requirePermission('content', 'update'));
-app.patch('/api/v1/content/*', requirePermission('content', 'update'));
-app.delete('/api/content/*', requirePermission('content', 'delete'));
-app.delete('/api/v1/content/*', requirePermission('content', 'delete'));
+// Site content uses current per-site authority; other collections retain account RBAC.
+app.post('/api/content/*', requirePermission('content', 'create', { siteScopedContent: true }));
+app.post('/api/v1/content/*', requirePermission('content', 'create', { siteScopedContent: true }));
+app.patch('/api/content/*', requirePermission('content', 'update', { siteScopedContent: true }));
+app.patch('/api/v1/content/*', requirePermission('content', 'update', { siteScopedContent: true }));
+app.put('/api/content/*', requirePermission('content', 'update', { siteScopedContent: true }));
+app.put('/api/v1/content/*', requirePermission('content', 'update', { siteScopedContent: true }));
+app.delete('/api/content/*', requirePermission('content', 'delete', { siteScopedContent: true }));
+app.delete(
+  '/api/v1/content/*',
+  requirePermission('content', 'delete', { siteScopedContent: true }),
+);
 
 // RAG index writes and deletes are administrative operations (rebuilding/managing the vector index).
 // Any authenticated user can read RAG query results, but only admins can modify index contents.
@@ -917,6 +929,12 @@ app.patch('/api/provenance/*', writeProtected);
 app.patch('/api/v1/provenance/*', writeProtected);
 app.delete('/api/provenance/*', writeProtected);
 app.delete('/api/v1/provenance/*', writeProtected);
+// Studio CRM: every method requires a session (the flag gate is mounted earlier).
+// The route module re-checks the flag and the operator.
+app.post('/api/admin/crm/*', writeProtected);
+app.post('/api/v1/admin/crm/*', writeProtected);
+app.patch('/api/admin/crm/*', writeProtected);
+app.patch('/api/v1/admin/crm/*', writeProtected);
 app.get('/api/admin/*', writeProtected);
 app.get('/api/v1/admin/*', writeProtected);
 app.get('/api/billing/metrics', writeProtected);
@@ -945,12 +963,16 @@ app.post('/api/content/*', writeProtected);
 app.post('/api/v1/content/*', writeProtected);
 app.patch('/api/content/*', writeProtected);
 app.patch('/api/v1/content/*', writeProtected);
+app.put('/api/content/*', writeProtected);
+app.put('/api/v1/content/*', writeProtected);
 app.delete('/api/content/*', writeProtected);
 app.delete('/api/v1/content/*', writeProtected);
 app.post('/api/content/*', rejectRecovery);
 app.post('/api/v1/content/*', rejectRecovery);
 app.patch('/api/content/*', rejectRecovery);
 app.patch('/api/v1/content/*', rejectRecovery);
+app.put('/api/content/*', rejectRecovery);
+app.put('/api/v1/content/*', rejectRecovery);
 app.delete('/api/content/*', rejectRecovery);
 app.delete('/api/v1/content/*', rejectRecovery);
 
@@ -1185,6 +1207,7 @@ app.route('/api/admin/inference/config', adminInferenceConfigRoute);
 app.route('/api/admin/local-ai/status', adminLocalAiStatusRoute);
 app.route('/api/admin/margin', adminMarginRoute);
 app.route('/api/admin/coordination', adminCoordinationRoute);
+app.route('/api/admin/crm', adminCrmRoute);
 app.route('/api/analytics', analyticsRoute);
 app.route('/api/nudges', nudgesRoute);
 app.route('/api/devkit', devkitRoute);
@@ -1274,6 +1297,7 @@ app.route('/api/v1/admin/inference/config', adminInferenceConfigRoute);
 app.route('/api/v1/admin/local-ai/status', adminLocalAiStatusRoute);
 app.route('/api/v1/admin/margin', adminMarginRoute);
 app.route('/api/v1/admin/coordination', adminCoordinationRoute);
+app.route('/api/v1/admin/crm', adminCrmRoute);
 app.route('/api/v1/analytics', analyticsRoute);
 app.route('/api/v1/nudges', nudgesRoute);
 app.route('/api/v1/devkit', devkitRoute);

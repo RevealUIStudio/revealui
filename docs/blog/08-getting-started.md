@@ -21,8 +21,8 @@ Let's start the clock.
 
 Before you begin, make sure you have the following installed and ready:
 
-- **Node.js 24+**  -  check with `node --version`
-- **pnpm 10+**  -  check with `pnpm --version` (install with `corepack enable && corepack prepare pnpm@latest --activate`)
+- **Node.js 26.15.1+**  -  check with `node --version`
+- **pnpm 12+**  -  check with `pnpm --version` (install with `corepack enable && corepack prepare pnpm@latest --activate`)
 - **A Stripe account**  -  [test mode](https://dashboard.stripe.com/test/apikeys) is fine for this tutorial
 - **A NeonDB account**  -  the [free tier](https://neon.tech) works perfectly
 
@@ -42,7 +42,7 @@ The CLI walks you through an 8-step setup wizard:
 
 ```
 @revealui/cli  [1/8] Validating Node.js version...
-@revealui/cli  Node.js version: v24.13.0
+@revealui/cli  Node.js version: v26.15.1
 
 @revealui/cli  [2/8] Configure your project
 ? What is your project name? my-business
@@ -118,7 +118,7 @@ NEXT_PUBLIC_SERVER_URL=http://localhost:4000
 POSTGRES_URL=postgresql://user:password@ep-xxx-yyy-123.us-east-2.aws.neon.tech/neondb?sslmode=require
 
 # =============================================================================
-# REQUIRED - STORAGE (Cloudflare R2 — canonical, S3-compatible)
+# REQUIRED - STORAGE (Cloudflare R2, canonical, S3-compatible)
 # =============================================================================
 
 R2_ACCOUNT_ID=your-cloudflare-account-id
@@ -414,7 +414,7 @@ After signing up, RevealUI creates a session cookie (`revealui-session`) that au
 To verify access control is working, try accessing a protected endpoint without authentication:
 
 ```bash
-# Unauthenticated — no cookie
+# Unauthenticated: no cookie
 curl -s http://localhost:4000/api/pages -X POST \
   -H "Content-Type: application/json" \
   -d '{"title": "Test", "slug": "test"}' | jq
@@ -433,7 +433,7 @@ curl -s http://localhost:4000/api/pages -X POST \
 Now try with your session cookie (copy it from your browser's dev tools):
 
 ```bash
-# Authenticated — with session cookie
+# Authenticated: with session cookie
 curl -s http://localhost:4000/api/pages -X POST \
   -H "Content-Type: application/json" \
   -H "Cookie: revealui-session=<your-session-id>" \
@@ -617,7 +617,7 @@ export REVEALUI_LICENSE_KEY=<your-pro-license-key>
 
 ### Connect MCP servers
 
-RevealUI ships with 14 first-party MCP (Model Context Protocol) servers (including Stripe, Neon, Vercel, Playwright, Code Validator, and Next.js DevTools). See the full list in [`packages/mcp/src/servers/`](https://github.com/RevealUIStudio/revealui/tree/main/packages/mcp/src/servers). Let your AI agents interact directly with your business infrastructure.
+RevealUI ships with 12 launchable MCP (Model Context Protocol) servers, covering payments, database, hosting, browser testing and framework dev tools. See the full list in [`packages/mcp/src/servers/`](https://github.com/RevealUIStudio/revealui/tree/main/packages/mcp/src/servers). Let your AI agents interact directly with your business infrastructure.
 
 ### Add more collections
 

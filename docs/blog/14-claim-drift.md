@@ -28,7 +28,7 @@ The first half of the fix is a single source of truth. Defined marketing metrics
 export const METRICS = {
   packages: 29,        // workspace packages
   uiComponents: 65,    // components in @revealui/presentation
-  mcpServers: 14,      // first-party MCP servers
+  mcpServers: 12,      // launchable MCP servers (revealui-mcp SERVERS map)
   dbTables: 120,       // Drizzle table declarations
   // ...
 } as const;

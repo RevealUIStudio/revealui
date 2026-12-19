@@ -121,7 +121,7 @@ revealui/
 │   ├── config/         # Type-safe env config (Zod)
 │   ├── contracts/      # Zod schemas + TypeScript types
 │   ├── core/           # Runtime engine, REST API, plugins
-│   ├── db/             # Drizzle ORM schema (124 tables, NeonDB)
+│   ├── db/             # Drizzle ORM schema (128 tables, NeonDB)
 │   ├── dev/            # Shared configs (Biome, TS, Tailwind)
 │   ├── presentation/   # 68 UI components (Tailwind v4)
 │   ├── router/         # File-based router with SSR
@@ -441,6 +441,8 @@ The flow is `feature/* → test → main`:
 - `chore/*` - Maintenance branches
 
 **Important**: Do NOT push directly to `test` or `main`, and do NOT open a feature PR against `main`. Base your branch on `test`, open the PR against `test`, and let a maintainer promote `test` to `main`. The promotion gate rejects any PR to `main` whose head is not `test`.
+
+Feature pull requests into `test` use merge commits only: `gh pr merge <number> --merge`. Never pass `--squash`, `--rebase`, `--admin`, or `--auto`.
 
 ## Pull Request Process
 

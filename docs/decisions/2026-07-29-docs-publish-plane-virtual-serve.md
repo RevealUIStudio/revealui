@@ -70,7 +70,7 @@ Legacy `scripts/copy-docs.sh` becomes a **clean leftover mirror** entry only (do
 | Visibility | `apps/docs/scripts/served-docs.mjs` |
 | Vite plugin | `apps/docs/vite.config.ts` (`docs-publish`) |
 | Link check | `apps/docs/scripts/check-links.ts` |
-| Operator note | `apps/docs/public/DOCS-PUBLISH-PLANE.txt` |
+| Operator note | `apps/docs/PUBLISH-PLANE.txt` |
 | Spec pointer | `docs/internal/documentation-system.md` |
 
 ## Acceptance

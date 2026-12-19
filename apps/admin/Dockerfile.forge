@@ -2,12 +2,13 @@
 # RevealUI Fleet — Admin (Next.js standalone)
 
 # Build stage
-FROM node:24-alpine AS base
+FROM node:26.15.1-alpine AS base
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 
-RUN corepack enable && corepack prepare pnpm@10.28.2 --activate
+COPY scripts/docker/install-pnpm.sh /usr/local/bin/install-pnpm
+RUN install-pnpm
 WORKDIR /app
 
 # Dependencies stage
@@ -32,6 +33,7 @@ COPY packages/presentation/package.json  ./packages/presentation/
 COPY packages/resilience/package.json    ./packages/resilience/
 COPY packages/secrets/package.json       ./packages/secrets/
 COPY packages/router/package.json        ./packages/router/
+COPY packages/scripts/package.json ./packages/scripts/
 COPY packages/security/package.json      ./packages/security/
 COPY packages/services/package.json      ./packages/services/
 COPY packages/setup/package.json         ./packages/setup/
@@ -58,6 +60,7 @@ COPY packages ./packages
 COPY apps/admin ./apps/admin
 
 ENV NODE_ENV=production
+ENV REVEALUI_DEPLOYMENT_MODE=forge
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV SKIP_ENV_VALIDATION=true
 
@@ -66,9 +69,10 @@ RUN pnpm turbo run build --filter=admin...
 # ---------------------------------------------------------------------------
 # Runtime stage — minimal image, production only
 # ---------------------------------------------------------------------------
-FROM node:24-alpine AS runner
+FROM node:26.15.1-alpine AS runner
 
 ENV NODE_ENV=production
+ENV REVEALUI_DEPLOYMENT_MODE=forge
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"

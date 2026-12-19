@@ -188,7 +188,7 @@ const tools = await createToolsFromMcpClient(client, {
   server sees a clean non-response, not a crashed protocol.
 
 **Progress events** are forwarded from the server's
-`notifications/progress` stream with the namespace + tool name stamped
+`notifications/progress` stream with the namespace + tool name recorded
 for multi-client attribution. Resource + prompt meta-tools also emit
 (via their own `notifications/progress` flows).
 
@@ -526,7 +526,7 @@ Potential optimizations (not yet implemented):
 
 ## Requirements
 
-- Node.js 24.13.0 or higher
+- Node.js 26.15.1 or higher
 - PostgreSQL with pgvector extension
 - Neon Postgres (for production) or compatible database
 
