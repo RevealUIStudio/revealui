@@ -1,6 +1,6 @@
 import type { ResolverFn } from './types.js';
 
-export const NODE_VERSION: ResolverFn = (ctx) => ctx.nodeVersion ?? '26.15.0';
+export const NODE_VERSION: ResolverFn = (ctx) => ctx.nodeVersion ?? '26.15.1';
 
 export const PACKAGE_MANAGER: ResolverFn = (ctx) => ctx.packageManager ?? 'pnpm 12';
 

@@ -126,7 +126,7 @@ This directory contains the Dev Container configuration for RevealUI.
 
 ## What's Included
 
-- Node.js 26.15.0
+- Node.js 26.15.1
 - pnpm package manager
 - PostgreSQL 16 with pgvector
 - VS Code extensions:

@@ -43,7 +43,7 @@ Then continue from [Step 2](#step-2-set-up-environment-variables) below.
 
 ## Prerequisites
 
-- **Node.js 26.15.0+** ([nodejs.org](https://nodejs.org))
+- **Node.js 26.15.1+** ([nodejs.org](https://nodejs.org))
 - **pnpm 12+** ([pnpm.io/installation](https://pnpm.io/installation))
 
 ---

@@ -8,7 +8,7 @@ describe('Content Resolvers', () => {
     projectName: 'TestProject',
     phase: 'Phase 1',
     packageManager: 'pnpm 12',
-    nodeVersion: '26.15.0',
+    nodeVersion: '26.15.1',
   };
 
   describe('resolveTemplate', () => {
@@ -24,7 +24,7 @@ describe('Content Resolvers', () => {
 
     it('resolves multiple occurrences', () => {
       const result = resolveTemplate('{{NODE_VERSION}} and {{NODE_VERSION}}', ctx);
-      expect(result).toBe('26.15.0 and 26.15.0');
+      expect(result).toBe('26.15.1 and 26.15.1');
     });
 
     it('handles strings with no placeholders', () => {
@@ -40,7 +40,7 @@ describe('Content Resolvers', () => {
     it('uses defaults when context values are missing', () => {
       const minimalCtx: ResolverContext = { projectRoot: '/test' };
       const result = resolveTemplate('{{PROJECT_NAME}} on {{NODE_VERSION}}', minimalCtx);
-      expect(result).toBe('RevealUI on 26.15.0');
+      expect(result).toBe('RevealUI on 26.15.1');
     });
   });
 

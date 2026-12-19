@@ -8,7 +8,7 @@
 #   flyctl deploy --config apps/license-signer/fly.toml \
 #     --dockerfile apps/license-signer/Dockerfile --remote-only
 
-FROM node:26.15.0-alpine AS builder
+FROM node:26.15.1-alpine AS builder
 
 RUN apk add --no-cache python3 make g++ libc6-compat
 WORKDIR /repo
@@ -23,7 +23,7 @@ COPY apps/license-signer ./apps/license-signer
 RUN pnpm install --frozen-lockfile --filter "@revealui/license-signer..."
 RUN pnpm --filter "@revealui/license-signer..." build
 
-FROM node:26.15.0-alpine
+FROM node:26.15.1-alpine
 
 WORKDIR /app
 # tsup emits index.js plus code-split chunks; copy the whole dist.

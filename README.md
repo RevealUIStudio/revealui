@@ -218,7 +218,7 @@ The RevealUI Studio agency site (revealuistudio.com) lives in [RevealUIStudio/ag
 
 ## Prerequisites
 
-- Node.js 26.15.0+
+- Node.js 26.15.1+
 - pnpm 12+
 - PostgreSQL database ([NeonDB](https://neon.tech) free tier works)
 - Stripe account (for billing features)

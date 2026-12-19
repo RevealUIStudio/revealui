@@ -90,7 +90,7 @@ Open [http://localhost:4000](http://localhost:4000) with your browser.
 
 ## Requirements
 
-- Node.js 26.15.0 or higher
+- Node.js 26.15.1 or higher
 - pnpm 12 or higher
 - PostgreSQL 16 (or use a hosted provider like [Neon](https://neon.tech))
 
