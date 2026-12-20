@@ -17,6 +17,7 @@ import {
   classifyChangedFiles,
   EM_DASH,
   extractCommandOutput,
+  mdCell,
   packArtifact,
   REDACTED,
   redactSecrets,
@@ -152,6 +153,47 @@ describe('stripEmDash', () => {
     const s = `a${EM_DASH}b${EM_DASH}c`;
     expect(stripEmDash(s)).toBe('a - b - c');
     expect(stripEmDash(s)).not.toContain(EM_DASH);
+  });
+});
+
+describe('mdCell', () => {
+  it('escapes pipes', () => {
+    expect(mdCell('a|b')).toBe('a\\|b');
+  });
+
+  it('escapes backslashes', () => {
+    expect(mdCell('a\\b')).toBe('a\\\\b');
+    expect(mdCell('trailing\\')).toBe('trailing\\\\');
+  });
+
+  it('escapes a backslash before a pipe so the pipe stays escaped', () => {
+    // Input backslash + pipe: the backslash is doubled, then the pipe is escaped.
+    expect(mdCell('\\|')).toBe('\\\\\\|');
+    // Input two backslashes + pipe.
+    expect(mdCell('\\\\|')).toBe('\\\\\\\\\\|');
+    expect(mdCell('p|q\\|r')).toBe('p\\|q\\\\\\|r');
+  });
+
+  it('keeps table rows on one line', () => {
+    expect(mdCell('a\r\nb|c')).toBe('a b\\|c');
+  });
+
+  it('escapes backslashes and pipes in SUMMARY.md table cells', () => {
+    const root = tmp();
+    const demo = path.join(root, 'demo');
+    mkdirSync(demo, { recursive: true });
+    writeFileSync(
+      path.join(demo, 'captures.json'),
+      JSON.stringify({
+        captures: [
+          { id: 'a\\|b', app: 'marketing', path: '/x|y', status: 200, ok: true, screenshot: '' },
+        ],
+      }),
+    );
+    const out = path.join(root, 'out');
+    packArtifact({ out, demoDir: demo, env: { PR_NUMBER: '9' } });
+    const summary = readFileSync(path.join(out, 'SUMMARY.md'), 'utf8');
+    expect(summary).toContain('| a\\\\\\|b | /x\\|y | 200 | yes |  |');
   });
 });
 
@@ -400,6 +442,15 @@ describe('lockstep with ci.yml and the capture files', () => {
     expect(job).toContain('continue-on-error: true');
     expect(job).toContain('scripts/ci/pr-verification-artifact.mjs');
     expect(job).not.toContain('pull_request_target');
+  });
+
+  it('downloads job logs with terminal escape sequences allowed', () => {
+    // gh refuses to print job logs that contain ANSI escapes unless this flag is set,
+    // which left every commands/*.txt output uncaptured.
+    const repoExpr = '$' + '{REPO}';
+    const jobExpr = '$' + '{job_id}';
+    const logCall = `gh api --allow-escape-sequences "repos/${repoExpr}/actions/jobs/${jobExpr}/logs"`;
+    expect(ci).toContain(logCall);
   });
 
   it('captures the success demo without failing the smoke job', () => {

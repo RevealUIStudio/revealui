@@ -430,8 +430,13 @@ function readLines(file) {
     .filter((l) => l.length > 0);
 }
 
-function mdCell(value) {
-  return stripEmDash(String(value)).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+export function mdCell(value) {
+  // Escape backslashes before pipes so a trailing backslash cannot undo the pipe escape
+  // (CodeQL js/incomplete-sanitization).
+  return stripEmDash(String(value))
+    .replace(/\\/g, '\\\\')
+    .replace(/\|/g, '\\|')
+    .replace(/\r?\n/g, ' ');
 }
 
 function code(value) {
@@ -726,7 +731,9 @@ export function renderSummary(m) {
     for (const r of m.e2eReports) {
       lines.push(
         '| ' +
-          [r.file, r.expected, r.unexpected, r.flaky, r.skipped].map((v) => mdCell(String(v))).join(' | ') +
+          [r.file, r.expected, r.unexpected, r.flaky, r.skipped]
+            .map((v) => mdCell(String(v)))
+            .join(' | ') +
           ' |',
       );
     }

@@ -1356,7 +1356,7 @@ jobs:
           gh api --paginate "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100" \
             --jq '.jobs[] | {id, name, conclusion, status}' | jq -s '{jobs: .}' > jobs.json
           jq -r '.jobs[] | "\(.id)"' jobs.json | while read -r job_id; do
-            gh api "repos/${REPO}/actions/jobs/${job_id}/logs" > "job-logs/${job_id}.log" || true
+            gh api --allow-escape-sequences "repos/${REPO}/actions/jobs/${job_id}/logs" > "job-logs/${job_id}.log" || true
           done
 
       - name: Build PR verification artifact
