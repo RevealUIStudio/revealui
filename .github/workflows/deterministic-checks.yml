@@ -1,0 +1,62 @@
+# Repeated-correction deterministic checks (ANL-94 Item 1).
+# Enforces no global installs, no legacy WSL home path, no wildcard "latest"/*"*"
+# package.json specs, and Node >=26.15.1 / pnpm >=12.30.1 floors on added lines.
+# Complements copy-guard (em dashes and retired prices) and check-client-leaks.
+
+name: Deterministic checks
+
+on:
+  push:
+    branches: [test, main]
+  pull_request:
+    branches: [test, main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deterministic-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deterministic-checks:
+    name: Deterministic checks (added lines)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout tree to scan
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          path: scan-tree
+
+      - name: Checkout trusted checker from base commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: |
+            scripts/validate/deterministic-checks.mjs
+          sparse-checkout-cone-mode: false
+          path: trusted-checker
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1
+          package-manager-cache: false
+
+      - name: Scan added lines
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          CHECKER="trusted-checker/scripts/validate/deterministic-checks.mjs"
+          if [ ! -f "$CHECKER" ]; then
+            echo "::notice::scripts/validate/deterministic-checks.mjs is not on the base commit yet; running bootstrap checker from PR tree"
+            CHECKER="scan-tree/scripts/validate/deterministic-checks.mjs"
+          fi
+          case "$BASE_SHA" in ""|0000000000000000000000000000000000000000) BASE_SHA="$(git -C scan-tree rev-parse HEAD~1)";; esac
+          node "$CHECKER" --repo scan-tree --diff-base "$BASE_SHA" --added-lines-only --summary-file "$GITHUB_STEP_SUMMARY"
