@@ -149,7 +149,7 @@ describe('installAdminAuditStorage (GAP-338)', () => {
     expect(exitSpy).not.toHaveBeenCalled();
   });
 
-  it('production happy path: runs the fire-and-forget self-test after install (#2156 review)', async () => {
+  it('production happy path: runs the bounded, awaited self-test after install (#2156 review)', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     auditStorageSelfTest.mockResolvedValueOnce(undefined);
 
@@ -171,11 +171,12 @@ describe('installAdminAuditStorage (GAP-338)', () => {
     );
 
     const { installAdminAuditStorage } = await import('../instrumentation-node');
-    await expect(installAdminAuditStorage()).resolves.toBeUndefined();
-
+    // The serverless self-test is now awaited (bounded) during boot, so reject
+    // it while the boot hook is still waiting on it.
+    const boot = installAdminAuditStorage();
+    await vi.waitFor(() => expect(auditStorageSelfTest).toHaveBeenCalledTimes(1));
     rejectSelfTest(new Error('round trip failed'));
-    // Let the fire-and-forget rejection handler run.
-    await new Promise((resolve) => setImmediate(resolve));
+    await expect(boot).resolves.toBeUndefined();
 
     expect(exitSpy).not.toHaveBeenCalled();
     const written = stderrSpy.mock.calls.map((c: unknown[]) => String(c[0])).join('');

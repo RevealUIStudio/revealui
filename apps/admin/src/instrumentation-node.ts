@@ -10,6 +10,7 @@
  * around the import of this file is what excludes it from the Edge build.)
  */
 
+import { runServerlessAuditSelfTest } from './lib/audit-self-test-boot';
 import { reportAuditSelfTestFailure } from './lib/audit-self-test-report';
 
 /**
@@ -54,9 +55,10 @@ import { reportAuditSelfTestFailure } from './lib/audit-self-test-report';
  * - Executable proof the swap landed (#2156 review): on Forge kits
  *   (`RUNTIME_INIT`, long-running container) the `auditStorageSelfTest()`
  *   round trip BLOCKS and kills the boot on failure — true refuse-to-serve,
- *   same as the worker. On serverless production it runs fire-and-forget
- *   (a blocking DB round trip per cold start buys latency, not a guarantee
- *   Vercel can act on) and screams on stderr; the route-bundle-side proof is
+ *   same as the worker. On serverless production it is awaited with a bounded
+ *   budget and one retry for transient connect errors (it used to run
+ *   fire-and-forget, which a suspend right after the response could cut off),
+ *   stays non-fatal, and screams on stderr; the route-bundle-side proof is
  *   the /api/health `audit-storage` check (audit.isInMemoryStorage).
  * - Any unexpected failure: logged, swallowed (never throw out of
  *   instrumentation).
@@ -115,15 +117,15 @@ export async function installAdminAuditStorage(): Promise<void> {
         process.exit(1);
       }
     } else if (process.env.NODE_ENV === 'production') {
-      // Serverless: fire-and-forget. A failure cannot refuse-to-serve here,
-      // but it screams on stderr instead of silently no-oping.
-      void auditStorageSelfTest().catch(async (err: unknown) => {
-        process.stderr.write(
-          '[GAP-338] ADMIN AUDIT SELF-TEST FAILED — admin audit emits may not be ' +
-            `persisting: ${err instanceof Error ? err.message : String(err)}\n`,
-        );
-        // Also report to Sentry (fixed message, safe fields only). Never throws.
-        await reportAuditSelfTestFailure(err);
+      // Serverless: awaited, but bounded and non-fatal. A failure cannot
+      // refuse-to-serve here; it screams on stderr and is reported to Sentry.
+      // Awaiting keeps the instance busy until the self-test and its Sentry
+      // report finish, so a suspend right after a fast response can no longer
+      // cut off the in-flight Neon HTTP request. The wait is capped by a boot
+      // budget, and one retry covers a transient connect error.
+      await runServerlessAuditSelfTest({
+        selfTest: () => auditStorageSelfTest(),
+        reportFailure: (err: unknown) => reportAuditSelfTestFailure(err),
       });
     }
   } catch (err) {
