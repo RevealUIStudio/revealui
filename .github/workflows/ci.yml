@@ -273,6 +273,7 @@ jobs:
             scripts/ci/__tests__/trusted-gate-judge.test.ts \
             scripts/ci/__tests__/run-base-validators.test.ts \
             scripts/ci/__tests__/expensive-suite.test.ts \
+            scripts/ci/__tests__/pr-verification-artifact.test.ts \
             scripts/ci/__tests__/deploy-ref-guard.test.ts \
             scripts/validate/__tests__/gates-resolver.test.ts \
             scripts/validate/__tests__/required-check-no-cancel.test.ts \
@@ -977,6 +978,62 @@ jobs:
           PLAYWRIGHT_BASE_URL: "http://localhost:4000"
           MARKETING_BASE_URL: "http://localhost:3000"
 
+      # ANL-94 item 2: per-PR success demo. On pull requests that change UI or
+      # behavior, record a video, trace and full-page screenshot of passing
+      # loads of the marketing, admin and API docs pages while the smoke
+      # servers are still up. Advisory: continue-on-error, never a required
+      # check. The default Playwright failure media settings are unchanged.
+      - name: Classify PR for the success demo capture
+        id: pr-verify-classify
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" --jq '.[].filename' > pr-changed-files.txt
+          node scripts/ci/pr-verification-artifact.mjs classify --changed-files pr-changed-files.txt | tee -a "$GITHUB_OUTPUT"
+
+      - name: Capture PR success demo (advisory)
+        id: pr-verify-demo
+        if: github.event_name == 'pull_request' && steps.pr-verify-classify.outputs.ui_behavior == 'true'
+        continue-on-error: true
+        run: pnpm exec playwright test --config=playwright.pr-verification.config.ts
+        env:
+          CI: "true"
+          SKIP_ENV_VALIDATION: "true"
+          PR_VERIFICATION_OUT: pr-verification-media
+          API_BASE_URL: "http://localhost:3004"
+          PLAYWRIGHT_BASE_URL: "http://localhost:4000"
+          MARKETING_BASE_URL: "http://localhost:3000"
+
+      - name: Record PR success demo outcome
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          UI_BEHAVIOR: ${{ steps.pr-verify-classify.outputs.ui_behavior }}
+          DEMO_OUTCOME: ${{ steps.pr-verify-demo.outcome }}
+        run: |
+          set -euo pipefail
+          mkdir -p pr-verification-media
+          if [ "${UI_BEHAVIOR:-}" != "true" ]; then
+            echo "skipped" > pr-verification-media/demo-outcome.txt
+          else
+            echo "${DEMO_OUTCOME:-not-run}" > pr-verification-media/demo-outcome.txt
+          fi
+
+      - name: Stash PR success demo media
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        with:
+          name: pr-verification-demo
+          path: pr-verification-media/
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Stash smoke report for the combined artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
@@ -1236,6 +1293,107 @@ jobs:
           path: e2e-combined
           if-no-files-found: warn
           retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # ANL-94 item 2: per-PR verification artifact (advisory, read-only).
+  # Packs the success demo media, the existing E2E suite outputs (failure
+  # screenshots, videos, traces, visual snapshots, JSON reports) and the exact
+  # verification commands with their outputs into one downloadable artifact
+  # pr-verification-artifact, and writes the concise summary to the job
+  # summary. It never comments, approves, labels or merges, and it is not a
+  # required check. Least privilege: read-only token.
+  # ---------------------------------------------------------------------------
+  pr-verification-artifact:
+    name: PR Verification Artifact (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs:
+      [changes, quality, typecheck, test-unit, e2e-smoke, e2e-accessibility, e2e-visual, e2e-report]
+    if: always() && github.event_name == 'pull_request' && needs.changes.result == 'success'
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: List changed files
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" --jq '.[].filename' > pr-changed-files.txt
+
+      - name: Download success demo media
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        continue-on-error: true
+        with:
+          name: pr-verification-demo
+          path: pr-verification-media
+
+      - name: Download combined E2E report
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        continue-on-error: true
+        with:
+          name: e2e-results
+          path: e2e-combined
+
+      - name: Collect job results and logs for this run
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p job-logs
+          gh api --paginate "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100" \
+            --jq '.jobs[] | {id, name, conclusion, status}' | jq -s '{jobs: .}' > jobs.json
+          jq -r '.jobs[] | "\(.id)"' jobs.json | while read -r job_id; do
+            gh api --allow-escape-sequences "repos/${REPO}/actions/jobs/${job_id}/logs" > "job-logs/${job_id}.log" || true
+          done
+
+      - name: Build PR verification artifact
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          demo_outcome="not-run"
+          if [ -f pr-verification-media/demo-outcome.txt ]; then
+            demo_outcome="$(tr -cd 'a-z-' < pr-verification-media/demo-outcome.txt)"
+          fi
+          node scripts/ci/pr-verification-artifact.mjs pack \
+            --out pr-verification-artifact \
+            --changed-files pr-changed-files.txt \
+            --demo-dir pr-verification-media \
+            --e2e-dir e2e-combined \
+            --jobs jobs.json \
+            --logs-dir job-logs \
+            --demo-outcome "${demo_outcome:-not-run}"
+          {
+            echo ""
+            cat pr-verification-artifact/SUMMARY.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload PR verification artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: pr-verification-artifact
+          path: pr-verification-artifact/
+          if-no-files-found: warn
+          retention-days: 14
 
   # ---------------------------------------------------------------------------
   # Phase 6.5: Extended integration suite (PRs + main) — TRIAGE, not yet required
