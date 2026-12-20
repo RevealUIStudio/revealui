@@ -10,6 +10,8 @@
  * around the import of this file is what excludes it from the Edge build.)
  */
 
+import { reportAuditSelfTestFailure } from './lib/audit-self-test-report';
+
 /**
  * GAP-214: deterministically initialize the RevealUI engine once at container
  * boot on self-hosted RevForge kits, so `config.onInit` — the first-admin
@@ -109,16 +111,19 @@ export async function installAdminAuditStorage(): Promise<void> {
           '[GAP-338] ADMIN AUDIT SELF-TEST FAILED (Forge boot) — refusing to serve: ' +
             `${err instanceof Error ? err.message : String(err)}\n`,
         );
+        await reportAuditSelfTestFailure(err);
         process.exit(1);
       }
     } else if (process.env.NODE_ENV === 'production') {
       // Serverless: fire-and-forget. A failure cannot refuse-to-serve here,
       // but it screams on stderr instead of silently no-oping.
-      void auditStorageSelfTest().catch((err: unknown) => {
+      void auditStorageSelfTest().catch(async (err: unknown) => {
         process.stderr.write(
           '[GAP-338] ADMIN AUDIT SELF-TEST FAILED — admin audit emits may not be ' +
             `persisting: ${err instanceof Error ? err.message : String(err)}\n`,
         );
+        // Also report to Sentry (fixed message, safe fields only). Never throws.
+        await reportAuditSelfTestFailure(err);
       });
     }
   } catch (err) {
