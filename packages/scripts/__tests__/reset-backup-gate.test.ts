@@ -127,14 +127,17 @@ describe('backup CLI format contract', () => {
     expect(result.stdout).not.toContain('RECENT_LISTED');
   });
 
-  it.each(['0', '-1', '2.5', '3junk', ''])(
-    'rejects invalid retention %s before connecting',
-    (retain) => {
-      const result = run([`--retain=${retain}`], 'success', 'backup');
-      expect(result.error).toBeUndefined();
-      expect(result.status).not.toBe(0);
-      expect(result.stdout).not.toContain('BACKUP_SHARED');
-      expect(result.stdout).not.toContain('BACKUP_CONNECTION_CLOSED');
-    },
-  );
+  it.each([
+    '0',
+    '-1',
+    '2.5',
+    '3junk',
+    '',
+  ])('rejects invalid retention %s before connecting', (retain) => {
+    const result = run([`--retain=${retain}`], 'success', 'backup');
+    expect(result.error).toBeUndefined();
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).not.toContain('BACKUP_SHARED');
+    expect(result.stdout).not.toContain('BACKUP_CONNECTION_CLOSED');
+  });
 });

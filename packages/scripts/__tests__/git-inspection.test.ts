@@ -200,25 +200,44 @@ it('detects module storage whose only artifact name is a newline', async () => {
   }
 });
 
-it.each(['worktree', 'Git directory', 'linked common directory'] as const)(
-  'preserves trailing newline bytes in the resolved %s path',
-  async (shape) => {
-    const parent = await mkdtemp(join(tmpdir(), 'revealui-git-path-'));
-    try {
-      const directory = join(parent, shape === 'worktree' ? 'target\n' : 'target');
-      await mkdir(directory);
-      let cwd = directory;
-      let env: NodeJS.ProcessEnv = fixtureEnv;
-      let gitArgs: string[] = [];
-      if (shape !== 'worktree') {
-        const metadata = join(parent, 'metadata\n');
-        await mkdir(join(parent, 'metadata'));
-        gitArgs = ['--git-dir', metadata, '--work-tree', directory];
-        env = { ...fixtureEnv, GIT_DIR: metadata, GIT_WORK_TREE: directory };
-      }
-      fixtureGit(directory, [...gitArgs, 'init', '--quiet']);
-      fixtureGit(directory, [
-        ...gitArgs,
+it.each([
+  'worktree',
+  'Git directory',
+  'linked common directory',
+] as const)('preserves trailing newline bytes in the resolved %s path', async (shape) => {
+  const parent = await mkdtemp(join(tmpdir(), 'revealui-git-path-'));
+  try {
+    const directory = join(parent, shape === 'worktree' ? 'target\n' : 'target');
+    await mkdir(directory);
+    let cwd = directory;
+    let env: NodeJS.ProcessEnv = fixtureEnv;
+    let gitArgs: string[] = [];
+    if (shape !== 'worktree') {
+      const metadata = join(parent, 'metadata\n');
+      await mkdir(join(parent, 'metadata'));
+      gitArgs = ['--git-dir', metadata, '--work-tree', directory];
+      env = { ...fixtureEnv, GIT_DIR: metadata, GIT_WORK_TREE: directory };
+    }
+    fixtureGit(directory, [...gitArgs, 'init', '--quiet']);
+    fixtureGit(directory, [
+      ...gitArgs,
+      '-c',
+      'user.name=Audit fixture',
+      '-c',
+      'user.email=fixture@example.invalid',
+      '-c',
+      'commit.gpgsign=false',
+      'commit',
+      '--quiet',
+      '--allow-empty',
+      '-m',
+      'fixture',
+    ]);
+    if (shape === 'worktree') {
+      const sibling = join(parent, 'target');
+      await mkdir(sibling);
+      fixtureGit(sibling, ['init', '--quiet']);
+      fixtureGit(sibling, [
         '-c',
         'user.name=Audit fixture',
         '-c',
@@ -231,49 +250,31 @@ it.each(['worktree', 'Git directory', 'linked common directory'] as const)(
         '-m',
         'fixture',
       ]);
-      if (shape === 'worktree') {
-        const sibling = join(parent, 'target');
-        await mkdir(sibling);
-        fixtureGit(sibling, ['init', '--quiet']);
-        fixtureGit(sibling, [
-          '-c',
-          'user.name=Audit fixture',
-          '-c',
-          'user.email=fixture@example.invalid',
-          '-c',
-          'commit.gpgsign=false',
-          'commit',
+      await writeFile(join(directory, '.gitmodules'), '');
+    } else {
+      await mkdir(join(parent, 'metadata\n', 'modules', 'legacy'), { recursive: true });
+      if (shape === 'linked common directory') {
+        cwd = join(parent, 'linked');
+        fixtureGit(directory, [
+          ...gitArgs,
+          'worktree',
+          'add',
           '--quiet',
-          '--allow-empty',
-          '-m',
-          'fixture',
+          '-b',
+          'fixture-linked',
+          cwd,
         ]);
-        await writeFile(join(directory, '.gitmodules'), '');
-      } else {
-        await mkdir(join(parent, 'metadata\n', 'modules', 'legacy'), { recursive: true });
-        if (shape === 'linked common directory') {
-          cwd = join(parent, 'linked');
-          fixtureGit(directory, [
-            ...gitArgs,
-            'worktree',
-            'add',
-            '--quiet',
-            '-b',
-            'fixture-linked',
-            cwd,
-          ]);
-          env = fixtureEnv;
-        }
+        env = fixtureEnv;
       }
-      const result = spawnSync('bash', [audit], { cwd, encoding: 'utf8', env, timeout: 10_000 });
-      expect(result.error).toBeUndefined();
-      expect(result.status, result.stderr).toBe(1);
-      expect(result.stdout).not.toContain('PASS: No submodules found.');
-    } finally {
-      await rm(parent, { recursive: true, force: true });
     }
-  },
-);
+    const result = spawnSync('bash', [audit], { cwd, encoding: 'utf8', env, timeout: 10_000 });
+    expect(result.error).toBeUndefined();
+    expect(result.status, result.stderr).toBe(1);
+    expect(result.stdout).not.toContain('PASS: No submodules found.');
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});
 
 it.each([
   ['clean', 0],

@@ -33,7 +33,7 @@ concurrency:
 
 env:
   NODE_VERSION: "26.15.1"
-  PNPM_VERSION: "12.29.0"
+  PNPM_VERSION: "12.30.1"
   # CI runners must not execute dev-machine git hooks: the husky pre-push gate
   # fired on the "Push tags" step (run 27389106334) and ran the full repo gate
   # inside the release runner — an environment the admin test suite was never
@@ -75,7 +75,7 @@ jobs:
           exit 1
 
       - name: Checkout
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           # Need remote package@version tags so `changeset tag` can skip names
@@ -93,12 +93,12 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
       - name: Setup Node.js
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm

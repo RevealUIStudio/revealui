@@ -88,21 +88,21 @@ describe('Shared CLI execution contract', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it.each(['delete', 'alias'])(
-    'simulates %s without hooks, opaque handler, or audit writes',
-    async (name) => {
-      const cli = new FixtureCLI({ argv: [name, '--dry-run', '--force'], exitOnComplete: false });
-      const before = vi.spyOn(cli, 'beforeRun');
-      const after = vi.spyOn(cli, 'afterRun');
-      const confirmation = vi.spyOn(cli, 'confirm');
-      await cli.run();
-      expect(cli.effect).not.toHaveBeenCalled();
-      expect(before).not.toHaveBeenCalled();
-      expect(after).not.toHaveBeenCalled();
-      expect(confirmation).not.toHaveBeenCalled();
-      expect(audit.getExecutionLogger).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    'delete',
+    'alias',
+  ])('simulates %s without hooks, opaque handler, or audit writes', async (name) => {
+    const cli = new FixtureCLI({ argv: [name, '--dry-run', '--force'], exitOnComplete: false });
+    const before = vi.spyOn(cli, 'beforeRun');
+    const after = vi.spyOn(cli, 'afterRun');
+    const confirmation = vi.spyOn(cli, 'confirm');
+    await cli.run();
+    expect(cli.effect).not.toHaveBeenCalled();
+    expect(before).not.toHaveBeenCalled();
+    expect(after).not.toHaveBeenCalled();
+    expect(confirmation).not.toHaveBeenCalled();
+    expect(audit.getExecutionLogger).not.toHaveBeenCalled();
+  });
 
   it.each(['handler', 'initialization', 'cleanup'])('records %s throw as failed', async (phase) => {
     const cli = new FixtureCLI({ argv: ['delete', '--force'], exitOnComplete: false });
@@ -196,18 +196,19 @@ describe('Shared CLI execution contract', () => {
     expect(cli.effect).not.toHaveBeenCalled();
   });
 
-  it.each(['SUCCESS', 'unknown', '0'])(
-    'never returns exit zero for failed result code %s',
-    async (code) => {
-      const cli = new FixtureCLI({ argv: ['delete', '--force'], exitOnComplete: false });
-      cli.unsuccessful = true;
-      cli.failureCode = code;
-      expect(await cli.run()).toMatchObject({
-        status: 'failed',
-        exitCode: ErrorCode.GENERAL_ERROR,
-      });
-    },
-  );
+  it.each([
+    'SUCCESS',
+    'unknown',
+    '0',
+  ])('never returns exit zero for failed result code %s', async (code) => {
+    const cli = new FixtureCLI({ argv: ['delete', '--force'], exitOnComplete: false });
+    cli.unsuccessful = true;
+    cli.failureCode = code;
+    expect(await cli.run()).toMatchObject({
+      status: 'failed',
+      exitCode: ErrorCode.GENERAL_ERROR,
+    });
+  });
 
   it('classifies returned cancellation consistently', async () => {
     const cli = new FixtureCLI({ argv: ['delete', '--force'], exitOnComplete: false });

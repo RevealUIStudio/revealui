@@ -16,23 +16,20 @@ describe('refund and support leftover catalog copy', () => {
     ['support', SupportPage],
     ['SLA', SlaPage],
     ['terms', TermsPage],
-  ])(
-    'discloses prospective support targets and protects earlier agreements on %s',
-    (_name, Page) => {
-      const { container } = render(<Page />);
-      const text = container.textContent ?? '';
-      expect(text).toContain('2026-12-01');
-      expect(text).toContain('new purchases made after it is published');
-      expect(text).toContain(
-        'Agreements accepted before publication retain their stated support commitments',
-      );
-      expect(text).toContain('not guaranteed response times or guaranteed coverage');
-      expect(text).toContain('no backup support staff or on-call rotation');
-      expect(text).toContain('1 business day');
-      expect(text).not.toMatch(/4 hours|24 hours|99%/);
-      expect(text).not.toContain('48 business hours');
-    },
-  );
+  ])('discloses prospective support targets and protects earlier agreements on %s', (_name, Page) => {
+    const { container } = render(<Page />);
+    const text = container.textContent ?? '';
+    expect(text).toContain('2026-12-01');
+    expect(text).toContain('new purchases made after it is published');
+    expect(text).toContain(
+      'Agreements accepted before publication retain their stated support commitments',
+    );
+    expect(text).toContain('not guaranteed response times or guaranteed coverage');
+    expect(text).toContain('no backup support staff or on-call rotation');
+    expect(text).toContain('1 business day');
+    expect(text).not.toMatch(/4 hours|24 hours|99%/);
+    expect(text).not.toContain('48 business hours');
+  });
 
   it('keeps the infrastructure and maintenance commitments separate from best-effort support', () => {
     const { container } = render(<SlaPage />);

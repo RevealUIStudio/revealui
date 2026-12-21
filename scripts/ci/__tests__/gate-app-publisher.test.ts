@@ -140,47 +140,44 @@ describe('option A stage 2: App publish beside the unchanged 15368 publish', () 
   it.each([
     [OPEN_JOB, opener],
     [CLOSE_JOB, closer],
-  ])(
-    '%s isolates the key: fixed environment, no token permissions, no dependencies',
-    (_id, job) => {
-      expect(job).toContain(`\n    environment: ${ENVIRONMENT}\n`);
-      expect(job).toContain('\n    permissions: {}\n');
-      expect(job.includes('environment: $')).toBe(false);
-      expect(job.includes('secrets[')).toBe(false);
-      for (const banned of [
-        'pnpm',
-        'npm ',
-        'npx',
-        'tsup',
-        'REVIEW_RECEIPT',
-        'secrets.GITHUB_TOKEN',
-        'github.token',
-        'actions/checkout',
-        'upload-artifact',
-        'download-artifact',
-        'GITHUB_OUTPUT',
-        'echo "$GH_TOKEN',
-      ]) {
-        expect(job.includes(banned)).toBe(false);
-      }
-      const secrets = job.match(/secrets\.[A-Za-z0-9_]+/g) ?? [];
-      expect(new Set(secrets)).toEqual(new Set([`secrets.${KEY_SECRET}`]));
-      expect(job.match(/node [^\s]+/g) ?? []).toEqual(['node scripts/ci/publish-check.mjs']);
-      // Unauthenticated fetch of exactly one file at workflow_sha.
-      expect(job).toContain(`WORKFLOW_SHA: ${ref('github.workflow_sha')}`);
-      expect(job).toContain(
-        'git -c credential.helper= fetch -q --depth 1 --filter=blob:none --no-tags origin "$WORKFLOW_SHA"',
-      );
-      expect(job).toContain(
-        'git -c credential.helper= checkout -q FETCH_HEAD -- scripts/ci/publish-check.mjs',
-      );
-      // The fetched commit is compared to workflow_sha before the checkout.
-      const guard = job.indexOf(`fetched="$(git rev-parse 'FETCH_HEAD^{commit}')"`);
-      expect(guard).toBeGreaterThan(job.indexOf('fetch -q --depth 1'));
-      expect(guard).toBeLessThan(job.indexOf('checkout -q FETCH_HEAD'));
-      expect(job).toContain('if [ "$fetched" != "$WORKFLOW_SHA" ]; then');
-    },
-  );
+  ])('%s isolates the key: fixed environment, no token permissions, no dependencies', (_id, job) => {
+    expect(job).toContain(`\n    environment: ${ENVIRONMENT}\n`);
+    expect(job).toContain('\n    permissions: {}\n');
+    expect(job.includes('environment: $')).toBe(false);
+    expect(job.includes('secrets[')).toBe(false);
+    for (const banned of [
+      'pnpm',
+      'npm ',
+      'npx',
+      'tsup',
+      'REVIEW_RECEIPT',
+      'secrets.GITHUB_TOKEN',
+      'github.token',
+      'actions/checkout',
+      'upload-artifact',
+      'download-artifact',
+      'GITHUB_OUTPUT',
+      'echo "$GH_TOKEN',
+    ]) {
+      expect(job.includes(banned)).toBe(false);
+    }
+    const secrets = job.match(/secrets\.[A-Za-z0-9_]+/g) ?? [];
+    expect(new Set(secrets)).toEqual(new Set([`secrets.${KEY_SECRET}`]));
+    expect(job.match(/node [^\s]+/g) ?? []).toEqual(['node scripts/ci/publish-check.mjs']);
+    // Unauthenticated fetch of exactly one file at workflow_sha.
+    expect(job).toContain(`WORKFLOW_SHA: ${ref('github.workflow_sha')}`);
+    expect(job).toContain(
+      'git -c credential.helper= fetch -q --depth 1 --filter=blob:none --no-tags origin "$WORKFLOW_SHA"',
+    );
+    expect(job).toContain(
+      'git -c credential.helper= checkout -q FETCH_HEAD -- scripts/ci/publish-check.mjs',
+    );
+    // The fetched commit is compared to workflow_sha before the checkout.
+    const guard = job.indexOf(`fetched="$(git rev-parse 'FETCH_HEAD^{commit}')"`);
+    expect(guard).toBeGreaterThan(job.indexOf('fetch -q --depth 1'));
+    expect(guard).toBeLessThan(job.indexOf('checkout -q FETCH_HEAD'));
+    expect(job).toContain('if [ "$fetched" != "$WORKFLOW_SHA" ]; then');
+  });
 
   it.each([
     [OPEN_JOB, opener],

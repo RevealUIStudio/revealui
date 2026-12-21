@@ -11,8 +11,8 @@
       let
         pkgs = nixpkgs.legacyPackages.${system};
 
-        # Use Node.js 24 LTS (Krypton)
-        nodejs = pkgs.nodejs_24;
+        # Use Node.js 26
+        nodejs = pkgs.nodejs_26;
 
       in {
         devShells.default = pkgs.mkShell {
@@ -40,7 +40,7 @@
           buildInputs = with pkgs; [
             # Node.js ecosystem
             nodejs
-            nodePackages.pnpm
+            pkgs.pnpm_12
             # Note: Corepack removed. pnpm switches to the packageManager version itself
 
             # Security
@@ -372,7 +372,7 @@ PGHBA
         devShells.ci = pkgs.mkShell {
           buildInputs = with pkgs; [
             nodejs
-            nodePackages.pnpm
+            pkgs.pnpm_12
             git
           ];
 

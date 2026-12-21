@@ -199,18 +199,20 @@ describe('resolveWalkCompletion', () => {
     expect(completion.billing).toBe(true);
   });
 
-  it.each(['free', 'pro', 'max', 'enterprise'] as const)(
-    'does not count persisted action-link visits as completed %s work',
-    (tier) => {
-      const steps = walkStepsForTier(tier);
-      const visited = { firstDayAction: true, receiptedAction: true, billing: true };
-      const completion = resolveWalkCompletion(steps, emptySignals, visited, true);
-      expect(completion.firstDayAction).toBe(false);
-      expect(completion.receiptedAction).toBe(false);
-      expect(completion.billing).toBe(true);
-      expect(walkProgressCounts(steps, completion).completed).toBe(3);
-    },
-  );
+  it.each([
+    'free',
+    'pro',
+    'max',
+    'enterprise',
+  ] as const)('does not count persisted action-link visits as completed %s work', (tier) => {
+    const steps = walkStepsForTier(tier);
+    const visited = { firstDayAction: true, receiptedAction: true, billing: true };
+    const completion = resolveWalkCompletion(steps, emptySignals, visited, true);
+    expect(completion.firstDayAction).toBe(false);
+    expect(completion.receiptedAction).toBe(false);
+    expect(completion.billing).toBe(true);
+    expect(walkProgressCounts(steps, completion).completed).toBe(3);
+  });
 
   it('agent catalog availability cannot count as running a paid agent or a receipt', () => {
     const completion = resolveWalkCompletion(

@@ -152,7 +152,7 @@ describe('generateDevbox', () => {
   it('includes pnpm package', async () => {
     await generateDevbox('/tmp/my-app');
     const content = JSON.parse(mockWriteFile.mock.calls[0][1] as string);
-    expect(content.packages).toContain('pnpm@12.29.0');
+    expect(content.packages).toContain('pnpm@12.30.1');
   });
 
   it('includes postgresql package', async () => {
@@ -177,10 +177,10 @@ describe('generateDevbox', () => {
     expect(content.env.NODE_ENV).toBe('development');
   });
 
-  it('includes init_hook with corepack enable', async () => {
+  it('includes init_hook without corepack', async () => {
     await generateDevbox('/tmp/my-app');
     const content = JSON.parse(mockWriteFile.mock.calls[0][1] as string);
-    expect(content.shell.init_hook).toContain('corepack enable');
+    expect(content.shell.init_hook).not.toContain('corepack enable');
   });
 });
 
@@ -265,7 +265,7 @@ describe('generateDevContainer', () => {
     const dockerfileCall = calls.find((c) => (c[0] as string).endsWith('Dockerfile'));
     const content = dockerfileCall![1] as string;
     expect(content).toContain('postgresql-client');
-    expect(content).toContain('corepack enable');
+    expect(content).toContain('exe.linux-x64-12.30.1.tgz');
   });
 });
 

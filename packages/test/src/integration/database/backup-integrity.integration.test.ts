@@ -169,79 +169,79 @@ describe.skipIf(!target)('backup integrity through the supported pg adapter', ()
     expect(await readFile(prior, 'utf8')).toBe('{"first":[]}');
   });
 
-  it.each(['json', 'sql'] as const)(
-    'refuses numeric scale narrowing before destructive writes in %s',
-    async (format) => {
-      await connection.query(
-        'CREATE TABLE amounts(id integer PRIMARY KEY, value numeric(10,4)); INSERT INTO amounts VALUES(1,1.2345)',
-      );
-      const backup = await createBackup(connection, import.meta.url, {
-        backupDir: directory,
-        tables: ['amounts'],
-        format,
+  it.each([
+    'json',
+    'sql',
+  ] as const)('refuses numeric scale narrowing before destructive writes in %s', async (format) => {
+    await connection.query(
+      'CREATE TABLE amounts(id integer PRIMARY KEY, value numeric(10,4)); INSERT INTO amounts VALUES(1,1.2345)',
+    );
+    const backup = await createBackup(connection, import.meta.url, {
+      backupDir: directory,
+      tables: ['amounts'],
+      format,
+    });
+    expect(backup.success).toBe(true);
+    await connection.query(
+      'ALTER TABLE amounts ALTER COLUMN value TYPE numeric(10,2); DELETE FROM amounts; INSERT INTO amounts VALUES(99,9.87)',
+    );
+    const destructive: string[] = [];
+    const actualConnect = connection.connect.bind(connection);
+    vi.spyOn(connection, 'connect').mockImplementation(async () => {
+      const leased = await actualConnect();
+      return new Proxy(leased, {
+        get(client, property) {
+          if (property === 'query')
+            return (sql: string, ...args: unknown[]) => {
+              if (sql.startsWith('DELETE')) destructive.push(sql);
+              return Reflect.apply(client.query, client, [sql, ...args]);
+            };
+          const value = Reflect.get(client, property);
+          return typeof value === 'function' ? value.bind(client) : value;
+        },
       });
-      expect(backup.success).toBe(true);
-      await connection.query(
-        'ALTER TABLE amounts ALTER COLUMN value TYPE numeric(10,2); DELETE FROM amounts; INSERT INTO amounts VALUES(99,9.87)',
-      );
-      const destructive: string[] = [];
-      const actualConnect = connection.connect.bind(connection);
-      vi.spyOn(connection, 'connect').mockImplementation(async () => {
-        const leased = await actualConnect();
-        return new Proxy(leased, {
-          get(client, property) {
-            if (property === 'query')
-              return (sql: string, ...args: unknown[]) => {
-                if (sql.startsWith('DELETE')) destructive.push(sql);
-                return Reflect.apply(client.query, client, [sql, ...args]);
-              };
-            const value = Reflect.get(client, property);
-            return typeof value === 'function' ? value.bind(client) : value;
-          },
-        });
-      });
-      expect((await restoreBackup(connection, backup.path as string)).success).toBe(false);
-      expect(destructive).toEqual([]);
-      expect((await connection.query('SELECT id,value::text AS value FROM amounts')).rows).toEqual([
-        { id: 99, value: '9.87' },
-      ]);
-    },
-  );
+    });
+    expect((await restoreBackup(connection, backup.path as string)).success).toBe(false);
+    expect(destructive).toEqual([]);
+    expect((await connection.query('SELECT id,value::text AS value FROM amounts')).rows).toEqual([
+      { id: 99, value: '9.87' },
+    ]);
+  });
 
-  it.each(['json', 'sql'] as const)(
-    'preserves float bits and bytea in %s under differing session output settings',
-    async (format) => {
+  it.each([
+    'json',
+    'sql',
+  ] as const)('preserves float bits and bytea in %s under differing session output settings', async (format) => {
+    await connection.query(
+      "CREATE TABLE guc_typed(id integer PRIMARY KEY, value double precision, bytes bytea); INSERT INTO guc_typed VALUES(1,1.2345678901234567,'\\x0001ff')",
+    );
+    const expected = (
       await connection.query(
-        "CREATE TABLE guc_typed(id integer PRIMARY KEY, value double precision, bytes bytea); INSERT INTO guc_typed VALUES(1,1.2345678901234567,'\\x0001ff')",
-      );
-      const expected = (
+        "SELECT encode(float8send(value),'hex') AS bits, encode(bytes,'hex') AS bytes FROM guc_typed",
+      )
+    ).rows;
+    const connect = connection.connect.bind(connection);
+    vi.spyOn(connection, 'connect').mockImplementation(async () => {
+      const client = await connect();
+      await client.query("SET extra_float_digits=0; SET bytea_output='escape'");
+      return client;
+    });
+    const backup = await createBackup(connection, import.meta.url, {
+      backupDir: directory,
+      tables: ['guc_typed'],
+      format,
+    });
+    expect(backup.success, backup.error).toBe(true);
+    await connection.query('DELETE FROM guc_typed');
+    expect(await restoreBackup(connection, backup.path as string)).toEqual({ success: true });
+    expect(
+      (
         await connection.query(
           "SELECT encode(float8send(value),'hex') AS bits, encode(bytes,'hex') AS bytes FROM guc_typed",
         )
-      ).rows;
-      const connect = connection.connect.bind(connection);
-      vi.spyOn(connection, 'connect').mockImplementation(async () => {
-        const client = await connect();
-        await client.query("SET extra_float_digits=0; SET bytea_output='escape'");
-        return client;
-      });
-      const backup = await createBackup(connection, import.meta.url, {
-        backupDir: directory,
-        tables: ['guc_typed'],
-        format,
-      });
-      expect(backup.success, backup.error).toBe(true);
-      await connection.query('DELETE FROM guc_typed');
-      expect(await restoreBackup(connection, backup.path as string)).toEqual({ success: true });
-      expect(
-        (
-          await connection.query(
-            "SELECT encode(float8send(value),'hex') AS bits, encode(bytes,'hex') AS bytes FROM guc_typed",
-          )
-        ).rows,
-      ).toEqual(expected);
-    },
-  );
+      ).rows,
+    ).toEqual(expected);
+  });
 
   it('publishes one consistent snapshot while another PostgreSQL client changes both tables', async () => {
     await connection.query(
@@ -313,37 +313,37 @@ describe.skipIf(!target)('backup integrity through the supported pg adapter', ()
     expect(await readFile(prior, 'utf8')).toBe('{"first":[]}');
   });
 
-  it.each(['json', 'sql'] as const)(
-    'roundtrips %s including empty tables and exact PostgreSQL text values',
-    async (format) => {
-      await connection.query(`CREATE TABLE typed(id integer PRIMARY KEY, big bigint, amount numeric, stamp timestamp, body jsonb, items integer[], bytes bytea);
+  it.each([
+    'json',
+    'sql',
+  ] as const)('roundtrips %s including empty tables and exact PostgreSQL text values', async (format) => {
+    await connection.query(`CREATE TABLE typed(id integer PRIMARY KEY, big bigint, amount numeric, stamp timestamp, body jsonb, items integer[], bytes bytea);
       INSERT INTO typed VALUES (1,9007199254740993,12345678901234567890.123456789,'2026-10-05 01:02:03.123456','[1,"two"]','{1,2,3}','\\x0001ff')`);
-      await connection.query('INSERT INTO first VALUES ($1,$2)', [1, "quoted; -- ' \\ text"]);
-      const expected = await connection.query(
-        'SELECT big::text, amount::text, stamp::text, body::text, items::text, bytes::text FROM typed',
-      );
-      const backup = await createBackup(connection, import.meta.url, {
-        backupDir: directory,
-        format,
-      });
-      expect(backup.success).toBe(true);
-      await connection.query(
-        "DELETE FROM first; DELETE FROM typed; INSERT INTO second VALUES(99,'current')",
-      );
-      expect(await restoreBackup(connection, backup.path as string)).toEqual({ success: true });
-      expect((await connection.query('SELECT * FROM first')).rows).toEqual([
-        { id: 1, text: "quoted; -- ' \\ text" },
-      ]);
-      expect((await connection.query('SELECT * FROM second')).rows).toEqual([]);
-      expect(
-        (
-          await connection.query(
-            'SELECT big::text, amount::text, stamp::text, body::text, items::text, bytes::text FROM typed',
-          )
-        ).rows,
-      ).toEqual(expected.rows);
-    },
-  );
+    await connection.query('INSERT INTO first VALUES ($1,$2)', [1, "quoted; -- ' \\ text"]);
+    const expected = await connection.query(
+      'SELECT big::text, amount::text, stamp::text, body::text, items::text, bytes::text FROM typed',
+    );
+    const backup = await createBackup(connection, import.meta.url, {
+      backupDir: directory,
+      format,
+    });
+    expect(backup.success).toBe(true);
+    await connection.query(
+      "DELETE FROM first; DELETE FROM typed; INSERT INTO second VALUES(99,'current')",
+    );
+    expect(await restoreBackup(connection, backup.path as string)).toEqual({ success: true });
+    expect((await connection.query('SELECT * FROM first')).rows).toEqual([
+      { id: 1, text: "quoted; -- ' \\ text" },
+    ]);
+    expect((await connection.query('SELECT * FROM second')).rows).toEqual([]);
+    expect(
+      (
+        await connection.query(
+          'SELECT big::text, amount::text, stamp::text, body::text, items::text, bytes::text FROM typed',
+        )
+      ).rows,
+    ).toEqual(expected.rows);
+  });
 
   it('rolls back a later constraint failure on one leased client without pool queries', async () => {
     await connection.query(

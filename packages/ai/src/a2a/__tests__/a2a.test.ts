@@ -328,32 +328,32 @@ describe('a2a json-rpc handler', () => {
     expect(response).toMatchObject({ error: { code: -32001 } });
   });
 
-  it.each(['tasks/get', 'tasks/cancel'])(
-    'returns identical missing and foreign errors for %s',
-    async (method) => {
-      const task = createTask({
-        id: trackTaskId(`foreign-${method}`),
-        message: userMessage('Private'),
-      });
-      const foreign = { ...scope, actorUserId: 'foreign' };
-      const request = {
-        jsonrpc: '2.0' as const,
-        id: 'private-request',
-        method,
-        params: { id: task.id },
-      };
-      const denied = await dispatch(request, undefined, undefined, { scope: foreign });
-      const missing = await dispatch(
-        { ...request, params: { id: 'missing' } },
-        undefined,
-        undefined,
-        { scope: foreign },
-      );
-      expect(denied).toEqual(missing);
-      expect(denied).toMatchObject({ error: { code: -32001 } });
-      expect(getTaskSignal(task.id)?.aborted).toBe(false);
-    },
-  );
+  it.each([
+    'tasks/get',
+    'tasks/cancel',
+  ])('returns identical missing and foreign errors for %s', async (method) => {
+    const task = createTask({
+      id: trackTaskId(`foreign-${method}`),
+      message: userMessage('Private'),
+    });
+    const foreign = { ...scope, actorUserId: 'foreign' };
+    const request = {
+      jsonrpc: '2.0' as const,
+      id: 'private-request',
+      method,
+      params: { id: task.id },
+    };
+    const denied = await dispatch(request, undefined, undefined, { scope: foreign });
+    const missing = await dispatch(
+      { ...request, params: { id: 'missing' } },
+      undefined,
+      undefined,
+      { scope: foreign },
+    );
+    expect(denied).toEqual(missing);
+    expect(denied).toMatchObject({ error: { code: -32001 } });
+    expect(getTaskSignal(task.id)?.aborted).toBe(false);
+  });
 
   afterEach(() => {
     for (const taskId of createdTaskIds.splice(0)) {
@@ -442,53 +442,53 @@ describe('a2a json-rpc handler', () => {
     expect(resultTask.status.message?.parts[0]?.text).toBe('LLM generated response');
   });
 
-  it.each(['resolves', 'rejects'] as const)(
-    'preserves cancellation when a deferred provider %s afterward',
-    async (outcome) => {
-      const taskId = trackTaskId('rpc-cancel-deferred-provider');
-      let enterProvider: () => void = () => {};
-      let finishProvider: (response: { content: string; role: 'assistant' }) => void = () => {};
-      let rejectProvider: (error: Error) => void = () => {};
-      const entered = new Promise<void>((resolve) => {
-        enterProvider = resolve;
-      });
-      const providerResponse = new Promise<{ content: string; role: 'assistant' }>(
-        (resolve, reject) => {
-          finishProvider = resolve;
-          rejectProvider = reject;
-        },
-      );
-      const chat = vi.fn(() => {
-        enterProvider();
-        return providerResponse;
-      });
-      const execution = handleA2AJsonRpc(
-        {
-          jsonrpc: '2.0',
-          id: 'send-deferred-provider',
-          method: 'tasks/send',
-          params: { id: taskId, message: userMessage('Run until canceled') },
-        },
-        'revealui-creator',
-        { chat },
-      );
-      await entered;
-      await handleA2AJsonRpc({
+  it.each([
+    'resolves',
+    'rejects',
+  ] as const)('preserves cancellation when a deferred provider %s afterward', async (outcome) => {
+    const taskId = trackTaskId('rpc-cancel-deferred-provider');
+    let enterProvider: () => void = () => {};
+    let finishProvider: (response: { content: string; role: 'assistant' }) => void = () => {};
+    let rejectProvider: (error: Error) => void = () => {};
+    const entered = new Promise<void>((resolve) => {
+      enterProvider = resolve;
+    });
+    const providerResponse = new Promise<{ content: string; role: 'assistant' }>(
+      (resolve, reject) => {
+        finishProvider = resolve;
+        rejectProvider = reject;
+      },
+    );
+    const chat = vi.fn(() => {
+      enterProvider();
+      return providerResponse;
+    });
+    const execution = handleA2AJsonRpc(
+      {
         jsonrpc: '2.0',
-        id: 'cancel-deferred-provider',
-        method: 'tasks/cancel',
-        params: { id: taskId },
-      });
-      if (outcome === 'resolves') {
-        finishProvider({ content: 'Provider completed after cancellation', role: 'assistant' });
-      } else {
-        rejectProvider(new Error('Provider failed after cancellation'));
-      }
-      const response = await execution;
-      expect(response.result).toMatchObject({ status: { state: 'canceled' } });
-      expect((response.result as { artifacts?: unknown[] }).artifacts ?? []).toHaveLength(0);
-    },
-  );
+        id: 'send-deferred-provider',
+        method: 'tasks/send',
+        params: { id: taskId, message: userMessage('Run until canceled') },
+      },
+      'revealui-creator',
+      { chat },
+    );
+    await entered;
+    await handleA2AJsonRpc({
+      jsonrpc: '2.0',
+      id: 'cancel-deferred-provider',
+      method: 'tasks/cancel',
+      params: { id: taskId },
+    });
+    if (outcome === 'resolves') {
+      finishProvider({ content: 'Provider completed after cancellation', role: 'assistant' });
+    } else {
+      rejectProvider(new Error('Provider failed after cancellation'));
+    }
+    const response = await execution;
+    expect(response.result).toMatchObject({ status: { state: 'canceled' } });
+    expect((response.result as { artifacts?: unknown[] }).artifacts ?? []).toHaveLength(0);
+  });
 
   it('fails unsupported empty input without calling the configured provider', async () => {
     trackTaskId('rpc-empty-task');

@@ -307,28 +307,25 @@ describe('gate workflows never run pull request code with secrets', () => {
     ['security-review-gate.yml', review, 'Security review gate'],
     ['trusted-gate-judge.yml', judge, 'Trusted gate judge'],
     ['check-client-leaks-publisher.yml', leaks, 'Client / prospect name leak scan'],
-  ])(
-    '%s runs from the default branch only and publishes on the exact head',
-    (_file, text, name) => {
-      expect(text).toContain('workflow_run:');
-      expect(text).toContain('workflows: [PR Event Relay]');
-      expect(text).toContain("if: github.event.workflow_run.event == 'pull_request'");
-      expect(text.includes('pull_request_target')).toBe(false);
-      expect(text.includes('download-artifact')).toBe(false);
-      expect(text.includes('pull_request.head')).toBe(false);
-      expect(text.includes(['ref: $', '{{ github.event.workflow_run.head'].join(''))).toBe(false);
-      expect(text).toContain(['ref: $', '{{ github.workflow_sha }}'].join(''));
-      expect(text).toContain('persist-credentials: false');
-      expect(text).toContain('checks: write');
-      expect(text.includes('pull-requests: write')).toBe(false);
-      expect(text.includes('contents: write')).toBe(false);
-      expect(text).toContain(`publish-check.mjs open --name "${name}"`);
-      expect(text).toContain(`publish-check.mjs close --name "${name}"`);
-      expect(text).toContain('node scripts/ci/resolve-relay-pr.mjs');
-      // The publisher job itself must not carry the required context name.
-      expect(text.includes(`\n    name: ${name}\n`)).toBe(false);
-    },
-  );
+  ])('%s runs from the default branch only and publishes on the exact head', (_file, text, name) => {
+    expect(text).toContain('workflow_run:');
+    expect(text).toContain('workflows: [PR Event Relay]');
+    expect(text).toContain("if: github.event.workflow_run.event == 'pull_request'");
+    expect(text.includes('pull_request_target')).toBe(false);
+    expect(text.includes('download-artifact')).toBe(false);
+    expect(text.includes('pull_request.head')).toBe(false);
+    expect(text.includes(['ref: $', '{{ github.event.workflow_run.head'].join(''))).toBe(false);
+    expect(text).toContain(['ref: $', '{{ github.workflow_sha }}'].join(''));
+    expect(text).toContain('persist-credentials: false');
+    expect(text).toContain('checks: write');
+    expect(text.includes('pull-requests: write')).toBe(false);
+    expect(text.includes('contents: write')).toBe(false);
+    expect(text).toContain(`publish-check.mjs open --name "${name}"`);
+    expect(text).toContain(`publish-check.mjs close --name "${name}"`);
+    expect(text).toContain('node scripts/ci/resolve-relay-pr.mjs');
+    // The publisher job itself must not carry the required context name.
+    expect(text.includes(`\n    name: ${name}\n`)).toBe(false);
+  });
 
   it('binds the review gate to the relay head and always closes its check', () => {
     expect(review).toContain('--expect-head "$HEAD_SHA"');

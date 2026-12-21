@@ -79,21 +79,22 @@ describe('Supported executor simulation', () => {
     expect(parent.getChanges()).toHaveLength(1);
   });
 
-  it.each(['import', 'subprocess', 'auto'] as const)(
-    'guards %s dispatch before import or execution',
-    async (mode) => {
-      const engine = new DryRunEngine({ enabled: true });
-      const result = await engine.run(() =>
-        dispatchCommand('/nonexistent/effectful-entrypoint.ts', {
-          mode,
-          dryRun: false,
-        }),
-      );
-      expect(result.simulated).toBe(true);
-      expect(effects.spawn.mock.calls.length).toBe(0);
-      expect(engine.getChanges()).toHaveLength(1);
-    },
-  );
+  it.each([
+    'import',
+    'subprocess',
+    'auto',
+  ] as const)('guards %s dispatch before import or execution', async (mode) => {
+    const engine = new DryRunEngine({ enabled: true });
+    const result = await engine.run(() =>
+      dispatchCommand('/nonexistent/effectful-entrypoint.ts', {
+        mode,
+        dryRun: false,
+      }),
+    );
+    expect(result.simulated).toBe(true);
+    expect(effects.spawn.mock.calls.length).toBe(0);
+    expect(engine.getChanges()).toHaveLength(1);
+  });
 
   it('supports explicit simulation for import dispatch without importing', async () => {
     const result = await dispatchCommand('/nonexistent/effectful-entrypoint.ts', {

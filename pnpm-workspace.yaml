@@ -4,7 +4,7 @@ packages:
   - templates/*
 
 catalog:
-  '@biomejs/biome': ^2.5.2
+  '@biomejs/biome': 2.5.3
   '@electric-sql/pglite': ^0.5.4
   '@neondatabase/serverless': ^1.1.0
   '@playwright/test': ^1.61.1
@@ -13,12 +13,12 @@ catalog:
   '@testing-library/jest-dom': ^6.9.1
   '@testing-library/react': ^16.3.2
   '@testing-library/user-event': ^14.6.1
-  '@types/node': ^25.9.4
+  '@types/node': ^26.6.6
   '@types/react': ^19.2.17
   '@types/react-dom': ^19.2.3
   '@vitejs/plugin-react': ^6.0.3
-  '@vitest/coverage-v8': ^4.1.12
-  '@vitest/ui': ^4.1.12
+  '@vitest/coverage-v8': ^5.1.0
+  '@vitest/ui': ^5.1.0
   bcryptjs: ^3.0.3
   concurrently: ^9.2.3
   dotenv: ^17.4.1
@@ -36,13 +36,13 @@ catalog:
   stripe: 23.2.0
   tailwindcss: ^4.3.2
   tsup: ^8.5.1
-  tsx: ^4.23.0
+  tsx: ^4.23.15
   typescript: 6.0.3
-  vite: 8.1.7
-  vitest: ^4.1.12
-  yaml: ^2.6.1
+  vite: 8.4.4
+  vitest: ^5.1.0
+  yaml: ^2.9.1
   yjs: ^13.6.31
-  zod: ^4.6.6
+  zod: ^4.6.7
 
 # pnpm 12 reads its settings from this file. Only registry and auth settings
 # still come from .npmrc, and the "pnpm" field in package.json is not read.
@@ -58,15 +58,17 @@ strictPeerDependencies: false
 # (default true) fails the install when a dependency with an unreviewed
 # build script appears, so each one must be listed here before it installs.
 # The entries set to false were reviewed and stay blocked.
+strictDepBuilds: true
+
 allowBuilds:
-  '@parcel/watcher': true
-  '@sentry/cli': true
-  '@swc/core': true
-  '@tailwindcss/oxide': true
-  'esbuild': true
-  'node-pty': true
-  'sharp': true
-  'unrs-resolver': true
+  '@parcel/watcher': true # Reviewed by Security (Wave C pnpm 12 allowBuilds audit)
+  '@sentry/cli': true # Reviewed by Security (Wave C pnpm 12 allowBuilds audit)
+  '@swc/core': true # Reviewed by Security (Wave C pnpm 12 allowBuilds audit)
+  '@tailwindcss/oxide': true # Reviewed by Security (Wave C pnpm 12 allowBuilds audit)
+  'esbuild': true # Reviewed by Security (Wave C pnpm 12 allowBuilds audit)
+  'node-pty': true # Reviewed by Security (Wave C pnpm 12 allowBuilds audit)
+  'sharp': true # Reviewed by Security (Wave C pnpm 12 allowBuilds audit)
+  'unrs-resolver': true # Reviewed by Security (Wave C pnpm 12 allowBuilds audit)
   # Reviewed and blocked: the packages work without their install scripts.
   '@coinbase/x402': false
   '@scarf/scarf': false
@@ -83,12 +85,12 @@ overrides:
   'form-data': '>=4.0.6'
   'path-to-regexp': '>=6.3.0'
   'tar-fs': '>=2.1.4'
-  'tar': '>=7.5.21'
+  'tar': '>=8.0.2'
   'drizzle-orm': '^0.45.2'
   'lodash': '>=4.18.0'
   'lodash-es': '>=4.18.0'
   'cross-spawn': '>=7.1.2 <8'
-  'qs': '>=6.16.0'
+  'qs': '>=6.16.1'
   'axios': '>=1.20.0'
   'apify>@crawlee/core': '3.18.2'
   'follow-redirects': '>=1.16.2 <2'
@@ -104,8 +106,8 @@ overrides:
   '@changesets/parse>js-yaml': '>=5.4.1'
   '@vercel/python-analysis>js-yaml': '>=5.4.1'
   '@vercel/python-analysis>@renovatebot/pep440': '5.0.1'
-  'minimatch': '>=10.2.4'
-  'node-forge': '>=1.4.3'
+  'minimatch': '>=11.0.8'
+  'node-forge': '>=1.4.4'
   'brace-expansion@5': '>=5.0.12'
   'rollup': '>=4.59.0'
   'serialize-javascript': '>=7.0.3'
@@ -119,7 +121,7 @@ overrides:
   'flatted': '>=3.4.1'
   'yauzl': '>=3.2.1'
   'esbuild': '0.28.1'
-  'vite': '8.1.7'
+  'vite': '8.4.4'
   'typescript': '6.0.3'
   'body-parser': '>=2.4.0 <3'
   'next': '16.5.2'
@@ -127,12 +129,12 @@ overrides:
   'postcss': '8.5.25'
   'react': '19.2.9'
   'react-dom': '19.2.9'
-  'basic-ftp': '>=6.2.1'
+  'basic-ftp': '>=6.2.4'
   'underscore': '>=1.13.8'
   'express-rate-limit': '>=8.2.2'
   'srvx': '>=0.11.13'
-  'smol-toml': '>=1.9.0'
-  'jsdom': '29.0.1'
+  'smol-toml': '>=1.9.1'
+  'jsdom': '29.1.1'
   'uuid': '>=14.0.0'
   'ws@8': '>=8.23.0 <9'
   'ws@7': '>=7.5.14 <8'
@@ -142,18 +144,22 @@ overrides:
   'sharp': '>=0.35.5'
   '@hono/node-server': '>=2.1.13'
   'react-server-dom-webpack': '19.2.9'
-  'hono': '4.13.11'
-  'fast-uri': '4.1.5'
+  'hono': '4.13.16'
+  'fast-uri': '>=4.2.3'
   '@xmldom/xmldom': '>=0.8.15 <0.9'
   'adm-zip': '>=0.6.1'
   'browserslist': '>=4.28.7'
   'baseline-browser-mapping': '>=2.11.0'
-  'vitest': '>=4.1.12 <5'
-  '@vitest/mocker': '>=4.1.12 <5'
-  '@vitest/coverage-v8': '>=4.1.12 <5'
-  '@vitest/ui': '>=4.1.12 <5'
+  'vitest': '>=5.1.0 <6'
+  '@vitest/mocker': '>=5.1.0 <6'
+  '@vitest/coverage-v8': '>=5.1.0 <6'
+  '@vitest/ui': '>=5.1.0 <6'
   'brace-expansion': '>=5.0.12'
   'proxy-addr': '>=2.0.8'
   'source-map-js': '>=1.2.2'
   'happy-dom': '>=21.0.4 <22'
-  'zod@4': '>=4.6.6 <5'
+  'zod@4': '>=4.6.7 <5'
+  'glob': '>=14.0.6'
+  'css-what': '>=8.1.0'
+  'terser': '>=5.51.3'
+  'satori': '>=0.33.5'

@@ -192,56 +192,57 @@ describe('seed preflight and writes share the driver target', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it.each(['POSTGRES_URL', 'DATABASE_URL', 'both'])(
-    'binds an omitted port before preflight and later dotenv reload: %s',
-    async (key) => {
-      const selected = 'postgresql://selected:chosen-password@selected.invalid/chosen';
-      const bound = 'postgresql://selected:chosen-password@selected.invalid:5432/chosen';
-      if (key !== 'DATABASE_URL') process.env.POSTGRES_URL = selected;
-      if (key !== 'POSTGRES_URL') process.env.DATABASE_URL = selected;
-      if (key === 'both') process.env.DATABASE_URL = 'postgresql://other.invalid/other';
-      loadSeedEnv(root, ['conflicting.env']);
-      let preflight: pg.Client | undefined;
-      let preflightAliases: Array<string | undefined> = [];
-      const ready = await assertSeedDatabaseReady({
-        connect: async (url) => {
-          preflight = new pg.Client({ connectionString: url });
-          preflightAliases = [process.env.POSTGRES_URL, process.env.DATABASE_URL];
-        },
-      });
-      const identity = {
-        host: ready.target.host,
-        port: Number(ready.target.port),
-        database: ready.target.database,
-        user: ready.target.user,
-        password: 'chosen-password',
-      };
-      const preflightPort = (preflight as unknown as { connectionParameters: { port: number } })
-        .connectionParameters.port;
-      expect(preflightPort).toBe(Number(ready.target.port));
+  it.each([
+    'POSTGRES_URL',
+    'DATABASE_URL',
+    'both',
+  ])('binds an omitted port before preflight and later dotenv reload: %s', async (key) => {
+    const selected = 'postgresql://selected:chosen-password@selected.invalid/chosen';
+    const bound = 'postgresql://selected:chosen-password@selected.invalid:5432/chosen';
+    if (key !== 'DATABASE_URL') process.env.POSTGRES_URL = selected;
+    if (key !== 'POSTGRES_URL') process.env.DATABASE_URL = selected;
+    if (key === 'both') process.env.DATABASE_URL = 'postgresql://other.invalid/other';
+    loadSeedEnv(root, ['conflicting.env']);
+    let preflight: pg.Client | undefined;
+    let preflightAliases: Array<string | undefined> = [];
+    const ready = await assertSeedDatabaseReady({
+      connect: async (url) => {
+        preflight = new pg.Client({ connectionString: url });
+        preflightAliases = [process.env.POSTGRES_URL, process.env.DATABASE_URL];
+      },
+    });
+    const identity = {
+      host: ready.target.host,
+      port: Number(ready.target.port),
+      database: ready.target.database,
+      user: ready.target.user,
+      password: 'chosen-password',
+    };
+    const preflightPort = (preflight as unknown as { connectionParameters: { port: number } })
+      .connectionParameters.port;
+    expect(preflightPort).toBe(Number(ready.target.port));
+    expect(preflight).toMatchObject({ connectionParameters: identity });
+    expect(preflightAliases).toEqual([bound, bound]);
+    expect(ready.url).toBe(bound);
+    expect(ready.target).toEqual({
+      host: 'selected.invalid',
+      port: '5432',
+      database: 'chosen',
+      user: 'selected',
+    });
+    // Config's lazy dotenv loading can restore missing PG* keys. The selected
+    // URI itself must remain authoritative without deleting those keys.
+    for (const envKey of ['PGHOST', 'PGPORT', 'PGDATABASE', 'PGUSER', 'PGPASSWORD']) {
+      delete process.env[envKey];
+    }
+    loadDotenv({ path: join(root, 'conflicting.env'), override: false });
+    expect(process.env.PGPORT).toBe('5434');
+    for (const url of [process.env.POSTGRES_URL, process.env.DATABASE_URL]) {
+      const writer = new pg.Client({ connectionString: url });
       expect(preflight).toMatchObject({ connectionParameters: identity });
-      expect(preflightAliases).toEqual([bound, bound]);
-      expect(ready.url).toBe(bound);
-      expect(ready.target).toEqual({
-        host: 'selected.invalid',
-        port: '5432',
-        database: 'chosen',
-        user: 'selected',
-      });
-      // Config's lazy dotenv loading can restore missing PG* keys. The selected
-      // URI itself must remain authoritative without deleting those keys.
-      for (const envKey of ['PGHOST', 'PGPORT', 'PGDATABASE', 'PGUSER', 'PGPASSWORD']) {
-        delete process.env[envKey];
-      }
-      loadDotenv({ path: join(root, 'conflicting.env'), override: false });
-      expect(process.env.PGPORT).toBe('5434');
-      for (const url of [process.env.POSTGRES_URL, process.env.DATABASE_URL]) {
-        const writer = new pg.Client({ connectionString: url });
-        expect(preflight).toMatchObject({ connectionParameters: identity });
-        expect(writer).toMatchObject({ connectionParameters: identity });
-      }
-    },
-  );
+      expect(writer).toMatchObject({ connectionParameters: identity });
+    }
+  });
 
   it.each([
     'postgres://selected@selected.invalid:5432/chosen?sslmode=verify-full',
@@ -340,21 +341,18 @@ describe('assertSeedDatabaseReady', () => {
   it.each([
     'postgresql://selected@selected.invalid/chosen',
     'postgresql://selected:private-password@selected.invalid/chosen',
-  ])(
-    'fails closed on authentication failure without exposing driver credentials: %s',
-    async (selected) => {
-      process.env.POSTGRES_URL = selected;
-      const bound = selected.replace('selected.invalid/', 'selected.invalid:5432/');
-      const connect = vi
-        .fn()
-        .mockRejectedValue(new Error(`authentication failed for ${selected}: private-password`));
-      const failure = await assertSeedDatabaseReady({ connect }).catch((error: unknown) => error);
-      expect(connect).toHaveBeenCalledExactlyOnceWith(bound);
-      expect(failure).toBeInstanceOf(SeedEnvError);
-      expect((failure as Error).message).toContain('selected.invalid:5432/chosen');
-      expect((failure as Error).message).not.toContain('private-password');
-    },
-  );
+  ])('fails closed on authentication failure without exposing driver credentials: %s', async (selected) => {
+    process.env.POSTGRES_URL = selected;
+    const bound = selected.replace('selected.invalid/', 'selected.invalid:5432/');
+    const connect = vi
+      .fn()
+      .mockRejectedValue(new Error(`authentication failed for ${selected}: private-password`));
+    const failure = await assertSeedDatabaseReady({ connect }).catch((error: unknown) => error);
+    expect(connect).toHaveBeenCalledExactlyOnceWith(bound);
+    expect(failure).toBeInstanceOf(SeedEnvError);
+    expect((failure as Error).message).toContain('selected.invalid:5432/chosen');
+    expect((failure as Error).message).not.toContain('private-password');
+  });
 
   it.each([
     'https://selected.invalid/chosen?password=private-password',

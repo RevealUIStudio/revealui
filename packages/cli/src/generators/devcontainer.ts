@@ -34,7 +34,7 @@ export async function generateDevContainer(projectPath: string): Promise<void> {
         onAutoForward: 'silent',
       },
     },
-    postCreateCommand: 'corepack enable && pnpm install',
+    postCreateCommand: 'pnpm install',
     customizations: {
       vscode: {
         extensions: [
@@ -99,8 +99,8 @@ volumes:
 RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \\
     && apt-get -y install --no-install-recommends postgresql-client
 
-# Enable pnpm
-RUN corepack enable
+# Install standalone pnpm 12.30.1 (no corepack, no global npm install)
+RUN mkdir -p /usr/local/lib/pnpm && curl -fsSL https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.30.1.tgz | tar -xz -C /usr/local/lib/pnpm --strip-components=1 && ln -sf /usr/local/lib/pnpm/pnpm /usr/local/bin/pnpm
 `;
 
   await fs.writeFile(path.join(devcontainerDir, 'Dockerfile'), dockerfile, 'utf-8');

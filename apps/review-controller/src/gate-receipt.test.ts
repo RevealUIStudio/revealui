@@ -159,41 +159,33 @@ describe('controller gate receipt', () => {
     ['head', 'b'.repeat(40), pullRequest, repository],
     ['pull request', head, 3156, repository],
     ['repository', head, pullRequest, 'RevealUIStudio/other'],
-  ] as const)(
-    'refuses a receipt bound to a different %s',
-    (_label, expectedHead, expectedPr, expectedRepo, context) => {
-      if (!gate) {
-        context.skip();
-        return;
-      }
-      const receipt = signedReceipt();
-      expect(decisionFor(receipt.body, expectedHead, expectedPr, expectedRepo)).toMatchObject({
-        action: 'hold',
-        reason: 'wrong-context',
-      });
-      const env = {
-        REVIEW_RECEIPT_REPO: repository,
-        REVIEW_RECEIPT_REF: 'receipts',
-        REVIEW_RECEIPT_SIGNERS: receipt.allowedSigners,
-      };
-      const loaded = reviewGate().fetchReviewReceipt(
-        expectedRepo,
-        expectedPr,
-        expectedHead,
-        (args) => {
-          const request = reviewGate().buildReviewReceiptRequest(
-            repository,
-            pullRequest,
-            head,
-            env,
-          );
-          if (args[3] !== request.path) throw new Error('missing');
-          return receipt.body;
-        },
-        env,
-      );
-      expect(loaded.body).toBe('');
-      expect(loaded.reason).toBe('missing-review-receipt');
-    },
-  );
+  ] as const)('refuses a receipt bound to a different %s', (_label, expectedHead, expectedPr, expectedRepo, context) => {
+    if (!gate) {
+      context.skip();
+      return;
+    }
+    const receipt = signedReceipt();
+    expect(decisionFor(receipt.body, expectedHead, expectedPr, expectedRepo)).toMatchObject({
+      action: 'hold',
+      reason: 'wrong-context',
+    });
+    const env = {
+      REVIEW_RECEIPT_REPO: repository,
+      REVIEW_RECEIPT_REF: 'receipts',
+      REVIEW_RECEIPT_SIGNERS: receipt.allowedSigners,
+    };
+    const loaded = reviewGate().fetchReviewReceipt(
+      expectedRepo,
+      expectedPr,
+      expectedHead,
+      (args) => {
+        const request = reviewGate().buildReviewReceiptRequest(repository, pullRequest, head, env);
+        if (args[3] !== request.path) throw new Error('missing');
+        return receipt.body;
+      },
+      env,
+    );
+    expect(loaded.body).toBe('');
+    expect(loaded.reason).toBe('missing-review-receipt');
+  });
 });
