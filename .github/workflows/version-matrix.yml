@@ -2,9 +2,9 @@
 # Advisory until wave 6: reports drift in the job summary while keeping the job green.
 #
 # matrix_ref is pinned to a full 40-character commit SHA in revealui-studio/revkit.
-# Current pin: 7461b80c3c590d3ef4c6429fff3adc83d82f0117 (revkit test, Node 26.15.1).
-# After the revkit ANL-94 pnpm 12.30.1 matrix PR merges into test, bump matrix_ref
-# to that merge commit SHA.
+# Current pin: 2a82f8c59add46551c69dc8525cbc2a7ac4602c1 (revkit test, Node 26.15.1,
+# pnpm 12.30.1, hono floor 4.13.16). The check stays advisory (advisory: true)
+# until wave 6.
 
 name: Version matrix
 
@@ -26,7 +26,7 @@ jobs:
   version-matrix:
     uses: revealui-studio/.github/.github/workflows/version-matrix-check.yml@171b2eb58807b696ff632e43c56cbd21bdf9e350
     with:
-      matrix_ref: 7461b80c3c590d3ef4c6429fff3adc83d82f0117
+      matrix_ref: 2a82f8c59add46551c69dc8525cbc2a7ac4602c1
       advisory: true
     permissions:
       contents: read
