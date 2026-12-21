@@ -328,7 +328,7 @@ overrides:
   '@revealui/contracts': workspace:*
   '@revealui/db': workspace:*
   sharp: '>=0.35.5'
-  '@hono/node-server': '>=2.0.5'
+  '@hono/node-server': '>=2.1.13'
   react-server-dom-webpack: 19.2.9
   hono: 4.13.11
   fast-uri: 4.1.5
@@ -755,8 +755,8 @@ importers:
   apps/license-signer:
     dependencies:
       '@hono/node-server':
-        specifier: '>=2.0.5'
-        version: 2.0.11(hono@4.13.11)
+        specifier: '>=2.1.13'
+        version: 2.1.13(hono@4.13.11)
       '@revealui/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -880,8 +880,8 @@ importers:
   apps/review-controller:
     dependencies:
       '@hono/node-server':
-        specifier: '>=2.0.5'
-        version: 2.0.11(hono@4.13.11)
+        specifier: '>=2.1.13'
+        version: 2.1.13(hono@4.13.11)
       '@revealui/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -929,8 +929,8 @@ importers:
   apps/rsc-poc:
     dependencies:
       '@hono/node-server':
-        specifier: '>=2.0.5'
-        version: 2.0.11(hono@4.13.11)
+        specifier: '>=2.1.13'
+        version: 2.1.13(hono@4.13.11)
       '@revealui/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -993,11 +993,11 @@ importers:
         specifier: ^2.1.0
         version: 2.1.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
       '@hono/node-server':
-        specifier: '>=2.0.5'
-        version: 2.0.11(hono@4.13.11)
+        specifier: '>=2.1.13'
+        version: 2.1.13(hono@4.13.11)
       '@hono/node-ws':
         specifier: ^1.3.1
-        version: 1.3.1(@hono/node-server@2.0.11(hono@4.13.11))(hono@4.13.11)
+        version: 1.3.1(@hono/node-server@2.1.13(hono@4.13.11))(hono@4.13.11)
       '@hono/swagger-ui':
         specifier: ^0.6.1
         version: 0.6.1(hono@4.13.11)
@@ -2007,8 +2007,8 @@ importers:
   packages/router:
     dependencies:
       '@hono/node-server':
-        specifier: '>=2.0.5'
-        version: 2.0.11(hono@4.13.11)
+        specifier: '>=2.1.13'
+        version: 2.1.13(hono@4.13.11)
       '@revealui/utils':
         specifier: workspace:*
         version: link:../utils
@@ -3133,8 +3133,8 @@ packages:
   '@hexagon/base64@1.1.28':
     resolution: {integrity: sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==}
 
-  '@hono/node-server@2.0.11':
-    resolution: {integrity: sha512-bjD221KPLoJTWUwso1J6fGKiTXEUFedG/s0visavY4zakFPkeGURMRNly+FhBHs7T8Dz4qHaZIMX9ZoJHSJtKA==}
+  '@hono/node-server@2.1.13':
+    resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
     engines: {node: '>=20'}
     peerDependencies:
       hono: 4.13.11
@@ -3143,7 +3143,7 @@ packages:
     resolution: {integrity: sha512-vo/MwCnpJAVHBkGzWjCJ28wF45fYHAfbPZcH2rodZODHtch2GHA94KtMfusmVycTUtsLAsaNsHhtY6P8X3RQsA==}
     engines: {node: '>=18.14.1'}
     peerDependencies:
-      '@hono/node-server': '>=2.0.5'
+      '@hono/node-server': '>=2.1.13'
       hono: 4.13.11
 
   '@hono/swagger-ui@0.6.1':
@@ -10662,13 +10662,13 @@ snapshots:
 
   '@hexagon/base64@1.1.28': {}
 
-  '@hono/node-server@2.0.11(hono@4.13.11)':
+  '@hono/node-server@2.1.13(hono@4.13.11)':
     dependencies:
       hono: 4.13.11
 
-  '@hono/node-ws@1.3.1(@hono/node-server@2.0.11(hono@4.13.11))(hono@4.13.11)':
+  '@hono/node-ws@1.3.1(@hono/node-server@2.1.13(hono@4.13.11))(hono@4.13.11)':
     dependencies:
-      '@hono/node-server': 2.0.11(hono@4.13.11)
+      '@hono/node-server': 2.1.13(hono@4.13.11)
       hono: 4.13.11
       ws: 8.23.2
     transitivePeerDependencies:
@@ -11234,7 +11234,7 @@ snapshots:
 
   '@modelcontextprotocol/sdk@1.32.1(supports-color@8.1.1)(zod@3.25.76)':
     dependencies:
-      '@hono/node-server': 2.0.11(hono@4.13.11)
+      '@hono/node-server': 2.1.13(hono@4.13.11)
       ajv: 8.20.0
       ajv-formats: 3.0.1
       content-type: 1.0.5
@@ -11256,7 +11256,7 @@ snapshots:
 
   '@modelcontextprotocol/sdk@1.32.1(supports-color@8.1.1)(zod@4.6.7)':
     dependencies:
-      '@hono/node-server': 2.0.11(hono@4.13.11)
+      '@hono/node-server': 2.1.13(hono@4.13.11)
       ajv: 8.20.0
       ajv-formats: 3.0.1
       content-type: 1.0.5

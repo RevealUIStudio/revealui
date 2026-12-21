@@ -1,0 +1,76 @@
+name: CI failure packet
+
+# ANL-94 item 3: read-only CI failure packet for FDE.
+#
+# When a CI run on a pull request finishes with a failure, this workflow
+# reads that run, its jobs, and the logs of the failed jobs, and writes one
+# packet (failed jobs, redacted tail log excerpt, deterministic likely
+# cause, proposed-fix checklist) as JSON and Markdown. The packet is
+# uploaded as a workflow artifact for FDE to read.
+#
+# Strictly read-only toward the repository and pull requests:
+#   - permissions are contents: read and actions: read only;
+#   - the checkout does not persist credentials;
+#   - the packet script only issues HTTP GET requests and writes local files;
+#   - nothing is pushed, commented, labeled, approved, re-run, or merged.
+# Any fix still needs Joshua's named push OK, and Joshua hand-merges.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'CI workflow run id to build a packet for'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ci-failure-packet-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  packet:
+    name: CI failure packet (read-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'failure' &&
+       github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    steps:
+      - name: Checkout packet script
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version-file: .nvmrc
+
+      - name: Build read-only CI failure packet
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          case "$RUN_ID" in
+            ''|*[!0-9]*) echo "BAD_RUN_ID run id must be digits"; exit 1 ;;
+          esac
+          node scripts/ci-failure-packet/ci-failure-packet.ts --run "$RUN_ID" --repo "$REPO" --out-dir ci-failure-packet
+
+      - name: Upload CI failure packet
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: ci-failure-packet-${{ github.event.workflow_run.id || inputs.run_id }}
+          path: ci-failure-packet/
+          retention-days: 14
+          if-no-files-found: error
