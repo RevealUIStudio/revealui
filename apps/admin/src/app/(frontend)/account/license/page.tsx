@@ -53,10 +53,13 @@ interface StudioDevice {
 // perpetual stay mint/display leftovers for already-issued keys.
 const PERPETUAL_PLANS = [
   {
-    label: 'Pro Perpetual',
+    label: 'RevealUI Owner Edition',
     tier: 'pro' as const,
-    priceIdEnv: process.env.NEXT_PUBLIC_STRIPE_PRO_PERPETUAL_PRICE_ID,
-    description: 'Pro features forever. Includes 1 year of support.',
+    priceIdEnv:
+      process.env.NEXT_PUBLIC_STRIPE_OWNER_EDITION_PRICE_ID ??
+      process.env.NEXT_PUBLIC_STRIPE_PRO_PERPETUAL_PRICE_ID,
+    description:
+      'One-time, self-hosted license for your domain. Includes 1 year of updates and email support.',
   },
 ] as const;
 

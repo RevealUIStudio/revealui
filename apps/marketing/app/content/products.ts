@@ -1,6 +1,6 @@
 // Public products page: RevealUI licenses only.
-// Honest live catalog: Free / Pro $49 / Max $99/mo · $799/yr / Enterprise inquire +
-// Pro Perpetual $1,499. RevVault is encrypted secret management inside Pro,
+// Honest live catalog: Free / Pro $49/mo · $470/yr / Max $99/mo · $950/yr /
+// Owner Edition $1,900 one-time (+ $380/yr renewal) / Enterprise inquire. RevVault is encrypted secret management inside Pro,
 // not a separate SKU. RevForge, RevKit, and RevDev are not for sale on
 // this site.
 
@@ -48,7 +48,7 @@ export const PRODUCTS_FLAGSHIP: FlagshipProduct = {
   version: 'v0.4.0',
   priceLabel: 'Free to self-host · Pro tier optional',
   tagline: 'The self-hosted business runtime',
-  body: 'People, content, offers, payments, and agents in one runtime your team and your agents share. Licensed as Free, Pro, Max, Enterprise inquire, or Pro Perpetual.',
+  body: 'People, content, offers, payments, and agents in one runtime your team and your agents share. Licensed as Free, Pro, Max, Owner Edition, or Enterprise inquire.',
   iconPath: 'M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5',
   facts: [
     { stat: String(METRICS.packages), label: 'packages' },

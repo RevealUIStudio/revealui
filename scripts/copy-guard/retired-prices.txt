@@ -8,3 +8,8 @@ max-yearly-799|$799|Max yearly is $950/yr now; $799 is retired
 max-perpetual|Max Perpetual|Max is $950/yr now; Max Perpetual is retired
 enterprise-tier|Enterprise tier|no Enterprise tier is sold; drop it or name the current offer
 adapter-only-link|Adapter-only link|Adapter is $2,497; drop the old Adapter-only link wording
+pro-yearly-399|$399|Pro yearly is $470/yr now; $399/yr is retired
+agency-perpetual|Agency Perpetual|Agency Perpetual is retired (Dec 1, 2026); use Owner Edition
+enterprise-perpetual|Enterprise Perpetual|Enterprise Perpetual is retired (Dec 1, 2026); Enterprise is inquire only
+perpetual-support-149|$149/yr|Owner Edition renewal is $380/yr; $149/yr support renewal is retired
+perpetual-999|$999 perpetual|Owner Edition is $1,900 one-time; $999 perpetual is retired

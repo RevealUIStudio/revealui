@@ -61,25 +61,25 @@ describe('entitlesReceiptedAgentAction', () => {
 });
 
 describe('planHonestyLine', () => {
-  it('labels Free/Pro/Max and pins Max at $99/$799 with no stale $299', () => {
+  it('labels Free/Pro/Max and pins Pro at $470/yr and Max at $99/$950 with no stale $299', () => {
     const free = planHonestyLine('free');
     const pro = planHonestyLine('pro');
     const max = planHonestyLine('max');
     expect(free).toContain('Free (OSS)');
     expect(free).toContain('$49');
     expect(pro).toContain('Pro');
-    expect(pro).toContain('$399');
+    expect(pro).toContain('$470');
     expect(max).toContain('Max');
     expect(max).toContain('$99/mo');
-    expect(max).toContain('$799/yr');
-    expect(free).toContain('$99/mo · $799/yr');
+    expect(max).toContain('$950/yr');
+    expect(free).toContain('$99/mo · $950/yr');
     expect(`${free}${pro}${max}`).not.toContain('$299');
   });
 
   it('does not claim Free when the plan is unknown', () => {
     const unknown = planHonestyLine(null);
     expect(unknown).toContain('will not guess Free');
-    expect(unknown).toContain('$99/mo · $799/yr');
+    expect(unknown).toContain('$99/mo · $950/yr');
     expect(unknown.startsWith('You are on Free')).toBe(false);
   });
 });

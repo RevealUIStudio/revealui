@@ -36,7 +36,7 @@ export const FAIR_SOURCE_HERO = {
   eyebrow: 'License contract for the Pro packages',
   headline: `${METRICS.licenseSplit.mit} of ${METRICS.packages} MIT.`,
   headlineHighlight: 'Forever.',
-  subhead: `The ${METRICS.licenseSplit.fsl} commercial packages convert to MIT after 2 years.`,
+  subhead: `The ${METRICS.licenseSplit.fsl} commercial packages in the 1.x line convert to the MIT license on April 8, 2028.`,
   body: {
     prefix: `${METRICS.licenseSplit.mit} RevealUI packages ship under plain MIT and stay that way. ${METRICS.licenseSplit.fsl} packages ship under`,
     fslLabel: 'FSL-1.1-MIT',
@@ -185,9 +185,9 @@ export const FAIR_SOURCE_FAQS: readonly FaqItem[] = [
     answer: `The license uses the standard FSL definition: a software product with substantially the same functionality as RevealUI that is offered to the same audience as a developer platform. Building a SaaS app for end users that happens to use @revealui/ai under the hood is fine. Building a marketplace for AI-agent tooling on top of @revealui/harnesses and selling it to developers is the case the clause addresses. If you are unsure, email ${SITE.emails.founder}. We would rather you ship than worry.`,
   },
   {
-    question: 'When exactly does each release convert to MIT?',
+    question: 'When does the 1.x line convert to MIT?',
     answer:
-      'Check the LICENSE shipped with the version you use. Its Change Date and fourth-anniversary provision determine MIT conversion; a version tag alone does not establish a new two-year clock.',
+      'The 1.x line converts to the MIT license on April 8, 2028. Check the LICENSE shipped with the version you use.',
   },
   {
     question: 'Why not just use plain MIT for everything?',

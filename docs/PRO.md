@@ -1204,18 +1204,17 @@ Email: [founder@revealui.com](mailto:founder@revealui.com)
 
 ---
 
-# Perpetual Licenses
+# Owner Edition (One-Time License)
 
-All perpetual tiers are available for purchase. The full checkout flow is wired  -  webhook handler extends `supportExpiresAt` by one year on renewal.
+RevealUI Owner Edition ($1,900 one-time) is available for purchase alongside monthly and annual subscriptions. The webhook handler extends `supportExpiresAt` by one year on renewal ($380/yr).
 
-RevealUI Pro is available as a **perpetual license** in addition to monthly/annual subscriptions. Buy once, use forever on a single production domain.
+RevealUI Owner Edition is a one-time, self-hosted license for your domain: built and licensed for your domain, yours to keep.
 
 ## What's included
 
-- All Pro tier features at time of purchase
-- 12 months of updates (patch + minor releases)
-- Priority support during the coverage period
-- License key scoped to one production domain
+- Includes Pro and Max on one licensed domain, up to 15 sites, 100 users, and 50,000 agent tasks a month
+- First year of updates (patch + minor releases) and email support included, then $380/yr to renew
+- License key scoped to one licensed domain
 
 After the 12-month update period, the license continues to work indefinitely on the version you have. Renewing adds another 12 months of updates.
 

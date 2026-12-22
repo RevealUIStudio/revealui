@@ -19,8 +19,10 @@ describe('public marketing catalog modules — no leftover SKU objects', () => {
     expect(Object.hasOwn(pricing, 'PERPETUAL_TIERS')).toBe(false);
   });
 
-  it('ships only Pro Perpetual in the public perpetual catalog', () => {
-    expect(pricing.PUBLIC_PERPETUAL_TIERS.map((tier) => tier.name)).toEqual(['Pro Perpetual']);
+  it('ships only RevealUI Owner Edition in the public one-time catalog', () => {
+    expect(pricing.PUBLIC_PERPETUAL_TIERS.map((tier) => tier.name)).toEqual([
+      'RevealUI Owner Edition',
+    ]);
   });
 
   it('does not contain Agency Perpetual or Fleet $25,000 objects', () => {

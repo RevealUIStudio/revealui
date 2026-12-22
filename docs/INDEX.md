@@ -76,7 +76,7 @@ Live public paths only:
 - [Enterprise](./ENTERPRISE.md): License plus studio support (inquire / Contact sales). Not a hosted VM
 - [RevealFleet](./FLEET.md): Family name only — not a catalog SKU or get-started path
 - [Collaborative editing](./guides/collaborative-editing.md): Yjs + Lexical cursors for self-hosted operators. Comments and suggestions are not shipped
-- [SLA](./SLA.md): Published support and license-infra uptime commitments
+- [Support terms](./SLA.md): Published support and license-infra uptime commitments
 
 ## RevealFleet
 
@@ -92,5 +92,5 @@ RevealFleet (`/docs/REVEALFLEET`) is the family name for RevealUI Studio softwar
 
 ## Legal
 
-- [SLA](./SLA.md): Support response and license-infra uptime
+- [Support terms](./SLA.md): Support response and license-infra uptime
 - [Third Party Licenses](./THIRD_PARTY_LICENSES.md)
