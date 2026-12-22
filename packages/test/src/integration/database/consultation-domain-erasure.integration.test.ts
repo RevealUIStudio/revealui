@@ -262,40 +262,30 @@ describe.runIf(required || Boolean(databaseUrl))(
       }
     });
 
-    it.each(['pending', 'verified'])(
-      'rejects %s aliases before invoking any erasure callback',
-      async (state) => {
-        const fixture = await seed();
-        await reserveConsultationDomain(
-          admission,
-          fixture.siteId,
-          fixture.ownerId,
-          domain(fixture),
-        );
-        if (state === 'verified')
-          await setConsultationDomain(admission, fixture.siteId, fixture.ownerId, {
-            ...domain(fixture),
-            verifiedAt: new Date().toISOString(),
-          });
-        let erased = false;
-        await expect(
-          withUserDomainCleanupAdmission(admission, fixture.ownerId, async () => {
-            erased = true;
-          }),
-        ).rejects.toBeInstanceOf(SiteDomainCleanupRequiredError);
-        expect(erased).toBe(false);
-        await removeConsultationDomain(
-          admission,
-          fixture.siteId,
-          fixture.ownerId,
-          fixture.hostname,
-        );
-        const admissionPid = await withUserDomainCleanupAdmission(admission, fixture.ownerId, () =>
-          activeAdmissionPid(admission),
-        );
-        expect(await heldAdvisoryLocks(admissionPid)).toBe(0);
-      },
-    );
+    it.each([
+      'pending',
+      'verified',
+    ])('rejects %s aliases before invoking any erasure callback', async (state) => {
+      const fixture = await seed();
+      await reserveConsultationDomain(admission, fixture.siteId, fixture.ownerId, domain(fixture));
+      if (state === 'verified')
+        await setConsultationDomain(admission, fixture.siteId, fixture.ownerId, {
+          ...domain(fixture),
+          verifiedAt: new Date().toISOString(),
+        });
+      let erased = false;
+      await expect(
+        withUserDomainCleanupAdmission(admission, fixture.ownerId, async () => {
+          erased = true;
+        }),
+      ).rejects.toBeInstanceOf(SiteDomainCleanupRequiredError);
+      expect(erased).toBe(false);
+      await removeConsultationDomain(admission, fixture.siteId, fixture.ownerId, fixture.hostname);
+      const admissionPid = await withUserDomainCleanupAdmission(admission, fixture.ownerId, () =>
+        activeAdmissionPid(admission),
+      );
+      expect(await heldAdvisoryLocks(admissionPid)).toBe(0);
+    });
 
     it('releases failed admission on rollback so attachment and a subsequent erasure can retry', async () => {
       const fixture = await seed();

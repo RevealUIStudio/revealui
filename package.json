@@ -6,7 +6,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.12.1",
     "@biomejs/biome": "catalog:",
-    "@changesets/cli": "^2.31.0",
+    "@changesets/cli": "^3.0.3",
     "@electric-sql/pglite": "catalog:",
     "@modelcontextprotocol/sdk": "^1.31.0",
     "@playwright/test": "catalog:",
@@ -43,13 +43,13 @@
     "pg": "catalog:",
     "playwright": "^1.61.1",
     "size-limit": "^12.1.0",
-    "smol-toml": "^1.6.1",
+    "smol-toml": "^1.9.1",
     "syncpack": "^14.3.1",
     "tsx": "catalog:",
     "turbo": "^2.10.4",
     "typescript": "catalog:",
     "undici": "^7.30.1",
-    "vercel": "^52.2.1",
+    "vercel": "^69.1.0",
     "vercel-mcp": "^0.0.7",
     "vitest": "catalog:",
     "yaml": "catalog:",
@@ -64,11 +64,11 @@
       "biome format --write --no-errors-on-unmatched"
     ]
   },
-  "packageManager": "pnpm@12.29.0",
+  "packageManager": "pnpm@12.30.1",
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "12.29.0",
+      "version": ">=12.30.1",
       "onFail": "error"
     }
   },

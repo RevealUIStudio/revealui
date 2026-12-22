@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { auditStandaloneProductionDependencies } from './apify-standalone-dependency-audit.mjs';
 
 test('standalone production audit runs against the generated artifact and fails closed', () => {
-  const failure = new Error('npm audit found a production advisory');
+  const failure = new Error('pnpm audit found a production advisory');
   let invocation;
 
   assert.throws(
@@ -16,8 +16,8 @@ test('standalone production audit runs against the generated artifact and fails 
   );
 
   assert.deepEqual(invocation, [
-    'npm',
-    ['audit', '--omit=dev', '--audit-level=low'],
+    'pnpm',
+    ['audit', '--prod', '--audit-level=low'],
     { cwd: '/tmp/apify-standalone-fixture', stdio: 'inherit' },
   ]);
 });

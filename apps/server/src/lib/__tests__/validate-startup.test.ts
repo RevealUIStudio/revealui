@@ -1524,17 +1524,18 @@ describe('fetchLiveStripeTaxSettings', () => {
 });
 
 describe('production explicit deployment posture', () => {
-  it.each([undefined, '', 'typo'])(
-    'rejects unknown mode even with signer isolation or SKIP_ENV_VALIDATION',
-    (mode) => {
-      const env = validForgeProdEnv({ REVEALUI_DEPLOYMENT_MODE: mode });
-      expect(() => validateStartup(env)).toThrow(/REVEALUI_DEPLOYMENT_MODE/);
-      expect(() => validateStartup(env, { lenient: true })).toThrow(/REVEALUI_DEPLOYMENT_MODE/);
-      expect(() => validateStartup({ ...env, SKIP_ENV_VALIDATION: 'true' })).toThrow(
-        /REVEALUI_DEPLOYMENT_MODE/,
-      );
-    },
-  );
+  it.each([
+    undefined,
+    '',
+    'typo',
+  ])('rejects unknown mode even with signer isolation or SKIP_ENV_VALIDATION', (mode) => {
+    const env = validForgeProdEnv({ REVEALUI_DEPLOYMENT_MODE: mode });
+    expect(() => validateStartup(env)).toThrow(/REVEALUI_DEPLOYMENT_MODE/);
+    expect(() => validateStartup(env, { lenient: true })).toThrow(/REVEALUI_DEPLOYMENT_MODE/);
+    expect(() => validateStartup({ ...env, SKIP_ENV_VALIDATION: 'true' })).toThrow(
+      /REVEALUI_DEPLOYMENT_MODE/,
+    );
+  });
   it('accepts explicit hosted signer isolation and explicit Forge posture', () => {
     expect(() =>
       validateStartup(validTestProdEnv({ REVEALUI_LICENSE_PRIVATE_KEY: undefined })),

@@ -145,35 +145,34 @@ describe('backup and restore data integrity', () => {
     if (vi.isMockFunction(publication.publishVerified)) publication.publishVerified.mockRestore();
   });
 
-  it.each(['json', 'sql'] as const)(
-    'refuses numeric scale narrowing before clear in %s',
-    async (format) => {
-      await database.exec(
-        'CREATE TABLE amounts (id integer PRIMARY KEY, value numeric(10,4)); INSERT INTO amounts VALUES (1, 1.2345)',
-      );
-      const backup = await createBackup(connection, import.meta.url, {
-        backupDir: directory,
-        format,
-        tables: ['amounts'],
-      });
-      expect(backup).toMatchObject({ success: true });
-      await database.exec(
-        'ALTER TABLE amounts ALTER COLUMN value TYPE numeric(10,2); DELETE FROM amounts; INSERT INTO amounts VALUES (99, 9.87)',
-      );
-      vi.mocked(client.query).mockClear();
-      const restored = await restoreBackup(connection, backup.path as string);
-      expect(restored.success).toBe(false);
-      expect(
-        vi
-          .mocked(client.query)
-          .mock.calls.some(([sql]) => typeof sql === 'string' && sql.startsWith('DELETE')),
-      ).toBe(false);
-      expect((await database.query('SELECT id, value::text AS value FROM amounts')).rows).toEqual([
-        { id: 99, value: '9.87' },
-      ]);
-    },
-    30_000,
-  );
+  it.each([
+    'json',
+    'sql',
+  ] as const)('refuses numeric scale narrowing before clear in %s', async (format) => {
+    await database.exec(
+      'CREATE TABLE amounts (id integer PRIMARY KEY, value numeric(10,4)); INSERT INTO amounts VALUES (1, 1.2345)',
+    );
+    const backup = await createBackup(connection, import.meta.url, {
+      backupDir: directory,
+      format,
+      tables: ['amounts'],
+    });
+    expect(backup).toMatchObject({ success: true });
+    await database.exec(
+      'ALTER TABLE amounts ALTER COLUMN value TYPE numeric(10,2); DELETE FROM amounts; INSERT INTO amounts VALUES (99, 9.87)',
+    );
+    vi.mocked(client.query).mockClear();
+    const restored = await restoreBackup(connection, backup.path as string);
+    expect(restored.success).toBe(false);
+    expect(
+      vi
+        .mocked(client.query)
+        .mock.calls.some(([sql]) => typeof sql === 'string' && sql.startsWith('DELETE')),
+    ).toBe(false);
+    expect((await database.query('SELECT id, value::text AS value FROM amounts')).rows).toEqual([
+      { id: 99, value: '9.87' },
+    ]);
+  }, 30_000);
 
   it('fails a later table read without publishing or retaining away a good backup', async () => {
     const prior = join(directory, 'backup-2000-01-01.json');
@@ -205,57 +204,59 @@ describe('backup and restore data integrity', () => {
         ],
       ].map(([sequence, value, error]) => ({ format, sequence, value, error })),
     ),
-  )(
-    'preserves the last good backup for $format when identity uses $sequence',
-    async ({ format, sequence, value, error }) => {
-      const prior = join(directory, `backup-2000-01-01.${format}`);
-      const priorContents = format === 'json' ? '{"first":[]}' : '-- prior backup\n';
-      await writeFile(prior, priorContents);
-      await database.exec(`CREATE TABLE unsupported_identity (
+  )('preserves the last good backup for $format when identity uses $sequence', async ({
+    format,
+    sequence,
+    value,
+    error,
+  }) => {
+    const prior = join(directory, `backup-2000-01-01.${format}`);
+    const priorContents = format === 'json' ? '{"first":[]}' : '-- prior backup\n';
+    await writeFile(prior, priorContents);
+    await database.exec(`CREATE TABLE unsupported_identity (
       id integer GENERATED ALWAYS AS IDENTITY (${sequence}) PRIMARY KEY
     ); INSERT INTO unsupported_identity (id) OVERRIDING SYSTEM VALUE VALUES (${value});`);
-      const result = await createBackup(connection, import.meta.url, {
-        backupDir: directory,
-        format,
-        tables: ['unsupported_identity'],
-        retainCount: 1,
-      });
-      expect(result).toMatchObject({ success: false, error: `${error}: unsupported_identity.id` });
-      expect(await readdir(directory)).toEqual([`backup-2000-01-01.${format}`]);
-      expect(await readFile(prior, 'utf8')).toBe(priorContents);
-    },
-  );
+    const result = await createBackup(connection, import.meta.url, {
+      backupDir: directory,
+      format,
+      tables: ['unsupported_identity'],
+      retainCount: 1,
+    });
+    expect(result).toMatchObject({ success: false, error: `${error}: unsupported_identity.id` });
+    expect(await readdir(directory)).toEqual([`backup-2000-01-01.${format}`]);
+    expect(await readFile(prior, 'utf8')).toBe(priorContents);
+  });
 
-  it.each(['json', 'sql'] as const)(
-    'preserves PostgreSQL values without precision loss in %s',
-    async (format) => {
-      await database.exec(`CREATE TABLE typed (id integer PRIMARY KEY, bigint_value bigint, decimal_value numeric,
+  it.each([
+    'json',
+    'sql',
+  ] as const)('preserves PostgreSQL values without precision loss in %s', async (format) => {
+    await database.exec(`CREATE TABLE typed (id integer PRIMARY KEY, bigint_value bigint, decimal_value numeric,
       stamp timestamp, body jsonb, items integer[], bytes bytea, enabled boolean, optional text);
       INSERT INTO typed VALUES (1, 9007199254740993, 12345678901234567890.123456789,
       '2026-10-05 01:02:03.123456', '"scalar"', '{1,2,3}', '\\x0001ff', TRUE, NULL)`);
-      dependencies.tables = ['typed'];
-      const expected = (
+    dependencies.tables = ['typed'];
+    const expected = (
+      await database.query(
+        'SELECT bigint_value::text, decimal_value::text, stamp::text, body::text, items::text, bytes::text, enabled, optional FROM typed',
+      )
+    ).rows;
+    const result = await createBackup(connection, import.meta.url, {
+      backupDir: directory,
+      format,
+      tables: ['typed'],
+    });
+    expect(result.success).toBe(true);
+    await database.exec('DELETE FROM typed');
+    expect(await restoreBackup(connection, result.path as string)).toEqual({ success: true });
+    expect(
+      (
         await database.query(
           'SELECT bigint_value::text, decimal_value::text, stamp::text, body::text, items::text, bytes::text, enabled, optional FROM typed',
         )
-      ).rows;
-      const result = await createBackup(connection, import.meta.url, {
-        backupDir: directory,
-        format,
-        tables: ['typed'],
-      });
-      expect(result.success).toBe(true);
-      await database.exec('DELETE FROM typed');
-      expect(await restoreBackup(connection, result.path as string)).toEqual({ success: true });
-      expect(
-        (
-          await database.query(
-            'SELECT bigint_value::text, decimal_value::text, stamp::text, body::text, items::text, bytes::text, enabled, optional FROM typed',
-          )
-        ).rows,
-      ).toEqual(expected);
-    },
-  );
+      ).rows,
+    ).toEqual(expected);
+  });
 
   it('distinguishes legacy JSON scalar strings from PostgreSQL text encoding', async () => {
     await database.exec('CREATE TABLE json_values (id integer PRIMARY KEY, body jsonb)');
@@ -298,33 +299,32 @@ describe('backup and restore data integrity', () => {
     }
   });
 
-  it.each(['json', 'sql'] as const)(
-    'preserves floating-point bits in %s despite a lossy session text setting',
-    async (format) => {
-      await database.exec(
-        'CREATE TABLE floating(id integer PRIMARY KEY, value double precision); INSERT INTO floating VALUES(1,1.2345678901234567); SET extra_float_digits=0',
-      );
-      try {
-        const expected = (
-          await database.query("SELECT encode(float8send(value),'hex') AS bits FROM floating")
-        ).rows;
-        const backup = await createBackup(connection, import.meta.url, {
-          backupDir: directory,
-          tables: ['floating'],
-          format,
-        });
-        expect(backup.success, backup.error).toBe(true);
-        await database.exec('DELETE FROM floating');
-        expect(await restoreBackup(connection, backup.path as string)).toEqual({ success: true });
-        expect(
-          (await database.query("SELECT encode(float8send(value),'hex') AS bits FROM floating"))
-            .rows,
-        ).toEqual(expected);
-      } finally {
-        await database.exec('SET extra_float_digits=DEFAULT');
-      }
-    },
-  );
+  it.each([
+    'json',
+    'sql',
+  ] as const)('preserves floating-point bits in %s despite a lossy session text setting', async (format) => {
+    await database.exec(
+      'CREATE TABLE floating(id integer PRIMARY KEY, value double precision); INSERT INTO floating VALUES(1,1.2345678901234567); SET extra_float_digits=0',
+    );
+    try {
+      const expected = (
+        await database.query("SELECT encode(float8send(value),'hex') AS bits FROM floating")
+      ).rows;
+      const backup = await createBackup(connection, import.meta.url, {
+        backupDir: directory,
+        tables: ['floating'],
+        format,
+      });
+      expect(backup.success, backup.error).toBe(true);
+      await database.exec('DELETE FROM floating');
+      expect(await restoreBackup(connection, backup.path as string)).toEqual({ success: true });
+      expect(
+        (await database.query("SELECT encode(float8send(value),'hex') AS bits FROM floating")).rows,
+      ).toEqual(expected);
+    } finally {
+      await database.exec('SET extra_float_digits=DEFAULT');
+    }
+  });
 
   it('restores a compatible enum column whose type is outside the search path', async () => {
     await database.exec(
@@ -602,30 +602,30 @@ describe('backup and restore data integrity', () => {
     expect(await readFile(prior, 'utf8')).toBe('{"first":[]}');
   });
 
-  it.each(['json', 'sql'] as const)(
-    'verifies actual generated %s artifacts through the maintained public verifier',
-    async (format) => {
-      await database.exec(`CREATE TABLE users(id integer, text text); CREATE TABLE sites(id integer);
+  it.each([
+    'json',
+    'sql',
+  ] as const)('verifies actual generated %s artifacts through the maintained public verifier', async (format) => {
+    await database.exec(`CREATE TABLE users(id integer, text text); CREATE TABLE sites(id integer);
       CREATE TABLE pages(id integer); CREATE TABLE sessions(id integer); CREATE TABLE audit_log(id integer);
       INSERT INTO users VALUES(1,''); INSERT INTO sites VALUES(1)`);
-      const backup = await createBackup(connection, import.meta.url, {
-        backupDir: join(directory, 'backups'),
-        format,
-      });
-      expect(backup.success, backup.error).toBe(true);
-      const result = await verifyCLI(directory);
-      expect(result.error).toBeUndefined();
-      expect(result.status, result.stderr + result.stdout).toBe(0);
-      expect(result.stdout).toContain('Tables:  7');
-      expect(result.stdout).toContain('Rows:    2');
-      await database.exec(
-        "DELETE FROM users; DELETE FROM sites; INSERT INTO first VALUES(99,'current')",
-      );
-      expect(await restoreBackup(connection, backup.path as string)).toEqual({ success: true });
-      expect((await database.query('SELECT * FROM users')).rows).toEqual([{ id: 1, text: '' }]);
-      expect((await database.query('SELECT * FROM first')).rows).toEqual([]);
-    },
-  );
+    const backup = await createBackup(connection, import.meta.url, {
+      backupDir: join(directory, 'backups'),
+      format,
+    });
+    expect(backup.success, backup.error).toBe(true);
+    const result = await verifyCLI(directory);
+    expect(result.error).toBeUndefined();
+    expect(result.status, result.stderr + result.stdout).toBe(0);
+    expect(result.stdout).toContain('Tables:  7');
+    expect(result.stdout).toContain('Rows:    2');
+    await database.exec(
+      "DELETE FROM users; DELETE FROM sites; INSERT INTO first VALUES(99,'current')",
+    );
+    expect(await restoreBackup(connection, backup.path as string)).toEqual({ success: true });
+    expect((await database.query('SELECT * FROM users')).rows).toEqual([{ id: 1, text: '' }]);
+    expect((await database.query('SELECT * FROM first')).rows).toEqual([]);
+  });
 
   it('restores SQL zero, FALSE, and empty-string literals from maintained parser scalar defaults', async () => {
     await database.exec('CREATE TABLE flags(id integer PRIMARY KEY, enabled boolean, text text)');
@@ -764,10 +764,11 @@ describe('backup and restore data integrity', () => {
     ]);
   });
 
-  it.each(['json', 'sql'] as const)(
-    'skips generated kg_edges.search and restores the recomputed vector in %s',
-    async (format) => {
-      await database.exec(`CREATE TABLE kg_nodes (id text PRIMARY KEY, name text NOT NULL);
+  it.each([
+    'json',
+    'sql',
+  ] as const)('skips generated kg_edges.search and restores the recomputed vector in %s', async (format) => {
+    await database.exec(`CREATE TABLE kg_nodes (id text PRIMARY KEY, name text NOT NULL);
         CREATE TABLE kg_edges (
           id text PRIMARY KEY,
           source_id text NOT NULL REFERENCES kg_nodes(id) ON DELETE CASCADE,
@@ -779,24 +780,22 @@ describe('backup and restore data integrity', () => {
         INSERT INTO kg_nodes VALUES ('n1', 'alpha'), ('n2', 'beta');
         INSERT INTO kg_edges (id, source_id, target_id, relation, fact)
         VALUES ('e1', 'n1', 'n2', 'relates_to', 'alpha relates to beta')`);
-      const expected = (
-        await database.query('SELECT id, fact, search::text AS search FROM kg_edges')
-      ).rows;
-      const backup = await createBackup(connection, import.meta.url, {
-        backupDir: directory,
-        format,
-        tables: ['kg_nodes', 'kg_edges'],
-      });
-      expect(backup.success, backup.error).toBe(true);
-      const artifact = await readFile(backup.path as string, 'utf8');
-      expect(artifact).not.toContain('"search"');
-      await database.exec('DELETE FROM kg_edges; DELETE FROM kg_nodes');
-      expect(await restoreBackup(connection, backup.path as string)).toEqual({ success: true });
-      expect(
-        (await database.query('SELECT id, fact, search::text AS search FROM kg_edges')).rows,
-      ).toEqual(expected);
-    },
-  );
+    const expected = (await database.query('SELECT id, fact, search::text AS search FROM kg_edges'))
+      .rows;
+    const backup = await createBackup(connection, import.meta.url, {
+      backupDir: directory,
+      format,
+      tables: ['kg_nodes', 'kg_edges'],
+    });
+    expect(backup.success, backup.error).toBe(true);
+    const artifact = await readFile(backup.path as string, 'utf8');
+    expect(artifact).not.toContain('"search"');
+    await database.exec('DELETE FROM kg_edges; DELETE FROM kg_nodes');
+    expect(await restoreBackup(connection, backup.path as string)).toEqual({ success: true });
+    expect(
+      (await database.query('SELECT id, fact, search::text AS search FROM kg_edges')).rows,
+    ).toEqual(expected);
+  });
 
   it('ignores a stored generated column that is present in the backup file', async () => {
     await database.exec(`CREATE TABLE kg_nodes (id text PRIMARY KEY, name text NOT NULL);
@@ -841,37 +840,37 @@ describe('backup and restore data integrity', () => {
     ).toEqual(expected.rows);
   });
 
-  it.each(['json', 'sql'] as const)(
-    'keeps generated-always identity values and advances the sequence in %s',
-    async (format) => {
-      await database.exec(`CREATE TABLE numbered (
+  it.each([
+    'json',
+    'sql',
+  ] as const)('keeps generated-always identity values and advances the sequence in %s', async (format) => {
+    await database.exec(`CREATE TABLE numbered (
         id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
         label text NOT NULL
       );
       INSERT INTO numbered (label) VALUES ('kept'), ('second')`);
-      const expected = (await database.query('SELECT id, label FROM numbered ORDER BY id')).rows;
-      const backup = await createBackup(connection, import.meta.url, {
-        backupDir: directory,
-        format,
-        tables: ['numbered'],
-      });
-      expect(backup.success, backup.error).toBe(true);
-      if (format === 'sql') {
-        expect(await readFile(backup.path as string, 'utf8')).toContain('OVERRIDING SYSTEM VALUE');
-      }
-      await database.exec('DELETE FROM numbered');
-      expect(await restoreBackup(connection, backup.path as string)).toEqual({ success: true });
-      expect((await database.query('SELECT id, label FROM numbered ORDER BY id')).rows).toEqual(
-        expected,
-      );
-      await database.exec("INSERT INTO numbered (label) VALUES ('next')");
-      expect((await database.query('SELECT id FROM numbered ORDER BY id')).rows).toEqual([
-        { id: 1 },
-        { id: 2 },
-        { id: 3 },
-      ]);
-    },
-  );
+    const expected = (await database.query('SELECT id, label FROM numbered ORDER BY id')).rows;
+    const backup = await createBackup(connection, import.meta.url, {
+      backupDir: directory,
+      format,
+      tables: ['numbered'],
+    });
+    expect(backup.success, backup.error).toBe(true);
+    if (format === 'sql') {
+      expect(await readFile(backup.path as string, 'utf8')).toContain('OVERRIDING SYSTEM VALUE');
+    }
+    await database.exec('DELETE FROM numbered');
+    expect(await restoreBackup(connection, backup.path as string)).toEqual({ success: true });
+    expect((await database.query('SELECT id, label FROM numbered ORDER BY id')).rows).toEqual(
+      expected,
+    );
+    await database.exec("INSERT INTO numbered (label) VALUES ('next')");
+    expect((await database.query('SELECT id FROM numbered ORDER BY id')).rows).toEqual([
+      { id: 1 },
+      { id: 2 },
+      { id: 3 },
+    ]);
+  });
 
   it('keeps generated-by-default identity values and does not rewind the sequence on append', async () => {
     await database.exec(`CREATE TABLE numbered_default (

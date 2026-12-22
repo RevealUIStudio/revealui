@@ -70,41 +70,41 @@ describe('API documentation supported bootstrap', () => {
   it.each([
     { memoryGiB: 1.5, cap: 1 },
     { memoryGiB: 4, cap: 2 },
-  ])(
-    'builds the declared graph with cap $cap before route import and both outputs',
-    async ({ memoryGiB, cap }) => {
-      vi.spyOn(process, 'availableMemory').mockReturnValue(memoryGiB * 1024 ** 3);
-      const { generateApiDocs } = await import('../generate-api.js');
-      await generateApiDocs();
-      expect(state.calls).toEqual([
-        {
-          command: 'pnpm',
-          args: ['turbo', 'run', 'build', '--filter=server^...', `--concurrency=${cap}`],
-        },
-      ]);
-      expect(state.events).toEqual(['build', 'build-finished', 'route-import', 'generate']);
-      expect(readFileSync(output, 'utf8')).toContain('0.0.0');
-      expect(JSON.parse(readFileSync(join(output, '..', 'openapi.json'), 'utf8'))).toEqual(
-        state.spec,
-      );
-    },
-  );
+  ])('builds the declared graph with cap $cap before route import and both outputs', async ({
+    memoryGiB,
+    cap,
+  }) => {
+    vi.spyOn(process, 'availableMemory').mockReturnValue(memoryGiB * 1024 ** 3);
+    const { generateApiDocs } = await import('../generate-api.js');
+    await generateApiDocs();
+    expect(state.calls).toEqual([
+      {
+        command: 'pnpm',
+        args: ['turbo', 'run', 'build', '--filter=server^...', `--concurrency=${cap}`],
+      },
+    ]);
+    expect(state.events).toEqual(['build', 'build-finished', 'route-import', 'generate']);
+    expect(readFileSync(output, 'utf8')).toContain('0.0.0');
+    expect(JSON.parse(readFileSync(join(output, '..', 'openapi.json'), 'utf8'))).toEqual(
+      state.spec,
+    );
+  });
 
-  it.each(['failure', 'spawn-error'])(
-    'does not import routes or produce artifacts on prerequisite %s',
-    async (kind) => {
-      state.exitCode = 7;
-      state.spawnError = kind === 'spawn-error';
-      const { generateApiDocs } = await import('../generate-api.js');
-      await expect(generateApiDocs()).rejects.toThrow(
-        kind === 'spawn-error' ? 'synthetic spawn failure' : 'API dependency graph failed',
-      );
-      expect(state.events).not.toContain('route-import');
-      expect(state.events).not.toContain('generate');
-      expect(existsSync(output)).toBe(false);
-      expect(existsSync(join(output, '..', 'openapi.json'))).toBe(false);
-    },
-  );
+  it.each([
+    'failure',
+    'spawn-error',
+  ])('does not import routes or produce artifacts on prerequisite %s', async (kind) => {
+    state.exitCode = 7;
+    state.spawnError = kind === 'spawn-error';
+    const { generateApiDocs } = await import('../generate-api.js');
+    await expect(generateApiDocs()).rejects.toThrow(
+      kind === 'spawn-error' ? 'synthetic spawn failure' : 'API dependency graph failed',
+    );
+    expect(state.events).not.toContain('route-import');
+    expect(state.events).not.toContain('generate');
+    expect(existsSync(output)).toBe(false);
+    expect(existsSync(join(output, '..', 'openapi.json'))).toBe(false);
+  });
 
   it('rejects insufficient available memory before starting the graph', async () => {
     vi.spyOn(process, 'availableMemory').mockReturnValue(1024 ** 3);

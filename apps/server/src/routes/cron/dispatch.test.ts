@@ -314,41 +314,39 @@ describe('dispatch Sentry cron monitors', () => {
     expect(hoisted.sentry.flush).not.toHaveBeenCalled();
   });
 
-  it.each(['GET', 'POST'] as const)(
-    'flushes Sentry with 2000 after the dispatch monitor resolves on %s',
-    async (method) => {
-      setEnv({ SENTRY_DSN: FAKE_SENTRY_DSN });
-      let dispatchMonitorResolved = false;
-      hoisted.sentry.withMonitor.mockImplementation(
-        async (slug: string, callback: () => unknown) => {
-          const result = await callback();
-          if (slug === 'vercel-cron-dispatch') dispatchMonitorResolved = true;
-          return result;
-        },
-      );
-      hoisted.sentry.flush.mockImplementation((timeout: number) => {
-        expect(dispatchMonitorResolved).toBe(true);
-        expect(timeout).toBe(2000);
-        return Promise.resolve(true);
-      });
+  it.each([
+    'GET',
+    'POST',
+  ] as const)('flushes Sentry with 2000 after the dispatch monitor resolves on %s', async (method) => {
+    setEnv({ SENTRY_DSN: FAKE_SENTRY_DSN });
+    let dispatchMonitorResolved = false;
+    hoisted.sentry.withMonitor.mockImplementation(async (slug: string, callback: () => unknown) => {
+      const result = await callback();
+      if (slug === 'vercel-cron-dispatch') dispatchMonitorResolved = true;
+      return result;
+    });
+    hoisted.sentry.flush.mockImplementation((timeout: number) => {
+      expect(dispatchMonitorResolved).toBe(true);
+      expect(timeout).toBe(2000);
+      return Promise.resolve(true);
+    });
 
-      const res = await invokeDispatch({
-        method,
-        headers:
-          method === 'GET'
-            ? { Authorization: `Bearer ${CRON_SECRET}` }
-            : { 'X-Cron-Secret': REVEALUI_CRON_SECRET },
-      });
+    const res = await invokeDispatch({
+      method,
+      headers:
+        method === 'GET'
+          ? { Authorization: `Bearer ${CRON_SECRET}` }
+          : { 'X-Cron-Secret': REVEALUI_CRON_SECRET },
+    });
 
-      expect(res.status).toBe(200);
-      const body = (await res.json()) as { status: string; failed: number; jobs: number };
-      expect(body.status).toBe('ok');
-      expect(body.failed).toBe(0);
-      expect(body.jobs).toBeGreaterThan(0);
-      expect(hoisted.sentry.flush).toHaveBeenCalledTimes(1);
-      expect(hoisted.sentry.flush).toHaveBeenCalledWith(2000);
-    },
-  );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { status: string; failed: number; jobs: number };
+    expect(body.status).toBe('ok');
+    expect(body.failed).toBe(0);
+    expect(body.jobs).toBeGreaterThan(0);
+    expect(hoisted.sentry.flush).toHaveBeenCalledTimes(1);
+    expect(hoisted.sentry.flush).toHaveBeenCalledWith(2000);
+  });
 
   it('still flushes when the monitored dispatch run throws', async () => {
     setEnv({ SENTRY_DSN: FAKE_SENTRY_DSN });

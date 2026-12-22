@@ -263,24 +263,24 @@ describe('controller review revalidation with durable observations', () => {
     expect(await receipts.listLatest(300)).toHaveLength(1);
   });
 
-  it.each(['deleted', 'dismissed', 'edited'] as const)(
-    'persists a %s review denial across a new handler and a replayed native approval',
-    async (change) => {
-      const approved = structuredClone(live);
-      if (change === 'deleted') live = [];
-      if (change === 'dismissed') live = live.map((review) => ({ ...review, state: 'DISMISSED' }));
-      if (change === 'edited')
-        live = live.map((review) => ({ ...review, body: `${review.body} ` }));
-      await handler().process(await delivery());
-      expect((await latestReview())?.receiptReview?.verdict).toBe('request-changes');
-      live = approved;
-      await handler('publish').process(await delivery());
-      expect(client.upsertReceiptCheckRun).toHaveBeenCalledWith(
-        expect.objectContaining({ eligible: false }),
-      );
-      expect(await receipts.listLatest(300)).toHaveLength(0);
-    },
-  );
+  it.each([
+    'deleted',
+    'dismissed',
+    'edited',
+  ] as const)('persists a %s review denial across a new handler and a replayed native approval', async (change) => {
+    const approved = structuredClone(live);
+    if (change === 'deleted') live = [];
+    if (change === 'dismissed') live = live.map((review) => ({ ...review, state: 'DISMISSED' }));
+    if (change === 'edited') live = live.map((review) => ({ ...review, body: `${review.body} ` }));
+    await handler().process(await delivery());
+    expect((await latestReview())?.receiptReview?.verdict).toBe('request-changes');
+    live = approved;
+    await handler('publish').process(await delivery());
+    expect(client.upsertReceiptCheckRun).toHaveBeenCalledWith(
+      expect.objectContaining({ eligible: false }),
+    );
+    expect(await receipts.listLatest(300)).toHaveLength(0);
+  });
 
   it('persists revocation before a failed check update and retains it on retry', async () => {
     live = [];
