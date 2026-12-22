@@ -46,12 +46,14 @@ describe('account feature status enforcement', () => {
   ] as const;
 
   for (const [name, check] of consumers) {
-    it.each(['revoked', 'expired', 'unknown', null])(
-      `denies ${name} for %s even when a stale grace date is in the future`,
-      async (status) => {
-        expect(await check(databaseWithEntitlement(status, futureGrace), 'acct_1')).toBe(false);
-      },
-    );
+    it.each([
+      'revoked',
+      'expired',
+      'unknown',
+      null,
+    ])(`denies ${name} for %s even when a stale grace date is in the future`, async (status) => {
+      expect(await check(databaseWithEntitlement(status, futureGrace), 'acct_1')).toBe(false);
+    });
 
     it.each(['past_due', 'canceled'])(`retains ${name} during %s renewal grace`, async (status) => {
       expect(await check(databaseWithEntitlement(status, futureGrace), 'acct_1')).toBe(true);

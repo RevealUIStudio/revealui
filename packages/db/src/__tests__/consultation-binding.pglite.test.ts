@@ -63,21 +63,24 @@ describe('persisted consultation provenance', () => {
     ).toEqual(binding('valid'));
   });
 
-  it.each(['shell-admin', 'string-roles', 'unverified', 'disabled'])(
-    'rejects marker creation by noncanonical operator owner %s',
-    async (owner) => {
-      await expect(insert(`owner-${owner}`, owner)).rejects.toThrow('verified platform operator');
-    },
-  );
+  it.each([
+    'shell-admin',
+    'string-roles',
+    'unverified',
+    'disabled',
+  ])('rejects marker creation by noncanonical operator owner %s', async (owner) => {
+    await expect(insert(`owner-${owner}`, owner)).rejects.toThrow('verified platform operator');
+  });
 
-  it.each(['missing', 'unverified', 'disabled'])(
-    'rejects unverified or unavailable buyer %s',
-    async (buyer) => {
-      await expect(
-        insert(`buyer-${buyer}`, 'operator', 'private', binding(`buyer-${buyer}`, buyer)),
-      ).rejects.toThrow('verified active buyer');
-    },
-  );
+  it.each([
+    'missing',
+    'unverified',
+    'disabled',
+  ])('rejects unverified or unavailable buyer %s', async (buyer) => {
+    await expect(
+      insert(`buyer-${buyer}`, 'operator', 'private', binding(`buyer-${buyer}`, buyer)),
+    ).rejects.toThrow('verified active buyer');
+  });
 
   it('rejects public shares and malformed bindings', async () => {
     await expect(insert('public', 'operator', 'public')).rejects.toThrow('remain private');

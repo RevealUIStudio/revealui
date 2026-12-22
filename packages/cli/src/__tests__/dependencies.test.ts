@@ -66,22 +66,28 @@ describe('isPnpmInstalled', () => {
 });
 
 describe('checkPnpmVersion', () => {
-  it('returns valid for pnpm 10.28.2', async () => {
+  it('returns valid for pnpm 12.29.0', async () => {
+    mockExeca.mockResolvedValueOnce({ stdout: '12.29.0' } as Awaited<ReturnType<typeof execa>>);
+    const result = await checkPnpmVersion();
+    expect(result).toEqual({ version: '12.29.0', valid: true });
+  });
+
+  it('returns valid for pnpm 13.0.0', async () => {
+    mockExeca.mockResolvedValueOnce({ stdout: '13.0.0' } as Awaited<ReturnType<typeof execa>>);
+    const result = await checkPnpmVersion();
+    expect(result).toEqual({ version: '13.0.0', valid: true });
+  });
+
+  it('returns invalid for pnpm 12.28.0', async () => {
+    mockExeca.mockResolvedValueOnce({ stdout: '12.28.0' } as Awaited<ReturnType<typeof execa>>);
+    const result = await checkPnpmVersion();
+    expect(result).toEqual({ version: '12.28.0', valid: false });
+  });
+
+  it('returns invalid for pnpm 10.28.2', async () => {
     mockExeca.mockResolvedValueOnce({ stdout: '10.28.2' } as Awaited<ReturnType<typeof execa>>);
     const result = await checkPnpmVersion();
-    expect(result).toEqual({ version: '10.28.2', valid: true });
-  });
-
-  it('returns valid for pnpm 11.0.0', async () => {
-    mockExeca.mockResolvedValueOnce({ stdout: '11.0.0' } as Awaited<ReturnType<typeof execa>>);
-    const result = await checkPnpmVersion();
-    expect(result).toEqual({ version: '11.0.0', valid: true });
-  });
-
-  it('returns invalid for pnpm 10.27.0', async () => {
-    mockExeca.mockResolvedValueOnce({ stdout: '10.27.0' } as Awaited<ReturnType<typeof execa>>);
-    const result = await checkPnpmVersion();
-    expect(result).toEqual({ version: '10.27.0', valid: false });
+    expect(result).toEqual({ version: '10.28.2', valid: false });
   });
 
   it('returns invalid for pnpm 9.0.0', async () => {

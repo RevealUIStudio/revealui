@@ -906,13 +906,14 @@ describe('GET /pages — creator collection scope', () => {
     });
   });
 
-  it.each(['limit=0', 'limit=101', 'offset=-1'])(
-    'rejects invalid collection bounds %s',
-    async (query) => {
-      expect((await createApp(USER_A).request(`/pages?${query}`)).status).toBe(400);
-      expect(mockPageQueries.getPages).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    'limit=0',
+    'limit=101',
+    'offset=-1',
+  ])('rejects invalid collection bounds %s', async (query) => {
+    expect((await createApp(USER_A).request(`/pages?${query}`)).status).toBe(400);
+    expect(mockPageQueries.getPages).not.toHaveBeenCalled();
+  });
 
   it('derives creator and owned-site scope from the session across multiple sites', async () => {
     expect(
@@ -1333,22 +1334,23 @@ describe('hosted site content role boundary', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
-  it.each(['admin', 'owner', 'super-admin'])(
-    'denies a foreign page to raw shell role %s',
-    async (role) => {
-      mockPageQueries.getPageById.mockResolvedValue(null);
-      mockSiteQueries.getSiteById.mockResolvedValue(makeSite({ ownerId: USER_B.id }));
-      const response = await createApp({ ...USER_A, role, emailVerified: true }).request(
-        '/pages/page-1',
-      );
-      expect(response.status).toBe(404);
-      expect(mockPageQueries.getPageById).toHaveBeenCalledWith(
-        expect.anything(),
-        'page-1',
-        expect.objectContaining({ actor: expect.objectContaining({ role }) }),
-      );
-    },
-  );
+  it.each([
+    'admin',
+    'owner',
+    'super-admin',
+  ])('denies a foreign page to raw shell role %s', async (role) => {
+    mockPageQueries.getPageById.mockResolvedValue(null);
+    mockSiteQueries.getSiteById.mockResolvedValue(makeSite({ ownerId: USER_B.id }));
+    const response = await createApp({ ...USER_A, role, emailVerified: true }).request(
+      '/pages/page-1',
+    );
+    expect(response.status).toBe(404);
+    expect(mockPageQueries.getPageById).toHaveBeenCalledWith(
+      expect.anything(),
+      'page-1',
+      expect.objectContaining({ actor: expect.objectContaining({ role }) }),
+    );
+  });
   it('allows a verified operator but denies its unverified counterpart', async () => {
     mockPageQueries.getPageById.mockResolvedValue(makePage({ siteId: 'site-1' }));
     mockSiteQueries.getSiteById.mockResolvedValue(makeSite({ ownerId: USER_B.id }));
@@ -1371,42 +1373,42 @@ describe('hosted site content role boundary', () => {
     mockPageQueries.getPageById.mockResolvedValue(null);
     expect((await createApp(null).request('/pages/page-1')).status).toBe(404);
   });
-  it.each(['draft', 'deleted'])(
-    'denies an anonymous published page under a %s site',
-    async (status) => {
-      mockPageQueries.getPageById.mockResolvedValue(null);
-      mockSiteQueries.getSiteById.mockResolvedValue(
-        status === 'deleted' ? null : makeSite({ status }),
-      );
-      expect((await createApp(null).request('/pages/page-1')).status).toBe(404);
-    },
-  );
+  it.each([
+    'draft',
+    'deleted',
+  ])('denies an anonymous published page under a %s site', async (status) => {
+    mockPageQueries.getPageById.mockResolvedValue(null);
+    mockSiteQueries.getSiteById.mockResolvedValue(
+      status === 'deleted' ? null : makeSite({ status }),
+    );
+    expect((await createApp(null).request('/pages/page-1')).status).toBe(404);
+  });
 
-  it.each(['owner', 'operator'])(
-    'hides deleted-site pages from %s without mutation',
-    async (actor) => {
-      mockPageQueries.getPageById.mockResolvedValue(null);
-      mockSiteQueries.getSiteById.mockResolvedValue(null);
-      const user =
-        actor === 'owner'
-          ? USER_A
-          : { ...ADMIN, emailVerified: true, _json: { roles: ['super-admin'] } };
-      const app = createApp(user);
-      expect((await app.request('/pages/page-1')).status).toBe(404);
-      expect(
-        (
-          await app.request('/pages/page-1', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ title: 'Changed' }),
-          })
-        ).status,
-      ).toBe(404);
-      expect((await app.request('/pages/page-1', { method: 'DELETE' })).status).toBe(404);
-      expect(mockPageQueries.updatePage).not.toHaveBeenCalled();
-      expect(mockPageQueries.deletePage).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    'owner',
+    'operator',
+  ])('hides deleted-site pages from %s without mutation', async (actor) => {
+    mockPageQueries.getPageById.mockResolvedValue(null);
+    mockSiteQueries.getSiteById.mockResolvedValue(null);
+    const user =
+      actor === 'owner'
+        ? USER_A
+        : { ...ADMIN, emailVerified: true, _json: { roles: ['super-admin'] } };
+    const app = createApp(user);
+    expect((await app.request('/pages/page-1')).status).toBe(404);
+    expect(
+      (
+        await app.request('/pages/page-1', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: 'Changed' }),
+        })
+      ).status,
+    ).toBe(404);
+    expect((await app.request('/pages/page-1', { method: 'DELETE' })).status).toBe(404);
+    expect(mockPageQueries.updatePage).not.toHaveBeenCalled();
+    expect(mockPageQueries.deletePage).not.toHaveBeenCalled();
+  });
 
   it('denies foreign site mutation to a hosted tenant admin', async () => {
     mockSiteQueries.actorCanManageSite.mockResolvedValue(false);

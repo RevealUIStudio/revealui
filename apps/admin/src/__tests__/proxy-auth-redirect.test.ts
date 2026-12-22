@@ -339,15 +339,15 @@ describe('admin proxy — authenticated client deliveries', () => {
     expect(location.searchParams.get('redirect')).toBe('/client-shares/delivery-1');
   });
 
-  it.each(['/client-shares', '/client-shares/delivery-1'])(
-    'allows a viewer on %s with private no-store and noindex headers',
-    async (path) => {
-      const res = await proxy(req(path, VIEWER_COOKIES));
-      expect(redirectPath(res)).toBeNull();
-      expect(res.headers.get('Cache-Control')).toBe('private, no-store');
-      expect(res.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
-    },
-  );
+  it.each([
+    '/client-shares',
+    '/client-shares/delivery-1',
+  ])('allows a viewer on %s with private no-store and noindex headers', async (path) => {
+    const res = await proxy(req(path, VIEWER_COOKIES));
+    expect(redirectPath(res)).toBeNull();
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(res.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+  });
 
   it('keeps authenticated generic page responses out of shared caches', async () => {
     const res = await proxy(req('/published-page', VIEWER_COOKIES));

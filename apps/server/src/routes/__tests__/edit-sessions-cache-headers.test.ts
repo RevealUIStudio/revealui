@@ -51,15 +51,15 @@ describe('content cache headers', () => {
     }
   });
 
-  it.each(['Authorization', 'Cookie'])(
-    'does not share-cache requests carrying %s',
-    async (header) => {
-      const response = await buildApp().request('/api/content/posts/xyz', {
-        headers: { [header]: 'synthetic-session' },
-      });
-      expect(response.headers.get('Cache-Control')).toBe('no-store');
-    },
-  );
+  it.each([
+    'Authorization',
+    'Cookie',
+  ])('does not share-cache requests carrying %s', async (header) => {
+    const response = await buildApp().request('/api/content/posts/xyz', {
+      headers: { [header]: 'synthetic-session' },
+    });
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+  });
 
   it('preserves explicit route cache policy and declines responses that set cookies', async () => {
     const app = new Hono();

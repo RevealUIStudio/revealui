@@ -49,10 +49,10 @@ Follow these conventions for ALL code in the RevealUI monorepo.
 - Scripts live in `scripts/`  -  CLI tools, automation, CI gates
 
 ### Package Manager
-- pnpm 10 with workspace protocol
+- pnpm 12 with workspace protocol
 - Internal deps use `workspace:*` (never hardcoded versions)
 - Run `pnpm install:clean` (suppresses Node deprecation warnings)
-- `preinstall` script enforces pnpm-only (`npx only-allow pnpm`)
+- `devEngines.packageManager` in package.json (pnpm 12.29.0, onFail error) enforces pnpm-only; npm refuses to install or run scripts
 
 ### Turborepo
 - `turbo run build --parallel` for parallel builds

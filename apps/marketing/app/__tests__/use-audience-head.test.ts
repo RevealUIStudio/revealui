@@ -152,21 +152,22 @@ describe('useAudienceHead — audience switch', () => {
 });
 
 describe('useAudienceHead — query previews and return navigation', () => {
-  it.each([HOME_HERO_FOUNDATION, HOME_HERO_OWNERSHIP, HOME_HERO_L2])(
-    'uses the selected headline in the title and social card',
-    (hero) => {
-      renderHook(() => useAudienceHead('technical', hero));
-      expect(document.title).toBe(`RevealUI | ${hero.h1}`);
-      expect(document.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.content).toBe(
-        document.title,
-      );
-      const image = document.querySelector<HTMLMetaElement>('meta[property="og:image"]')?.content;
-      expect(new URL(image ?? '').searchParams.get('description')).toBe(hero.h1);
-      expect(
-        document.querySelector<HTMLMetaElement>('meta[name="description"]')?.content,
-      ).toContain(HOME_HERO.subtitle.support);
-    },
-  );
+  it.each([
+    HOME_HERO_FOUNDATION,
+    HOME_HERO_OWNERSHIP,
+    HOME_HERO_L2,
+  ])('uses the selected headline in the title and social card', (hero) => {
+    renderHook(() => useAudienceHead('technical', hero));
+    expect(document.title).toBe(`RevealUI | ${hero.h1}`);
+    expect(document.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.content).toBe(
+      document.title,
+    );
+    const image = document.querySelector<HTMLMetaElement>('meta[property="og:image"]')?.content;
+    expect(new URL(image ?? '').searchParams.get('description')).toBe(hero.h1);
+    expect(document.querySelector<HTMLMetaElement>('meta[name="description"]')?.content).toContain(
+      HOME_HERO.subtitle.support,
+    );
+  });
 
   it('updates the preview on query changes and restores the home canonical after another page', () => {
     document

@@ -6,15 +6,16 @@ import {
 } from './platform-roles.js';
 
 describe('canonical site content authority', () => {
-  it.each(['admin', 'owner', 'super-admin'])(
-    'denies hosted global authority for raw role %s',
-    (role) => {
-      expect(canAdministerAllContent({ id: 'tenant', role, emailVerified: true }, 'hosted')).toBe(
-        false,
-      );
-      expect(canManageSiteContent({ id: 'tenant', role }, 'foreign', 'hosted')).toBe(false);
-    },
-  );
+  it.each([
+    'admin',
+    'owner',
+    'super-admin',
+  ])('denies hosted global authority for raw role %s', (role) => {
+    expect(canAdministerAllContent({ id: 'tenant', role, emailVerified: true }, 'hosted')).toBe(
+      false,
+    );
+    expect(canManageSiteContent({ id: 'tenant', role }, 'foreign', 'hosted')).toBe(false);
+  });
   it('denies unverified and flattened operator claims', () => {
     expect(isPlatformSuperAdmin({ emailVerified: false, _json: { roles: ['super-admin'] } })).toBe(
       false,

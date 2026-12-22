@@ -5,7 +5,7 @@
   "private": true,
   "dependencies": {
     "@coinbase/x402": "^2.1.0",
-    "@hono/node-server": "^2.0.11",
+    "@hono/node-server": "^2.1.13",
     "@hono/node-ws": "^1.3.1",
     "@hono/swagger-ui": "^0.6.1",
     "@resvg/resvg-wasm": "^2.6.2",
@@ -23,7 +23,7 @@
     "@revealui/utils": "workspace:*",
     "@sentry/node": "^10.63.0",
     "drizzle-orm": "catalog:",
-    "hono": "4.13.11",
+    "hono": "^4.13.16",
     "jose": "catalog:",
     "lib0": "^0.2.117",
     "pg": "catalog:",
@@ -44,7 +44,7 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": ">=24.13.0"
+    "node": ">=26.15.1"
   },
   "peerDependencies": {
     "@revealui/ai": "workspace:^",

@@ -423,19 +423,16 @@ describe('laptop poster', () => {
     ['the mode file turns off', { modes: ['laptop', 'off'] }, 'mode_lock_not_laptop'],
     ['the mode file becomes unreadable', { modes: ['laptop', 'throw'] }, 'mode_lock_unreadable'],
     ['the head moves', { heads: [HEAD, HEAD2] }, 'pull_request_changed_during_review'],
-  ] as const)(
-    'rechecks at post time and posts nothing when %s',
-    async (_label, options, reason) => {
-      const { directory } = await stage();
-      const { client, submitted } = fakeClient(options as FakeOptions);
-      expect(await post(directory, client)).toEqual({ status: 'skipped', reason });
-      expect(submitted).toHaveLength(0);
-      const saved = await loadRoundState(state, REPO, 42);
-      expect(saved.entries.map((entry) => entry.status)).toEqual(['aborted']);
-      // The aborted reservation does not block a later clean run.
-      expect(await post(directory, fakeClient().client)).toMatchObject({ status: 'posted' });
-    },
-  );
+  ] as const)('rechecks at post time and posts nothing when %s', async (_label, options, reason) => {
+    const { directory } = await stage();
+    const { client, submitted } = fakeClient(options as FakeOptions);
+    expect(await post(directory, client)).toEqual({ status: 'skipped', reason });
+    expect(submitted).toHaveLength(0);
+    const saved = await loadRoundState(state, REPO, 42);
+    expect(saved.entries.map((entry) => entry.status)).toEqual(['aborted']);
+    // The aborted reservation does not block a later clean run.
+    expect(await post(directory, fakeClient().client)).toMatchObject({ status: 'posted' });
+  });
 
   it('rechecks the environment mode at post time too', async () => {
     const { directory } = await stage();

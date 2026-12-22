@@ -51,7 +51,7 @@ RevealUI is a framework, not a stack. The five primitives (people, content, offe
 
 | Choice | Role | Why |
 |---|---|---|
-| **pnpm 10** | Package manager | Workspace support; faster + smaller install than npm; `only-allow pnpm` enforced. |
+| **pnpm 12** | Package manager | Workspace support; faster + smaller install than npm; `devEngines.packageManager` enforces pnpm-only. |
 | **Turborepo** | Build orchestrator | Respects dependency order; affected-only PR gate. |
 | **Biome 2** | Lint + format | Single Rust tool replaces ESLint + Prettier. |
 | **Vitest 4** | Test runner | Native ESM, PGlite-backed DB tests. |
@@ -77,7 +77,7 @@ The runtime is provider-agnostic by contract and ships with no default AI vendor
 |---|---|
 | **Vercel** | HTTP layer (`apps/marketing`, `apps/docs`, `apps/admin`, `apps/server` functions). |
 | **Fly** | Long-running services (ElectricSQL sync, optional dedicated `apps/server` worker) configured via `apps/server/fly.toml` + `apps/server/Dockerfile.worker`. Railway was dropped as a target. |
-| **Self-host** | Any infrastructure that runs Node 24 + Postgres + Hono. The runtime is portable by contract. |
+| **Self-host** | Any infrastructure that runs Node 26 + Postgres + Hono. The runtime is portable by contract. |
 
 ## License posture
 

@@ -21,13 +21,14 @@
 # ─────────────────────────────────────────────────────────────────────
 # Stage 1: builder — pnpm install + tsup build
 # ─────────────────────────────────────────────────────────────────────
-FROM node:24-alpine AS builder
+FROM node:26.15.1-alpine AS builder
 
 # Native build deps for pg (libc6-compat for prebuilt binaries on alpine).
 RUN apk add --no-cache python3 make g++ libc6-compat
 
 WORKDIR /repo
-RUN corepack enable
+COPY scripts/docker/install-pnpm.sh /usr/local/bin/install-pnpm
+RUN install-pnpm
 
 # Copy workspace plumbing first for layer caching on dep changes.
 COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
@@ -42,9 +43,9 @@ RUN pnpm install --frozen-lockfile --filter "server..."
 RUN pnpm --filter "server..." build
 
 # ─────────────────────────────────────────────────────────────────────
-# Stage 2: runtime — minimal Node 24 alpine + built worker
+# Stage 2: runtime, minimal Node 26 alpine + built worker
 # ─────────────────────────────────────────────────────────────────────
-FROM node:24-alpine
+FROM node:26.15.1-alpine
 
 WORKDIR /app
 

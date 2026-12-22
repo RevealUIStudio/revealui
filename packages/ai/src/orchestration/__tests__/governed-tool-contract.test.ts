@@ -363,31 +363,31 @@ describe('MCP execution audit', () => {
     return { stream } as unknown as LLMClient;
   }
 
-  it.each([{ name: 'AgentRuntime' }, { name: 'StreamingAgentRuntime' }])(
-    '$name emits exactly one execution audit for an MCP tool call',
-    async ({ name }) => {
-      const audits: McpToolCallEvent[] = [];
-      const onToolAudit = async (event: McpToolCallEvent): Promise<void> => {
-        audits.push(event);
-      };
-      const tool = mcpTool(onToolAudit);
-      const agent = makeAgent(tool);
-      if (name === 'AgentRuntime') {
-        const runtime = new AgentRuntime({ maxIterations: 4, loopGuard: false, onToolAudit });
-        await runtime.executeTask(agent, makeTask(), chatForMcp());
-      } else {
-        const runtime = new StreamingAgentRuntime({
-          maxIterations: 4,
-          loopGuard: false,
-          onToolAudit,
-        });
-        await collect(runtime.streamTask(agent, makeTask(), streamForMcp()));
-      }
-      expect(tool.execute).toHaveBeenCalledOnce();
-      expect(audits).toHaveLength(1);
-      expect(audits[0]).toMatchObject({ namespace: 'srv', toolName: 'noop', success: true });
-    },
-  );
+  it.each([
+    { name: 'AgentRuntime' },
+    { name: 'StreamingAgentRuntime' },
+  ])('$name emits exactly one execution audit for an MCP tool call', async ({ name }) => {
+    const audits: McpToolCallEvent[] = [];
+    const onToolAudit = async (event: McpToolCallEvent): Promise<void> => {
+      audits.push(event);
+    };
+    const tool = mcpTool(onToolAudit);
+    const agent = makeAgent(tool);
+    if (name === 'AgentRuntime') {
+      const runtime = new AgentRuntime({ maxIterations: 4, loopGuard: false, onToolAudit });
+      await runtime.executeTask(agent, makeTask(), chatForMcp());
+    } else {
+      const runtime = new StreamingAgentRuntime({
+        maxIterations: 4,
+        loopGuard: false,
+        onToolAudit,
+      });
+      await collect(runtime.streamTask(agent, makeTask(), streamForMcp()));
+    }
+    expect(tool.execute).toHaveBeenCalledOnce();
+    expect(audits).toHaveLength(1);
+    expect(audits[0]).toMatchObject({ namespace: 'srv', toolName: 'noop', success: true });
+  });
 });
 
 describe('audit failure after a successful tool call', () => {

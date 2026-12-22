@@ -12,7 +12,7 @@ People. Content. Offers. Payments. Agents. Five primitives for humans and agents
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![React 19](https://img.shields.io/badge/React-19-61dafb.svg)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-blue.svg)](https://www.typescriptlang.org/)
-[![Node.js 24](https://img.shields.io/badge/Node.js-24-339933.svg)](https://nodejs.org/)
+[![Node.js 26](https://img.shields.io/badge/Node.js-26-339933.svg)](https://nodejs.org/)
 
 [Documentation](https://docs.revealui.com) | [Quick Start](#quick-start) | [Pro](#pro-ai-for-your-business) | [Contributing](CONTRIBUTING.md)
 
@@ -204,7 +204,7 @@ The RevealUI Studio agency site (revealuistudio.com) lives in [RevealUIStudio/ag
 | Layer     | Technology                                  |
 | --------- | ------------------------------------------- |
 | Frontend  | React 19, Tailwind CSS v4                   |
-| Backend   | Node.js 24, Hono, REST + OpenAPI            |
+| Backend   | Node.js 26, Hono, REST + OpenAPI            |
 | Database  | NeonDB (Postgres), Drizzle ORM             |
 | Auth      | Session-based, bcrypt, RBAC + ABAC          |
 | Rich Text | Lexical editor                              |
@@ -218,8 +218,8 @@ The RevealUI Studio agency site (revealuistudio.com) lives in [RevealUIStudio/ag
 
 ## Prerequisites
 
-- Node.js 24+
-- pnpm 10+
+- Node.js 26.15.1+
+- pnpm 12+
 - PostgreSQL database ([NeonDB](https://neon.tech) free tier works)
 - Stripe account (for billing features)
 

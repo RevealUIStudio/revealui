@@ -8,7 +8,7 @@ export default defineConfig({
   outDir: 'dist/laptop',
   format: ['esm'],
   platform: 'node',
-  target: 'node24',
+  target: 'node26',
   clean: false,
   sourcemap: false,
 });

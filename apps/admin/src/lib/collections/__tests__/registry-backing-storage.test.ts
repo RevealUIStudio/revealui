@@ -40,12 +40,11 @@ describe('registry backing-storage invariant', () => {
     expect(tableNames.has('users')).toBe(true);
   });
 
-  it.each(allCollections.map((collection) => collection.slug))(
-    'registered collection "%s" has a backing table named the same as its slug',
-    (slug) => {
-      expect(tableNames.has(slug)).toBe(true);
-    },
-  );
+  it.each(
+    allCollections.map((collection) => collection.slug),
+  )('registered collection "%s" has a backing table named the same as its slug', (slug) => {
+    expect(tableNames.has(slug)).toBe(true);
+  });
 
   it('registers every on-disk collection config, including former WIRE-UP-PENDING slugs', () => {
     const slugs = allCollections.map((collection) => collection.slug);

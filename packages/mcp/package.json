@@ -32,11 +32,11 @@
     "@electric-sql/pglite": "catalog:",
     "pg": "catalog:",
     "typescript": "catalog:",
-    "vitest": "^4.1.10",
+    "vitest": "^5.1.0",
     "@revealui/dev": "workspace:*"
   },
   "engines": {
-    "node": ">=24.13.0"
+    "node": ">=26.15.1"
   },
   "exports": {
     ".": {

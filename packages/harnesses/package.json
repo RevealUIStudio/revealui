@@ -23,13 +23,13 @@
   },
   "devDependencies": {
     "@revealui/dev": "workspace:*",
-    "@types/node": "^25.9.4",
+    "@types/node": "^26.6.6",
     "tsup": "catalog:",
     "typescript": "catalog:",
-    "vitest": "^4.1.10"
+    "vitest": "^5.1.0"
   },
   "engines": {
-    "node": ">=24.13.0"
+    "node": ">=26.15.1"
   },
   "exports": {
     ".": {

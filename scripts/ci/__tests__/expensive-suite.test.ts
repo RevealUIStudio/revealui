@@ -306,8 +306,55 @@ describe('workflow wiring', () => {
     expect(coverageEnd).toBeGreaterThan(coverageStart);
     expect(coverage).toContain('name: Coverage (suite)');
     expect(coverage).toContain(
-      "if: needs.changes.outputs.full_suite == 'true' && (github.ref == 'refs/heads/main' || github.base_ref == 'main')",
+      "if: (needs.changes.outputs.full_suite == 'true' || needs.changes.outputs.promotion_proven == 'true') && (github.ref == 'refs/heads/main' || github.base_ref == 'main')",
     );
+  });
+
+  it('skips a promotion suite only with proof of green from the base commit copy', () => {
+    const changesStart = ci.indexOf('\n  changes:');
+    const changesEnd = ci.indexOf('\n  ensure-ci-images:');
+    const changes = ci.slice(changesStart, changesEnd);
+    expect(changes).toContain('scripts/ci/promotion-proof.mjs');
+    expect(changes).toContain('scripts/ci/required-check-result.mjs');
+    expect(changes).toContain('node trusted-classifier/scripts/ci/promotion-proof.mjs');
+    expect(changes.includes('node scripts/ci/promotion-proof.mjs')).toBe(false);
+    expect(changes).toContain('[ "$proof" = "proven" ]');
+    expect(changes).toContain('reason=promote-pr-unproven');
+    expect(changes).toContain('promotion_proven=true');
+    expect(changes).toContain('actions: read');
+    expect(changes).toContain('checks: read');
+    expect(changes).toContain(
+      ['HEAD_SHA: ', '$', '{{ github.event.pull_request.head.sha }}'].join(''),
+    );
+    expect(changes).toContain(
+      ['HEAD_REPO_ID: ', '$', '{{ github.event.pull_request.head.repo.id }}'].join(''),
+    );
+    expect(changes).toContain(['REPO_ID: ', '$', '{{ github.repository_id }}'].join(''));
+    // The skip line sits inside the proven branch only.
+    const provenIdx = changes.indexOf('[ "$proof" = "proven" ]');
+    const skipIdx = changes.indexOf('full_suite=false\n              reason=promote-pr\n');
+    expect(provenIdx).toBeGreaterThan(0);
+    expect(skipIdx).toBeGreaterThan(provenIdx);
+  });
+
+  it('still runs Integration Tests and Coverage on a proven promotion', () => {
+    const integrationStart = ci.indexOf('\n  test-integration:');
+    const integrationEnd = ci.indexOf('\n  coverage:');
+    const integration = ci.slice(integrationStart, integrationEnd);
+    expect(integration).toContain(
+      "if: (needs.changes.outputs.full_suite == 'true' || needs.changes.outputs.promotion_proven == 'true') && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')",
+    );
+    const imagesStart = ci.indexOf('\n  ensure-ci-images:');
+    const images = ci.slice(imagesStart, ci.indexOf('\n    steps:', imagesStart));
+    expect(images).toContain("needs.changes.outputs.promotion_proven == 'true'");
+    for (const job of ['test-integration-result:', 'coverage-result:']) {
+      const start = ci.indexOf(['\n  ', job].join(''));
+      const block = ci.slice(start, start + 2500);
+      expect(start).toBeGreaterThan(0);
+      expect(block).toContain(
+        ['PROMOTION_PROVEN: ', '$', '{{ needs.changes.outputs.promotion_proven }}'].join(''),
+      );
+    }
   });
 
   it('keeps the Quality job off the expensive-suite gate', () => {

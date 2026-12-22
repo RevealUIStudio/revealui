@@ -687,29 +687,29 @@ describe('authenticated agent action attribution', () => {
     }
   });
 
-  it.each(['', 'hosetd'])(
-    'unresolved deployment posture %j cannot claim personal scope',
-    async (mode) => {
-      vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', mode);
-      vi.stubEnv('REVEALUI_LICENSE_PRIVATE_KEY', '');
-      try {
-        scopedDb([{ actorUserId: 'user-1', accountId: null, status: 'completed' }]);
-        const app = makeA2AApp({ id: 'user-1' }, { features: { ai: true } });
-        expect(await (await app.request(get('/agent-tasks/exists'))).json()).toEqual({
-          exists: false,
-          completed: false,
-        });
-        const response = await app.request(
-          post('/', { jsonrpc: '2.0', id: 1, method: 'tasks/send' }),
-        );
-        expect(response.status).toBe(403);
-        expect(mockRequireTaskQuota).not.toHaveBeenCalled();
-        expect(mockHandleA2AJsonRpc).not.toHaveBeenCalled();
-      } finally {
-        vi.unstubAllEnvs();
-      }
-    },
-  );
+  it.each([
+    '',
+    'hosetd',
+  ])('unresolved deployment posture %j cannot claim personal scope', async (mode) => {
+    vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', mode);
+    vi.stubEnv('REVEALUI_LICENSE_PRIVATE_KEY', '');
+    try {
+      scopedDb([{ actorUserId: 'user-1', accountId: null, status: 'completed' }]);
+      const app = makeA2AApp({ id: 'user-1' }, { features: { ai: true } });
+      expect(await (await app.request(get('/agent-tasks/exists'))).json()).toEqual({
+        exists: false,
+        completed: false,
+      });
+      const response = await app.request(
+        post('/', { jsonrpc: '2.0', id: 1, method: 'tasks/send' }),
+      );
+      expect(response.status).toBe(403);
+      expect(mockRequireTaskQuota).not.toHaveBeenCalled();
+      expect(mockHandleA2AJsonRpc).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 
   it('explicit Forge retains attributed personal completion', async () => {
     scopedDb([{ actorUserId: 'user-1', accountId: null, status: 'completed' }]);
@@ -720,53 +720,56 @@ describe('authenticated agent action attribution', () => {
     });
   });
 
-  it.each(['working', 'submitted', 'canceled', 'failed', 'completed'])(
-    'writes trusted attribution and preserves %s lifecycle',
-    async (state) => {
-      const db = receiptDb();
-      mockHandleA2AJsonRpc.mockResolvedValue({
+  it.each([
+    'working',
+    'submitted',
+    'canceled',
+    'failed',
+    'completed',
+  ])('writes trusted attribution and preserves %s lifecycle', async (state) => {
+    const db = receiptDb();
+    mockHandleA2AJsonRpc.mockResolvedValue({
+      jsonrpc: '2.0',
+      id: 1,
+      result: { id: 'task', status: { state, timestamp: '2026-10-02T00:00:00.000Z' } },
+    });
+    const app = makeA2AApp({ id: 'user-1' }, { accountId: 'account-a', features: { ai: true } });
+    await app.request(
+      post('/', {
         jsonrpc: '2.0',
         id: 1,
-        result: { id: 'task', status: { state, timestamp: '2026-10-02T00:00:00.000Z' } },
-      });
-      const app = makeA2AApp({ id: 'user-1' }, { accountId: 'account-a', features: { ai: true } });
-      await app.request(
-        post('/', {
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'tasks/send',
-          params: {
-            id: 'task',
-            actorUserId: 'forged',
-            accountId: 'account-b',
-            message: { role: 'user', parts: [{ type: 'text', text: 'Run' }] },
-          },
-        }),
-      );
-      const reserved = db.values.mock.calls[0]?.[0];
-      expect(reserved).toMatchObject({
-        id: 'task',
-        version: 2,
-        actorUserId: 'user-1',
-        accountId: 'account-a',
-        status: 'pending',
-      });
-      const saved = db.rows.get('task');
-      expect(saved).toMatchObject({
-        actorUserId: 'user-1',
-        accountId: 'account-a',
-        status:
-          state === 'working'
-            ? 'running'
-            : state === 'submitted'
-              ? 'failed'
-              : state === 'canceled'
-                ? 'cancelled'
-                : state,
-      });
-      if (state === 'working') expect(saved?.completedAt).toBeNull();
-    },
-  );
+        method: 'tasks/send',
+        params: {
+          id: 'task',
+          actorUserId: 'forged',
+          accountId: 'account-b',
+          message: { role: 'user', parts: [{ type: 'text', text: 'Run' }] },
+        },
+      }),
+    );
+    const reserved = db.values.mock.calls[0]?.[0];
+    expect(reserved).toMatchObject({
+      id: 'task',
+      version: 2,
+      actorUserId: 'user-1',
+      accountId: 'account-a',
+      status: 'pending',
+    });
+    const saved = db.rows.get('task');
+    expect(saved).toMatchObject({
+      actorUserId: 'user-1',
+      accountId: 'account-a',
+      status:
+        state === 'working'
+          ? 'running'
+          : state === 'submitted'
+            ? 'failed'
+            : state === 'canceled'
+              ? 'cancelled'
+              : state,
+    });
+    if (state === 'working') expect(saved?.completedAt).toBeNull();
+  });
 });
 
 describe('GET /a2a/stream/:taskId  -  SSE stream', () => {
@@ -820,50 +823,49 @@ describe('GET /a2a/stream/:taskId  -  SSE stream', () => {
 describe('POST /a2a  -  quota enforcement', () => {
   beforeEach(resetMocks);
 
-  it.each([429, 402, 503])(
-    'preserves failed receipt and %s denial when the quota body is malformed without exposing its content',
-    async (status) => {
-      const db = receiptDb();
-      mockRequireTaskQuota.mockResolvedValue(
-        new Response('private-quota-body', {
-          status,
-          headers: {
-            'Content-Type': 'text/plain',
-            'Retry-After': '42',
-            'Content-Length': '18',
-            'Content-Encoding': 'gzip',
-            'X-PAYMENT-REQUIRED': 'synthetic-payment-requirement',
-          },
-        }),
-      );
-      const response = await makeA2AApp({ id: 'user-1' }, { features: { ai: true } }).request(
-        post('/', request),
-      );
-      expect(response.status).toBe(status);
-      expect(response.headers.get('Content-Type')).toBe('application/json');
-      expect(response.headers.get('Retry-After')).toBe('42');
-      expect(response.headers.get('Content-Length')).toBeNull();
-      expect(response.headers.get('Content-Encoding')).toBeNull();
-      expect(response.headers.get('X-PAYMENT-REQUIRED')).toBe('synthetic-payment-requirement');
-      const body = await response.json();
-      expect(body).toMatchObject({
-        error: 'Task quota rejected execution',
-        task: {
-          id: 'durable-task',
-          status: { state: 'failed' },
-          metadata: { receipt: { persisted: true } },
-        },
-      });
-      expect(db.rows.get('durable-task')).toMatchObject({ status: 'failed' });
-      expect(mockHandleA2AJsonRpc).not.toHaveBeenCalled();
-      expect(logger.warn).toHaveBeenCalledWith('A2A quota rejection response could not be parsed', {
+  it.each([
+    429, 402, 503,
+  ])('preserves failed receipt and %s denial when the quota body is malformed without exposing its content', async (status) => {
+    const db = receiptDb();
+    mockRequireTaskQuota.mockResolvedValue(
+      new Response('private-quota-body', {
         status,
-      });
-      expect(JSON.stringify([body, vi.mocked(logger.warn).mock.calls])).not.toContain(
-        'private-quota-body',
-      );
-    },
-  );
+        headers: {
+          'Content-Type': 'text/plain',
+          'Retry-After': '42',
+          'Content-Length': '18',
+          'Content-Encoding': 'gzip',
+          'X-PAYMENT-REQUIRED': 'synthetic-payment-requirement',
+        },
+      }),
+    );
+    const response = await makeA2AApp({ id: 'user-1' }, { features: { ai: true } }).request(
+      post('/', request),
+    );
+    expect(response.status).toBe(status);
+    expect(response.headers.get('Content-Type')).toBe('application/json');
+    expect(response.headers.get('Retry-After')).toBe('42');
+    expect(response.headers.get('Content-Length')).toBeNull();
+    expect(response.headers.get('Content-Encoding')).toBeNull();
+    expect(response.headers.get('X-PAYMENT-REQUIRED')).toBe('synthetic-payment-requirement');
+    const body = await response.json();
+    expect(body).toMatchObject({
+      error: 'Task quota rejected execution',
+      task: {
+        id: 'durable-task',
+        status: { state: 'failed' },
+        metadata: { receipt: { persisted: true } },
+      },
+    });
+    expect(db.rows.get('durable-task')).toMatchObject({ status: 'failed' });
+    expect(mockHandleA2AJsonRpc).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith('A2A quota rejection response could not be parsed', {
+      status,
+    });
+    expect(JSON.stringify([body, vi.mocked(logger.warn).mock.calls])).not.toContain(
+      'private-quota-body',
+    );
+  });
 
   it('returns quota Response directly when task quota is exceeded', async () => {
     // Simulate quota middleware returning a 429 Response
@@ -1387,23 +1389,23 @@ describe('A2A execution reservation and payment continuation', () => {
     expect(mockHandleA2AJsonRpc).not.toHaveBeenCalled();
   });
 
-  it.each([undefined, 'invalid-proof'])(
-    'keeps unpaid continuation pending without metering for proof %j',
-    async (proof) => {
-      mockGetDef.mockReturnValue({ pricing: { usdc: '0.001' } });
-      const app = makeA2AApp({ id: 'user-1' }, { features: { ai: true } });
-      await seedUnpaid(app);
-      mockVerifyPayment.mockResolvedValue({ valid: false, error: 'Invalid proof' });
-      const response = await app.request(
-        post('/', request, proof ? { 'X-PAYMENT-PAYLOAD': proof } : undefined),
-      );
-      expect(response.status).toBe(402);
-      expect(mockCreateTask).not.toHaveBeenCalled();
-      expect(mockClaimTask).not.toHaveBeenCalled();
-      expect(mockRequireTaskQuota).not.toHaveBeenCalled();
-      expect(mockUpdateTaskState).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    undefined,
+    'invalid-proof',
+  ])('keeps unpaid continuation pending without metering for proof %j', async (proof) => {
+    mockGetDef.mockReturnValue({ pricing: { usdc: '0.001' } });
+    const app = makeA2AApp({ id: 'user-1' }, { features: { ai: true } });
+    await seedUnpaid(app);
+    mockVerifyPayment.mockResolvedValue({ valid: false, error: 'Invalid proof' });
+    const response = await app.request(
+      post('/', request, proof ? { 'X-PAYMENT-PAYLOAD': proof } : undefined),
+    );
+    expect(response.status).toBe(402);
+    expect(mockCreateTask).not.toHaveBeenCalled();
+    expect(mockClaimTask).not.toHaveBeenCalled();
+    expect(mockRequireTaskQuota).not.toHaveBeenCalled();
+    expect(mockUpdateTaskState).not.toHaveBeenCalled();
+  });
 
   it('meters and invokes only one of two verified continuations sharing the same reservation', async () => {
     mockGetDef.mockReturnValue({ pricing: { usdc: '0.001' } });
@@ -1805,32 +1807,32 @@ describe('A2A durable receipt boundary', () => {
     expect(mockRequireTaskQuota).not.toHaveBeenCalled();
   });
 
-  it.each(['pending', 'running'])(
-    'returns truthful unknown after restart for persisted %s without reexecution',
-    async (status) => {
-      const db = receiptDb();
-      db.rows.set('durable-task', {
-        id: 'durable-task',
-        tool: 'tasks/send',
-        version: 2,
-        actorUserId: 'user-1',
-        accountId: null,
-        status,
-        result: null,
-      });
-      mockGetTask.mockReturnValue(null);
-      const app = makeA2AApp({ id: 'user-1' });
-      const response = await app.request(
-        post('/', { ...request, method: 'tasks/get', params: { id: 'durable-task' } }),
-      );
-      expect(await response.json()).toMatchObject({
-        result: { id: 'durable-task', status: { state: 'unknown' } },
-      });
-      expect(db.rows.get('durable-task')?.status).toBe(status);
-      expect(mockHandleA2AJsonRpc).not.toHaveBeenCalled();
-      expect(mockRequireTaskQuota).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    'pending',
+    'running',
+  ])('returns truthful unknown after restart for persisted %s without reexecution', async (status) => {
+    const db = receiptDb();
+    db.rows.set('durable-task', {
+      id: 'durable-task',
+      tool: 'tasks/send',
+      version: 2,
+      actorUserId: 'user-1',
+      accountId: null,
+      status,
+      result: null,
+    });
+    mockGetTask.mockReturnValue(null);
+    const app = makeA2AApp({ id: 'user-1' });
+    const response = await app.request(
+      post('/', { ...request, method: 'tasks/get', params: { id: 'durable-task' } }),
+    );
+    expect(await response.json()).toMatchObject({
+      result: { id: 'durable-task', status: { state: 'unknown' } },
+    });
+    expect(db.rows.get('durable-task')?.status).toBe(status);
+    expect(mockHandleA2AJsonRpc).not.toHaveBeenCalled();
+    expect(mockRequireTaskQuota).not.toHaveBeenCalled();
+  });
 
   it('overrides forged receipt metadata for an unpaid pending task', async () => {
     receiptDb();

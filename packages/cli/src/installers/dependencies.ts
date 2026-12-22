@@ -39,8 +39,8 @@ export async function checkPnpmVersion(): Promise<{ version: string; valid: bool
     const version = stdout.trim();
     const [major, minor] = version.split('.').map(Number);
 
-    // Require pnpm 10.28.2 or higher
-    const valid = major > 10 || (major === 10 && minor >= 28);
+    // Require pnpm 12.29.0 or higher
+    const valid = major > 12 || (major === 12 && minor >= 29);
 
     return { version, valid };
   } catch {

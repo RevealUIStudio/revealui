@@ -211,22 +211,24 @@ describe('gate resource admission', () => {
     { phase: 3, changed: true, memoryGiB: 1.5, cap: 1 },
     { phase: 3, changed: false, memoryGiB: 4, cap: 2 },
     { phase: 3, changed: true, memoryGiB: 4, cap: 2 },
-  ])(
-    'bounds phase $phase package fan-out with $memoryGiB GiB (changed=$changed)',
-    async ({ phase, changed, memoryGiB, cap }) => {
-      vi.spyOn(process, 'availableMemory').mockReturnValue(memoryGiB * 1024 ** 3);
-      vi.spyOn(process, 'argv', 'get').mockReturnValue([
-        'node',
-        'ci-gate.ts',
-        `--phase=${phase}`,
-        ...(changed ? ['--changed'] : []),
-      ]);
-      await gate();
-      const tasks = state.calls.filter((call) => call[1] === 'turbo');
-      expect(tasks.map((call) => call[3])).toEqual(phase === 2 ? ['typecheck'] : ['test', 'build']);
-      for (const task of tasks) expect(task).toContain(`--concurrency=${cap}`);
-    },
-  );
+  ])('bounds phase $phase package fan-out with $memoryGiB GiB (changed=$changed)', async ({
+    phase,
+    changed,
+    memoryGiB,
+    cap,
+  }) => {
+    vi.spyOn(process, 'availableMemory').mockReturnValue(memoryGiB * 1024 ** 3);
+    vi.spyOn(process, 'argv', 'get').mockReturnValue([
+      'node',
+      'ci-gate.ts',
+      `--phase=${phase}`,
+      ...(changed ? ['--changed'] : []),
+    ]);
+    await gate();
+    const tasks = state.calls.filter((call) => call[1] === 'turbo');
+    expect(tasks.map((call) => call[3])).toEqual(phase === 2 ? ['typecheck'] : ['test', 'build']);
+    for (const task of tasks) expect(task).toContain(`--concurrency=${cap}`);
+  });
 
   it.each(['--no-test', '--no-build'])('preserves phase3 requested scope %s', async (flag) => {
     vi.spyOn(process, 'availableMemory').mockReturnValue(1.5 * 1024 ** 3);

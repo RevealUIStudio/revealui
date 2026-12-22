@@ -2,12 +2,13 @@
 # RevealUI Fleet — API (Hono/Node.js)
 
 # Build stage
-FROM node:24-alpine AS build
+FROM node:26.15.1-alpine AS build
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 
-RUN corepack enable && corepack prepare pnpm@10.28.2 --activate
+COPY scripts/docker/install-pnpm.sh /usr/local/bin/install-pnpm
+RUN install-pnpm
 WORKDIR /app
 
 # Install dependencies
@@ -78,7 +79,7 @@ CMD ["pnpm", "exec", "drizzle-kit", "migrate"]
 # ---------------------------------------------------------------------------
 # Runtime stage — minimal image, production only
 # ---------------------------------------------------------------------------
-FROM node:24-alpine AS runner
+FROM node:26.15.1-alpine AS runner
 
 ENV NODE_ENV=production
 ENV REVEALUI_DEPLOYMENT_MODE=forge

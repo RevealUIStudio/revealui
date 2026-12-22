@@ -121,35 +121,33 @@ describe('SignupForm post-signup routing', () => {
     expect(screen.queryByText('Check your inbox')).not.toBeInTheDocument();
   });
 
-  it.each(['pro', 'max'] as const)(
-    'routes an auto-verified user with ?plan=%s into the billing upgrade flow',
-    async (plan) => {
-      mockPlanParam = plan;
-      vi.stubGlobal(
-        'fetch',
-        vi
-          .fn()
-          .mockResolvedValueOnce({
-            ok: true,
-            json: async () => ({ user: { emailVerified: true } }),
-          })
-          .mockResolvedValue({ ok: true, json: async () => ({}) }),
-      );
+  it.each([
+    'pro',
+    'max',
+  ] as const)('routes an auto-verified user with ?plan=%s into the billing upgrade flow', async (plan) => {
+    mockPlanParam = plan;
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ user: { emailVerified: true } }),
+        })
+        .mockResolvedValue({ ok: true, json: async () => ({}) }),
+    );
 
-      render(<SignupForm apiUrl="http://api.test" />);
-      expect(
-        screen.getByText(
-          `Sign up to start your free 7-day ${plan === 'pro' ? 'Pro' : 'Max'} trial.`,
-        ),
-      ).toBeInTheDocument();
-      fillAndSubmit();
+    render(<SignupForm apiUrl="http://api.test" />);
+    expect(
+      screen.getByText(`Sign up to start your free 7-day ${plan === 'pro' ? 'Pro' : 'Max'} trial.`),
+    ).toBeInTheDocument();
+    fillAndSubmit();
 
-      await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalledWith(`/account/billing?upgrade=${plan}`);
-      });
-      expect(mockPush).not.toHaveBeenCalled();
-    },
-  );
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith(`/account/billing?upgrade=${plan}`);
+    });
+    expect(mockPush).not.toHaveBeenCalled();
+  });
 
   it('accepts ?plan=enterprise without promising a trial or billing upgrade', async () => {
     mockPlanParam = 'enterprise';
@@ -208,32 +206,32 @@ describe('SignupForm post-signup routing', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it.each(['agency', 'enterprise'] as const)(
-    'does not treat leftover ?license=%s as a buy hop',
-    async (sku) => {
-      mockLicenseParam = sku;
-      vi.stubGlobal(
-        'fetch',
-        vi
-          .fn()
-          .mockResolvedValueOnce({
-            ok: true,
-            json: async () => ({ user: { emailVerified: true } }),
-          })
-          .mockResolvedValue({ ok: true, json: async () => ({}) }),
-      );
+  it.each([
+    'agency',
+    'enterprise',
+  ] as const)('does not treat leftover ?license=%s as a buy hop', async (sku) => {
+    mockLicenseParam = sku;
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ user: { emailVerified: true } }),
+        })
+        .mockResolvedValue({ ok: true, json: async () => ({}) }),
+    );
 
-      render(<SignupForm apiUrl="http://api.test" />);
-      expect(screen.queryByText(/Sign up to buy Agency Perpetual/)).toBeNull();
-      expect(screen.queryByText(/Sign up to buy Enterprise Perpetual/)).toBeNull();
-      fillAndSubmit();
+    render(<SignupForm apiUrl="http://api.test" />);
+    expect(screen.queryByText(/Sign up to buy Agency Perpetual/)).toBeNull();
+    expect(screen.queryByText(/Sign up to buy Enterprise Perpetual/)).toBeNull();
+    fillAndSubmit();
 
-      await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalledWith('/welcome');
-      });
-      expect(mockNavigate).not.toHaveBeenCalledWith(`/account/license?license=${sku}`);
-    },
-  );
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('/welcome');
+    });
+    expect(mockNavigate).not.toHaveBeenCalledWith(`/account/license?license=${sku}`);
+  });
 
   it('ignores an unknown ?plan= value and routes to /welcome as a free-tier signup', async () => {
     mockPlanParam = 'enterprise-deluxe';

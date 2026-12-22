@@ -292,42 +292,42 @@ describe('purchase support policy acceptance', () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
-  it.each([undefined, '2026-09-01'])(
-    'rejects inline purchase with missing or stale revision %s',
-    async (revision) => {
-      const res = await createApp().request(
-        post('/payment-intent', {
-          tier: 'pro',
-          acceptedSupportPolicyRevision: revision,
-        }),
-      );
-      expect(res.status).toBe(400);
-      expect(mockSubscriptionsCreate).not.toHaveBeenCalled();
-      expect(mockCustomersCreate).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    undefined,
+    '2026-09-01',
+  ])('rejects inline purchase with missing or stale revision %s', async (revision) => {
+    const res = await createApp().request(
+      post('/payment-intent', {
+        tier: 'pro',
+        acceptedSupportPolicyRevision: revision,
+      }),
+    );
+    expect(res.status).toBe(400);
+    expect(mockSubscriptionsCreate).not.toHaveBeenCalled();
+    expect(mockCustomersCreate).not.toHaveBeenCalled();
+  });
 
-  it.each(['/checkout', '/checkout?ui=embedded'])(
-    'discloses the revision before payment in %s',
-    async (path) => {
-      queueSelectResults(
-        [{ stripePriceId: 'price_pro_server' }],
-        [{ stripeCustomerId: 'cus_existing' }],
-      );
-      mockCheckoutSessionsCreate.mockResolvedValue({
-        url: 'https://checkout.stripe.com/example',
-        client_secret: 'cs_example',
-      });
-      const res = await createApp().request(post(path, { tier: 'pro' }));
-      expect(res.status).toBe(200);
-      const session = mockCheckoutSessionsCreate.mock.calls[0]?.[0];
-      expect(session.custom_text.submit.message).toContain('By completing this purchase');
-      expect(session.custom_text.submit.message).toContain('2026-12-01');
-      expect(session.custom_text.submit.message).toContain('no backup support staff');
-      expect(session.metadata.support_policy_revision).toBe('2026-12-01');
-      expect(session.subscription_data.metadata.support_policy_revision).toBe('2026-12-01');
-    },
-  );
+  it.each([
+    '/checkout',
+    '/checkout?ui=embedded',
+  ])('discloses the revision before payment in %s', async (path) => {
+    queueSelectResults(
+      [{ stripePriceId: 'price_pro_server' }],
+      [{ stripeCustomerId: 'cus_existing' }],
+    );
+    mockCheckoutSessionsCreate.mockResolvedValue({
+      url: 'https://checkout.stripe.com/example',
+      client_secret: 'cs_example',
+    });
+    const res = await createApp().request(post(path, { tier: 'pro' }));
+    expect(res.status).toBe(200);
+    const session = mockCheckoutSessionsCreate.mock.calls[0]?.[0];
+    expect(session.custom_text.submit.message).toContain('By completing this purchase');
+    expect(session.custom_text.submit.message).toContain('2026-12-01');
+    expect(session.custom_text.submit.message).toContain('no backup support staff');
+    expect(session.metadata.support_policy_revision).toBe('2026-12-01');
+    expect(session.subscription_data.metadata.support_policy_revision).toBe('2026-12-01');
+  });
 
   it('records explicit inline acceptance on the created subscription', async () => {
     queueSelectResults(
@@ -383,26 +383,26 @@ describe('purchase support policy acceptance', () => {
     }
   });
 
-  it.each(['/checkout-perpetual', '/checkout-support-renewal'])(
-    'discloses the policy and records the offered revision for one-time purchase %s',
-    async (path) => {
-      queueSelectResults(
-        path.includes('renewal') ? [{ id: 'license_existing', supportExpiresAt: null }] : [],
-        [{ stripePriceId: 'price_one_time' }],
-        [{ stripeCustomerId: 'cus_existing' }],
-      );
-      mockCheckoutSessionsCreate.mockResolvedValue({ url: 'https://checkout.stripe.com/one_time' });
-      const res = await createApp().request(post(path, { tier: 'pro' }));
-      expect(res.status).toBe(200);
-      const session = mockCheckoutSessionsCreate.mock.calls[0]?.[0];
-      expect(session.custom_text.submit.message).toContain('2026-12-01');
-      expect(session.custom_text.submit.message).toContain(
-        'Earlier accepted agreements retain their commitments',
-      );
-      expect(session.metadata.support_policy_revision).toBe('2026-12-01');
-      expect(session.payment_intent_data.metadata.support_policy_revision).toBe('2026-12-01');
-    },
-  );
+  it.each([
+    '/checkout-perpetual',
+    '/checkout-support-renewal',
+  ])('discloses the policy and records the offered revision for one-time purchase %s', async (path) => {
+    queueSelectResults(
+      path.includes('renewal') ? [{ id: 'license_existing', supportExpiresAt: null }] : [],
+      [{ stripePriceId: 'price_one_time' }],
+      [{ stripeCustomerId: 'cus_existing' }],
+    );
+    mockCheckoutSessionsCreate.mockResolvedValue({ url: 'https://checkout.stripe.com/one_time' });
+    const res = await createApp().request(post(path, { tier: 'pro' }));
+    expect(res.status).toBe(200);
+    const session = mockCheckoutSessionsCreate.mock.calls[0]?.[0];
+    expect(session.custom_text.submit.message).toContain('2026-12-01');
+    expect(session.custom_text.submit.message).toContain(
+      'Earlier accepted agreements retain their commitments',
+    );
+    expect(session.metadata.support_policy_revision).toBe('2026-12-01');
+    expect(session.payment_intent_data.metadata.support_policy_revision).toBe('2026-12-01');
+  });
 });
 
 // ─── Tests ────────────────────────────────────────────────────────────────────

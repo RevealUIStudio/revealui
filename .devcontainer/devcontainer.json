@@ -10,7 +10,7 @@
       "upgradePackages": true
     },
     "ghcr.io/devcontainers/features/node:1": {
-      "version": "24.13.0"
+      "version": "26.15.1"
     }
   },
   "forwardPorts": [3000, 3002, 3004, 4000, 5432, 5133],

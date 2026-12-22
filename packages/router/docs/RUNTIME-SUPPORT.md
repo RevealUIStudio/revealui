@@ -15,7 +15,7 @@ dispatch path. Node-only APIs are not used in `@revealui/router/server`.
 
 | Runtime | Client mode | RSC mode (`renderRequest`) | `getRequest()` ALS | Notes |
 |---------|-------------|----------------------------|--------------------|-------|
-| **Node 24+** | ✅ | ✅ | ✅ `node:async_hooks` | CI default |
+| **Node 26.15.1+** | ✅ | ✅ | ✅ `node:async_hooks` | CI default |
 | **Vercel Edge** | ✅ | ✅ | ✅ | ALS since ~2023 |
 | **Cloudflare Workers** | ✅ | ✅ | ✅ | ALS since 2024 |
 | **Deno Deploy** | ✅ | ✅ | ✅ | |

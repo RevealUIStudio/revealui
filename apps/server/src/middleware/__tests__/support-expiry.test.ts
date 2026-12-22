@@ -344,30 +344,31 @@ function perpetualPayload() {
 }
 
 describe('acquired perpetual runtime continuity', () => {
-  it.each(['off', 'shadow', 'enforce'])(
-    'keeps reads and writes after support lapse with legacy %s configuration',
-    async (mode) => {
-      process.env.LICENSE_READ_ONLY_ENFORCE = mode;
-      perpetualPayload();
-      const query = vi.fn().mockResolvedValue({
-        supportExpiresAt: new Date(Date.now() - 3650 * DAY_MS),
-        perpetual: true,
-      });
-      const app = createContinuityApp(query);
-      for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']) {
-        for (const path of ['/api/admin/resource', '/api/v1/content', '/a2a/tasks']) {
-          const res = await app.request(path, { method });
-          expect(res.status).toBe(200);
-          expect(await res.json()).toEqual({
-            entitlements: { tier: 'pro', features: { ai: true }, subscriptionStatus: 'active' },
-          });
-          expect(res.headers.get('X-Support-Status')).toBe('expired');
-          expect(res.headers.get('X-License-Mode')).toBeNull();
-          expect(res.headers.get('X-Support-Grace-Remaining')).toBeNull();
-        }
+  it.each([
+    'off',
+    'shadow',
+    'enforce',
+  ])('keeps reads and writes after support lapse with legacy %s configuration', async (mode) => {
+    process.env.LICENSE_READ_ONLY_ENFORCE = mode;
+    perpetualPayload();
+    const query = vi.fn().mockResolvedValue({
+      supportExpiresAt: new Date(Date.now() - 3650 * DAY_MS),
+      perpetual: true,
+    });
+    const app = createContinuityApp(query);
+    for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']) {
+      for (const path of ['/api/admin/resource', '/api/v1/content', '/a2a/tasks']) {
+        const res = await app.request(path, { method });
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({
+          entitlements: { tier: 'pro', features: { ai: true }, subscriptionStatus: 'active' },
+        });
+        expect(res.headers.get('X-Support-Status')).toBe('expired');
+        expect(res.headers.get('X-License-Mode')).toBeNull();
+        expect(res.headers.get('X-Support-Grace-Remaining')).toBeNull();
       }
-    },
-  );
+    }
+  });
 
   it('marks support expired exactly at the coverage boundary without blocking a write', async () => {
     perpetualPayload();

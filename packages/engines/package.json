@@ -37,5 +37,8 @@
     "lint": "biome check .",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=26.15.1"
   }
 }
