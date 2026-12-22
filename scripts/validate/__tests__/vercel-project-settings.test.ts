@@ -1,15 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   assertRootVercelJsonGuard,
   diffProjectSettings,
   expectedSettingsForApp,
+  fetchLiveProject,
   liveFromApiBody,
   loadExpectedSettings,
   loadProjectIdMap,
   OFFICIAL_APPS,
   parseAppVercelJson,
+  parseVercelCliJson,
   patchBodyFromExpected,
   REPO_ROOT,
+  vercelRestUrl,
+  vercelTeamId,
 } from '../vercel-project-settings';
 
 describe('loadProjectIdMap', () => {
@@ -190,5 +194,139 @@ describe('patchBodyFromExpected', () => {
     const api = loadExpectedSettings(REPO_ROOT).find((a) => a.app === 'api');
     if (!api) throw new Error('missing api');
     expect(patchBodyFromExpected(api).framework).toBeNull();
+  });
+});
+
+describe('parseVercelCliJson', () => {
+  const warning =
+    'Error while parsing config file: "/home/runner/work/revealui/revealui/pnpm-lock.yaml"';
+  const project = {
+    id: 'prj_api',
+    name: 'revealui-api',
+    framework: null,
+    rootDirectory: 'apps/server',
+  };
+
+  it('parses clean JSON stdout', () => {
+    expect(parseVercelCliJson(`${JSON.stringify(project, null, 2)}\n`)).toEqual(project);
+  });
+
+  it('ignores the pnpm-lock.yaml config warning appended after the JSON (Deploy run regression)', () => {
+    const stdout = `${JSON.stringify(project, null, 2)}\n${warning}\n`;
+    expect(() => JSON.parse(stdout)).toThrow(/after JSON/);
+    expect(parseVercelCliJson(stdout)).toEqual(project);
+  });
+
+  it('ignores the pnpm-lock.yaml config warning prepended before the JSON', () => {
+    const stdout = `${warning}\n${JSON.stringify(project)}\n`;
+    expect(parseVercelCliJson(stdout)).toEqual(project);
+  });
+
+  it('ignores the warning around compact JSON', () => {
+    const stdout = `${warning}\n${JSON.stringify(project)}\n${warning}\n`;
+    expect(parseVercelCliJson(stdout)).toEqual(project);
+  });
+
+  it('still fails on truncated JSON, even with the warning present', () => {
+    const full = JSON.stringify(project, null, 2);
+    const truncated = full.slice(0, full.length - 12);
+    expect(() => parseVercelCliJson(`${truncated}\n${warning}\n`)).toThrow(SyntaxError);
+  });
+
+  it('still fails on malformed JSON', () => {
+    expect(() => parseVercelCliJson(`{"id": "prj_api",,}\n${warning}\n`)).toThrow(SyntaxError);
+  });
+
+  it('still fails on other non-JSON stdout lines', () => {
+    expect(() =>
+      parseVercelCliJson(`${JSON.stringify(project)}\nVercel CLI 69.5.1 | some other notice\n`),
+    ).toThrow(SyntaxError);
+  });
+
+  it('still fails on empty stdout', () => {
+    expect(() => parseVercelCliJson('')).toThrow(SyntaxError);
+    expect(() => parseVercelCliJson(`${warning}\n`)).toThrow(SyntaxError);
+  });
+});
+
+describe('vercelTeamId / vercelRestUrl', () => {
+  it('prefers VERCEL_TEAM_ID, then VERCEL_ORG_ID', () => {
+    expect(vercelTeamId({ VERCEL_TEAM_ID: 'team_a', VERCEL_ORG_ID: 'team_b' })).toBe('team_a');
+    expect(vercelTeamId({ VERCEL_ORG_ID: 'team_b' })).toBe('team_b');
+    expect(vercelTeamId({})).toBe('');
+  });
+
+  it('adds teamId only when a team id is set', () => {
+    expect(vercelRestUrl('/v9/projects/prj_api', 'team_b')).toBe(
+      'https://api.vercel.com/v9/projects/prj_api?teamId=team_b',
+    );
+    expect(vercelRestUrl('/v9/projects/prj_api', '')).toBe(
+      'https://api.vercel.com/v9/projects/prj_api',
+    );
+  });
+});
+
+describe('fetchLiveProject transport', () => {
+  const saved = {
+    token: process.env.VERCEL_TOKEN,
+    org: process.env.VERCEL_ORG_ID,
+    team: process.env.VERCEL_TEAM_ID,
+  };
+  const realFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+    for (const [key, value] of [
+      ['VERCEL_TOKEN', saved.token],
+      ['VERCEL_ORG_ID', saved.org],
+      ['VERCEL_TEAM_ID', saved.team],
+    ] as const) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  it('calls the Vercel REST API directly when VERCEL_TOKEN is set', async () => {
+    process.env.VERCEL_TOKEN = 'test-token-not-real';
+    process.env.VERCEL_ORG_ID = 'team_test';
+    delete process.env.VERCEL_TEAM_ID;
+    const calls: Array<{ url: string; auth: string | null; method: string | undefined }> = [];
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      calls.push({
+        url: String(input),
+        auth: headers.get('authorization'),
+        method: init?.method,
+      });
+      return new Response(
+        JSON.stringify({ id: 'prj_api', name: 'revealui-api', rootDirectory: 'apps/server' }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }) as typeof fetch;
+    const live = await fetchLiveProject('prj_api');
+    expect(live.id).toBe('prj_api');
+    expect(live.rootDirectory).toBe('apps/server');
+    expect(calls).toEqual([
+      {
+        url: 'https://api.vercel.com/v9/projects/prj_api?teamId=team_test',
+        auth: 'Bearer test-token-not-real',
+        method: 'GET',
+      },
+    ]);
+  });
+
+  it('fails loudly on a non-2xx REST response', async () => {
+    process.env.VERCEL_TOKEN = 'test-token-not-real';
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ error: { code: 'forbidden' } }), {
+        status: 403,
+      })) as typeof fetch;
+    await expect(fetchLiveProject('prj_api')).rejects.toThrow(/HTTP 403/);
+  });
+
+  it('fails loudly on malformed REST JSON', async () => {
+    process.env.VERCEL_TOKEN = 'test-token-not-real';
+    globalThis.fetch = (async () => new Response('{"id": ', { status: 200 })) as typeof fetch;
+    await expect(fetchLiveProject('prj_api')).rejects.toThrow(/malformed JSON/);
   });
 });
