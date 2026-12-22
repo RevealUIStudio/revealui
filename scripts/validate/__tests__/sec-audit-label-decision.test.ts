@@ -159,21 +159,25 @@ const rest = (name: string, conclusion: string | null, status = 'completed') => 
 const restAllGreen = () => ALL.map((n) => rest(n, 'success'));
 
 describe('checkState with the REST lowercase shape', () => {
-  it.each(['failure', 'timed_out', 'action_required', 'startup_failure'])(
-    'failing on REST conclusion %s',
-    (conclusion) => {
-      expect(checkState([rest('CodeQL', conclusion)], 'CodeQL')).toBe('failing');
-    },
-  );
+  it.each([
+    'failure',
+    'timed_out',
+    'action_required',
+    'startup_failure',
+  ])('failing on REST conclusion %s', (conclusion) => {
+    expect(checkState([rest('CodeQL', conclusion)], 'CodeQL')).toBe('failing');
+  });
   it('ok on REST success', () => {
     expect(checkState([rest('Security Gate', 'success')], 'Security Gate')).toBe('ok');
   });
-  it.each(['cancelled', 'skipped', 'neutral', 'stale'])(
-    'pending on REST %s alone (not a definitive failure)',
-    (conclusion) => {
-      expect(checkState([rest('CodeQL', conclusion)], 'CodeQL')).toBe('pending');
-    },
-  );
+  it.each([
+    'cancelled',
+    'skipped',
+    'neutral',
+    'stale',
+  ])('pending on REST %s alone (not a definitive failure)', (conclusion) => {
+    expect(checkState([rest('CodeQL', conclusion)], 'CodeQL')).toBe('pending');
+  });
   it('ok on REST cancelled alongside REST success', () => {
     expect(checkState([rest('CodeQL', 'cancelled'), rest('CodeQL', 'success')], 'CodeQL')).toBe(
       'ok',
@@ -184,12 +188,15 @@ describe('checkState with the REST lowercase shape', () => {
       'failing',
     );
   });
-  it.each(['queued', 'in_progress', 'waiting', 'requested', 'pending'])(
-    'pending while REST status is %s and there is no conclusion yet',
-    (status) => {
-      expect(checkState([rest('CodeQL', null, status)], 'CodeQL')).toBe('pending');
-    },
-  );
+  it.each([
+    'queued',
+    'in_progress',
+    'waiting',
+    'requested',
+    'pending',
+  ])('pending while REST status is %s and there is no conclusion yet', (status) => {
+    expect(checkState([rest('CodeQL', null, status)], 'CodeQL')).toBe('pending');
+  });
 });
 
 describe('checkState fails closed on unknown values', () => {
@@ -213,12 +220,13 @@ describe('checkState fails closed on unknown values', () => {
       'failing',
     );
   });
-  it.each(['constructor', '__proto__', 'toString'])(
-    'failing on the inherited object key %s as conclusion',
-    (conclusion) => {
-      expect(checkState([rest('CodeQL', conclusion)], 'CodeQL')).toBe('failing');
-    },
-  );
+  it.each([
+    'constructor',
+    '__proto__',
+    'toString',
+  ])('failing on the inherited object key %s as conclusion', (conclusion) => {
+    expect(checkState([rest('CodeQL', conclusion)], 'CodeQL')).toBe('failing');
+  });
   it('failing when an unknown entry sits alongside a success', () => {
     expect(checkState([rest('CodeQL', 'success'), rest('CodeQL', 'exploded')], 'CodeQL')).toBe(
       'failing',
@@ -227,14 +235,17 @@ describe('checkState fails closed on unknown values', () => {
 });
 
 describe('checkState with the GraphQL uppercase shape', () => {
-  it.each(['FAILURE', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'ERROR'])(
-    'failing on GraphQL conclusion %s',
-    (conclusion) => {
-      expect(checkState([{ name: 'CodeQL', conclusion, status: 'COMPLETED' }], 'CodeQL')).toBe(
-        'failing',
-      );
-    },
-  );
+  it.each([
+    'FAILURE',
+    'TIMED_OUT',
+    'ACTION_REQUIRED',
+    'STARTUP_FAILURE',
+    'ERROR',
+  ])('failing on GraphQL conclusion %s', (conclusion) => {
+    expect(checkState([{ name: 'CodeQL', conclusion, status: 'COMPLETED' }], 'CodeQL')).toBe(
+      'failing',
+    );
+  });
   it('pending while GraphQL status is QUEUED and there is no conclusion yet', () => {
     expect(checkState([{ name: 'CodeQL', conclusion: null, status: 'QUEUED' }], 'CodeQL')).toBe(
       'pending',
