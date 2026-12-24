@@ -259,8 +259,8 @@ export const PUBLIC_PERPETUAL_TIERS: PerpetualTier[] = [
       PAID_TIER_SUPPORT,
     ],
     renewal: '$380/yr to renew',
-    cta: 'Buy Owner Edition',
-    ctaHref: perpetualLicenseSignupPath('pro'),
+    cta: 'Contact sales',
+    ctaHref: ENTERPRISE_SALES_HREF,
     comingSoon: false,
   },
 ];

@@ -16,6 +16,7 @@ import {
   COMMERCIAL_POLICY,
   EMAIL_AGENT,
   FAIR_SOURCE_PAGE,
+  LEGAL_REFUND_CONTENT,
   LICENSE_MIT,
   LICENSE_RUNTIME_GATE_TEST,
   LICENSE_SPLIT,
@@ -378,7 +379,55 @@ export const claimsPart2: readonly ClaimEntry[] = [
   },
   {
     file: 'pricing-faq.ts',
+    exportPath: 'PRICING_FAQS[9].question',
+    text: 'Where does Owner Edition run, and who controls it?',
+    evidence: [PERPETUAL, SELF_HOST],
+  },
+  {
+    file: 'pricing-faq.ts',
     exportPath: 'PRICING_FAQS[9].answer',
+    text: 'You run RevealUI on your own infrastructure, on your own domain. Owner Edition is a one-time, self-hosted license for your domain, yours to keep. For model access, you can use subscription model access, a budget-capped API, or local self-hosted inference. If you are not sure what your setup needs, a Consultation is the place to scope it: Consultation, $300/hr. A paid session of 1 to 8 hours, on a video call, to scope your work. Booking: https://revealuistudio.com/consultation/book',
+    evidence: [PERPETUAL, SELF_HOST, COMMERCIAL_POLICY],
+  },
+  {
+    file: 'pricing-faq.ts',
+    exportPath: 'PRICING_FAQS[10].question',
+    text: 'How is Owner Edition different from a Studio Pilot or Launch?',
+    evidence: [PERPETUAL, COMMERCIAL_POLICY],
+  },
+  {
+    file: 'pricing-faq.ts',
+    exportPath: 'PRICING_FAQS[10].answer',
+    text: 'Owner Edition is the software license. A Pilot and a Launch are Studio services that set RevealUI up for you. A Pilot sets up RevealUI on one domain, with 1 Adapter, and you can add Owner Edition at Pilot checkout. A Launch sets it up on one domain with up to 3 Adapters and includes Owner Edition for your domain, with the first year of updates and support. Studio details: https://revealuistudio.com',
+    evidence: [PERPETUAL, COMMERCIAL_POLICY],
+  },
+  {
+    file: 'pricing-faq.ts',
+    exportPath: 'PRICING_FAQS[11].question',
+    text: 'What is the refund policy for Owner Edition?',
+    evidence: [LEGAL_REFUND_CONTENT],
+  },
+  {
+    file: 'pricing-faq.ts',
+    exportPath: 'PRICING_FAQS[11].answer',
+    text: 'You may request a full refund within 14 days of purchase, for any reason, no questions asked. Refunds are processed within 5 business days. Your license key is revoked once the refund is issued. After the 14-day window, refunds are available only for documented product defects, at our discretion.',
+    evidence: [LEGAL_REFUND_CONTENT],
+  },
+  {
+    file: 'pricing-faq.ts',
+    exportPath: 'PRICING_FAQS[12].question',
+    text: 'Can I upgrade from Pro or Max to Owner Edition?',
+    evidence: [PERPETUAL, BILLING],
+  },
+  {
+    file: 'pricing-faq.ts',
+    exportPath: 'PRICING_FAQS[12].answer',
+    text: 'Yes. If you have a Pro or Max subscription and upgrade to Owner Edition, your unused Pro or Max subscription time is prorated and credited toward Owner Edition.',
+    evidence: [PERPETUAL, BILLING, COMMERCIAL_POLICY],
+  },
+  {
+    file: 'pricing-faq.ts',
+    exportPath: 'PRICING_FAQS[13].answer',
     text: 'RevealUI Studio ships RevealFleet. RevealUI is the lead product and the buyable runtime on this site. RevealFleet sits with the tools you already use: payments, database, hosting, git, calendar, mail, and a BYO model. The catalog is Free, Pro at $49/mo or $470/yr, Max at $99/mo or $950/yr, and Owner Edition at $1,900 one-time, then $380/yr renewal. Enterprise is by inquiry. RevVault is encrypted secret management inside Pro. It is not a separate paid SKU.',
     evidence: [
       REPO,

@@ -278,8 +278,11 @@ describe('PERPETUAL_TIERS', () => {
     for (const tier of PERPETUAL_TIERS) {
       expect(tier.ctaHref.startsWith('mailto:')).toBe(false);
     }
+    expect(PERPETUAL_TIERS.find((t) => t.name === 'RevealUI Owner Edition')?.cta).toBe(
+      'Contact sales',
+    );
     expect(PERPETUAL_TIERS.find((t) => t.name === 'RevealUI Owner Edition')?.ctaHref).toBe(
-      'https://admin.revealui.com/signup?license=pro',
+      ENTERPRISE_SALES_HREF,
     );
     expect(PERPETUAL_TIERS.find((t) => t.name === 'Agency Perpetual')?.cta).toBe('Contact sales');
     expect(PERPETUAL_TIERS.find((t) => t.name === 'Agency Perpetual')?.ctaHref).toBe(
@@ -538,8 +541,10 @@ describe('PERPETUAL_TIERS  -  comingSoon status', () => {
     expect(enterprise.ctaHref).toBe(ENTERPRISE_SALES_HREF);
     expect(enterprise.ctaHref.includes('signup')).toBe(false);
     expect(enterprise.ctaHref.includes('/account/license')).toBe(false);
-    expect(owner.cta).toBe('Buy Owner Edition');
-    expect(owner.ctaHref).toBe('https://admin.revealui.com/signup?license=pro');
+    expect(owner.cta).toBe('Contact sales');
+    expect(owner.ctaHref).toBe(ENTERPRISE_SALES_HREF);
+    expect(owner.ctaHref.includes('signup')).toBe(false);
+    expect(owner.ctaHref.includes('/account/license')).toBe(false);
     expect(agency.cta).toBe('Contact sales');
     expect(agency.ctaHref).toBe(ENTERPRISE_SALES_HREF);
     expect(agency.ctaHref.includes('signup')).toBe(false);
