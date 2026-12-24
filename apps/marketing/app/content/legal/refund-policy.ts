@@ -18,13 +18,13 @@ export const REFUND_POLICY_META = {
   notice: {
     variant: 'info' as const,
     title: 'The short version',
-    body: 'First purchase, monthly or annual, and Pro Perpetual, gets a full refund within 14 days of the first paid charge, no questions asked. After 14 days there is no prorate. Details below.',
+    body: 'First purchase, monthly or annual, and Owner Edition, gets a full refund within 14 days of the first paid charge, no questions asked. After 14 days there is no prorate. Details below.',
   },
 } as const;
 
 export const REFUND_POLICY_SECTIONS: readonly LegalSection[] = [
   {
-    heading: '1. Perpetual licenses (Pro Perpetual)',
+    heading: '1. One-time license (Owner Edition)',
     paragraphs: [
       'You may request a full refund within 14 days of purchase, for any reason, no questions asked. Refunds are processed within 5 business days. Your license key is revoked once the refund is issued.',
       'After the 14-day window, refunds are available only for documented product defects, at our discretion.',

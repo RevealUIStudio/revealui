@@ -204,7 +204,7 @@ function authoredSnapshots(): Record<string, CuratedEntry> {
       name: 'Enterprise',
       price: 'Custom',
       description: 'For organizations with advanced needs.',
-      features: ['SSO and SCIM', 'Dedicated support', 'Custom SLAs'],
+      features: ['SSO and SCIM', 'Dedicated support', 'Custom support terms'],
       cta: 'Contact sales',
       ctaHref: '#',
       highlighted: false,

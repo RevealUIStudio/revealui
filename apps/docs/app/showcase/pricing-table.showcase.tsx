@@ -28,7 +28,7 @@ const tiers: PricingTier[] = [
     id: 'enterprise',
     name: 'Enterprise',
     description: 'For organizations that self-host with a brand of their own.',
-    features: ['White-label', 'SSO and SCIM', 'Dedicated support', 'Custom SLAs'],
+    features: ['White-label', 'SSO and SCIM', 'Dedicated support', 'Custom support terms'],
     cta: 'Contact sales',
     ctaHref: '#',
     highlighted: false,

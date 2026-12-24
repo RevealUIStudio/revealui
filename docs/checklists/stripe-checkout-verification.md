@@ -39,27 +39,22 @@ Use Stripe test card: `4242 4242 4242 4242` (any future expiry, any CVC).
 - [ ] Verify correct amount ($99/mo)
 - [ ] Verify license tier = "max"
 
-### 1c. Enterprise subscription ($1,499/mo)
-- [ ] Same flow as 1a but for Enterprise tier
-- [ ] Verify correct amount ($1,499/mo)
-- [ ] Verify license tier = "enterprise"
+### 1c. Enterprise (inquire only)
+- [ ] Verify Enterprise routes to Contact sales / inquire (no self-serve monthly checkout)
 
 ---
 
-## 2. Perpetual License Checkout
+## 2. Owner Edition One-Time License Checkout
 
-### 2a. Pro perpetual ($1,499 one-time)
+### 2a. RevealUI Owner Edition ($1,900 one-time, $380/yr renewal)
 - [ ] Hit `POST /api/billing/checkout-perpetual` with `{"tier":"pro"}`
-- [ ] Complete Stripe Checkout with test card
+- [ ] Complete Stripe Checkout with test card ($1,900 one-time)
 - [ ] Verify: `checkout.session.completed` webhook received
-- [ ] Verify: license created with `perpetual = true`
+- [ ] Verify: license created with `perpetual = true` and `maxSites = 15`
 - [ ] Verify: `support_expires_at` set to 1 year from now
 
-### 2b. Agency perpetual — Max tier ($8,499 one-time)
-- [ ] Same flow, tier = "max"
-
-### 2c. Enterprise perpetual ($42,999 one-time)
-- [ ] Same flow, tier = "enterprise"
+### 2b. Retired perpetual SKUs (Agency and Enterprise perpetual)
+- [ ] Retired Dec 1, 2026; verify self-serve checkout rejects `tier: "max"` and `tier: "enterprise"`
 
 ### 2d. Perpetual with GitHub username
 - [ ] Hit endpoint with `{"tier":"pro","githubUsername":"testuser"}`

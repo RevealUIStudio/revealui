@@ -19,7 +19,7 @@ import { CATALOG } from '../setup/stripe-catalog.js';
 
 const warnOnly = process.argv.includes('--warn');
 
-/** "$1,499" -> 149900 cents. No regex (hardline): strip $ and commas, parse. */
+/** "$1,900" -> 190000 cents. No regex (hardline): strip $ and commas, parse. */
 function dollarsToCents(value: string): number {
   const cleaned = value.replaceAll('$', '').replaceAll(',', '').trim();
   return Math.round(Number.parseFloat(cleaned) * 100);
@@ -89,7 +89,7 @@ for (const [tier, key] of Object.entries(ANNUAL_SUB_KEY)) {
 }
 
 const PERP_KEY: Record<string, string> = {
-  'Pro Perpetual': 'revealui_pro_perpetual',
+  'RevealUI Owner Edition': 'revealui_pro_perpetual',
 };
 for (const [name, key] of Object.entries(PERP_KEY)) {
   const fb = PERPETUAL_PRICE_FALLBACKS[name];
@@ -112,7 +112,7 @@ for (const [name, key] of Object.entries(PERP_KEY)) {
 // PERPETUAL_PRICE_FALLBACKS (marketing fallback) must match CATALOG's
 // revealui_renewal_pro price. Leftover admin SKUs stay in pricing.ts.
 const RENEWAL_KEY: Record<string, string> = {
-  'Pro Perpetual': 'revealui_renewal_pro',
+  'RevealUI Owner Edition': 'revealui_renewal_pro',
 };
 
 function checkRenewalSurface(surface: string, renewals: Record<string, string | undefined>): void {

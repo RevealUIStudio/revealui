@@ -804,7 +804,7 @@ export const claimsPart5: readonly ClaimEntry[] = [
   {
     file: 'legal/terms.ts',
     exportPath: 'TERMS_SECTIONS[3].subsections[4].listItems[1]',
-    text: 'Pro Perpetual permits continued use of the acquired Pro version. Renewal is optional and is required only for future updates and support after the included coverage ends. A support renewal lapse does not block reads or writes in the acquired version or remove its purchased Pro features.',
+    text: 'RevealUI Owner Edition ($1,900 one-time) is a one-time, self-hosted license for your domain: built and licensed for your domain, yours to keep. It includes Pro and Max on one licensed domain, up to 15 sites, 100 users, and 50,000 agent tasks a month, with the first year of updates and email support included, then $380/yr to renew. Already-issued licenses keep the version acquired. Renewal is optional and is required only for future updates and email support after the included coverage ends. A renewal lapse does not block reads or writes in the acquired version or remove its purchased features.',
     evidence: [LEGAL_TERMS_CONTENT],
   },
   {

@@ -36,15 +36,18 @@ describe('pricing FAQ RevealFleet honesty', () => {
     expect(answer.includes('not a separate paid SKU')).toBe(true);
   });
 
-  it('keeps the buyable RevealUI catalog in the perpetual-license answer', () => {
-    const faq = PRICING_FAQS.find((item) => item.question === 'What are perpetual licenses?');
-    expect(faq?.answer.includes('Pro Perpetual')).toBe(true);
-    expect(faq?.answer.includes('Studio SKUs live on revealuistudio.com')).toBe(true);
+  it('uses the locked Owner Edition wording in the Owner Edition answer', () => {
+    const faq = PRICING_FAQS.find((item) => item.question === 'What is Owner Edition?');
+    expect(faq?.answer.includes('RevealUI Owner Edition, $1,900 one-time')).toBe(true);
+    expect(faq?.answer.includes('up to 15 sites, 100 users and 50,000 agent tasks a month')).toBe(
+      true,
+    );
+    expect(faq?.answer.includes('$380/yr to renew')).toBe(true);
   });
 
-  it('names the perpetual SKU Pro Perpetual, not Perpetual Pro', () => {
-    const faq = PRICING_FAQS.find((item) => item.question === 'What are perpetual licenses?');
-    expect(faq?.answer.includes('Pro Perpetual')).toBe(true);
+  it('does not use retired Pro Perpetual or Perpetual Pro names', () => {
+    const faq = PRICING_FAQS.find((item) => item.question === 'What is Owner Edition?');
+    expect(faq?.answer.includes('Pro Perpetual')).toBe(false);
     expect(faq?.answer.includes('Perpetual Pro')).toBe(false);
   });
 

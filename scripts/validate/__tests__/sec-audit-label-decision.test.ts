@@ -148,3 +148,151 @@ describe('decide — guardrail-2 REQUEST-CHANGES revoke (revealui#1910)', () => 
     expect(r.action).toBe('skip');
   });
 });
+
+// GitHub REST check-runs shape, as forwarded by sec-audit-label-guard.yml:
+// lowercase conclusion and status (repos/{owner}/{repo}/commits/{sha}/check-runs).
+const rest = (name: string, conclusion: string | null, status = 'completed') => ({
+  name,
+  conclusion,
+  status,
+});
+const restAllGreen = () => ALL.map((n) => rest(n, 'success'));
+
+describe('checkState with the REST lowercase shape', () => {
+  it.each([
+    'failure',
+    'timed_out',
+    'action_required',
+    'startup_failure',
+  ])('failing on REST conclusion %s', (conclusion) => {
+    expect(checkState([rest('CodeQL', conclusion)], 'CodeQL')).toBe('failing');
+  });
+  it('ok on REST success', () => {
+    expect(checkState([rest('Security Gate', 'success')], 'Security Gate')).toBe('ok');
+  });
+  it.each([
+    'cancelled',
+    'skipped',
+    'neutral',
+    'stale',
+  ])('pending on REST %s alone (not a definitive failure)', (conclusion) => {
+    expect(checkState([rest('CodeQL', conclusion)], 'CodeQL')).toBe('pending');
+  });
+  it('ok on REST cancelled alongside REST success', () => {
+    expect(checkState([rest('CodeQL', 'cancelled'), rest('CodeQL', 'success')], 'CodeQL')).toBe(
+      'ok',
+    );
+  });
+  it('failing on REST failure alongside REST success', () => {
+    expect(checkState([rest('CodeQL', 'success'), rest('CodeQL', 'failure')], 'CodeQL')).toBe(
+      'failing',
+    );
+  });
+  it.each([
+    'queued',
+    'in_progress',
+    'waiting',
+    'requested',
+    'pending',
+  ])('pending while REST status is %s and there is no conclusion yet', (status) => {
+    expect(checkState([rest('CodeQL', null, status)], 'CodeQL')).toBe('pending');
+  });
+});
+
+describe('checkState fails closed on unknown values', () => {
+  it('failing on a completed run with no conclusion', () => {
+    expect(checkState([rest('CodeQL', null, 'completed')], 'CodeQL')).toBe('failing');
+  });
+  it('failing on an unknown conclusion', () => {
+    expect(checkState([rest('CodeQL', 'exploded')], 'CodeQL')).toBe('failing');
+  });
+  it('failing on a mixed-case conclusion outside the closed mapping', () => {
+    expect(checkState([rest('CodeQL', 'Failure')], 'CodeQL')).toBe('failing');
+  });
+  it('failing on an unknown status', () => {
+    expect(checkState([rest('CodeQL', 'success', 'paused')], 'CodeQL')).toBe('failing');
+  });
+  it('failing when the status is missing', () => {
+    expect(checkState([{ name: 'CodeQL', conclusion: 'success' }], 'CodeQL')).toBe('failing');
+  });
+  it('failing on a non-string conclusion', () => {
+    expect(checkState([{ name: 'CodeQL', conclusion: 1, status: 'completed' }], 'CodeQL')).toBe(
+      'failing',
+    );
+  });
+  it.each([
+    'constructor',
+    '__proto__',
+    'toString',
+  ])('failing on the inherited object key %s as conclusion', (conclusion) => {
+    expect(checkState([rest('CodeQL', conclusion)], 'CodeQL')).toBe('failing');
+  });
+  it('failing when an unknown entry sits alongside a success', () => {
+    expect(checkState([rest('CodeQL', 'success'), rest('CodeQL', 'exploded')], 'CodeQL')).toBe(
+      'failing',
+    );
+  });
+});
+
+describe('checkState with the GraphQL uppercase shape', () => {
+  it.each([
+    'FAILURE',
+    'TIMED_OUT',
+    'ACTION_REQUIRED',
+    'STARTUP_FAILURE',
+    'ERROR',
+  ])('failing on GraphQL conclusion %s', (conclusion) => {
+    expect(checkState([{ name: 'CodeQL', conclusion, status: 'COMPLETED' }], 'CodeQL')).toBe(
+      'failing',
+    );
+  });
+  it('pending while GraphQL status is QUEUED and there is no conclusion yet', () => {
+    expect(checkState([{ name: 'CodeQL', conclusion: null, status: 'QUEUED' }], 'CodeQL')).toBe(
+      'pending',
+    );
+  });
+});
+
+describe('decide with the REST lowercase shape', () => {
+  it('REVOKES when the label is present and a REST audit check is failure', () => {
+    const r = decide({
+      checkRuns: [
+        ...restAllGreen().slice(0, 1),
+        rest('CodeQL', 'failure'),
+        ...restAllGreen().slice(2),
+      ],
+      labels: [CLEAR_LABEL],
+    });
+    expect(r.action).toBe('revoke');
+    expect(r.reason).toContain('CodeQL');
+  });
+  it('REVOKES on a REST timed_out audit check', () => {
+    const r = decide({
+      checkRuns: [...restAllGreen().slice(0, 3), rest('Dependency Review', 'timed_out')],
+      labels: [CLEAR_LABEL],
+    });
+    expect(r.action).toBe('revoke');
+    expect(r.reason).toContain('Dependency Review');
+  });
+  it('REVOKES when a REST audit check is completed with an unknown conclusion', () => {
+    const r = decide({
+      checkRuns: [...restAllGreen().slice(0, 3), rest('Dependency Review', 'exploded')],
+      labels: [CLEAR_LABEL],
+    });
+    expect(r.action).toBe('revoke');
+  });
+  it('SKIPS when every REST audit check is success', () => {
+    expect(decide({ checkRuns: restAllGreen(), labels: [CLEAR_LABEL] }).action).toBe('skip');
+  });
+  it('SKIPS a REST audit still in progress', () => {
+    const runs = [...restAllGreen().slice(0, 3), rest('Dependency Review', null, 'in_progress')];
+    expect(decide({ checkRuns: runs, labels: [CLEAR_LABEL] }).action).toBe('skip');
+  });
+  it('SKIPS a REST cancelled duplicate alongside a REST success', () => {
+    const runs = [...restAllGreen(), rest('CodeQL', 'cancelled')];
+    expect(decide({ checkRuns: runs, labels: [CLEAR_LABEL] }).action).toBe('skip');
+  });
+  it('SKIPS a REST failure when the clearance label is not present', () => {
+    expect(decide({ checkRuns: [rest('CodeQL', 'failure')], labels: ['bug'] }).action).toBe('skip');
+  });
+});

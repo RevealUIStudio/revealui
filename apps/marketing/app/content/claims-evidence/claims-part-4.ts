@@ -112,13 +112,13 @@ export const claimsPart4: readonly ClaimEntry[] = [
   {
     file: 'fair-source.ts',
     exportPath: 'FAIR_SOURCE_FAQS[2].question',
-    text: 'When exactly does each release convert to MIT?',
+    text: 'When does the 1.x line convert to MIT?',
     evidence: [LICENSE_MIT],
   },
   {
     file: 'fair-source.ts',
     exportPath: 'FAIR_SOURCE_FAQS[2].answer',
-    text: 'Check the LICENSE shipped with the version you use. Its Change Date and fourth-anniversary provision determine MIT conversion; a version tag alone does not establish a new two-year clock.',
+    text: 'The 1.x line converts to the MIT license on April 8, 2028. Check the LICENSE shipped with the version you use.',
     evidence: [LICENSE_MIT, FAIR_SOURCE_PAGE],
   },
   {
@@ -690,7 +690,7 @@ export const claimsPart4: readonly ClaimEntry[] = [
   {
     file: 'legal/refund-policy.ts',
     exportPath: 'REFUND_POLICY_SECTIONS[0].heading',
-    text: '1. Perpetual licenses (Pro Perpetual)',
+    text: '1. One-time license (Owner Edition)',
     evidence: [LEGAL_REFUND_CONTENT, REFUND_ROUTE],
   },
   {

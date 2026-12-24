@@ -80,7 +80,7 @@ describe('registered hosted authority using signed tokens and real migration SQL
     expect(issued.status).toBe(201);
     const first = await issued.json();
     expect(first.operation.grant.maxSites).toBeNull();
-    expect(first.operation.effectiveGrant.maxSites).toBe(5);
+    expect(first.operation.effectiveGrant.maxSites).toBe(15);
     expect(first.operation.promotion).toEqual(promotion);
     const exactVaultBytes = ` ${first.licenseKey}\n`;
     const rotation = {

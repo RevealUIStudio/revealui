@@ -22,9 +22,11 @@ describe('LICENSE_SUBSCRIPTION_PRICE_FALLBACKS', () => {
     ]);
   });
 
-  it('pins Max at $99/mo and $799/yr with no stale $299', () => {
+  it('pins Pro at $470/yr, Max at $99/mo and $950/yr, and Enterprise as Contact sales', () => {
+    expect(LICENSE_SUBSCRIPTION_ANNUAL_PRICE_FALLBACKS.pro.price).toBe('$470');
     expect(LICENSE_SUBSCRIPTION_PRICE_FALLBACKS.max.price).toBe('$99');
-    expect(LICENSE_SUBSCRIPTION_ANNUAL_PRICE_FALLBACKS.max.price).toBe('$799');
+    expect(LICENSE_SUBSCRIPTION_ANNUAL_PRICE_FALLBACKS.max.price).toBe('$950');
+    expect(LICENSE_SUBSCRIPTION_PRICE_FALLBACKS.enterprise.price).toBe('Contact sales');
     expect(LICENSE_SUBSCRIPTION_PRICE_FALLBACKS.max.price).not.toBe('$299');
     expect(LICENSE_SUBSCRIPTION_ANNUAL_PRICE_FALLBACKS.max.price).not.toBe('$299');
   });

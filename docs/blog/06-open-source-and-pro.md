@@ -102,9 +102,9 @@ Not everyone wants a subscription. We offer three ways to pay:
 
 **Track B: Agent credits** -- Buy task bundles that never expire. Top up any plan when you need burst capacity. Three tiers: Starter (10,000 tasks), Standard (60,000 tasks, 17% cheaper per task), and Scale (350,000 tasks, 29% cheaper per task).
 
-**Track C: Perpetual licenses** -- Pay once, use forever. Pro Perpetual is the public perpetual SKU. Enterprise Perpetual is Contact sales / inquire (unlimited self-hosted deployments after studio onboarding). Agency perpetual licensing is a studio SKU on revealuistudio.com, not a public catalog price. Each public perpetual license includes one year of priority support and all updates released during that year. After the year, the software keeps working -- you just stop getting new releases unless you renew support.
+**Track C: Owner Edition.** RevealUI Owner Edition, $1,900 one-time. One-time, self-hosted license for your domain: built and licensed for your domain, yours to keep. Includes Pro and Max on one licensed domain, up to 15 sites, 100 users and 50,000 agent tasks a month. The first year of updates and email support is included, then $380/yr to renew.
 
-Perpetual licenses exist because some teams have procurement processes that can't handle subscriptions, and because "pay once, own it forever" is a model I personally respect.
+Owner Edition exists because some teams have procurement processes that can't handle subscriptions, and because a one-time, self-hosted license for your domain is a model I personally respect.
 
 **Early adopters get a discount.** Our first customers are taking a bet on a new product from a solo founder. That deserves recognition, not full price. Coupon codes will be available at launch for meaningful savings on the first year.
 

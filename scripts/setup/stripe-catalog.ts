@@ -11,11 +11,10 @@
  * in `packages/contracts/src/pricing.ts`. Free is not a Stripe product.
  * Enterprise is inquire / Contact sales — not a self-serve SKU.
  *
- * Dollar amounts are the cents-of-record for the public keep-list:
- *   - RevealUI Pro $49 / $399, 7-day trial
- *   - RevealUI Max $99 / $799, 7-day trial
- *   - Pro Perpetual $1,499 + Pro Support Renewal $149/yr
- *     ($1,499 stays vs $399/yr; ~3.75 years to match — do not invent a new perpetual price)
+ * Dollar amounts are the cents-of-record for the public keep-list (Dec 1, 2026 lock):
+ *   - RevealUI Pro $49 / $470, 7-day trial
+ *   - RevealUI Max $99 / $950, 7-day trial
+ *   - RevealUI Owner Edition $1,900 + Owner Edition Support Renewal $380/yr
  *
  * Marketing display: apps/marketing/app/lib/pricing-fallbacks.ts
  * Lockstep: scripts/setup/__tests__/stripe-catalog-lockstep.test.ts
@@ -57,7 +56,7 @@ export const CATALOG: ProductDefinition[] = [
       },
       {
         key: 'revealui_pro_yearly',
-        unitAmount: 39900,
+        unitAmount: 47000,
         currency: 'usd',
         mode: 'subscription',
         interval: 'year',
@@ -83,7 +82,7 @@ export const CATALOG: ProductDefinition[] = [
       },
       {
         key: 'revealui_max_yearly',
-        unitAmount: 79900,
+        unitAmount: 95000,
         currency: 'usd',
         mode: 'subscription',
         interval: 'year',
@@ -93,17 +92,18 @@ export const CATALOG: ProductDefinition[] = [
   },
   {
     key: 'revealui_pro_perpetual',
-    name: 'Pro Perpetual',
-    description: 'Pro features, forever. No subscription required.',
+    name: 'RevealUI Owner Edition',
+    description:
+      'One-time, self-hosted license for your domain: built and licensed for your domain, yours to keep. Includes Pro and Max on one licensed domain, up to 15 sites, 100 users and 50,000 agent tasks a month.',
     tier: 'pro',
     billingModel: 'perpetual',
     priceNote: 'one-time',
-    renewal: '$149/yr for continued support',
+    renewal: '$380/yr to renew',
     defaultPriceKey: 'revealui_pro_perpetual',
     prices: [
       {
         key: 'revealui_pro_perpetual',
-        unitAmount: 149900,
+        unitAmount: 190000,
         currency: 'usd',
         mode: 'payment',
       },
@@ -111,8 +111,8 @@ export const CATALOG: ProductDefinition[] = [
   },
   {
     key: 'revealui_renewal_pro',
-    name: 'Pro Support Renewal',
-    description: 'Renew your Pro perpetual license support contract for 1 year.',
+    name: 'Owner Edition Support Renewal',
+    description: 'Renew your RevealUI Owner Edition updates and email support for 1 year.',
     tier: 'pro',
     billingModel: 'renewal',
     priceNote: 'annual',
@@ -120,7 +120,7 @@ export const CATALOG: ProductDefinition[] = [
     prices: [
       {
         key: 'revealui_renewal_pro',
-        unitAmount: 14900,
+        unitAmount: 38000,
         currency: 'usd',
         mode: 'payment',
       },

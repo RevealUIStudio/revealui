@@ -137,7 +137,7 @@ export const claimsPart8: readonly ClaimEntry[] = [
   {
     file: 'status.ts',
     exportPath: 'STATUS_OUTAGE.security',
-    text: 'For confirmed security incidents, follow the security policy instead. That channel has different SLAs.',
+    text: 'For confirmed security incidents, follow the security policy instead. That channel has different response targets.',
     evidence: [STATUS_CONTENT, LEGAL_SECURITY_CONTENT, LEGAL_SLA_CONTENT],
   },
   {
@@ -250,7 +250,7 @@ export const claimsPart8: readonly ClaimEntry[] = [
   {
     file: 'legal/refund-policy.ts',
     exportPath: 'REFUND_POLICY_META.notice.body',
-    text: 'First purchase, monthly or annual, and Pro Perpetual, gets a full refund within 14 days of the first paid charge, no questions asked. After 14 days there is no prorate. Details below.',
+    text: 'First purchase, monthly or annual, and Owner Edition, gets a full refund within 14 days of the first paid charge, no questions asked. After 14 days there is no prorate. Details below.',
     evidence: [LEGAL_REFUND_CONTENT],
   },
   {

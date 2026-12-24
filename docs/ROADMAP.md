@@ -99,7 +99,7 @@ Work that is real and unfinished. No gap IDs on this public page.
 |-------|-------|-------------|
 | **A. Subscriptions** | Monthly | Free $0 / Pro $49/mo / Max $99/mo / Enterprise inquire |
 | **B. Agent credits** | Pay-per-use | $0.001/task (local inference) |
-| **C. Perpetual** | One-time | Pro Perpetual $1,499 public; Agency and Enterprise perpetual are not public catalog SKUs |
+| **C. One-time license** | One-time | Owner Edition $1,900 one-time public (then $380/yr to renew); Agency and Enterprise perpetual are retired |
 | **D. Professional services** | Per-engagement | Consultation $300/hr / Pilot $3,997 (includes 1 Adapter) / Launch $14,500 (up to 3 Adapters) (revealuistudio.com) |
 
 See [revealui.com/pricing](https://revealui.com/pricing) for the live catalog.

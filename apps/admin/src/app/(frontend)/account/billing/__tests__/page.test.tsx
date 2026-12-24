@@ -228,7 +228,7 @@ describe('BillingPage first-week trial UX', () => {
     expect(screen.queryByText(/Your Pro trial ends/)).not.toBeInTheDocument();
     expect(screen.getByText(/you'll be charged \$99\/mo/i)).toBeInTheDocument();
     expect(screen.getByTestId('billing-plan-honesty').textContent ?? '').toContain(
-      '$99/mo · $799/yr',
+      '$99/mo · $950/yr',
     );
     expect(screen.getByTestId('billing-plan-honesty').textContent ?? '').not.toContain('$299');
   });
