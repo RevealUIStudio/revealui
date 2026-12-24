@@ -66,12 +66,12 @@ describe('quote calculator (product-site lockstep)', () => {
     expect(QUOTE_CALCULATOR.selfHost.free).toContain(SUBSCRIPTION_PRICE_FALLBACKS.free.price);
     expect(QUOTE_CALCULATOR.selfHost.agents).toContain(SUBSCRIPTION_PRICE_FALLBACKS.pro.price);
     expect(QUOTE_CALCULATOR.selfHost.agents).toContain(SUBSCRIPTION_PRICE_FALLBACKS.max.price);
-    const perpetual = PERPETUAL_PRICE_FALLBACKS['Pro Perpetual'];
+    const perpetual = PERPETUAL_PRICE_FALLBACKS['RevealUI Owner Edition'];
     expect(perpetual).toBeDefined();
     expect(QUOTE_CALCULATOR.selfHost.perpetual).toContain(perpetual?.price);
     expect(QUOTE_CALCULATOR.selfHost.agents).toContain('$49');
     expect(QUOTE_CALCULATOR.selfHost.agents).toContain('$99');
-    expect(QUOTE_CALCULATOR.selfHost.perpetual).toContain('$1,499');
+    expect(QUOTE_CALCULATOR.selfHost.perpetual).toContain('$1,900');
     const blob = JSON.stringify(QUOTE_CALCULATOR);
     for (const price of STUDIO_PRICES) {
       expect(blob.includes(price)).toBe(false);

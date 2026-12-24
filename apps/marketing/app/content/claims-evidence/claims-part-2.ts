@@ -240,19 +240,25 @@ export const claimsPart2: readonly ClaimEntry[] = [
   {
     file: 'pricing.ts',
     exportPath: 'PUBLIC_PERPETUAL_TIERS[0].description',
-    text: 'Pro features, forever. No subscription required.',
+    text: 'One-time, self-hosted license for your domain: built and licensed for your domain, yours to keep.',
     evidence: [PERPETUAL],
   },
   {
     file: 'pricing.ts',
-    exportPath: 'PUBLIC_PERPETUAL_TIERS[0].renewal',
-    text: '$149/yr for continued support',
-    evidence: [PERPETUAL, PRICING_FALLBACKS],
+    exportPath: 'PUBLIC_PERPETUAL_TIERS[0].features[0]',
+    text: 'Includes Pro and Max on one licensed domain',
+    evidence: [PERPETUAL],
+  },
+  {
+    file: 'pricing.ts',
+    exportPath: 'PUBLIC_PERPETUAL_TIERS[0].features[1]',
+    text: 'Up to 15 sites, 100 users, and 50,000 agent tasks a month',
+    evidence: [PERPETUAL],
   },
   {
     file: 'pricing.ts',
     exportPath: 'PUBLIC_PERPETUAL_TIERS[0].features[2]',
-    text: '1 year email support included',
+    text: 'The first year of updates and email support is included',
     evidence: [PERPETUAL, PAID_SUPPORT_POLICY_CONTENT],
   },
   {
@@ -260,12 +266,6 @@ export const claimsPart2: readonly ClaimEntry[] = [
     exportPath: 'PUBLIC_PERPETUAL_TIERS[0].features[3]',
     text: PAID_SUPPORT_POLICY.emailResponse,
     evidence: [PAID_SUPPORT_POLICY_CONTENT, PAID_SUPPORT_POLICY_RENDERED_TEST, SLA_PAGE],
-  },
-  {
-    file: 'pricing.ts',
-    exportPath: 'PUBLIC_PERPETUAL_TIERS[0].features[4]',
-    text: 'All Pro updates released during support period',
-    evidence: [COMMERCIAL_POLICY],
   },
 
   {
@@ -308,14 +308,8 @@ export const claimsPart2: readonly ClaimEntry[] = [
   },
   {
     file: 'pricing-faq.ts',
-    exportPath: 'PRICING_FAQS[3].question',
-    text: 'What are perpetual licenses?',
-    evidence: [PERPETUAL],
-  },
-  {
-    file: 'pricing-faq.ts',
     exportPath: 'PRICING_FAQS[3].answer',
-    text: 'A perpetual license is a one-time purchase that gives you a license key for the corresponding tier, forever, with no monthly subscription required. Support and updates are included for 1 year; after that, renew your support contract or keep using the version you have. This page sells Pro Perpetual as a license. Studio SKUs live on revealuistudio.com.',
+    text: 'RevealUI Owner Edition, $1,900 one-time. One-time, self-hosted license for your domain: built and licensed for your domain, yours to keep. Includes Pro and Max on one licensed domain, up to 15 sites, 100 users and 50,000 agent tasks a month. The first year of updates and email support is included, then $380/yr to renew.',
     evidence: [PERPETUAL, COMMERCIAL_POLICY],
   },
   {

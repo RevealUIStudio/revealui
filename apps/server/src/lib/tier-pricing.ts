@@ -25,7 +25,8 @@ export type SubscriptionTierId = 'pro' | 'max' | 'enterprise';
 export const MRR_TIER_PRICE_FALLBACK_USD: Record<SubscriptionTierId, number> = {
   pro: 49,
   max: 99,
-  enterprise: 1499,
+  // Enterprise is inquire only (no published monthly list price).
+  enterprise: 0,
 };
 
 /** Same values in cents — convenience for Stripe comparisons. */

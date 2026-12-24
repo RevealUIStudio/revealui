@@ -169,7 +169,9 @@ describe('LoginForm post-sign-in navigation', () => {
     });
 
     render(<LoginForm oauthProviders={[]} />);
-    expect(screen.getByText('Sign in to continue buying Pro Perpetual.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Sign in to continue buying RevealUI Owner Edition.'),
+    ).toBeInTheDocument();
     fillAndSubmit();
 
     await waitFor(() => {

@@ -46,7 +46,7 @@ Five primitives make up the runtime: People, Content, Offers, Payments, Agents.
 
 ## Pricing
 
-- [Pricing page](https://revealui.com/pricing): Free $0, Pro $49/month or $399/year, Max $99/month or $799/year, Enterprise inquire; Pro Perpetual $1,499 once
+- [Pricing page](https://revealui.com/pricing): Free $0, Pro $49/month or $470/year, Max $99/month or $950/year, Owner Edition $1,900 one-time then $380/year, Enterprise inquire
 - Checkout is available. The maintainer reports no external paying customers yet.
 
 ## For agents

@@ -93,7 +93,7 @@ describe('OnboardingChecklist', () => {
 
     const honesty = screen.getByTestId('onboarding-plan-honesty');
     expect(honesty.textContent ?? '').toContain('$99/mo');
-    expect(honesty.textContent ?? '').toContain('$799/yr');
+    expect(honesty.textContent ?? '').toContain('$950/yr');
     expect(honesty.textContent ?? '').not.toContain('$299');
 
     const links = screen.getAllByRole('link');

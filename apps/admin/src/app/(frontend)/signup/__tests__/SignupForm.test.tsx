@@ -192,7 +192,9 @@ describe('SignupForm post-signup routing', () => {
     );
 
     render(<SignupForm apiUrl="http://api.test" />);
-    expect(screen.getByText('Sign up to buy Pro Perpetual.', { exact: false })).toBeInTheDocument();
+    expect(
+      screen.getByText('Sign up to buy RevealUI Owner Edition.', { exact: false }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
       'href',
       '/login?license=pro',

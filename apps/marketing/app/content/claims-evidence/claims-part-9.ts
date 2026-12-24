@@ -138,7 +138,7 @@ export const claimsPart9: readonly ClaimEntry[] = [
     file: 'quote-calculator.ts',
     exportPath: 'QUOTE_CALCULATOR.selfHost.perpetual',
     proofGrade: 'outcome',
-    text: 'Optional one-time: Pro Perpetual $1,499.',
+    text: 'Optional one-time: RevealUI Owner Edition $1,900.',
     evidence: [PRICING_FALLBACKS, QUOTE_LOCKSTEP, QUOTE_RESOLVER],
   },
   {
