@@ -40,7 +40,7 @@ export const REFUND_POLICY_SECTIONS: readonly LegalSection[] = [
   {
     heading: '3. Other one-off purchases',
     paragraphs: [
-      'If you bought something through a Studio-confirmed request or invoice that is not a subscription or perpetual license, contact us for a refund. Those orders are not self-serve catalog items.',
+      'If you bought something through a Studio-confirmed request or invoice that is not a subscription or Owner Edition license, contact us for a refund. Those orders are not self-serve catalog items.',
     ],
   },
   {
@@ -54,7 +54,7 @@ export const REFUND_POLICY_SECTIONS: readonly LegalSection[] = [
     listItems: [
       `Email ${SITE.emails.founder} with your order number.`,
       'We process eligible refunds within 5 business days of your request.',
-      'For a perpetual license, your license key is revoked once the refund is issued.',
+      'For Owner Edition, your license key is revoked once the refund is issued.',
     ],
   },
   {

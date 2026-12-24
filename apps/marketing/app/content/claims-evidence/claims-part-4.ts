@@ -732,7 +732,7 @@ export const claimsPart4: readonly ClaimEntry[] = [
   {
     file: 'legal/refund-policy.ts',
     exportPath: 'REFUND_POLICY_SECTIONS[2].paragraphs[0]',
-    text: 'If you bought something through a Studio-confirmed request or invoice that is not a subscription or perpetual license, contact us for a refund. Those orders are not self-serve catalog items.',
+    text: 'If you bought something through a Studio-confirmed request or invoice that is not a subscription or Owner Edition license, contact us for a refund. Those orders are not self-serve catalog items.',
     evidence: [LEGAL_REFUND_CONTENT, REFUND_ROUTE],
   },
   {
@@ -763,7 +763,7 @@ export const claimsPart4: readonly ClaimEntry[] = [
   {
     file: 'legal/refund-policy.ts',
     exportPath: 'REFUND_POLICY_SECTIONS[4].listItems[2]',
-    text: 'For a perpetual license, your license key is revoked once the refund is issued.',
+    text: 'For Owner Edition, your license key is revoked once the refund is issued.',
     evidence: [LEGAL_REFUND_CONTENT, REFUND_ROUTE],
   },
   {

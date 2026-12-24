@@ -56,8 +56,15 @@ describe('PricingPage product catalog', () => {
 
   it('keeps Owner Edition as the one-time license and hides the retired agency tier', async () => {
     const { container } = render(<PricingPage />);
-    const pro = await screen.findByRole('link', { name: 'Buy Owner Edition' });
-    expect(pro.getAttribute('href') ?? '').toContain('license=pro');
+    const ownerHeading = await screen.findByRole('heading', { name: 'RevealUI Owner Edition' });
+    const ownerCard = ownerHeading.closest('div.relative') ?? ownerHeading.parentElement;
+    const pro = screen
+      .getAllByRole('link', { name: 'Contact sales' })
+      .find((link) => ownerCard?.contains(link));
+    expect(pro?.getAttribute('href')).toBe('https://revealui.com/contact');
+    expect(pro?.getAttribute('href') ?? '').not.toContain('signup');
+    expect(screen.queryByRole('link', { name: 'Buy Owner Edition' })).toBeNull();
+    expect((ownerCard?.textContent ?? '').toLowerCase().includes('keyless')).toBe(false);
     expect(screen.queryByRole('heading', { name: 'Agency Perpetual' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Buy Agency Perpetual' })).toBeNull();
     expect((container.textContent ?? '').includes('$8,499')).toBe(false);
@@ -126,7 +133,8 @@ describe('PricingPage product catalog', () => {
 
     const { container } = render(<PricingPage />);
     await screen.findByRole('heading', { name: 'Free (OSS)' });
-    await screen.findByRole('link', { name: 'Buy Owner Edition' });
+    await screen.findByRole('heading', { name: 'RevealUI Owner Edition' });
+    expect(screen.queryByRole('link', { name: 'Buy Owner Edition' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Agency Perpetual' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Buy Agency Perpetual' })).toBeNull();
     expect((container.textContent ?? '').includes('$8,499')).toBe(false);
