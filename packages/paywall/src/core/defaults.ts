@@ -44,7 +44,7 @@ export const DEFAULT_FEATURES: Record<string, FeatureDefinition<DefaultTier>> = 
 export const DEFAULT_LIMITS: Record<string, LimitDefinition<DefaultTier>> = {
   sites: { free: 1, pro: 5, max: 15, enterprise: Infinity },
   users: { free: 3, pro: 25, max: 100, enterprise: Infinity },
-  tasksPerMonth: { free: 1_000, pro: 10_000, max: 50_000, enterprise: Infinity },
+  tasksPerMonth: { free: 0, pro: 10_000, max: 50_000, enterprise: Infinity },
 };
 
 /** Default cache TTL: 60 seconds. Fast enough for revocation, slow enough for performance. */
