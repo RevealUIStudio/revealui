@@ -400,6 +400,117 @@ describe('classifyAuditSelfTestFailure', () => {
     first.cause = second;
     expect(classifyAuditSelfTestFailure(first).sqlstate).toBe('none');
   });
+
+  it('classifies a socket error reached through sourceError as connection, not seq_allocation', async () => {
+    const { classifyAuditSelfTestFailure } = await import('../lib/audit-self-test-report');
+    const { isTransientDbConnectError } = await import('../lib/audit-self-test-boot');
+    const makeEvent = () => ({
+      id: EVENT_ID,
+      timestamp: '2026-01-01T00:00:00.000Z',
+      type: 'security.audit_self_test' as const,
+      severity: 'low' as const,
+      actor: { id: ACTOR_ID, type: 'system' as const },
+      action: 'audit-storage-self-test',
+      result: 'success' as const,
+    });
+
+    const fetchError = new TypeError('fetch failed');
+    (fetchError as TypeError & { cause?: unknown }).cause = Object.assign(
+      new Error('other side closed'),
+      { code: 'UND_ERR_SOCKET' },
+    );
+    const neonError = Object.assign(
+      new Error(`Error connecting to database: ${String(fetchError)}`),
+      { sourceError: fetchError },
+    );
+    const wrappedSeq = new Error(
+      `DrizzleAuditStore: failed to allocate audit_log seq via nextval. ${neonError.message}`,
+      { cause: neonError },
+    );
+    const err = new AuditWriteError(makeEvent(), wrappedSeq);
+
+    expect(isTransientDbConnectError(err)).toBe(true);
+    expect(classifyAuditSelfTestFailure(err)).toEqual({
+      check: 'audit_self_test',
+      stage: 'write',
+      sqlstate: 'none',
+      reason: 'connection',
+    });
+
+    // Plain sourceError carrying UND_ERR_SOCKET without "fetch failed" text.
+    const socketOnly = new AuditWriteError(
+      makeEvent(),
+      new Error('DrizzleAuditStore: failed to allocate audit_log seq via nextval.', {
+        cause: Object.assign(new Error('driver failure'), {
+          sourceError: { code: 'UND_ERR_SOCKET' },
+        }),
+      }),
+    );
+    expect(isTransientDbConnectError(socketOnly)).toBe(true);
+    expect(classifyAuditSelfTestFailure(socketOnly)).toMatchObject({
+      stage: 'write',
+      sqlstate: 'none',
+      reason: 'connection',
+    });
+
+    // Message-only "fetch failed" inside a seq allocation wrapper.
+    const fetchOnly = new AuditWriteError(
+      makeEvent(),
+      new Error(
+        'DrizzleAuditStore: failed to allocate audit_log seq via nextval. TypeError: fetch failed',
+      ),
+    );
+    expect(isTransientDbConnectError(fetchOnly)).toBe(true);
+    expect(classifyAuditSelfTestFailure(fetchOnly).reason).toBe('connection');
+
+    // Timeout reached through sourceError classifies as timeout.
+    const timeoutErr = new AuditWriteError(
+      makeEvent(),
+      Object.assign(new Error('driver timeout'), {
+        sourceError: { code: 'UND_ERR_HEADERS_TIMEOUT' },
+      }),
+    );
+    expect(isTransientDbConnectError(timeoutErr)).toBe(true);
+    expect(classifyAuditSelfTestFailure(timeoutErr)).toMatchObject({
+      sqlstate: 'none',
+      reason: 'timeout',
+    });
+
+    // Real SQL errors stay separate even when wrapped with "fetch failed" or seq text.
+    const sqlWrapped = new AuditWriteError(
+      makeEvent(),
+      new Error('DrizzleAuditStore: failed to allocate audit_log seq via nextval. fetch failed', {
+        cause: Object.assign(new Error('function generate_series(integer, text) does not exist'), {
+          code: '42883',
+        }),
+      }),
+    );
+    expect(isTransientDbConnectError(sqlWrapped)).toBe(false);
+    expect(classifyAuditSelfTestFailure(sqlWrapped)).toMatchObject({
+      sqlstate: '42883',
+      reason: 'function_resolution',
+    });
+
+    const constraintViaSourceError = new AuditWriteError(
+      makeEvent(),
+      Object.assign(new Error('fetch failed wrapper'), {
+        sourceError: { code: '23505' },
+      }),
+    );
+    expect(isTransientDbConnectError(constraintViaSourceError)).toBe(false);
+    expect(classifyAuditSelfTestFailure(constraintViaSourceError)).toMatchObject({
+      sqlstate: '23505',
+      reason: 'constraint',
+    });
+
+    // Real sequence failure without connection errors stays seq_allocation.
+    const realSeq = new AuditWriteError(
+      makeEvent(),
+      new Error('DrizzleAuditStore: failed to allocate audit_log seq via nextval.'),
+    );
+    expect(isTransientDbConnectError(realSeq)).toBe(false);
+    expect(classifyAuditSelfTestFailure(realSeq).reason).toBe('seq_allocation');
+  });
 });
 
 describe('admin Sentry beforeSend for the audit self-test event (GAP-338)', () => {
