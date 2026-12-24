@@ -92,7 +92,9 @@ describe('shouldRunFullSuite', () => {
 
   it('fails open to the full suite on an empty diff', () => {
     expect(shouldRunFullSuite([])).toBe(true);
-    expect(formatCiOutputs([])).toBe('full_suite=true\n');
+    expect(formatCiOutputs([])).toBe(
+      'full_suite=true\nrun_unit=true\nrun_build=true\nrun_integration=true\nrun_migrations=true\nrun_boot=true\nrun_e2e=true\n',
+    );
   });
 });
 
@@ -306,7 +308,7 @@ describe('workflow wiring', () => {
     expect(coverageEnd).toBeGreaterThan(coverageStart);
     expect(coverage).toContain('name: Coverage (suite)');
     expect(coverage).toContain(
-      "if: (needs.changes.outputs.full_suite == 'true' || needs.changes.outputs.promotion_proven == 'true') && (github.ref == 'refs/heads/main' || github.base_ref == 'main')",
+      "if: (needs.changes.outputs.run_unit == 'true' || needs.changes.outputs.promotion_proven == 'true') && (github.ref == 'refs/heads/main' || github.base_ref == 'main')",
     );
   });
 
@@ -342,7 +344,7 @@ describe('workflow wiring', () => {
     const integrationEnd = ci.indexOf('\n  coverage:');
     const integration = ci.slice(integrationStart, integrationEnd);
     expect(integration).toContain(
-      "if: (needs.changes.outputs.full_suite == 'true' || needs.changes.outputs.promotion_proven == 'true') && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')",
+      "if: (needs.changes.outputs.run_integration == 'true' || needs.changes.outputs.promotion_proven == 'true') && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')",
     );
     const imagesStart = ci.indexOf('\n  ensure-ci-images:');
     const images = ci.slice(imagesStart, ci.indexOf('\n    steps:', imagesStart));
