@@ -56,7 +56,7 @@ export const PRICING_FAQS: readonly FaqItem[] = [
   {
     question: 'Where does Owner Edition run, and who controls it?',
     answer:
-      'You run RevealUI on your own infrastructure, on your own domain. Owner Edition is a one-time, self-hosted license for your domain, yours to keep. For model access, you can use subscription model access, a budget-capped API, or local self-hosted inference. If you are not sure what your setup needs, a Consultation is the place to scope it: Consultation, $300/hr. A paid session of 1 to 8 hours, on a video call, to scope your work. Booking: https://revealuistudio.com/consultation/book',
+      'You run RevealUI on your own infrastructure, on your own domain. Owner Edition is a one-time, self-hosted license for your domain, yours to keep. For model access, you can use subscription model access, a budget-capped API, or local self-hosted inference. If you are not sure what your setup needs, a Consultation is the place to scope it: a paid session of 1 to 8 hours, on a video call, to scope your work. Booking: https://revealuistudio.com/consultation/book',
   },
   {
     question: 'How is Owner Edition different from a Studio Pilot or Launch?',
