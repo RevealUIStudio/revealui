@@ -126,6 +126,17 @@ export async function installAdminAuditStorage(): Promise<void> {
       await runServerlessAuditSelfTest({
         selfTest: () => auditStorageSelfTest(),
         reportFailure: (err: unknown) => reportAuditSelfTestFailure(err),
+        confirmStored: async ({ id, actorId }) => {
+          if (!actorId) return false;
+          const { audit } = await import('@revealui/security/server');
+          if (audit.isInMemoryStorage()) return false;
+          const found = await audit.query({ actorId, limit: 5 });
+          return found.some((event) => event.id === id);
+        },
+        onConfirmedStored: async () => {
+          const { clearAuditSelfTestFailure } = await import('@revealui/security/server');
+          clearAuditSelfTestFailure();
+        },
       });
     }
   } catch (err) {

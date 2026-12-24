@@ -6,7 +6,8 @@
  *
  * - check: always `audit_self_test`
  * - stage: `write` or `readback`
- * - sqlstate: five characters of 0-9 and A-Z found on the cause chain, else `none`
+ * - sqlstate: five characters of 0-9 and A-Z found on the cause/sourceError
+ *   chain, else `none`
  * - reason: a value from a closed list (see `classifyAuditSelfTestFailure`)
  * - db_target: which database this process points at, as a fixed label from a
  *   closed list (see `classifyDbTarget`). Never the URL, host or endpoint id.
@@ -23,6 +24,13 @@
  */
 
 import { createHash } from 'node:crypto';
+import {
+  CONNECTION_ERROR_CODES,
+  classifyTransientDbError,
+  readErrorFrameMessage,
+  TIMEOUT_ERROR_CODES,
+  walkErrorFrames,
+} from './audit-self-test-boot';
 import { AUDIT_SELF_TEST_FINGERPRINT } from './config/audit-self-test-scrub';
 
 export { AUDIT_SELF_TEST_FINGERPRINT };
@@ -121,10 +129,12 @@ export interface AuditSelfTestSentryLike {
   flush(timeoutMs?: number): Promise<boolean>;
 }
 
-const MAX_CAUSE_DEPTH = 8;
 const FLUSH_TIMEOUT_MS = 2000;
-const CONNECTION_CODES = new Set(['ECONNRESET', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EPIPE']);
-const TIMEOUT_CODES = new Set(['ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT']);
+// Shares the retry helper's connection codes and keeps ENOTFOUND for reporting.
+const REPORT_CONNECTION_CODES: ReadonlySet<string> = new Set([
+  ...CONNECTION_ERROR_CODES,
+  'ENOTFOUND',
+]);
 
 /**
  * Node and driver error codes. Some, like EPIPE, are five characters of 0-9
@@ -132,7 +142,7 @@ const TIMEOUT_CODES = new Set(['ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT']);
  * never a SQLSTATE, and are kept as the node code instead.
  */
 function isNodeErrorCode(code: string): boolean {
-  return CONNECTION_CODES.has(code) || TIMEOUT_CODES.has(code);
+  return REPORT_CONNECTION_CODES.has(code) || TIMEOUT_ERROR_CODES.has(code);
 }
 
 /** True for exactly five characters, each 0-9 or A-Z. No pattern matching. */
@@ -154,24 +164,20 @@ interface ChainFacts {
 
 function walkChain(error: unknown): ChainFacts {
   const facts: ChainFacts = { sqlstate: undefined, nodeCode: undefined, seqAllocation: false };
-  let current: unknown = error;
-  for (let i = 0; i < MAX_CAUSE_DEPTH && current !== undefined && current !== null; i += 1) {
-    if (typeof current === 'object') {
-      const code = (current as { code?: unknown }).code;
-      if (typeof code === 'string') {
-        if (isNodeErrorCode(code)) {
-          if (facts.nodeCode === undefined) facts.nodeCode = code;
-        } else {
-          if (facts.sqlstate === undefined && isSqlState(code)) facts.sqlstate = code;
-          if (facts.nodeCode === undefined && !isSqlState(code)) facts.nodeCode = code;
-        }
+  for (const frame of walkErrorFrames(error)) {
+    const code = (frame as { code?: unknown }).code;
+    if (typeof code === 'string') {
+      if (isNodeErrorCode(code)) {
+        if (facts.nodeCode === undefined) facts.nodeCode = code;
+      } else {
+        if (facts.sqlstate === undefined && isSqlState(code)) facts.sqlstate = code;
+        if (facts.nodeCode === undefined && !isSqlState(code)) facts.nodeCode = code;
       }
     }
     // The message is read only to classify. It is never sent.
-    if (current instanceof Error && current.message.includes('allocate audit_log seq')) {
+    if (readErrorFrameMessage(frame).includes('allocate audit_log seq')) {
       facts.seqAllocation = true;
     }
-    current = current instanceof Error ? current.cause : undefined;
   }
   return facts;
 }
@@ -222,21 +228,31 @@ export function classifyDbTarget(
   return endpointHashes.get(hash) ?? 'other';
 }
 
-/** Name the stage and classify the reason. Pure. Reads text only to classify. */
+/**
+ * Name the stage and classify the reason. Pure. Reads text only to classify.
+ * Shares transient connection/timeout classification (including UND_ERR_SOCKET,
+ * "fetch failed", and sourceError traversal) with audit-self-test-boot.ts so
+ * real SQL/sequence errors remain separate from dropped connections.
+ */
 export function classifyAuditSelfTestFailure(error: unknown): AuditSelfTestFailureTags {
   const stage: AuditSelfTestStage =
     error instanceof Error && error.name === 'AuditWriteError' ? 'write' : 'readback';
   const facts = walkChain(error);
   const sqlstate = facts.sqlstate ?? 'none';
+  const transientKind = classifyTransientDbError(error);
 
   let reason: AuditSelfTestReason = 'other';
   if (sqlstate === '42883' || sqlstate === '42P18') reason = 'function_resolution';
   else if (sqlstate === '42501') reason = 'permission';
   else if (sqlstate.startsWith('23')) reason = 'constraint';
-  else if (sqlstate.startsWith('08') || (facts.nodeCode && CONNECTION_CODES.has(facts.nodeCode)))
+  else if (sqlstate.startsWith('08')) reason = 'connection';
+  else if (sqlstate === '57014') reason = 'timeout';
+  else if (transientKind === 'timeout') reason = 'timeout';
+  else if (
+    transientKind === 'connection' ||
+    (facts.nodeCode && REPORT_CONNECTION_CODES.has(facts.nodeCode))
+  )
     reason = 'connection';
-  else if (sqlstate === '57014' || (facts.nodeCode && TIMEOUT_CODES.has(facts.nodeCode)))
-    reason = 'timeout';
   else if (facts.seqAllocation) reason = 'seq_allocation';
   else if (stage === 'readback' && sqlstate === 'none') reason = 'readback_missing';
 
