@@ -40,24 +40,105 @@ const REQUIRED_AUDIT_CHECKS = [
 ];
 const CLEAR_LABEL = "sec-review:approved";
 
-// Definitive failures only. CANCELLED / SKIPPED / null are NOT here — a
-// cancelled run is usually a superseded duplicate (fleet rule), and treating it
-// as a failure would false-revoke.
-const FAILING = new Set([
-  "FAILURE",
-  "TIMED_OUT",
-  "ACTION_REQUIRED",
-  "STARTUP_FAILURE",
-  "ERROR",
+// Closed mapping of check-run conclusions to one canonical lowercase token.
+// GitHub's REST check-runs API (forwarded by sec-audit-label-guard.yml) returns
+// lowercase values ("failure", "timed_out", ...); GraphQL returns the same
+// values in uppercase. Both spellings are listed explicitly, so no case
+// folding is needed and any other spelling is unknown. Lookup uses a Map, so
+// inherited object keys ("constructor", "__proto__") are unknown too.
+const CONCLUSION_TOKENS = new Map([
+  ["success", "success"],
+  ["SUCCESS", "success"],
+  ["failure", "failure"],
+  ["FAILURE", "failure"],
+  ["timed_out", "timed_out"],
+  ["TIMED_OUT", "timed_out"],
+  ["action_required", "action_required"],
+  ["ACTION_REQUIRED", "action_required"],
+  ["startup_failure", "startup_failure"],
+  ["STARTUP_FAILURE", "startup_failure"],
+  ["error", "error"],
+  ["ERROR", "error"],
+  ["cancelled", "cancelled"],
+  ["CANCELLED", "cancelled"],
+  ["skipped", "skipped"],
+  ["SKIPPED", "skipped"],
+  ["neutral", "neutral"],
+  ["NEUTRAL", "neutral"],
+  ["stale", "stale"],
+  ["STALE", "stale"],
 ]);
 
-// checkRuns: array of { name, conclusion, status } (GitHub check-run shape).
+// Closed mapping of check-run statuses, REST lowercase and GraphQL uppercase.
+const STATUS_TOKENS = new Map([
+  ["queued", "queued"],
+  ["QUEUED", "queued"],
+  ["in_progress", "in_progress"],
+  ["IN_PROGRESS", "in_progress"],
+  ["completed", "completed"],
+  ["COMPLETED", "completed"],
+  ["waiting", "waiting"],
+  ["WAITING", "waiting"],
+  ["requested", "requested"],
+  ["REQUESTED", "requested"],
+  ["pending", "pending"],
+  ["PENDING", "pending"],
+]);
+
+// Definitive failures only (canonical tokens). cancelled / skipped / neutral /
+// stale are NOT here: a cancelled run is usually a superseded duplicate (fleet
+// rule), and treating it as a failure would false-revoke.
+const FAILING = new Set([
+  "failure",
+  "timed_out",
+  "action_required",
+  "startup_failure",
+  "error",
+]);
+
+// Normalizes one conclusion. null or undefined (a run that has not finished)
+// is "none"; a value outside the closed mapping is "unknown".
+function normalizeConclusion(value) {
+  if (value === null || value === undefined) return "none";
+  if (typeof value !== "string") return "unknown";
+  return CONCLUSION_TOKENS.get(value) || "unknown";
+}
+
+// Normalizes one status. A missing status or a value outside the closed
+// mapping is "unknown".
+function normalizeStatus(value) {
+  if (typeof value !== "string") return "unknown";
+  return STATUS_TOKENS.get(value) || "unknown";
+}
+
+// checkRuns: array of { name, conclusion, status } (GitHub check-run shape,
+// REST lowercase or GraphQL uppercase).
 // Returns "missing" | "failing" | "ok" | "pending" for one required check name.
+//
+// Fails closed per entry: an unknown status, an unknown conclusion, or a
+// completed run with no conclusion counts as failing, so an unrecognized
+// value can never let a premature clearance label stand. A run that has not
+// completed and has no conclusion yet stays pending (in-flight window).
 function checkState(checkRuns, name) {
   const entries = (checkRuns || []).filter((c) => c && c.name === name);
   if (entries.length === 0) return "missing";
-  if (entries.some((c) => FAILING.has(c.conclusion))) return "failing";
-  if (entries.some((c) => c.conclusion === "SUCCESS")) return "ok";
+  let failing = false;
+  let ok = false;
+  for (const entry of entries) {
+    const status = normalizeStatus(entry.status);
+    const conclusion = normalizeConclusion(entry.conclusion);
+    if (status === "unknown" || conclusion === "unknown") {
+      failing = true;
+    } else if (FAILING.has(conclusion)) {
+      failing = true;
+    } else if (conclusion === "none") {
+      if (status === "completed") failing = true;
+    } else if (conclusion === "success") {
+      ok = true;
+    }
+  }
+  if (failing) return "failing";
+  if (ok) return "ok";
   return "pending";
 }
 
