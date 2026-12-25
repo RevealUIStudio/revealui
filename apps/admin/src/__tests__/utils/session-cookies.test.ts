@@ -108,7 +108,7 @@ describe('requireSessionCookieDomain', () => {
     expect(requireSessionCookieDomain()).toBeUndefined();
   });
 
-  // GAP-446: a fresh, unlicensed self-host (e.g. the Railway marketplace
+  // GAP-446: a fresh, unlicensed self-host (for example a one-click template
   // template) has no REVEALUI_LICENSE_PRIVATE_KEY, no REVEALUI_DEPLOYMENT_MODE,
   // and no REVEALUI_FLEET_MODE — exactly the env shape env-validation.ts's
   // `isSaasHosted` already treats as "SESSION_COOKIE_DOMAIN not required" at

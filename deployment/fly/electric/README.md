@@ -1,6 +1,6 @@
 # Fly — revealui-electric (ElectricSQL)
 
-Phase 5 of `drop-railway-migrate-to-fly`. Closes **GAP-230** / **GAP-231** when vault + Vercel admin pick up this host.
+Phase 5 of the ElectricSQL cutover to Fly. Closes **GAP-230** / **GAP-231** when vault + Vercel admin pick up this host.
 
 ## What it is
 

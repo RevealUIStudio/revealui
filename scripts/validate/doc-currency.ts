@@ -186,7 +186,7 @@ const SHARED_RULE_MESSAGES: Readonly<Record<string, string>> = {
   'revealcoin-as-current':
     'RevealCoin/RVC/$RVUI was cancelled. Present it as past only, not a current or planned payment rail.',
   'railway-as-current':
-    'Studio production is Vercel + Neon + Fly (not Railway). Customer Railway marketplace self-host (deployment/railway) is a sales channel only; do not present Railway as Studio production hosting.',
+    'Studio production is Vercel + Neon + Fly. Do not present the retired one-click marketplace host as current production hosting.',
   'vercel-blob-as-current':
     'Vercel Blob was retired; Cloudflare R2 is the canonical object store. Do not instruct provisioning a Blob token or presenting Blob as current storage.',
   'supabase-as-current':
