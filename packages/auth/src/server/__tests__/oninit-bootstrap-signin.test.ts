@@ -1,7 +1,7 @@
 /**
  * Fresh Unlicensed Self-Host Bootstrap → Sign-In (PGlite)
  *
- * Reproduces GAP-430's Railway marketplace-template failure: a first admin
+ * Reproduces GAP-430's unlicensed self-host template failure: a first admin
  * seeded exactly the way `apps/admin/revealui.config.ts` onInit() seeds it
  * (via the collections engine's dynamic-SQL create path — the users
  * collection has no typed `create` handler in
@@ -108,7 +108,7 @@ describe('onInit bootstrap admin → signIn (PGlite, fresh unlicensed self-host)
   });
 
   it('signs in successfully when getStorage() resolves DatabaseStorage (production-shaped rate-limit/brute-force backend, not the test-only in-memory fallback)', async () => {
-    // A Free-tier Railway deploy runs with NODE_ENV=production and a real
+    // A Free-tier self-host deploy runs with NODE_ENV=production and a real
     // POSTGRES_URL, so getStorage() (packages/auth/src/server/storage/index.ts)
     // resolves DatabaseStorage, never InMemoryStorage. The previous test never
     // exercised that path (POSTGRES_URL/DATABASE_URL are forced empty by this

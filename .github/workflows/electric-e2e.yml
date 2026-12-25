@@ -1,7 +1,7 @@
 name: Electric E2E
 
 # Runs against the deployed production admin when relevant paths change.
-# Requires live services (Electric on Railway + NeonDB) — uses production
+# Requires live services (Electric on Fly + NeonDB). Uses production
 # env vars injected as GitHub Actions secrets.
 #
 # NOT a required check until it accumulates ~10 green runs.

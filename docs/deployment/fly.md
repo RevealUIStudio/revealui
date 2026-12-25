@@ -18,7 +18,7 @@ latency on shape queries via the worker's Hono app surface).
 | Fly app | Purpose | Status |
 |---------|---------|--------|
 | `revealui-worker` | apps/server long-running subset (alerting, Yjs collab WS, agent-collab WS, terminal-ws Forge-gated, RVMarket executor flag-gated) | Phase 3 — live |
-| `revealui-electric` | ElectricSQL sync service, replicates from Neon | Phase 5 — Electric cutover from the retired Railway host (ADR 2026-05-18) |
+| `revealui-electric` | ElectricSQL sync service, replicates from Neon | Phase 5: ElectricSQL on Fly (ADR 2026-05-18) |
 | `revealui-license-signer` | Isolated license JWT mint (GAP-260 P4-2). Holds the signing private key. | P4-4 cutover |
 
 ## First deploy (one-time setup)

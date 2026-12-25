@@ -39,7 +39,7 @@ jobs:
           # Deploy to staging environment
           echo "Deploying to staging..."
           # Add your staging deployment commands here
-          # This could be Vercel, Railway, Render, etc.
+          # This could be a managed host (Vercel, Fly, Render, or similar).
           echo "Staging deployment would happen here"
 
   staging-performance-tests:

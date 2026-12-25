@@ -27,7 +27,6 @@
     "docs/security/CHANGE_MANAGEMENT_POLICY.md::supabase-as-current",
     "docs/security/INCIDENT_RESPONSE.md::supabase-as-current",
     "docs/security/INFORMATION_SECURITY_POLICY.md::supabase-as-current",
-    "docs/security/VENDOR_RISK_ASSESSMENTS.md::railway-as-current",
     "docs/security/VENDOR_RISK_ASSESSMENTS.md::supabase-as-current",
     "packages/mcp/README.md::supabase-as-current",
     "packages/mcp/configs/README.md::supabase-as-current",

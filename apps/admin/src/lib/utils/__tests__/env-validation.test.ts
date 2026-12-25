@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { validateRequiredEnvVars } from '../env-validation.js';
 
 /**
- * GAP-430/GAP-440: a fresh, unlicensed self-host deploy (e.g. the Railway
- * marketplace template) never uses Stripe checkout, cross-subdomain session
+ * GAP-430/GAP-440: a fresh, unlicensed self-host deploy never uses Stripe
+ * checkout, cross-subdomain session
  * cookies, or the Workspace-backed signup verification email — those are
  * hosted-SaaS-only concerns. Requiring their env vars in production blocked
  * a stranger's deploy from booting at all without SKIP_ENV_VALIDATION=true.
@@ -64,7 +64,7 @@ describe('validateRequiredEnvVars', () => {
       setCriticalRequiredVars();
       // Explicit Forge mode, no REVEALUI_LICENSE_PRIVATE_KEY, no
       // REVEALUI_FLEET_MODE — exactly the env shape of a stranger's fresh
-      // Railway deploy (REVEALUI_ALLOW_UNLICENSED_SELF_HOST is a separate,
+      // self-host deploy (REVEALUI_ALLOW_UNLICENSED_SELF_HOST is a separate,
       // license-enforcement-only flag checked in instrumentation.ts, not here).
 
       const result = validateRequiredEnvVars({ environment: 'production' });
