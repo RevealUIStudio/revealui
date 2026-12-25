@@ -216,7 +216,6 @@
     "validate:marketing-deploy-lockstep": "vitest run scripts/validate/__tests__/marketing-deploy-lockstep.test.ts && node --import tsx scripts/validate/marketing-deploy-lockstep.ts",
     "validate:stripe-catalog": "vitest run scripts/setup/__tests__/stripe-catalog.test.ts scripts/setup/__tests__/stripe-catalog-lockstep.test.ts",
     "validate:dockerfile-deps": "node --import tsx scripts/validate/dockerfile-deps-lockstep.ts",
-    "validate:railway-marketplace": "vitest run scripts/validate/__tests__/railway-marketplace-template.test.ts && node --import tsx scripts/validate/railway-marketplace-template.ts",
     "validate:vscode-marketplace": "vitest run scripts/validate/__tests__/vscode-marketplace-package.test.ts && node --import tsx scripts/validate/vscode-marketplace-package.ts",
     "package:vscode-plugin": "node --import tsx scripts/validate/vscode-marketplace-package.ts --pack",
     "validate:secret-paths": "vitest run scripts/sync/__tests__/secret-paths-lockstep.test.ts",
