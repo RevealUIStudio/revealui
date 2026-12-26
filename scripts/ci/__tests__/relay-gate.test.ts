@@ -317,10 +317,13 @@ describe('gate workflows never run pull request code with secrets', () => {
     expect(text.includes(['ref: $', '{{ github.event.workflow_run.head'].join(''))).toBe(false);
     expect(text).toContain(['ref: $', '{{ github.workflow_sha }}'].join(''));
     expect(text).toContain('persist-credentials: false');
-    // The leak scan publisher posts a commit status; the other gates post check runs.
+    // The leak scan publisher posts its check run with the gate publisher App
+    // token, so GITHUB_TOKEN stays read-only there. The other gates post with
+    // GITHUB_TOKEN and hold checks: write.
     if (name === 'Client / prospect name leak scan') {
-      expect(text).toContain('statuses: write');
-      expect(text.includes('checks: write')).toBe(false);
+      expect(text.includes('statuses: write')).toBe(false);
+      expect(text).toContain('permission-checks: write');
+      expect(text).toContain('steps.app-token.outputs.token');
     } else {
       expect(text).toContain('checks: write');
     }

@@ -209,7 +209,7 @@ describe('option A stage 2: App publish beside the unchanged 15368 publish', () 
   });
 });
 
-describe('the gate environment has exactly two consumers, both in the workflow_run file', () => {
+describe('the gate environment has exactly three consumers, all in workflow_run files', () => {
   it('is referenced only by the App opener and closer', () => {
     const consumers: string[] = [];
     for (const file of readdirSync(workflowsDir).filter((f) => /\.ya?ml$/.test(f))) {
@@ -227,6 +227,7 @@ describe('the gate environment has exactly two consumers, both in the workflow_r
       expect(preamble.includes(KEY_SECRET)).toBe(false);
     }
     expect(consumers).toEqual([
+      'check-client-leaks-publisher.yml#client-leak-scan',
       `security-review-gate.yml#${OPEN_JOB}`,
       `security-review-gate.yml#${CLOSE_JOB}`,
     ]);
