@@ -104,4 +104,40 @@ describe('refund and support leftover catalog copy', () => {
     expect(container.textContent ?? '').not.toContain('Skool buyer community');
     expect(screen.queryByRole('link', { name: 'Join Skool' })).toBeNull();
   });
+
+  it('renders support channels as labeled links without raw markdown or bare URLs', () => {
+    const { container } = render(<SupportPage />);
+    const text = container.textContent ?? '';
+    expect(text).not.toContain('**');
+    expect(text).not.toContain('https://github.com/RevealUIStudio/revealui/discussions');
+    expect(text).not.toContain('https://docs.revealui.com');
+
+    const docsLinks = screen.getAllByRole('link', { name: 'Documentation' });
+    const docsHrefs = docsLinks.map((link) => link.getAttribute('href'));
+    // The notice anchor keeps SITE.urls.docs. MarkdownText returns url.href, which
+    // adds a trailing slash on an origin-only URL.
+    expect(docsHrefs).toContain(SITE.urls.docs);
+    expect(docsHrefs).toContain(`${SITE.urls.docs}/`);
+    expect(
+      docsHrefs.every((href) => href === SITE.urls.docs || href === `${SITE.urls.docs}/`),
+    ).toBe(true);
+    const discussions = screen.getByRole('link', { name: 'GitHub Discussions' });
+    expect(discussions).toHaveAttribute(
+      'href',
+      'https://github.com/RevealUIStudio/revealui/discussions',
+    );
+    const issues = screen.getByRole('link', { name: 'GitHub Issues' });
+    expect(issues).toHaveAttribute('href', 'https://github.com/RevealUIStudio/revealui/issues');
+    // The notice already links /support-terms as a relative anchor, so match all
+    // 'Support terms' links and require the markdown one to carry the absolute URL.
+    const supportTermsHrefs = screen
+      .getAllByRole('link', { name: 'Support terms' })
+      .map((link) => link.getAttribute('href'));
+    expect(supportTermsHrefs).toContain('https://revealui.com/support-terms');
+    expect(screen.getByText('create-revealui').tagName).toBe('CODE');
+
+    const prose = container.querySelector('[data-slot="markdown-text"]');
+    expect(prose?.className).toContain('wrap-anywhere');
+    expect(prose?.className).toContain('break-words');
+  });
 });
