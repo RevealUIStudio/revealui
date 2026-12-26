@@ -15,16 +15,26 @@
 # Fork pull requests get a plain failure without a scan, so the check is
 # never an oracle for the pattern list.
 #
-# The result is published as a commit status with context exactly
-# "Client / prospect name leak scan" on the pull request head sha with
-# GITHUB_TOKEN, so it is reported by the GitHub Actions integration that the
-# ruleset requires. A check run created with GITHUB_TOKEN through the REST
-# API lands in the first GitHub Actions check suite on that sha, and GitHub
-# ignores check runs in a superseded suite, so a closed and reopened pull
-# request could leave the required check Expected. A commit status has no
-# check suite. The status is set to pending before any other step and always
-# set to its final state. It is success only when the scan step succeeded
-# for that exact head.
+# The result is published as a check run named exactly
+# "Client / prospect name leak scan" on the pull request head sha by the
+# dedicated gate publisher App (revealui-security-gate-publisher), the same
+# App that publishes the App leg of "Security review gate". A dedicated App
+# gets its own check suite, so the check is not trapped in a superseded
+# GitHub Actions suite after a pull request is closed and reopened, and the
+# ruleset can keep a strict source pin on that App. A commit status posted
+# with GITHUB_TOKEN did not satisfy the GitHub Actions (15368) source pin.
+# The check is opened as in_progress before any other step and is always
+# closed by its own id in this same job, so a rerun of failed jobs opens a
+# fresh check and closes that one. It is success only when the scan step
+# succeeded for that exact head.
+#
+# App key: this job references the security-gate-publisher environment to
+# read its private key. It runs only trusted default-branch scripts, never
+# pull request code, and the minted token is scoped to this repository with
+# checks write only. The App token is used only by the open and close steps;
+# resolve-relay-pr.mjs keeps using GITHUB_TOKEN. GITHUB_TOKEN gets no write
+# permission. If the environment, the App settings or the mint fails, no
+# check is opened or the in_progress check stays pending, which blocks.
 
 name: Client Name Leak Scan Publisher
 
@@ -42,7 +52,6 @@ permissions:
   contents: read
   # resolve-relay-pr.mjs reads the pull request through the API.
   pull-requests: read
-  statuses: write
 
 jobs:
   client-leak-scan:
@@ -50,6 +59,7 @@ jobs:
     if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment: security-gate-publisher
     steps:
       - name: Log scan provenance
         env:
@@ -81,12 +91,66 @@ jobs:
         with:
           node-version: '26.15.1'
 
-      - name: Set pending status on the exact head
+      - name: Confirm the environment admitted this run from test
+        env:
+          RUN_REF: ${{ github.ref }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          set -euo pipefail
+          # Reaching this step proves the environment did not refuse the job.
+          # The policy allows only test; anything else is a stop, never a
+          # reason to widen the policy.
+          echo "ref=$RUN_REF"
+          echo "workflow_ref=$WORKFLOW_REF"
+          if [ "$RUN_REF" != "refs/heads/test" ]; then
+            echo "::error::leak scan App job ran from $RUN_REF, expected refs/heads/test; stop and report"
+            exit 1
+          fi
+
+      - name: Require gate publisher configuration
+        env:
+          APP_ID: ${{ vars.SECURITY_GATE_APP_ID }}
+          APP_KEY: ${{ secrets.SECURITY_GATE_APP_PRIVATE_KEY }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          fail=0
+          if ! [[ "$APP_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::repository variable SECURITY_GATE_APP_ID must be the numeric gate App id"
+            fail=1
+          fi
+          if [ -z "$APP_KEY" ]; then
+            echo "::error::environment secret SECURITY_GATE_APP_PRIVATE_KEY is empty or missing in security-gate-publisher"
+            fail=1
+          fi
+          if ! [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::workflow_run head_sha is not a full sha"
+            fail=1
+          fi
+          if ! [[ "$WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::workflow_sha is not a full sha"
+            fail=1
+          fi
+          exit "$fail"
+
+      - name: Mint gate publisher App token (this repository, checks write only)
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.SECURITY_GATE_APP_ID }}
+          private-key: ${{ secrets.SECURITY_GATE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-checks: write
+
+      - name: Open check run as the App on the exact head
         id: open
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          EXPECT_APP_ID: ${{ vars.SECURITY_GATE_APP_ID }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: node scripts/ci/publish-check.mjs open --name "Client / prospect name leak scan" --sha "$HEAD_SHA" --publish status
+        run: node scripts/ci/publish-check.mjs open --name "Client / prospect name leak scan" --sha "$HEAD_SHA"
 
       - name: Resolve pull request from the relay run
         id: pr
@@ -137,12 +201,14 @@ jobs:
           echo "$msg" | tee "$RUNNER_TEMP/scan.log"
           exit "$rc"
 
-      - name: Set final status
+      - name: Close check run as the App
         if: always() && steps.open.conclusion == 'success'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          EXPECT_APP_ID: ${{ vars.SECURITY_GATE_APP_ID }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CHECK_ID: ${{ steps.open.outputs.check_id }}
           OUTCOME: ${{ steps.scan.outcome }}
         run: |
           node scripts/ci/publish-check.mjs close --name "Client / prospect name leak scan" --sha "$HEAD_SHA" \
-            --outcome "$OUTCOME" --summary-file "$RUNNER_TEMP/scan.log" --publish status
+            --outcome "$OUTCOME" --id "$CHECK_ID" --summary-file "$RUNNER_TEMP/scan.log"
