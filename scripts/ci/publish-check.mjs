@@ -23,6 +23,21 @@
  *         exactly "success"; this is checked first, so a failed opener is
  *         failure even on a skip base.
  *
+ *
+ * Optional --publish status (commit status mode, only for "Client / prospect
+ * name leak scan"): open and close POST to
+ * /repos/{owner}/{repo}/statuses/{sha} instead of the check-runs API. A check
+ * run created with GITHUB_TOKEN through the REST API lands in the first
+ * GitHub Actions check suite on that sha, and GitHub ignores check runs in a
+ * superseded suite, so a closed and reopened pull request can leave the
+ * required check "Expected" forever. A commit status has no check suite, is
+ * still reported by GitHub Actions, and satisfies the same required context.
+ * open posts state pending. close posts the close conclusion mapped to a
+ * status state (success and skipped are success, failure is failure). The
+ * description is the summary on one line, cut to 140 characters, and
+ * target_url is the workflow run URL. --id is ignored in this mode. Without
+ * --publish status the check run behavior is unchanged.
+ *
  * Env: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_SERVER_URL.
  *
  * Optional EXPECT_APP_ID: when set (gate publisher App leg), every check run
@@ -45,6 +60,10 @@ const ALLOWED_NAMES = new Set([
 ]);
 const SUMMARY_MAX = 60000;
 const APP_GATE_NAME = 'Security review gate';
+const STATUS_GATE_NAME = 'Client / prospect name leak scan';
+/** GitHub rejects a commit status description longer than 140 characters. */
+export const STATUS_DESCRIPTION_MAX = 140;
+const STATUS_PENDING_DESCRIPTION = 'Scan in progress.';
 
 /**
  * @param {string} outcome
@@ -93,7 +112,44 @@ export function parseArgs(argv) {
   if (flags.id !== undefined && flags.id !== '' && !/^[0-9]+$/.test(flags.id)) {
     throw new Error('check id must be numeric');
   }
+  if (flags.publish !== undefined && flags.publish !== 'status') {
+    throw new Error('--publish must be status when given');
+  }
+  if (flags.publish === 'status' && flags.name !== STATUS_GATE_NAME) {
+    throw new Error('--publish status is only for the Client / prospect name leak scan');
+  }
   return { mode, ...flags };
+}
+
+/**
+ * Commit status description: one line, at most 140 characters. A longer text
+ * is cut and ends with "...".
+ * @param {string} text
+ * @returns {string}
+ */
+export function statusDescription(text) {
+  const flat = String(text ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const chars = Array.from(flat);
+  if (chars.length <= STATUS_DESCRIPTION_MAX) return flat;
+  return `${chars
+    .slice(0, STATUS_DESCRIPTION_MAX - 3)
+    .join('')
+    .trimEnd()}...`;
+}
+
+/**
+ * Commit status state for a close conclusion. A skipped check run counts as
+ * passing for required checks, and commit statuses have no skipped state, so
+ * skipped maps to success. Anything unexpected maps to error, which blocks.
+ * @param {string} conclusion
+ * @returns {'success' | 'failure' | 'error'}
+ */
+export function statusStateFor(conclusion) {
+  if (conclusion === 'success' || conclusion === 'skipped') return 'success';
+  if (conclusion === 'failure') return 'failure';
+  return 'error';
 }
 
 /**
@@ -196,6 +252,43 @@ export async function run(argv, env = process.env) {
   }
   const api = `https://api.github.com/repos/${repo}/check-runs`;
   const detailsUrl = `${server}/${repo}/actions/runs/${runId}`;
+  if (args.publish === 'status') {
+    if (expected) throw new Error('--publish status cannot be combined with EXPECT_APP_ID');
+    const statusApi = `https://api.github.com/repos/${repo}/statuses/${args.sha}`;
+    const post = async (state, description) => {
+      const created = await send('POST', statusApi, token, {
+        state,
+        target_url: detailsUrl,
+        description: statusDescription(description),
+        context: args.name,
+      });
+      if (created?.context !== args.name || created?.state !== state) {
+        throw new Error('commit status response does not match the requested context and state');
+      }
+      return created;
+    };
+    if (args.mode === 'open') {
+      await post('pending', STATUS_PENDING_DESCRIPTION);
+      process.stdout.write(`opened ${args.name} on ${args.sha}: pending\n`);
+      return { mode: 'open', id: 0 };
+    }
+    const statusConclusion = closeConclusion({
+      outcome: args.outcome ?? '',
+      opened: args.opened,
+      resolveOutcome: args['resolve-outcome'],
+      base: args.base ?? '',
+      skipBases: args['skip-bases'] ?? '',
+    });
+    const statusFallback =
+      statusConclusion === 'skipped'
+        ? `Not evaluated for base ${args.base}.`
+        : `Gate step outcome: ${args.outcome || 'none'}; resolve outcome: ${args['resolve-outcome'] ?? 'n/a'}.`;
+    const statusSummary = readSummary(args['summary-file'] ?? '') || statusFallback;
+    const state = statusStateFor(statusConclusion);
+    await post(state, statusSummary);
+    process.stdout.write(`closed ${args.name} on ${args.sha}: ${statusConclusion} (status ${state})\n`);
+    return { mode: 'close', id: 0, conclusion: statusConclusion };
+  }
   if (args.mode === 'open') {
     const created = await send('POST', api, token, {
       name: args.name,

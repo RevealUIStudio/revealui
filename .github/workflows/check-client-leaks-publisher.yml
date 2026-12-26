@@ -15,11 +15,16 @@
 # Fork pull requests get a plain failure without a scan, so the check is
 # never an oracle for the pattern list.
 #
-# The result is published as a check run named exactly "Client / prospect
-# name leak scan" on the pull request head sha with GITHUB_TOKEN, so it
-# belongs to the GitHub Actions integration that the ruleset requires. The
-# check is opened before any other step and always closed. It is success
-# only when the scan step succeeded for that exact head.
+# The result is published as a commit status with context exactly
+# "Client / prospect name leak scan" on the pull request head sha with
+# GITHUB_TOKEN, so it is reported by the GitHub Actions integration that the
+# ruleset requires. A check run created with GITHUB_TOKEN through the REST
+# API lands in the first GitHub Actions check suite on that sha, and GitHub
+# ignores check runs in a superseded suite, so a closed and reopened pull
+# request could leave the required check Expected. A commit status has no
+# check suite. The status is set to pending before any other step and always
+# set to its final state. It is success only when the scan step succeeded
+# for that exact head.
 
 name: Client Name Leak Scan Publisher
 
@@ -37,7 +42,7 @@ permissions:
   contents: read
   # resolve-relay-pr.mjs reads the pull request through the API.
   pull-requests: read
-  checks: write
+  statuses: write
 
 jobs:
   client-leak-scan:
@@ -76,12 +81,12 @@ jobs:
         with:
           node-version: '26.15.1'
 
-      - name: Open check run on the exact head
+      - name: Set pending status on the exact head
         id: open
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: node scripts/ci/publish-check.mjs open --name "Client / prospect name leak scan" --sha "$HEAD_SHA"
+        run: node scripts/ci/publish-check.mjs open --name "Client / prospect name leak scan" --sha "$HEAD_SHA" --publish status
 
       - name: Resolve pull request from the relay run
         id: pr
@@ -132,13 +137,12 @@ jobs:
           echo "$msg" | tee "$RUNNER_TEMP/scan.log"
           exit "$rc"
 
-      - name: Close check run
+      - name: Set final status
         if: always() && steps.open.conclusion == 'success'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-          CHECK_ID: ${{ steps.open.outputs.check_id }}
           OUTCOME: ${{ steps.scan.outcome }}
         run: |
           node scripts/ci/publish-check.mjs close --name "Client / prospect name leak scan" --sha "$HEAD_SHA" \
-            --outcome "$OUTCOME" --id "$CHECK_ID" --summary-file "$RUNNER_TEMP/scan.log"
+            --outcome "$OUTCOME" --summary-file "$RUNNER_TEMP/scan.log" --publish status
