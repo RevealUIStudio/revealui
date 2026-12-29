@@ -69,6 +69,40 @@ export default function SecuritySettingsPage() {
   );
 }
 
+function SectionLoadError({
+  message,
+  retryLabel,
+  onRetry,
+}: {
+  message: string;
+  retryLabel: string;
+  onRetry: () => Promise<void>;
+}) {
+  const [retrying, setRetrying] = useState(false);
+  return (
+    <div
+      role="alert"
+      className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm text-error"
+    >
+      <p>{message}</p>
+      <Button
+        type="button"
+        appearance="outline"
+        variant="neutral"
+        size="sm"
+        aria-label={retryLabel}
+        disabled={retrying}
+        onClick={() => {
+          setRetrying(true);
+          void onRetry().finally(() => setRetrying(false));
+        }}
+      >
+        {retrying ? 'Retrying...' : 'Retry'}
+      </Button>
+    </div>
+  );
+}
+
 // =============================================================================
 // Content component
 // =============================================================================
@@ -118,42 +152,62 @@ function SecuritySettingsContent() {
   // ---------------------------------------------------------------------------
   // Data fetching
   // ---------------------------------------------------------------------------
+  const [mfaLoadFailed, setMfaLoadFailed] = useState(false);
+  const [passkeysLoadFailed, setPasskeysLoadFailed] = useState(false);
+  const [sessionsLoadFailed, setSessionsLoadFailed] = useState(false);
+  const loadRequests = useRef({ mfa: 0, passkeys: 0, sessions: 0 });
+
   const fetchMFAStatus = useCallback(async () => {
+    const request = ++loadRequests.current.mfa;
     try {
       const res = await fetch('/api/auth/mfa/status', { credentials: 'include' });
-      if (res.ok) {
-        const data = (await res.json()) as MFAStatus;
-        setMfaStatus(data);
+      if (!res.ok) throw new Error('Two-factor status request failed');
+      const data = (await res.json()) as MFAStatus;
+      if (!data || typeof data.enabled !== 'boolean') {
+        throw new Error('Two-factor status response invalid');
       }
+      if (request !== loadRequests.current.mfa) return;
+      setMfaStatus(data);
+      setMfaLoadFailed(false);
     } catch {
-      // Silently fail  -  status will show as loading
+      if (request === loadRequests.current.mfa) setMfaLoadFailed(true);
     }
   }, []);
 
   const fetchPasskeys = useCallback(async () => {
+    const request = ++loadRequests.current.passkeys;
     try {
       const res = await fetch('/api/auth/passkey/list', { credentials: 'include' });
-      if (res.ok) {
-        const data = (await res.json()) as { passkeys: Passkey[] };
-        setPasskeys(data.passkeys);
+      if (!res.ok) throw new Error('Passkey list request failed');
+      const data = (await res.json()) as { passkeys: Passkey[] };
+      if (!(data && Array.isArray(data.passkeys))) {
+        throw new Error('Passkey list response invalid');
       }
+      if (request !== loadRequests.current.passkeys) return;
+      setPasskeys(data.passkeys);
+      setPasskeysLoadFailed(false);
     } catch {
-      // Silently fail
+      if (request === loadRequests.current.passkeys) setPasskeysLoadFailed(true);
     }
   }, []);
 
   const fetchSessions = useCallback(async () => {
+    const request = ++loadRequests.current.sessions;
     try {
       const res = await fetch('/api/auth/sessions', { credentials: 'include' });
-      if (res.ok) {
-        const data = (await res.json()) as {
-          currentSessionId: string;
-          sessions: ActiveSession[];
-        };
-        setActiveSessions(data.sessions.sort((a, b) => (a.isCurrent ? -1 : b.isCurrent ? 1 : 0)));
+      if (!res.ok) throw new Error('Session list request failed');
+      const data = (await res.json()) as {
+        currentSessionId: string;
+        sessions: ActiveSession[];
+      };
+      if (!(data && Array.isArray(data.sessions))) {
+        throw new Error('Session list response invalid');
       }
+      if (request !== loadRequests.current.sessions) return;
+      setActiveSessions(data.sessions.sort((a, b) => (a.isCurrent ? -1 : b.isCurrent ? 1 : 0)));
+      setSessionsLoadFailed(false);
     } catch {
-      // Silently fail  -  non-critical
+      if (request === loadRequests.current.sessions) setSessionsLoadFailed(true);
     }
   }, []);
 
@@ -463,7 +517,7 @@ function SecuritySettingsContent() {
                 <h1 className="text-base font-semibold text-foreground">
                   Two-Factor Authentication
                 </h1>
-                {mfaStatus && (
+                {mfaStatus && !mfaLoadFailed && (
                   <span
                     className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${
                       mfaStatus.enabled
@@ -484,9 +538,16 @@ function SecuritySettingsContent() {
                 Add an extra layer of security by requiring a one-time code from your authenticator
                 app.
               </p>
+              {mfaLoadFailed && (
+                <SectionLoadError
+                  message="Could not load two-factor authentication settings."
+                  retryLabel="Retry loading two-factor authentication settings"
+                  onRetry={fetchMFAStatus}
+                />
+              )}
 
               {/* Setup flow */}
-              {setupData && (
+              {setupData && !mfaLoadFailed && (
                 <div className="mt-5 space-y-4">
                   {/* OTP URI */}
                   <div>
@@ -561,7 +622,7 @@ function SecuritySettingsContent() {
               )}
 
               {/* Actions when not in setup flow */}
-              {!setupData && (
+              {!(setupData || mfaLoadFailed) && (
                 <div className="mt-5">
                   {mfaStatus && !mfaStatus.enabled && (
                     <Button
@@ -680,17 +741,26 @@ function SecuritySettingsContent() {
             <div className="mb-6 rounded-xl border border-border bg-card p-5">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-semibold text-foreground">Passkeys</h2>
-                <span className="text-xs text-muted-foreground">
-                  {passkeys.length} of {MAX_PASSKEYS} passkeys
-                </span>
+                {!passkeysLoadFailed && (
+                  <span className="text-xs text-muted-foreground">
+                    {passkeys.length} of {MAX_PASSKEYS} passkeys
+                  </span>
+                )}
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
                 Passkeys let you sign in securely without a password using biometrics or a security
                 key.
               </p>
+              {passkeysLoadFailed && (
+                <SectionLoadError
+                  message="Could not load your passkeys."
+                  retryLabel="Retry loading passkeys"
+                  onRetry={fetchPasskeys}
+                />
+              )}
 
               {/* Passkey list */}
-              {passkeys.length > 0 && (
+              {!passkeysLoadFailed && passkeys.length > 0 && (
                 <div className="mt-5 space-y-3">
                   {passkeys.map((passkey) => (
                     <div
@@ -704,6 +774,7 @@ function SecuritySettingsContent() {
                             <div className="flex gap-1.5">
                               <Input
                                 type="text"
+                                aria-label="Passkey name"
                                 value={renameValue}
                                 onChange={(e) => setRenameValue(e.target.value)}
                                 onKeyDown={(e) => {
@@ -787,13 +858,15 @@ function SecuritySettingsContent() {
                     variant="neutral"
                     size="sm"
                     onClick={() => void handleAddPasskey()}
-                    disabled={passkeyLoading || passkeys.length >= MAX_PASSKEYS}
+                    disabled={
+                      passkeyLoading || passkeysLoadFailed || passkeys.length >= MAX_PASSKEYS
+                    }
                     className="text-xs"
                   >
                     {passkeyLoading ? 'Adding...' : 'Add passkey'}
                   </Button>
                 )}
-                {passkeys.length >= MAX_PASSKEYS && (
+                {!passkeysLoadFailed && passkeys.length >= MAX_PASSKEYS && (
                   <p className="mt-2 text-xs text-warning-foreground/80">
                     Maximum number of passkeys reached. Remove one to add another.
                   </p>
@@ -818,9 +891,11 @@ function SecuritySettingsContent() {
                       mfaStatus?.backupCodesRemaining ? 'text-foreground' : 'text-muted-foreground'
                     }
                   >
-                    {mfaStatus?.enabled
-                      ? (mfaStatus.backupCodesRemaining ?? 'Unknown')
-                      : 'N/A  -  2FA not enabled'}
+                    {mfaLoadFailed
+                      ? 'Unknown'
+                      : mfaStatus?.enabled
+                        ? (mfaStatus.backupCodesRemaining ?? 'Unknown')
+                        : 'N/A  -  2FA not enabled'}
                   </span>
                 </div>
                 <div className="flex justify-between">
@@ -846,7 +921,13 @@ function SecuritySettingsContent() {
                 Devices and browsers currently signed in to your account.
               </p>
 
-              {activeSessions.length === 0 ? (
+              {sessionsLoadFailed ? (
+                <SectionLoadError
+                  message="Could not load your active sessions."
+                  retryLabel="Retry loading active sessions"
+                  onRetry={fetchSessions}
+                />
+              ) : activeSessions.length === 0 ? (
                 <p className="mt-4 text-sm text-muted-foreground">No other sessions found.</p>
               ) : (
                 <div className="mt-5 space-y-3">
@@ -892,7 +973,7 @@ function SecuritySettingsContent() {
                 </div>
               )}
 
-              {activeSessions.filter((s) => !s.isCurrent).length > 1 && (
+              {!sessionsLoadFailed && activeSessions.filter((s) => !s.isCurrent).length > 1 && (
                 <Button
                   type="button"
                   appearance="link"
