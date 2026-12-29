@@ -501,8 +501,8 @@ function BillingContent() {
             <CardTitle>Team Seats</CardTitle>
             <CardDescription>
               {seats.max === null
-                ? 'Unlimited members (Enterprise tier).'
-                : `${seats.max.toLocaleString()} member seats included on the ${TIER_LABELS[seats.tier]} tier.`}
+                ? 'Unlimited team seats.'
+                : `${seats.max.toLocaleString()} team seats included on the ${TIER_LABELS[seats.tier]} tier.`}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">

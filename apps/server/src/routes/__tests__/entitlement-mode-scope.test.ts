@@ -206,7 +206,13 @@ describe('Entitlement middleware — mode-scoped reader (GAP-266 Track B)', () =
       // waiting for the sweep-grace-periods cron to flip the row.
       expect(body.tier).toBe('free');
       expect(body.features).toEqual({});
-      expect(body.limits).toEqual({});
+      // Paid limits are gone; only the current Free limits remain.
+      expect(body.limits).toEqual({
+        maxSites: 3,
+        maxRootDomains: 1,
+        maxSubdomains: 2,
+        maxPages: 10,
+      });
       // The raw status is still surfaced so the request-time license gate can 403.
       expect(body.subscriptionStatus).toBe('past_due');
     });

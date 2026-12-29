@@ -393,6 +393,13 @@
       "when": 1797116369250,
       "tag": "0055_crm_mvp_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798500000000,
+      "tag": "0056_unlimited_team_seats",
+      "breakpoints": true
     }
   ]
 }

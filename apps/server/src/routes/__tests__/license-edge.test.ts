@@ -319,7 +319,7 @@ describe('POST /generate  -  admin key not configured', () => {
 // ---------------------------------------------------------------------------
 
 describe('POST /verify  -  custom maxSites/maxUsers from JWT payload', () => {
-  it('uses maxSites from JWT payload when present (not fallback 5)', async () => {
+  it('upgrades legacy maxSites and maxUsers claims to current plan limits', async () => {
     mockedValidate.mockResolvedValue({
       tier: 'pro',
       customerId: 'cus_abc',
@@ -332,9 +332,17 @@ describe('POST /verify  -  custom maxSites/maxUsers from JWT payload', () => {
     const res = await app.request('/verify', post({ licenseKey: 'valid.tok' }));
     const body = (await res.json()) as Record<string, unknown>;
 
-    // Route: defaultMaxSites = payload.tier === 'enterprise' ? null : (payload.maxSites ?? 5)
-    expect(body.maxSites).toBe(3);
-    expect(body.maxUsers).toBe(10);
+    // Existing keys remain valid and receive the current Pro limits.
+    expect(body.valid).toBe(true);
+    expect(body.maxSites).toBeNull();
+    expect(body.maxUsers).toBeNull();
+    expect(body.limits).toMatchObject({
+      rootDomains: 1,
+      subdomains: null,
+      pages: null,
+      teamSeats: null,
+      extraRootDomainsAllowed: false,
+    });
   });
 });
 

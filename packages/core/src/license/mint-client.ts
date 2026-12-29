@@ -23,7 +23,7 @@
  */
 
 import { createHmac } from 'node:crypto';
-import { perpetualMaxSitesForTier } from '@revealui/contracts';
+import { checkNewLicenseDomains, perpetualMaxSitesForTier } from '@revealui/contracts';
 import { generateLicenseKey, readPemEnv, validateLicenseKey } from '../license.js';
 
 export const SIGNER_TIMESTAMP_HEADER = 'x-revealui-signer-timestamp';
@@ -41,6 +41,9 @@ export type MintLicensePayload = {
   domains?: string[];
   maxSites?: number;
   maxUsers?: number;
+  /** Extra root domains purchased for Owner Edition, Pilot, or Launch. */
+  extraRootDomains?: number;
+  plan?: 'pilot' | 'launch';
   perpetual?: boolean;
   jti?: string;
   /**
@@ -138,10 +141,26 @@ export function signMintRequest(
 }
 
 /**
- * GAP-448: perpetual Agency (tier max) must bake maxSites 10 on the JWT.
- * Callers may still pass maxSites explicitly (wins). Subscription mints leave
- * maxSites unset so runtime TIER_LIMITS apply.
+ * Retired perpetual Agency (tier max) keeps maxSites 10 on the JWT.
+ * New Owner Edition and subscription mints omit caps by default; runtime
+ * limits come from the plan. Explicit legacy claims are preserved for retries
+ * of earlier operations and do not reduce current entitlements.
  */
+export { checkNewLicenseDomains, MAX_EXTRA_ROOT_DOMAINS } from '@revealui/contracts';
+
+export class LicenseMintPlanError extends Error {
+  readonly code = 'license_mint_plan' as const;
+  constructor(message: string) {
+    super(message);
+    this.name = 'LicenseMintPlanError';
+  }
+}
+
+function assertMintPlan(input: MintLicensePayload, retainedDomains?: readonly string[]): void {
+  const error = checkNewLicenseDomains(input, retainedDomains);
+  if (error) throw new LicenseMintPlanError(error);
+}
+
 export function withPerpetualSiteCaps(input: MintLicensePayload): MintLicensePayload {
   if (!input.perpetual || input.maxSites !== undefined) {
     return input;
@@ -153,7 +172,10 @@ export function withPerpetualSiteCaps(input: MintLicensePayload): MintLicensePay
   return { ...input, maxSites };
 }
 
-function buildMintBody(input: MintLicensePayload): Record<string, unknown> {
+function buildMintBody(
+  input: MintLicensePayload,
+  retainedDomains?: readonly string[],
+): Record<string, unknown> {
   const normalized = withPerpetualSiteCaps(input);
   const body: Record<string, unknown> = {
     tier: normalized.tier,
@@ -162,6 +184,11 @@ function buildMintBody(input: MintLicensePayload): Record<string, unknown> {
   if (normalized.domains !== undefined) body.domains = normalized.domains;
   if (normalized.maxSites !== undefined) body.maxSites = normalized.maxSites;
   if (normalized.maxUsers !== undefined) body.maxUsers = normalized.maxUsers;
+  if (normalized.extraRootDomains !== undefined) {
+    body.extraRootDomains = normalized.extraRootDomains;
+  }
+  if (normalized.plan !== undefined) body.plan = normalized.plan;
+  if (retainedDomains !== undefined) body.retainedDomains = [...retainedDomains];
   if (normalized.perpetual !== undefined) body.perpetual = normalized.perpetual;
   if (normalized.jti !== undefined) body.jti = normalized.jti;
   if (normalized.expiresInSeconds !== undefined) {
@@ -206,6 +233,7 @@ async function mintViaSigner(
   input: MintLicensePayload,
   env: MintEnv,
   fetchImpl: typeof fetch,
+  retainedDomains?: readonly string[],
 ): Promise<string> {
   const baseUrl = env.REVEALUI_LICENSE_SIGNER_URL?.trim() ?? '';
   const secret = env.REVEALUI_SIGNER_INVOKE_SECRET?.trim() ?? '';
@@ -213,7 +241,7 @@ async function mintViaSigner(
     throw new LicenseMintConfigError(mintConfigMissingMessage(env));
   }
 
-  const bodyObj = buildMintBody(input);
+  const bodyObj = buildMintBody(input, retainedDomains);
   const bodyText = JSON.stringify(bodyObj);
   const ts = Math.floor(Date.now() / 1000);
   const signature = signMintRequest(secret, 'POST', SIGNER_MINT_PATH, bodyText, ts);
@@ -339,6 +367,8 @@ async function mintLocal(input: MintLicensePayload, env: MintEnv): Promise<strin
 
 export type MintLicenseKeyOptions = {
   env?: MintEnv;
+  /** Domains from a verified prior license, set only for a trusted rotation. Never signed. */
+  retainedDomains?: readonly string[];
   /** Inject for tests; defaults to global fetch. */
   fetch?: typeof fetch;
 };
@@ -354,6 +384,7 @@ export async function mintLicenseKey(
   const env = options.env ?? process.env;
   const fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis);
   const normalized = withPerpetualSiteCaps(input);
+  assertMintPlan(normalized, options.retainedDomains);
 
   // Hosted online mint never uses the local private-key path, even when the
   // key is still present in env during migration.
@@ -361,7 +392,12 @@ export async function mintLicenseKey(
     throw new LicenseMintConfigError(mintConfigMissingMessage(env));
   }
   if (isSignViaSigner(env) || isExplicitHostedMintMode(env)) {
-    return mintViaSigner(normalized, env, fetchImpl);
+    return mintViaSigner(
+      normalized,
+      env,
+      fetchImpl,
+      checkNewLicenseDomains(normalized) ? options.retainedDomains : undefined,
+    );
   }
   return mintLocal(normalized, env);
 }

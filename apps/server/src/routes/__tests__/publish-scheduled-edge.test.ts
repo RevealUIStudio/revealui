@@ -26,6 +26,16 @@ vi.mock('drizzle-orm', async (importOriginal: <T>() => Promise<T>) => {
 });
 
 import { getClient } from '@revealui/db/client';
+
+// Plan enforcement has its own database-backed tests; this suite mocks every query.
+vi.mock('../../lib/content-plan-limits.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/content-plan-limits.js')>()),
+  assertSiteWithinPlan: vi.fn(async () => {}),
+  assertPageWithinPlan: vi.fn(async () => {}),
+  assertRestoredSitePagesWithinPlan: vi.fn(async () => {}),
+  assertPublishingSessionWithinPlan: vi.fn(async () => {}),
+}));
+
 import publishApp from '../cron/publish-scheduled.js';
 
 const mockedGetClient = vi.mocked(getClient);

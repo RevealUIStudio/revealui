@@ -8,12 +8,14 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { decodeJwt, decodeProtectedHeader, importPKCS8, SignJWT } from 'jose';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { MAX_EXTRA_ROOT_DOMAINS, mintLicenseKey } from '../license/mint-client.js';
 import {
   computeKeyId,
   configureGracePeriods,
   configureLicenseCache,
   DEFAULT_MANUAL_MINT_DAYS,
   generateLicenseKey,
+  getCurrentPlanLimits,
   getCurrentTier,
   getGraceConfig,
   getLicensePayload,
@@ -464,13 +466,13 @@ describe('isLicensed', () => {
 
 describe('getMaxSites', () => {
   const tiers: Array<{ tier: LicenseTier; expected: number }> = [
-    { tier: 'pro', expected: 5 },
-    { tier: 'max', expected: 15 },
+    { tier: 'pro', expected: Infinity },
+    { tier: 'max', expected: Infinity },
     { tier: 'enterprise', expected: Infinity },
   ];
 
   it('returns 1 for free tier', () => {
-    expect(getMaxSites()).toBe(1);
+    expect(getMaxSites()).toBe(3);
   });
 
   for (const { tier, expected } of tiers) {
@@ -493,13 +495,13 @@ describe('getMaxSites', () => {
     process.env.REVEALUI_LICENSE_PUBLIC_KEY = publicKeyPem;
     await initializeLicense();
 
-    expect(getMaxSites()).toBe(10);
+    expect(getMaxSites()).toBe(Infinity);
   });
 });
 
 describe('getMaxUsers', () => {
   it('returns 3 for free tier', () => {
-    expect(getMaxUsers()).toBe(3);
+    expect(getMaxUsers()).toBe(Infinity);
   });
 
   it('returns 25 for pro tier (default)', async () => {
@@ -508,7 +510,7 @@ describe('getMaxUsers', () => {
     process.env.REVEALUI_LICENSE_PUBLIC_KEY = publicKeyPem;
     await initializeLicense();
 
-    expect(getMaxUsers()).toBe(25);
+    expect(getMaxUsers()).toBe(Infinity);
   });
 
   it('returns custom maxUsers when set', async () => {
@@ -520,7 +522,7 @@ describe('getMaxUsers', () => {
     process.env.REVEALUI_LICENSE_PUBLIC_KEY = publicKeyPem;
     await initializeLicense();
 
-    expect(getMaxUsers()).toBe(50);
+    expect(getMaxUsers()).toBe(Infinity);
   });
 
   it('returns Infinity for enterprise', async () => {
@@ -533,6 +535,86 @@ describe('getMaxUsers', () => {
     await initializeLicense();
 
     expect(getMaxUsers()).toBe(Infinity);
+  });
+});
+
+describe('legacy and new plan license claims', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('accepts an already-issued perpetual key and grants current entitlements', async () => {
+    const jwt = await generateLicenseKey(
+      {
+        tier: 'pro',
+        customerId: 'legacy-owner',
+        perpetual: true,
+        maxSites: 15,
+        maxUsers: 25,
+        domains: ['acme.com'],
+      },
+      privateKeyPem,
+      null,
+    );
+    process.env.REVEALUI_LICENSE_KEY = jwt;
+    process.env.REVEALUI_LICENSE_PUBLIC_KEY = publicKeyPem;
+    await initializeLicense();
+    vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', 'forge');
+    expect(getCurrentPlanLimits()).toMatchObject({
+      rootDomains: 1,
+      subdomains: null,
+      pages: null,
+      teamSeats: null,
+      extraRootDomainsAllowed: true,
+    });
+    expect(getMaxUsers()).toBe(Infinity);
+    expect(getMaxAgentTasks()).toBe(Infinity);
+    vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', 'hosted');
+    expect(getMaxAgentTasks()).toBe(10_000);
+  });
+
+  it('mints and verifies extra root domains for Owner Edition only', async () => {
+    const env = {
+      REVEALUI_DEPLOYMENT_MODE: 'forge',
+      REVEALUI_LICENSE_PRIVATE_KEY: privateKeyPem,
+      REVEALUI_LICENSE_PUBLIC_KEY: publicKeyPem,
+    };
+    const owner = await mintLicenseKey(
+      {
+        tier: 'pro',
+        customerId: 'owner',
+        perpetual: true,
+        extraRootDomains: 2,
+        expiresInSeconds: null,
+      },
+      { env },
+    );
+    expect(await validateLicenseKey(owner, publicKeyPem)).toMatchObject({ extraRootDomains: 2 });
+    await expect(
+      mintLicenseKey({ tier: 'pro', customerId: 'pro', extraRootDomains: 1 }, { env }),
+    ).rejects.toThrow('Pro includes 1 root domain');
+  });
+
+  it('verifies extra root domains up to the cap and rejects signed keys over it', async () => {
+    const sign = (extraRootDomains: number) =>
+      generateLicenseKey(
+        { tier: 'pro', customerId: 'owner', perpetual: true, extraRootDomains },
+        privateKeyPem,
+        null,
+      );
+    expect(
+      await validateLicenseKey(await sign(MAX_EXTRA_ROOT_DOMAINS), publicKeyPem),
+    ).toMatchObject({ extraRootDomains: MAX_EXTRA_ROOT_DOMAINS });
+    const over = await sign(MAX_EXTRA_ROOT_DOMAINS + 1);
+    expect(await validateLicenseKey(over, publicKeyPem)).toBeNull();
+    expect(await validateLicenseKeyForRefresh(over, publicKeyPem, 'owner')).toBeNull();
+  });
+
+  it('gives Free self-hosted deployments unlimited agent tasks', async () => {
+    await initializeLicense();
+    vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', 'forge');
+    expect(getMaxAgentTasks()).toBe(Infinity);
+    expect(getCurrentPlanLimits()).toMatchObject({ rootDomains: 1, subdomains: 2, pages: 10 });
   });
 });
 

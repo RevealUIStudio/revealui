@@ -13,10 +13,15 @@ import {
 } from '@revealui/contracts/entities';
 import { getExplicitDeploymentMode } from '@revealui/core/deployment-mode';
 import { cleanupVectorDataForSite } from '@revealui/db/cleanup';
+import type { Database } from '@revealui/db/client';
 import * as siteQueries from '@revealui/db/queries/sites';
 import { createRoute, OpenAPIHono, z } from '@revealui/openapi';
 import { isPlatformSuperAdmin } from '@revealui/utils/validation';
 import { HTTPException } from 'hono/http-exception';
+import {
+  assertRestoredSitePagesWithinPlan,
+  assertSiteWithinPlan,
+} from '../../lib/content-plan-limits.js';
 import { asNonEmptyTuple } from '../../lib/type-guards.js';
 import { noStoreCacheMiddleware } from '../../middleware/cache-control.js';
 import {
@@ -35,6 +40,11 @@ export async function validateSiteCreation(
   userId: string,
   body: z.infer<typeof SiteCreateSchema>,
 ): Promise<void> {
+  if (body.domain && body.settings?.consultation) {
+    throw new HTTPException(400, {
+      message: 'Consultation domains are assigned by Studio fulfillment',
+    });
+  }
   if (body.settings?.consultation) {
     const actor = await siteQueries.getSiteContentActor(db, userId);
     if (!isPlatformSuperAdmin(actor)) {
@@ -50,6 +60,50 @@ export async function validateSiteCreation(
       throw new HTTPException(404, { message: 'Verified active buyer not found' });
     }
   }
+}
+
+/** Shared update check for direct and batch requests. */
+export async function prepareSiteUpdate(
+  db: Database,
+  existing: NonNullable<Awaited<ReturnType<typeof siteQueries.getSiteById>>>,
+  patch: z.infer<typeof SitePatchSchema>,
+): Promise<Omit<z.infer<typeof SitePatchSchema>, 'domain'> & { settings?: unknown }> {
+  const { domain, ...rest } = patch;
+  const currentSettings =
+    existing.settings && typeof existing.settings === 'object' && !Array.isArray(existing.settings)
+      ? (existing.settings as Record<string, unknown>)
+      : {};
+
+  let settings: Record<string, unknown> | undefined;
+  if (domain !== undefined) {
+    if ('consultation' in currentSettings) {
+      throw new siteQueries.SiteMutationProtectedError(
+        'Consultation owner, audience and settings require their maintained owner.',
+      );
+    }
+    if (domain === null) {
+      const { domain: _removed, ...remaining } = currentSettings;
+      settings = remaining;
+    } else {
+      settings = { ...currentSettings, domain };
+    }
+  }
+
+  const restoring =
+    existing.status === 'archived' && rest.status !== undefined && rest.status !== 'archived';
+  const changingDomain =
+    settings !== undefined && (settings.domain ?? null) !== (currentSettings.domain ?? null);
+  if (restoring || changingDomain) {
+    await assertSiteWithinPlan(db, existing.ownerId, {
+      id: existing.id,
+      settings: settings ?? existing.settings,
+      status: rest.status ?? existing.status,
+    });
+  }
+  if (restoring) {
+    await assertRestoredSitePagesWithinPlan(db, existing.id, existing.ownerId);
+  }
+  return settings !== undefined ? { ...rest, settings } : rest;
 }
 
 const app = new OpenAPIHono<{ Variables: ContentVariables }>();
@@ -201,10 +255,17 @@ app.openapi(
     if (!user) throw new HTTPException(401, { message: 'Authentication required' });
     const body = c.req.valid('json');
     await validateSiteCreation(db, user.id, body);
+    const { domain, ...input } = body;
+    const settings = domain ? { ...input.settings, domain } : input.settings;
+    await assertSiteWithinPlan(db as unknown as Database, user.id, {
+      settings,
+      status: input.status,
+    });
     const site = await siteQueries.createSite(db, {
       id: crypto.randomUUID(),
       ownerId: user.id,
-      ...body,
+      ...input,
+      ...(domain ? { settings } : {}),
     });
     if (!site)
       throw new HTTPException(409, {
@@ -303,7 +364,8 @@ app.openapi(
     }
     let site: Awaited<ReturnType<typeof siteQueries.updateSite>>;
     try {
-      site = await siteQueries.updateSite(db, id, body);
+      const update = await prepareSiteUpdate(db as unknown as Database, existing, body);
+      site = await siteQueries.updateSite(db, id, update);
     } catch (error) {
       if (error instanceof siteQueries.SiteMutationProtectedError)
         throw new HTTPException(409, { message: error.message });

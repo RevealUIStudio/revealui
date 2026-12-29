@@ -12,6 +12,7 @@ import {
   type PlatformOperatorUserView,
 } from '@revealui/auth/platform-operator';
 import { getConfiguredStripeMode } from '@revealui/config/stripe-mode';
+import { detectDeploymentMode, getExplicitDeploymentMode } from '@revealui/core/deployment-mode';
 import { getFeaturesForTier } from '@revealui/core/features';
 import { logger } from '@revealui/core/observability/logger';
 import { getClient } from '@revealui/db';
@@ -20,6 +21,7 @@ import { and, eq } from 'drizzle-orm';
 import type { MiddlewareHandler } from 'hono';
 import { isHostedEntitlementUsable } from '../lib/hosted-entitlement.js';
 import { resolveActiveMembership } from '../lib/resolve-membership.js';
+import { effectiveStoredLimits, type HostedTierLimits } from '../lib/tier-limits.js';
 
 export interface EntitlementContext {
   userId: string | null;
@@ -34,11 +36,7 @@ export interface EntitlementContext {
   graceUntil: Date | null;
   tier: 'free' | 'pro' | 'max' | 'enterprise';
   features: Record<string, boolean>;
-  limits: {
-    maxSites?: number;
-    maxUsers?: number;
-    maxAgentTasks?: number;
-  };
+  limits: HostedTierLimits;
   resolvedAt: Date;
 }
 
@@ -118,6 +116,7 @@ export const entitlementMiddleware = (): MiddlewareHandler => {
         graceUntil: accountEntitlements.graceUntil,
         features: accountEntitlements.features,
         limits: accountEntitlements.limits,
+        source: accountEntitlements.source,
         cogsBreakerTrippedAt: accountEntitlements.cogsBreakerTrippedAt,
       })
       .from(accountEntitlements)
@@ -139,8 +138,34 @@ export const entitlementMiddleware = (): MiddlewareHandler => {
     const effectiveTier: EntitlementContext['tier'] = unavailable ? 'free' : rawTier;
 
     const cogsTripped = effectiveTier === 'free' && entitlement?.cogsBreakerTrippedAt != null;
-    const baseLimits = unavailable ? {} : (entitlement?.limits ?? {});
-    const limits = cogsTripped ? { ...baseLimits, maxAgentTasks: 0 } : baseLimits;
+    let baseLimits: HostedTierLimits =
+      unavailable && entitlement ? effectiveStoredLimits('free', {}) : {};
+    if (!unavailable && entitlement) {
+      baseLimits = effectiveStoredLimits(effectiveTier, entitlement.limits);
+      // Forge sync derives these domain limits from the verified license,
+      // which may include purchased extra root domains or a legacy grant.
+      if (
+        detectDeploymentMode(process.env as Record<string, string | undefined>) === 'forge' &&
+        entitlement.source === 'grant' &&
+        effectiveTier !== 'free' &&
+        effectiveTier !== 'enterprise'
+      ) {
+        const stored = entitlement.limits;
+        if (typeof stored?.maxRootDomains === 'number') {
+          baseLimits.maxRootDomains = Math.max(
+            baseLimits.maxRootDomains ?? 1,
+            stored.maxRootDomains,
+          );
+        }
+      }
+    }
+    if (getExplicitDeploymentMode() === 'forge') {
+      baseLimits.maxAgentTasks = Number.MAX_SAFE_INTEGER;
+    }
+    const limits =
+      cogsTripped && getExplicitDeploymentMode() !== 'forge'
+        ? { ...baseLimits, maxAgentTasks: 0 }
+        : baseLimits;
 
     c.set('entitlements', {
       userId,

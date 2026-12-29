@@ -3974,6 +3974,7 @@ After the client PUTs to the presigned URL, confirm HEADs the object, re-checks 
 | `description` | `string` | - |  |
 | `status` | `string` | - |  |
 | `visibility` | `string` | - |  |
+| `domain` | `string` | - |  |
 | `settings` | `object` | - |  |
 
 **Responses**
@@ -4014,6 +4015,7 @@ After the client PUTs to the presigned URL, confirm HEADs the object, re-checks 
 
 | Field | Type | Required | Description |
 |-------|------|:--------:|-------------|
+| `domain` | `string` | - |  |
 | `name` | `string` | - |  |
 | `slug` | `string` | - |  |
 | `description` | `string` | - |  |
@@ -5226,6 +5228,7 @@ After the client PUTs to the presigned URL, confirm HEADs the object, re-checks 
 | `description` | `string` | - |  |
 | `status` | `string` | - |  |
 | `visibility` | `string` | - |  |
+| `domain` | `string` | - |  |
 | `settings` | `object` | - |  |
 
 **Responses**
@@ -5266,6 +5269,7 @@ After the client PUTs to the presigned URL, confirm HEADs the object, re-checks 
 
 | Field | Type | Required | Description |
 |-------|------|:--------:|-------------|
+| `domain` | `string` | - |  |
 | `name` | `string` | - |  |
 | `slug` | `string` | - |  |
 | `description` | `string` | - |  |

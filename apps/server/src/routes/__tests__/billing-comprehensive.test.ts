@@ -741,10 +741,10 @@ describe('Billing Route Tests  -  Comprehensive Coverage', { timeout: 60_000 }, 
       const app = createApp();
       const res = await app.request(get('/seats'));
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ active: 1, max: 3, tier: 'free' });
+      expect(await res.json()).toEqual({ active: 1, max: null, tier: 'free' });
     });
 
-    it('returns active member count and the pro seat cap for a pro account', async () => {
+    it('returns active member count and unlimited team seats for a pro account', async () => {
       queueSelectResults(
         [{ accountId: 'acct-1' }], // handler: membership lookup
         [{ value: 7 }], // handler: active member count
@@ -754,7 +754,7 @@ describe('Billing Route Tests  -  Comprehensive Coverage', { timeout: 60_000 }, 
       const app = createApp();
       const res = await app.request(get('/seats'));
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ active: 7, max: 25, tier: 'pro' });
+      expect(await res.json()).toEqual({ active: 7, max: null, tier: 'pro' });
     });
 
     it('reports an unlimited cap (max=null) for an enterprise account', async () => {
@@ -770,7 +770,7 @@ describe('Billing Route Tests  -  Comprehensive Coverage', { timeout: 60_000 }, 
       expect(await res.json()).toEqual({ active: 40, max: null, tier: 'enterprise' });
     });
 
-    it('surfaces a full account at the cap (active === max)', async () => {
+    it('reports no team seat cap for a pro account with 25 active members', async () => {
       queueSelectResults(
         [{ accountId: 'acct-full' }],
         [{ value: 25 }],
@@ -780,7 +780,7 @@ describe('Billing Route Tests  -  Comprehensive Coverage', { timeout: 60_000 }, 
       const app = createApp();
       const res = await app.request(get('/seats'));
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ active: 25, max: 25, tier: 'pro' });
+      expect(await res.json()).toEqual({ active: 25, max: null, tier: 'pro' });
     });
   });
 

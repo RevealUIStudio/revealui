@@ -14,7 +14,13 @@
 // async module initialization ordering issue (see #399). Top-level
 // import of jose triggers an asyncModule wrapper that can race with
 // other modules in the auth route bundle during page data collection.
+import {
+  getPlanLimitsForLicense,
+  MAX_EXTRA_ROOT_DOMAINS,
+  type PlanLimits,
+} from '@revealui/contracts/pricing';
 import { z } from 'zod';
+import { getExplicitDeploymentMode } from './deployment-mode.js';
 import { decryptLicenseKey } from './license-encryption.js';
 import { logger } from './observability/logger.js';
 
@@ -128,10 +134,14 @@ const licensePayloadSchema = z.object({
   jti: z.string().min(1),
   /** Licensed domain(s) */
   domains: z.array(z.string()).optional(),
-  /** Maximum number of sites allowed */
+  /** Legacy claim. Accepted so already-issued keys keep verifying. */
   maxSites: z.number().int().positive().optional(),
-  /** Maximum number of users/editors allowed */
+  /** Legacy claim. Team seats are now unlimited on every plan. */
   maxUsers: z.number().int().positive().optional(),
+  /** Extra root domains purchased for Owner Edition, Pilot, or Launch. */
+  extraRootDomains: z.number().int().nonnegative().max(MAX_EXTRA_ROOT_DOMAINS).optional(),
+  /** Studio license path. */
+  plan: z.enum(['pilot', 'launch']).optional(),
   /**
    * True for one-time perpetual purchases.
    * When set, the exp claim is omitted from the JWT and isLicensed() skips
@@ -1173,35 +1183,44 @@ export function getGraceConfig(): Readonly<GracePeriodConfig> {
   return graceConfig;
 }
 
-/**
- * Returns the maximum number of sites allowed by the current license.
- */
-export function getMaxSites(): number {
+/** Effective plan limits for the current verified license, including legacy keys. */
+export function getCurrentPlanLimits(): PlanLimits {
   evictStaleCache();
-  if (cachedState.tier === 'enterprise') return Infinity;
-  if (cachedState.tier === 'max') return cachedState.payload?.maxSites ?? 15;
-  if (cachedState.tier === 'pro') return cachedState.payload?.maxSites ?? 5;
-  return 1;
+  if (cachedState.tier === 'free' || !cachedState.payload) {
+    return getPlanLimitsForLicense(null);
+  }
+  if (getLicenseStatus('free').mode === 'expired') {
+    return getPlanLimitsForLicense(null);
+  }
+  return getPlanLimitsForLicense(cachedState.payload);
 }
 
 /**
- * Returns the maximum number of users/editors allowed by the current license.
+ * Compatibility getter for the maximum number of site containers.
+ * Free: 1 root domain + 2 subdomains. Paid plans: unlimited, subject to domain limits.
+ */
+export function getMaxSites(): number {
+  const limits = getCurrentPlanLimits();
+  if (limits.subdomains === null || limits.rootDomains === null) return Infinity;
+  return limits.rootDomains + limits.subdomains;
+}
+
+/**
+ * Team seats are unlimited on every plan.
  */
 export function getMaxUsers(): number {
   evictStaleCache();
-  if (cachedState.tier === 'enterprise') return Infinity;
-  if (cachedState.tier === 'max') return cachedState.payload?.maxUsers ?? 100;
-  if (cachedState.tier === 'pro') return cachedState.payload?.maxUsers ?? 25;
-  return 3;
+  return Infinity;
 }
 
 /**
  * Returns the maximum agent tasks per billing cycle for the current license.
- * Track B metering: free=0 (Local AI, no public agent quota), pro=10K,
- * max=50K, enterprise=unlimited.
+ * Self-hosted (Forge) deployments have unlimited agent tasks on every plan.
+ * Hosted metered tasks keep their existing quotas.
  */
 export function getMaxAgentTasks(): number {
   evictStaleCache();
+  if (getExplicitDeploymentMode() === 'forge') return Infinity;
   if (cachedState.tier === 'enterprise') return Infinity;
   if (cachedState.tier === 'max') return 50_000;
   if (cachedState.tier === 'pro') return 10_000;

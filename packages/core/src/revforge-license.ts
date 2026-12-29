@@ -11,6 +11,7 @@
  * handles argv parsing and reading keys from the environment.
  */
 
+import { checkNewLicenseDomains } from '@revealui/contracts/pricing';
 import { generateLicenseKey, type LicensePayload, validateLicenseKey } from './license.js';
 
 export const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
@@ -37,10 +38,14 @@ export interface IssueRevForgeLicenseOptions {
   expiresInDays?: number;
   /** One-time purchase: omit `exp` claim entirely. Mutually exclusive with `expiresInDays`. */
   perpetual?: boolean;
-  /** Override per-tier site cap. */
+  /** Legacy claim. Current limits come from the plan. */
   maxSites?: number;
-  /** Override per-tier user cap. */
+  /** Legacy claim. Team seats are unlimited. */
   maxUsers?: number;
+  /** Extra root domains purchased for Owner Edition, Pilot, or Launch. */
+  extraRootDomains?: number;
+  /** Studio license path. */
+  plan?: 'pilot' | 'launch';
   /** Allowed deployment hostnames. */
   domains?: string[];
 }
@@ -111,8 +116,12 @@ export async function issueRevForgeLicense(
     ...(opts.perpetual ? { perpetual: true } : {}),
     ...(opts.maxSites !== undefined ? { maxSites: opts.maxSites } : {}),
     ...(opts.maxUsers !== undefined ? { maxUsers: opts.maxUsers } : {}),
+    ...(opts.extraRootDomains !== undefined ? { extraRootDomains: opts.extraRootDomains } : {}),
+    ...(opts.plan !== undefined ? { plan: opts.plan } : {}),
     ...(opts.domains && opts.domains.length > 0 ? { domains: opts.domains } : {}),
   };
+  const planError = checkNewLicenseDomains(payload);
+  if (planError) throw new Error(planError);
 
   // Perpetual: pass null to omit exp claim. Otherwise translate days → seconds.
   // Default (neither flag): DEFAULT_KIT_MINT_DAYS (GAP-287 PR-3 named constant;

@@ -16,6 +16,7 @@
  *   - Invalid X-PAYMENT-PAYLOAD header → HTTP 402 with error detail
  */
 
+import { getExplicitDeploymentMode } from '@revealui/core/deployment-mode';
 import { getMaxAgentTasks } from '@revealui/core/license';
 import { logger } from '@revealui/core/observability/logger';
 import { trackX402PaymentRequired } from '@revealui/core/observability/metrics';
@@ -84,7 +85,12 @@ export async function requireTaskQuota<E extends TaskQuotaEnv>(
   }
 
   const requestEntitlements = c.get('entitlements') as RequestEntitlements | undefined;
-  const quota = requestEntitlements?.limits?.maxAgentTasks ?? getMaxAgentTasks();
+  // Self-hosted agent tasks are unlimited on every plan, including accounts
+  // whose stored entitlement still carries a legacy hosted quota.
+  const quota =
+    getExplicitDeploymentMode() === 'forge'
+      ? Infinity
+      : (requestEntitlements?.limits?.maxAgentTasks ?? getMaxAgentTasks());
   const db = getClient();
   const cycle = cycleStart();
 

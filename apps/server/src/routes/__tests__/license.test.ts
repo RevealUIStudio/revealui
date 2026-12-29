@@ -452,7 +452,7 @@ describe('POST /verify', () => {
     process.env.REVEALUI_LICENSE_PUBLIC_KEY = 'pub-key';
   });
 
-  it('returns default maxSites:5 and maxUsers:25 for pro tier', async () => {
+  it('returns current root domain and unlimited team seat limits for pro tier', async () => {
     process.env.REVEALUI_LICENSE_PUBLIC_KEY = 'pub-key';
     mockedValidate.mockResolvedValue({
       tier: 'pro',
@@ -463,8 +463,9 @@ describe('POST /verify', () => {
     const app = createApp();
     const res = await app.request('/verify', post('/verify', { licenseKey: 'tok' }));
     const body = await parseBody(res);
-    expect(body.maxSites).toBe(5);
-    expect(body.maxUsers).toBe(25);
+    expect(body.maxSites).toBeNull();
+    expect(body.maxUsers).toBeNull();
+    expect(body.limits).toMatchObject({ rootDomains: 1, teamSeats: null });
   });
 
   it('returns maxSites:null and maxUsers:null for enterprise tier', async () => {
@@ -922,9 +923,14 @@ describe('POST /verify  -  DB revocation override', () => {
     expect(body.tier).toBe('pro');
     expect(body.features.ai).toBe(true);
     expect(body.features.collaboration).toBe(true);
-    // Pro defaults, not the free tier's 1 / 3.
-    expect(body.maxSites).toBe(5);
-    expect(body.maxUsers).toBe(25);
+    // Owner Edition limits, not the Free page and subdomain limits.
+    expect(body.maxSites).toBeNull();
+    expect(body.maxUsers).toBeNull();
+    expect(body.limits).toMatchObject({
+      rootDomains: 1,
+      pages: null,
+      extraRootDomainsAllowed: true,
+    });
   });
 
   it('reports a perpetual license with active support as valid, supportExpired:false', async () => {

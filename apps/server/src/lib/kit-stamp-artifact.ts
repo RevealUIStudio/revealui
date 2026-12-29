@@ -107,7 +107,7 @@ export function buildAgencyKitArtifact(input: BuildAgencyKitArtifactInput): KitF
     '```',
     '',
     'Or pass the key into `initializeLicense(key)` at boot. The key is Max-tier',
-    'and embeds **maxSites 10** (client deployments) plus seat caps.',
+    'and retains **maxSites 10** (client deployments). Team seats and self-hosted agent tasks are unlimited.',
     '',
     '## Build a Fleet kit (operator / advanced)',
     '',

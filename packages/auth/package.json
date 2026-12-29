@@ -60,6 +60,11 @@
       "import": "./dist/server/audit-storage.js",
       "default": "./dist/server/audit-storage.js"
     },
+    "./content-plan-limits": {
+      "types": "./dist/server/content-plan-limits.d.ts",
+      "import": "./dist/server/content-plan-limits.js",
+      "default": "./dist/server/content-plan-limits.js"
+    },
     "./platform-operator": {
       "types": "./dist/server/platform-operator.d.ts",
       "import": "./dist/server/platform-operator.js",
