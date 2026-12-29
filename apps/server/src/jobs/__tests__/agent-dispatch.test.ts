@@ -141,6 +141,17 @@ describe('agentDispatchHandler — §6.1 identity is the enqueue-time dispatcher
     expect(mockBuildDispatcher).not.toHaveBeenCalled();
   });
 
+  it('on Free self-hosted forge, allows built-in ticket dispatch without Pro ai feature', async () => {
+    vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', 'forge');
+    mockDetectDeploymentMode.mockReturnValue('forge');
+    mockIsFeatureEnabled.mockReturnValue(false);
+
+    await agentDispatchHandler({ ticketId: 't-1', userId: DISPATCHER, tenantId: 'site-1' }, job);
+
+    expect(mockBuildDispatcher).toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+
   it('on self-hosted, keeps the singleton license check (byte-unchanged)', async () => {
     mockDetectDeploymentMode.mockReturnValue('forge');
     mockIsFeatureEnabled.mockReturnValue(true);

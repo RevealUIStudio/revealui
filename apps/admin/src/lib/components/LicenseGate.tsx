@@ -12,6 +12,11 @@ interface LicenseGateProps {
   children: React.ReactNode;
   /** 'inline' shows UpgradePrompt below; 'dialog' blurs children with upgrade overlay */
   mode?: 'inline' | 'dialog';
+  /**
+   * When true and the deployment is self-hosted Forge (`REVEALUI_DEPLOYMENT_MODE=forge`),
+   * allow Free installs to access shipped built-in agent surfaces gated on `feature="ai"`.
+   */
+  allowFreeBuiltinAgents?: boolean;
 }
 
 /**
@@ -23,8 +28,19 @@ interface LicenseGateProps {
  *
  * Note: this is a UX layer only  -  API-level enforcement happens in the API middleware.
  */
-export function LicenseGate({ feature, children, mode = 'inline' }: LicenseGateProps) {
-  const { features, isLoading, tier, isFleetOperator } = useLicense();
+export function LicenseGate({
+  feature,
+  children,
+  mode = 'inline',
+  allowFreeBuiltinAgents = false,
+}: LicenseGateProps) {
+  const {
+    features,
+    isLoading,
+    tier,
+    isFleetOperator,
+    allowFreeBuiltinAgents: forgeBuiltinsAllowed,
+  } = useLicense();
 
   if (isLoading) {
     return (
@@ -37,12 +53,14 @@ export function LicenseGate({ feature, children, mode = 'inline' }: LicenseGateP
     );
   }
 
-  const enabled = isLicensedFeatureUnlocked({
-    feature,
-    features,
-    tier,
-    isFleetOperator,
-  });
+  const enabled =
+    isLicensedFeatureUnlocked({
+      feature,
+      features,
+      tier,
+      isFleetOperator,
+    }) ||
+    (feature === 'ai' && allowFreeBuiltinAgents && forgeBuiltinsAllowed);
 
   if (!enabled) {
     if (mode === 'dialog') {

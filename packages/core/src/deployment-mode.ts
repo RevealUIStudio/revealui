@@ -157,3 +157,30 @@ export function hostedPlatformInferenceError(
     `Remove: ${found.join(', ')}. Customers bring their own provider key.`
   );
 }
+
+/**
+ * Shipped built-in A2A agent IDs.
+ * Free self-hosted (forge) deployments may execute these built-in agents
+ * without a Pro license; creating or editing custom agents remains Pro.
+ */
+export const BUILTIN_AGENT_IDS = ['revealui-creator', 'revealui-ticket-agent'] as const;
+
+export type BuiltinAgentId = (typeof BUILTIN_AGENT_IDS)[number];
+
+const BUILTIN_AGENT_ID_SET: ReadonlySet<string> = new Set(BUILTIN_AGENT_IDS);
+
+export function isBuiltinAgentId(agentId: string | null | undefined): agentId is BuiltinAgentId {
+  return typeof agentId === 'string' && BUILTIN_AGENT_ID_SET.has(agentId);
+}
+
+/**
+ * True when the process is explicitly running in self-hosted Forge mode
+ * (`REVEALUI_DEPLOYMENT_MODE=forge`). Used to unlock built-in agent execution
+ * and provider selection on Free self-hosted installs without enabling the
+ * global `ai` feature (custom agent creation and editing stay Pro).
+ */
+export function isFreeSelfHostedBuiltinAgentsAllowed(
+  env: DeploymentModeEnv = process.env as DeploymentModeEnv,
+): boolean {
+  return getExplicitDeploymentMode(env) === 'forge';
+}

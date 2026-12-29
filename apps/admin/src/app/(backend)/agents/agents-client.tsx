@@ -1,6 +1,7 @@
 'use client';
 
 import type { A2AAgentCard } from '@revealui/contracts';
+import { isBuiltinAgentId } from '@revealui/core/deployment-mode';
 import {
   Button,
   EmptyState,
@@ -12,9 +13,11 @@ import {
 } from '@revealui/presentation';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { isLicensedFeatureUnlocked } from '@/lib/access/license-honesty';
 import { AgentCard } from '@/lib/components/agents/agent-card';
 import { McpServerCard, type McpServerInfo } from '@/lib/components/agents/mcp-server-card';
 import { LicenseGate } from '@/lib/components/LicenseGate';
+import { useLicense } from '@/lib/providers/LicenseProvider';
 
 type Tab = 'agents' | 'mcp';
 
@@ -27,7 +30,7 @@ export default function AgentsPageClient({ isHosted }: { isHosted: boolean }) {
   const [tab, setTab] = useState<Tab>('agents');
 
   return (
-    <LicenseGate feature="ai">
+    <LicenseGate feature="ai" allowFreeBuiltinAgents>
       <div className="min-h-screen">
         {/* Page header */}
         <div className="border-b border-border bg-card px-6 py-4">
@@ -61,7 +64,13 @@ export default function AgentsPageClient({ isHosted }: { isHosted: boolean }) {
 
         {/* Panel content */}
         <div className="p-6">
-          {tab === 'agents' ? <AgentCardsPanel /> : <McpServersPanel isHosted={isHosted} />}
+          {tab === 'agents' ? (
+            <AgentCardsPanel />
+          ) : (
+            <LicenseGate feature="mcp">
+              <McpServersPanel isHosted={isHosted} />
+            </LicenseGate>
+          )}
         </div>
       </div>
     </LicenseGate>
@@ -73,6 +82,13 @@ export default function AgentsPageClient({ isHosted }: { isHosted: boolean }) {
 // =============================================================================
 
 function AgentCardsPanel() {
+  const { features, tier, isFleetOperator } = useLicense();
+  const hasProAi = isLicensedFeatureUnlocked({
+    feature: 'ai',
+    features,
+    tier,
+    isFleetOperator,
+  });
   const [agents, setAgents] = useState<AgentWithId[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -127,31 +143,59 @@ function AgentCardsPanel() {
     );
   }
 
+  const visibleAgents = hasProAi
+    ? agents
+    : agents.filter(({ agentId }) => isBuiltinAgentId(agentId));
+
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">{agents.length} agent(s) registered</p>
-        {agents.length > 0 ? (
-          <LinkButton as={Link} href="/agents/new" variant="brand" size="sm">
-            New Agent
-          </LinkButton>
-        ) : null}
-      </div>
-
-      {agents.length === 0 ? (
-        <EmptyState
-          icon={<IconStar className="size-6" aria-hidden="true" />}
-          title="No agents yet"
-          description="Create your first AI agent to get started with automated tasks and workflows."
-          action={
+        <p className="text-sm text-muted-foreground">
+          {visibleAgents.length} {hasProAi ? 'agent(s) registered' : 'built-in agent(s) available'}
+        </p>
+        {visibleAgents.length > 0 ? (
+          hasProAi ? (
             <LinkButton as={Link} href="/agents/new" variant="brand" size="sm">
               New Agent
             </LinkButton>
+          ) : (
+            <LinkButton as={Link} href="/upgrade" appearance="outline" variant="neutral" size="sm">
+              Build your own (Pro)
+            </LinkButton>
+          )
+        ) : null}
+      </div>
+
+      {visibleAgents.length === 0 ? (
+        <EmptyState
+          icon={<IconStar className="size-6" aria-hidden="true" />}
+          title="No agents yet"
+          description={
+            hasProAi
+              ? 'Create your first AI agent to get started with automated tasks and workflows.'
+              : 'Built-in agents are free on self-hosted installs. Upgrade to Pro to build your own.'
+          }
+          action={
+            hasProAi ? (
+              <LinkButton as={Link} href="/agents/new" variant="brand" size="sm">
+                New Agent
+              </LinkButton>
+            ) : (
+              <LinkButton
+                as={Link}
+                href="/upgrade"
+                appearance="outline"
+                variant="neutral"
+                size="sm"
+              >
+                Build your own (Pro)
+              </LinkButton>
+            )
           }
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {agents.map(({ card, agentId }) => (
+          {visibleAgents.map(({ card, agentId }) => (
             <AgentCard key={agentId} card={card} agentId={agentId} />
           ))}
         </div>
