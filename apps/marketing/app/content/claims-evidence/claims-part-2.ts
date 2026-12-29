@@ -116,6 +116,44 @@ export const claimsPart2: readonly ClaimEntry[] = [
   },
   {
     file: 'pricing.ts',
+    exportPath: 'SUBSCRIPTION_TIERS[0].features[1]',
+    proofGrade: 'behavior',
+    text: '1 root domain + 2 subdomains (up to 10 pages)',
+    evidence: [
+      {
+        kind: 'test',
+        ref: 'packages/contracts/src/__tests__/plan-limits.test.ts#limits Free to 1 root domain + 2 subdomains (up to 10 pages)',
+        note: 'Free allows 1 root domain and 2 subdomains and rejects an additional one of either',
+      },
+      {
+        kind: 'test',
+        ref: 'apps/server/src/middleware/__tests__/resource-limits.test.ts#returns 403 when at the site limit',
+        note: 'server rejects a third subdomain on Free',
+      },
+      {
+        kind: 'test',
+        ref: 'apps/server/src/middleware/__tests__/resource-limits.test.ts#allows ten published pages on Free and rejects the eleventh',
+        note: 'server allows 10 published pages on Free and rejects the eleventh',
+      },
+      {
+        kind: 'code',
+        ref: 'packages/contracts/src/plan-limits.ts',
+        note: 'PLAN_LIMITS.free: 1 root domain, 2 subdomains, 10 published pages',
+      },
+      {
+        kind: 'code',
+        ref: 'packages/auth/src/server/content-plan-limits.ts',
+        note: 'assertSiteWithinPlan and assertPageWithinPlan enforce the resolved plan on content writes',
+      },
+      {
+        kind: 'code',
+        ref: 'apps/server/src/lib/content-plan-limits.ts',
+        note: 'server adapter returns 403 when a content write exceeds the plan',
+      },
+    ],
+  },
+  {
+    file: 'pricing.ts',
     exportPath: 'SUBSCRIPTION_TIERS[0].features[5]',
     text: 'Local AI inference (open-model runtimes)',
     evidence: [OPEN_WEIGHT],
@@ -131,6 +169,49 @@ export const claimsPart2: readonly ClaimEntry[] = [
     exportPath: 'SUBSCRIPTION_TIERS[1].features[0]',
     text: 'Admin collections for offers and pages you ship (not a Contents/Videos CMS SKU)',
     evidence: [COLLECTIONS],
+  },
+  {
+    file: 'pricing.ts',
+    exportPath: 'SUBSCRIPTION_TIERS[1].features[1]',
+    proofGrade: 'behavior',
+    text: '1 root domain (unlimited subdomains & pages)',
+    evidence: [
+      {
+        kind: 'test',
+        ref: 'packages/contracts/src/__tests__/plan-limits.test.ts#enforces distinct Pro root domains',
+        note: 'Pro rejects a second root domain and allows subdomains of the first',
+      },
+      {
+        kind: 'test',
+        ref: 'apps/server/src/middleware/__tests__/resource-limits.test.ts#rejects a second root domain on Pro',
+        note: 'server rejects another root domain and allows another subdomain on Pro',
+      },
+      {
+        kind: 'test',
+        ref: 'apps/server/src/middleware/__tests__/resource-limits.test.ts#uses the hosted account entitlement, including legacy stored caps',
+        note: 'Pro can publish beyond 10 pages',
+      },
+      {
+        kind: 'test',
+        ref: 'apps/server/src/routes/__tests__/pricing-accuracy.test.ts#tier feature text mentions correct domain and team seat limits',
+        note: 'Pro and Max have 1 root domain with unlimited subdomains and pages',
+      },
+      {
+        kind: 'code',
+        ref: 'packages/contracts/src/plan-limits.ts',
+        note: 'PLAN_LIMITS.pro: 1 root domain, unlimited subdomains and published pages',
+      },
+      {
+        kind: 'code',
+        ref: 'packages/auth/src/server/content-plan-limits.ts',
+        note: 'assertSiteWithinPlan and assertPageWithinPlan enforce the resolved plan on content writes',
+      },
+      {
+        kind: 'code',
+        ref: 'apps/server/src/lib/content-plan-limits.ts',
+        note: 'server adapter returns 403 when a content write exceeds the plan',
+      },
+    ],
   },
   {
     file: 'pricing.ts',
@@ -167,6 +248,44 @@ export const claimsPart2: readonly ClaimEntry[] = [
     exportPath: 'SUBSCRIPTION_TIERS[2].description',
     text: 'Unattended inference and higher limits.',
     evidence: [PROVIDERS, OPEN_WEIGHT],
+  },
+  {
+    file: 'pricing.ts',
+    exportPath: 'SUBSCRIPTION_TIERS[2].features[1]',
+    proofGrade: 'behavior',
+    text: '1 root domain (unlimited subdomains & pages)',
+    evidence: [
+      {
+        kind: 'test',
+        ref: 'apps/server/src/routes/__tests__/pricing-accuracy.test.ts#tier feature text mentions correct domain and team seat limits',
+        note: 'Pro and Max have 1 root domain with unlimited subdomains and pages',
+      },
+      {
+        kind: 'test',
+        ref: 'apps/server/src/lib/__tests__/tier-limits-perpetual.test.ts#hosted Max uses the Pro domain model',
+        note: 'Max has 1 root domain with unlimited subdomains and pages',
+      },
+      {
+        kind: 'test',
+        ref: 'packages/contracts/src/__tests__/plan-limits.test.ts#upgrades legacy license caps to the current plan',
+        note: 'Max maps to the current Pro limits',
+      },
+      {
+        kind: 'code',
+        ref: 'packages/contracts/src/plan-limits.ts',
+        note: 'PLAN_LIMITS.max: 1 root domain, unlimited subdomains and published pages',
+      },
+      {
+        kind: 'code',
+        ref: 'packages/auth/src/server/content-plan-limits.ts',
+        note: 'assertSiteWithinPlan and assertPageWithinPlan enforce the resolved plan on content writes',
+      },
+      {
+        kind: 'code',
+        ref: 'apps/server/src/lib/content-plan-limits.ts',
+        note: 'server adapter returns 403 when a content write exceeds the plan',
+      },
+    ],
   },
   {
     file: 'pricing.ts',
@@ -219,6 +338,44 @@ export const claimsPart2: readonly ClaimEntry[] = [
     exportPath: 'SUBSCRIPTION_TIERS[3].description',
     text: 'Discuss licensing for larger deployments and your requirements.',
     evidence: [TIER_LIMITS, RBAC_ABAC],
+  },
+  {
+    file: 'pricing.ts',
+    exportPath: 'SUBSCRIPTION_TIERS[3].features[1]',
+    proofGrade: 'behavior',
+    text: 'Multi-domain (unlimited subdomains & pages)',
+    evidence: [
+      {
+        kind: 'test',
+        ref: 'apps/server/src/middleware/__tests__/resource-limits.test.ts#skips limit check for enterprise (Infinity)',
+        note: 'server imposes no domain limit on Enterprise',
+      },
+      {
+        kind: 'test',
+        ref: 'packages/contracts/src/__tests__/plan-limits.test.ts#upgrades legacy license caps to the current plan',
+        note: 'Enterprise licenses resolve to the Enterprise plan limits',
+      },
+      {
+        kind: 'test',
+        ref: 'packages/contracts/src/__tests__/pricing.test.ts#enterprise perpetual omits maxSites (unlimited)',
+        note: 'Enterprise perpetual licenses have no site cap',
+      },
+      {
+        kind: 'code',
+        ref: 'packages/contracts/src/plan-limits.ts',
+        note: 'PLAN_LIMITS.enterprise: unlimited root domains, subdomains and published pages',
+      },
+      {
+        kind: 'code',
+        ref: 'packages/auth/src/server/content-plan-limits.ts',
+        note: 'assertSiteWithinPlan and assertPageWithinPlan enforce the resolved plan on content writes',
+      },
+      {
+        kind: 'code',
+        ref: 'apps/server/src/lib/content-plan-limits.ts',
+        note: 'server adapter returns 403 when a content write exceeds the plan',
+      },
+    ],
   },
   {
     file: 'pricing.ts',
