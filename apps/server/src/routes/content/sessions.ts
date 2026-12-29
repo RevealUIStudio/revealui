@@ -21,11 +21,13 @@ import {
   validateMarketingBlock,
 } from '@revealui/contracts/marketing-voice';
 import { getExplicitDeploymentMode } from '@revealui/core/deployment-mode';
+import type { Database as PlanDatabase } from '@revealui/db/client';
 import * as sessionQueries from '@revealui/db/queries/edit-sessions';
 import * as siteQueries from '@revealui/db/queries/sites';
 import type { EditSession, EditSessionDoc, EditSessionEvent, Page } from '@revealui/db/schema';
 import { createRoute, OpenAPIHono, z } from '@revealui/openapi';
 import { HTTPException } from 'hono/http-exception';
+import { assertPublishingSessionWithinPlan } from '../../lib/content-plan-limits.js';
 import { noStoreCacheMiddleware } from '../../middleware/cache-control.js';
 import { IdParam } from '../_helpers/content-schemas.js';
 import { dateToString, nullableDateToString } from '../_helpers/serialize.js';
@@ -1035,6 +1037,10 @@ app.openapi(
     if (conflicts.length > 0) {
       return c.json({ success: false as const, error: 'publish_conflict', conflicts }, 409);
     }
+
+    await assertPublishingSessionWithinPlan(db as unknown as PlanDatabase, session.siteId, [
+      ...live.values(),
+    ]);
 
     // Phase 2  -  guarded writes. Each update is version-guarded (WHERE version =
     // baseVersion); a guard miss means a writer slipped in after the read phase.

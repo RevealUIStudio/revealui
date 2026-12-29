@@ -156,7 +156,7 @@ export function createCli(): Command {
 
   db.command('cleanup')
     .description(
-      'Delete expired sessions, rate-limit rows, password-reset tokens, magic links, and publish due scheduled pages. Uses DATABASE_URL / POSTGRES_URL from the environment.',
+      'Delete expired sessions, rate-limit rows, password-reset tokens, and magic links. Leaves due scheduled pages for the server and admin cleanup crons, which enforce plan limits. Uses DATABASE_URL / POSTGRES_URL from the environment.',
     )
     .option('--dry-run', 'Count stale rows without deleting them', false)
     .option(

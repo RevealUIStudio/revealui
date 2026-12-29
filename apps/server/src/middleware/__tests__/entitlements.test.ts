@@ -115,7 +115,12 @@ describe('entitlementMiddleware', () => {
     expect(res.status).toBe(200);
     expect(body.tier).toBe('free');
     expect(body.features).toEqual({});
-    expect(body.limits).toEqual({});
+    expect(body.limits).toEqual({
+      maxSites: 3,
+      maxRootDomains: 1,
+      maxSubdomains: 2,
+      maxPages: 10,
+    });
   });
 
   it('attaches free entitlements for anonymous requests', async () => {

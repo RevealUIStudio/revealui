@@ -19,6 +19,7 @@
  */
 
 import { parseArgs } from 'node:util';
+import { MAX_EXTRA_ROOT_DOMAINS } from '@revealui/contracts/pricing';
 import { readPemEnv } from '@revealui/core/license';
 import {
   type IssueRevForgeLicenseOptions,
@@ -44,6 +45,8 @@ export function parseCliArgs(argv: string[]): ParsedCli {
       'max-sites': { type: 'string' },
       'max-users': { type: 'string' },
       domains: { type: 'string' },
+      'extra-root-domains': { type: 'string' },
+      plan: { type: 'string' },
       json: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
@@ -93,6 +96,22 @@ export function parseCliArgs(argv: string[]): ParsedCli {
     }
     options.maxUsers = n;
   }
+  if (values['extra-root-domains'] !== undefined) {
+    const raw = values['extra-root-domains'];
+    const n = Number(raw);
+    if (raw.trim() === '' || !Number.isInteger(n) || n < 0 || n > MAX_EXTRA_ROOT_DOMAINS) {
+      throw new Error(
+        `--extra-root-domains must be a non-negative integer no greater than ${MAX_EXTRA_ROOT_DOMAINS}, got "${raw}".`,
+      );
+    }
+    options.extraRootDomains = n;
+  }
+  if (values.plan !== undefined) {
+    if (values.plan !== 'pilot' && values.plan !== 'launch') {
+      throw new Error('--plan must be pilot or launch.');
+    }
+    options.plan = values.plan;
+  }
   if (values.domains !== undefined) {
     options.domains = values.domains
       .split(',')
@@ -115,8 +134,10 @@ Options:
   --expires-in-days N       JWT expiry in days. Omit for the 365-day default.
   --perpetual               One-time purchase, no expiry. Mutually exclusive
                             with --expires-in-days.
-  --max-sites N             Override per-tier site cap.
-  --max-users N             Override per-tier user cap.
+  --max-sites N             Legacy field. Only retired perpetual Agency keys use it.
+  --max-users N             Legacy field. Team seats are unlimited on every plan.
+  --extra-root-domains N    Extra root domains (Owner Edition, Pilot, Launch only).
+  --plan pilot|launch       Studio license path.
   --domains a.com,b.com     Allowed deployment hostnames (optional).
   --json                    Emit full JSON metadata (default: JWT only).
   -h, --help                Show this help.

@@ -10,6 +10,7 @@
  * Protected by X-Cron-Secret header (defense-in-depth  -  also validated in dispatch.ts).
  */
 
+import { scheduledPagePlanCheck } from '@revealui/auth/content-plan-limits';
 import { logger } from '@revealui/core/observability/logger';
 import { getClient } from '@revealui/db';
 import { cleanupOldLogs, cleanupOperational, cleanupStaleTokens } from '@revealui/db/cleanup';
@@ -28,7 +29,9 @@ app.post('/cleanup', async (c) => {
   }
 
   try {
-    const result = await cleanupStaleTokens();
+    const result = await cleanupStaleTokens({
+      canPublishScheduledPage: scheduledPagePlanCheck(getClient),
+    });
 
     const total =
       result.sessions +

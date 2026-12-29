@@ -23,7 +23,8 @@ export type PayingIntentSignal =
 
 export type CohortLimits = {
   maxSites: number;
-  maxUsers: number;
+  /** Omitted or null = unlimited team seats. */
+  maxUsers?: number | null;
   maxAgentTasks: number;
 };
 
@@ -88,7 +89,7 @@ export function freeCohortLimitsForMode(
 
 /** Paid-signup pending only — never free cohort (K20). */
 export function paidPendingLimits(): CohortLimits {
-  return { maxSites: 1, maxUsers: 1, maxAgentTasks: 0 };
+  return { maxSites: 3, maxAgentTasks: 0 };
 }
 
 export function governorFlagsFromEnv(

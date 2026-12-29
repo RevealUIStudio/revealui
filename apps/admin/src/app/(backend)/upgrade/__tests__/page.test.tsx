@@ -102,10 +102,13 @@ describe('UpgradePage', () => {
   it('does not advertise leftover Free agent-task quotas', () => {
     mockUseLicense.mockReturnValue({ tier: 'free' });
     render(<UpgradePage />);
-    const agentTasksRow = screen.getByText('Agent Tasks/mo').closest('tr');
+    const agentTasksRow = screen.getByText('Hosted Agent Tasks/mo').closest('tr');
     expect(agentTasksRow).toBeTruthy();
     expect(agentTasksRow?.textContent).not.toMatch(/1,000/);
     expect(agentTasksRow?.textContent).toMatch(/Not included/);
+    const selfHosted = screen.getByText('Self-hosted agent tasks').closest('tr');
+    expect(selfHosted?.textContent).toMatch(/Unlimited/);
+    expect(selfHosted?.textContent).not.toMatch(/Not included/);
   });
 
   it('renders the honest Pro license price ($49/mo) from the licenses catalog', async () => {

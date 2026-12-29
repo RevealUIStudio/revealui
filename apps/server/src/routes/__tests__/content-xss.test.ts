@@ -144,6 +144,15 @@ vi.mock('@revealui/db/queries/media', () => ({
 vi.mock('@revealui/db/queries/sites', () => mockSiteQueries);
 vi.mock('@revealui/db/queries/pages', () => mockPageQueries);
 
+// Plan enforcement has its own database-backed tests; this suite mocks every query.
+vi.mock('../../lib/content-plan-limits.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/content-plan-limits.js')>()),
+  assertSiteWithinPlan: vi.fn(async () => {}),
+  assertPageWithinPlan: vi.fn(async () => {}),
+  assertRestoredSitePagesWithinPlan: vi.fn(async () => {}),
+  assertPublishingSessionWithinPlan: vi.fn(async () => {}),
+}));
+
 import contentApp from '../content/index.js';
 
 interface UserCtx {

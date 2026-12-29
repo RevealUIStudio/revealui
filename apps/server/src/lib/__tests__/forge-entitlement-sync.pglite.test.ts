@@ -292,7 +292,12 @@ describe('syncForgeEntitlement', () => {
         mode,
         meteringStatus: 'active',
       });
-      expect(entitlement?.limits).toEqual({ maxSites: 15, maxUsers: 100, maxAgentTasks: 50_000 });
+      expect(entitlement?.limits).toEqual({
+        maxRootDomains: 15,
+        maxSubdomains: null,
+        maxPages: null,
+        maxAgentTasks: Number.MAX_SAFE_INTEGER,
+      });
 
       const memberships = await testDb.drizzle.select().from(accountMemberships);
       const byUser = new Map(memberships.map((row) => [row.userId, row]));
@@ -382,7 +387,12 @@ describe('syncForgeEntitlement', () => {
       expect(body.membershipRole).toBe('member');
       expect(body.subscriptionStatus).toBe('active');
       expect(Object.values(body.features).some(Boolean)).toBe(true);
-      expect(body.limits).toEqual({ maxSites: 15, maxUsers: 100, maxAgentTasks: 50_000 });
+      expect(body.limits).toEqual({
+        maxRootDomains: 15,
+        maxSubdomains: null,
+        maxPages: null,
+        maxAgentTasks: Number.MAX_SAFE_INTEGER,
+      });
 
       expect(await queryBillingStatusForLicense(db, payload)).toBe('active');
     });
@@ -409,7 +419,7 @@ describe('syncForgeEntitlement', () => {
       const res = await app.request('/e');
       const body = (await res.json()) as { tier: string; limits: Record<string, number> };
       expect(body.tier).toBe('max');
-      expect(body.limits.maxAgentTasks).toBe(50_000);
+      expect(body.limits.maxAgentTasks).toBe(Number.MAX_SAFE_INTEGER);
 
       const [row] = await testDb.drizzle.select().from(accountEntitlements);
       expect(row?.tier).toBe('max');
@@ -436,7 +446,12 @@ describe('syncForgeEntitlement', () => {
       });
       const [entitlement] = await testDb.drizzle.select().from(accountEntitlements);
       expect(entitlement?.tier).toBe('pro');
-      expect(entitlement?.limits).toEqual({ maxSites: 5, maxUsers: 25, maxAgentTasks: 10_000 });
+      expect(entitlement?.limits).toEqual({
+        maxRootDomains: 1,
+        maxSubdomains: null,
+        maxPages: null,
+        maxAgentTasks: Number.MAX_SAFE_INTEGER,
+      });
       const [license] = await testDb.drizzle.select().from(licenses);
       expect(license?.perpetual).toBe(false);
       expect(license?.expiresAt?.getTime()).toBe(payload.exp! * 1000);

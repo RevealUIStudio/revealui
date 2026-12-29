@@ -388,7 +388,7 @@ describe('withPerpetualSiteCaps (GAP-448)', () => {
         customerId: 'cus_1',
         perpetual: true,
       }),
-    ).toMatchObject({ maxSites: 15 });
+    ).toEqual({ tier: 'pro', customerId: 'cus_1', perpetual: true });
   });
 
   it('leaves explicit maxSites and enterprise unlimited', () => {

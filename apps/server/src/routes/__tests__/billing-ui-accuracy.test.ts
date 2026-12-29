@@ -43,15 +43,15 @@ const BILLING_ENV_VARS = {
  * These MUST match TIER_LIMITS from contracts.
  */
 const UI_PRO_CLAIMS = {
-  sites: 5,
-  users: 25,
+  sites: null,
+  users: null,
   agentTasks: 10_000,
   apiRequestsPerMinute: 300,
 };
 
 const UI_MAX_CLAIMS = {
-  sites: 15,
-  users: 100,
+  sites: null,
+  users: null,
   agentTasks: 50_000,
   apiRequestsPerMinute: 600,
 };

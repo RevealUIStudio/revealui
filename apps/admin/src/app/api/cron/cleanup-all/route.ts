@@ -18,7 +18,9 @@
  * The individual routes (cleanup-sessions, cleanup-rate-limits, etc.)
  * are retained for backward compatibility and manual use.
  */
+import { scheduledPagePlanCheck } from '@revealui/auth/content-plan-limits';
 import { cleanupStaleTokens } from '@revealui/db/cleanup';
+import { getRestClient } from '@revealui/db/client';
 import { type NextRequest, NextResponse } from 'next/server';
 import { sendCronFailureAlert } from '@/lib/utils/cron-alert';
 import { verifyCronAuth } from '@/lib/utils/cron-auth';
@@ -32,7 +34,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const result = await cleanupStaleTokens();
+    const result = await cleanupStaleTokens({
+      canPublishScheduledPage: scheduledPagePlanCheck(getRestClient),
+    });
 
     return NextResponse.json({
       success: true,

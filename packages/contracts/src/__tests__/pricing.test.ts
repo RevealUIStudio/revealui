@@ -68,8 +68,11 @@ describe('LicenseTierId', () => {
 
 describe('TIER_LIMITS', () => {
   it('free tier has the most restrictive limits', () => {
-    expect(TIER_LIMITS.free.sites).toBe(1);
-    expect(TIER_LIMITS.free.users).toBe(3);
+    expect(TIER_LIMITS.free.sites).toBe(3);
+    expect(TIER_LIMITS.free.rootDomains).toBe(1);
+    expect(TIER_LIMITS.free.subdomains).toBe(2);
+    expect(TIER_LIMITS.free.pages).toBe(10);
+    expect(TIER_LIMITS.free.users).toBeNull();
     expect(TIER_LIMITS.free.apiRequestsPerMinute).toBe(200);
   });
 
@@ -89,8 +92,9 @@ describe('TIER_LIMITS', () => {
       const current = TIER_LIMITS[order[i]];
       const next = TIER_LIMITS[order[i + 1]];
       expect(next.apiRequestsPerMinute).toBeGreaterThan(current.apiRequestsPerMinute);
-      expect(next.sites!).toBeGreaterThan(current.sites!);
-      expect(next.users!).toBeGreaterThan(current.users!);
+      expect(next.pages ?? Infinity).toBeGreaterThanOrEqual(current.pages ?? Infinity);
+      expect(next.subdomains ?? Infinity).toBeGreaterThanOrEqual(current.subdomains ?? Infinity);
+      expect(next.teamSeats).toBeNull();
     }
   });
 });
@@ -101,12 +105,13 @@ describe('TIER_LIMITS', () => {
 
 describe('perpetualMaxSitesForTier', () => {
   it('Owner Edition (pro checkout tier) carries 15-site cap', () => {
-    expect(perpetualMaxSitesForTier('pro')).toBe(15);
+    expect(perpetualMaxSitesForTier('pro')).toBeNull();
   });
 
   it('max perpetual is Agency 10 sites (not subscription Max 15)', () => {
     expect(perpetualMaxSitesForTier('max')).toBe(10);
-    expect(TIER_LIMITS.max.sites).toBe(15);
+    expect(TIER_LIMITS.max.rootDomains).toBe(1);
+    expect(TIER_LIMITS.max.sites).toBeNull();
   });
 
   it('enterprise perpetual omits maxSites (unlimited)', () => {

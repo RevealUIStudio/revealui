@@ -119,9 +119,9 @@ describe('createPaywall  -  zero-config (defaults)', () => {
 
   describe('getLimit', () => {
     it('returns default limits', () => {
-      expect(paywall.getLimit('sites', 'free')).toBe(1);
-      expect(paywall.getLimit('sites', 'pro')).toBe(5);
-      expect(paywall.getLimit('sites', 'max')).toBe(15);
+      expect(paywall.getLimit('sites', 'free')).toBe(3);
+      expect(paywall.getLimit('sites', 'pro')).toBe(Infinity);
+      expect(paywall.getLimit('sites', 'max')).toBe(Infinity);
       expect(paywall.getLimit('sites', 'enterprise')).toBe(Infinity);
     });
 
@@ -133,7 +133,9 @@ describe('createPaywall  -  zero-config (defaults)', () => {
   describe('isOverLimit', () => {
     it('free tier limited to 1 site', () => {
       expect(paywall.isOverLimit('sites', 'free', 0)).toBe(false);
-      expect(paywall.isOverLimit('sites', 'free', 1)).toBe(true);
+      expect(paywall.isOverLimit('sites', 'free', 2)).toBe(false);
+      expect(paywall.isOverLimit('sites', 'free', 3)).toBe(true);
+      expect(paywall.isOverLimit('rootDomains', 'free', 1)).toBe(true);
     });
 
     it('enterprise is never over limit', () => {

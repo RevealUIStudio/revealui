@@ -49,14 +49,15 @@
  *   revoked by hand stays revoked through lapse, renewal and swap. To give
  *   such a user access again, set the membership back to `active` by hand.
  *
- * Site and user caps come from the key's own `maxSites` / `maxUsers` claims.
- * No runtime limit is changed here.
+ * Domain limits come from the verified key's plan. Legacy `maxSites` and
+ * `maxUsers` claims do not reduce the current entitlements.
  */
 
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { rolesFromUserJson } from '@revealui/auth/platform-operator';
 import { getConfiguredStripeMode } from '@revealui/config/stripe-mode';
+import { getPlanLimitsForLicense } from '@revealui/contracts/pricing';
 import { getExplicitDeploymentMode } from '@revealui/core/deployment-mode';
 import { getLicensePayload, type LicensePayload, readLicenseJti } from '@revealui/core/license';
 import { decryptLicenseKey } from '@revealui/core/license-encryption';
@@ -72,7 +73,7 @@ import {
 } from '@revealui/db/schema';
 import { and, desc, eq, isNull, like, ne } from 'drizzle-orm';
 import { buildHostedEntitlementValues } from './hosted-entitlement.js';
-import { getHostedLimitsForTier } from './tier-limits.js';
+import { getHostedLimitsForTier, toHostedDomainLimits } from './tier-limits.js';
 
 /** Every account this module creates carries this slug prefix (and the same id). */
 export const FORGE_ACCOUNT_PREFIX = 'forge-';
@@ -384,10 +385,11 @@ async function runSync(options: ForgeSyncOptions): Promise<ForgeSyncResult> {
   await upsertLicenseRow(db, { payload, licenseKey, status: entitlementStatus, mode, now });
 
   const baseLimits = getHostedLimitsForTier(payload.tier);
+  const { maxSites: _legacyMaxSites, ...currentLimits } = baseLimits;
   const limits = {
-    ...baseLimits,
-    ...(payload.maxSites ? { maxSites: payload.maxSites } : {}),
-    ...(payload.maxUsers ? { maxUsers: payload.maxUsers } : {}),
+    ...currentLimits,
+    ...toHostedDomainLimits(getPlanLimitsForLicense(payload)),
+    maxAgentTasks: Number.MAX_SAFE_INTEGER,
   };
   const next = buildHostedEntitlementValues({
     tier: payload.tier,

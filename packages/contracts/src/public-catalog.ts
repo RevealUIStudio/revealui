@@ -99,8 +99,8 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
     description: 'Build with the free core on your infrastructure.',
     features: [
       'Admin collections for offers and pages you ship (not a Contents/Videos CMS SKU)',
-      '1 site',
-      'Up to 3 users/editors',
+      '1 root domain + 2 subdomains (up to 10 pages)',
+      'Unlimited team seats',
       'Session-based auth',
       'Basic real-time sync',
       'Local AI inference (open-model runtimes)',
@@ -117,8 +117,8 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
     description: 'Add agent features and higher limits to your runtime.',
     features: [
       'Admin collections for offers and pages you ship (not a Contents/Videos CMS SKU)',
-      'Up to 5 sites',
-      'Up to 25 users/editors',
+      '1 root domain (unlimited subdomains & pages)',
+      'Unlimited team seats',
       'Session-based auth',
       'AI agents (local + cloud via RevealUI harness)',
       'Full AI memory (working + episodic + vector)',
@@ -143,8 +143,8 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
     description: 'Unattended inference and higher limits.',
     features: [
       'Everything in Pro',
-      'Up to 15 sites',
-      'Up to 100 users/editors',
+      '1 root domain (unlimited subdomains & pages)',
+      'Unlimited team seats',
       'Unattended inference (open-model inference configuration)',
       '50,000 agent tasks/month included',
       'Community support',
@@ -160,8 +160,8 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
     description: 'Discuss licensing for larger deployments and your requirements.',
     features: [
       'Everything in Max',
-      'Unlimited sites',
-      'Unlimited users/editors',
+      'Multi-domain (unlimited subdomains & pages)',
+      'Unlimited team seats',
       'Session-based auth + OAuth',
       'Supported open-model configurations',
       'Unlimited agent tasks',

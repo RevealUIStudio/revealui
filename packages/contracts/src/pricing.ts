@@ -34,6 +34,7 @@ export {
   type SubscriptionTier,
 } from './public-catalog.js';
 
+import { PLAN_LIMITS, type PlanLimitId } from './plan-limits.js';
 import {
   BOOK_INTRO_HREF,
   CONSULTATION_PRICE,
@@ -124,34 +125,55 @@ export const FEATURE_LABELS: Record<FeatureFlagKey, string> = {
 // Tier Limits
 // =============================================================================
 
+export * from './plan-limits.js';
+
 export interface TierLimits {
+  /** Compatibility value: 1 root domain + 2 subdomains on Free; null = unlimited. */
   sites: number | null;
+  /** Compatibility field for team seats. null = unlimited. */
   users: number | null;
+  /** Hosted metered agent tasks. Self-hosted agent tasks are unlimited. */
   agentTasks: number | null;
   apiRequestsPerMinute: number;
+  rootDomains: number | null;
+  subdomains: number | null;
+  pages: number | null;
+  teamSeats: number | null;
+  selfHostedAgentTasks: number | null;
+  extraRootDomainsAllowed: boolean;
+}
+
+function tierLimits(
+  plan: PlanLimitId,
+  agentTasks: number | null,
+  apiRequestsPerMinute: number,
+): TierLimits {
+  const limits = PLAN_LIMITS[plan];
+  const sites =
+    limits.subdomains === null || limits.rootDomains === null
+      ? null
+      : limits.rootDomains + limits.subdomains;
+  return { sites, users: limits.teamSeats, agentTasks, apiRequestsPerMinute, ...limits };
 }
 
 export const TIER_LIMITS: Record<LicenseTierId, TierLimits> = {
-  free: { sites: 1, users: 3, agentTasks: 0, apiRequestsPerMinute: 200 },
-  pro: { sites: 5, users: 25, agentTasks: 10_000, apiRequestsPerMinute: 300 },
-  max: { sites: 15, users: 100, agentTasks: 50_000, apiRequestsPerMinute: 600 },
-  enterprise: { sites: null, users: null, agentTasks: null, apiRequestsPerMinute: 1_000 },
+  free: tierLimits('free', 0, 200),
+  pro: tierLimits('pro', 10_000, 300),
+  // Retired Max subscription: folded into Pro, keeping its higher hosted task quota.
+  max: tierLimits('max', 50_000, 600),
+  enterprise: tierLimits('enterprise', null, 1_000),
 };
 
 /**
- * Site caps baked into **perpetual** license JWTs at mint time (GAP-448).
- *
- * Runtime subscription Max uses {@link TIER_LIMITS}.max.sites (15). Agency
- * Perpetual is the self-serve Fleet rung (canon: up to **10** client
- * deployments) and checkouts with `tier: max` + perpetual metadata — so mint
- * must pass maxSites explicitly or Agency keys inherit the wider Max default.
+ * Legacy site cap for perpetual license JWTs.
+ * New Owner Edition keys omit maxSites and derive their limits from the plan.
+ * Already-issued keys keep their signed claims and still verify.
  *
  * `null` = omit maxSites on the JWT (unlimited).
  */
 export function perpetualMaxSitesForTier(tier: 'pro' | 'max' | 'enterprise'): number | null {
-  // RevealUI Owner Edition mints carry 15 sites (includes Pro and Max on one licensed domain).
-  if (tier === 'pro') return 15;
-  // Retired Agency Perpetual (retained only for already-issued keys, 10 sites).
+  // Retired Agency Perpetual keeps its original client deployment grant, so
+  // that existing grant remains distinguishable from a plain Owner Edition.
   if (tier === 'max') return 10;
   return null;
 }

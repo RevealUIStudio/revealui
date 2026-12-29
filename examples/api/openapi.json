@@ -2105,14 +2105,51 @@
                     "maxSites": {
                       "type": "number",
                       "nullable": true,
-                      "description": "Maximum sites allowed",
-                      "example": 5
+                      "description": "Compatibility value for maximum site containers (null = unlimited)",
+                      "example": 3
                     },
                     "maxUsers": {
                       "type": "number",
                       "nullable": true,
-                      "description": "Maximum users allowed",
-                      "example": 25
+                      "description": "Maximum team seats (null = unlimited on every plan)",
+                      "example": null
+                    },
+                    "limits": {
+                      "type": "object",
+                      "properties": {
+                        "rootDomains": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "subdomains": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "pages": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "teamSeats": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "selfHostedAgentTasks": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "extraRootDomainsAllowed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "rootDomains",
+                        "subdomains",
+                        "pages",
+                        "teamSeats",
+                        "selfHostedAgentTasks",
+                        "extraRootDomainsAllowed"
+                      ],
+                      "description": "Effective plan limits (null = unlimited)"
                     },
                     "expiresAt": {
                       "type": "string",
@@ -2292,6 +2329,18 @@
                               "exclusiveMinimum": 0,
                               "nullable": true
                             },
+                            "extraRootDomains": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "plan": {
+                              "type": "string",
+                              "enum": [
+                                "pilot",
+                                "launch"
+                              ]
+                            },
                             "perpetual": {
                               "type": "boolean"
                             },
@@ -2338,6 +2387,18 @@
                               "type": "integer",
                               "exclusiveMinimum": 0,
                               "nullable": true
+                            },
+                            "extraRootDomains": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "plan": {
+                              "type": "string",
+                              "enum": [
+                                "pilot",
+                                "launch"
+                              ]
                             },
                             "perpetual": {
                               "type": "boolean"
@@ -2531,6 +2592,18 @@
                               "exclusiveMinimum": 0,
                               "nullable": true
                             },
+                            "extraRootDomains": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "plan": {
+                              "type": "string",
+                              "enum": [
+                                "pilot",
+                                "launch"
+                              ]
+                            },
                             "perpetual": {
                               "type": "boolean"
                             },
@@ -2577,6 +2650,18 @@
                               "type": "integer",
                               "exclusiveMinimum": 0,
                               "nullable": true
+                            },
+                            "extraRootDomains": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "plan": {
+                              "type": "string",
+                              "enum": [
+                                "pilot",
+                                "launch"
+                              ]
                             },
                             "perpetual": {
                               "type": "boolean"
@@ -2833,15 +2918,31 @@
                         "type": "integer",
                         "exclusiveMinimum": 0,
                         "maximum": 10000,
-                        "description": "Maximum sites (defaults: Pro=5, Enterprise=unlimited)",
+                        "description": "Legacy field retained for retries and key rotation. Current limits come from the plan.",
                         "example": 5
                       },
                       "maxUsers": {
                         "type": "integer",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000,
-                        "description": "Maximum users (defaults: Pro=25, Enterprise=unlimited)",
+                        "description": "Legacy field retained for retries and key rotation. Team seats are unlimited.",
                         "example": 25
+                      },
+                      "extraRootDomains": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10000,
+                        "description": "Extra root domains purchased for Owner Edition, Pilot, or Launch only",
+                        "example": 1
+                      },
+                      "plan": {
+                        "type": "string",
+                        "enum": [
+                          "pilot",
+                          "launch"
+                        ],
+                        "description": "Studio license path, for Pilot or Launch",
+                        "example": "launch"
                       },
                       "expiresInDays": {
                         "type": "integer",
@@ -2977,15 +3078,31 @@
                         "type": "integer",
                         "exclusiveMinimum": 0,
                         "maximum": 10000,
-                        "description": "Maximum sites (defaults: Pro=5, Enterprise=unlimited)",
+                        "description": "Legacy field retained for retries and key rotation. Current limits come from the plan.",
                         "example": 5
                       },
                       "maxUsers": {
                         "type": "integer",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000,
-                        "description": "Maximum users (defaults: Pro=25, Enterprise=unlimited)",
+                        "description": "Legacy field retained for retries and key rotation. Team seats are unlimited.",
                         "example": 25
+                      },
+                      "extraRootDomains": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10000,
+                        "description": "Extra root domains purchased for Owner Edition, Pilot, or Launch only",
+                        "example": 1
+                      },
+                      "plan": {
+                        "type": "string",
+                        "enum": [
+                          "pilot",
+                          "launch"
+                        ],
+                        "description": "Studio license path, for Pilot or Launch",
+                        "example": "launch"
                       },
                       "expiresInDays": {
                         "type": "integer",
@@ -11412,6 +11529,10 @@
                       "private"
                     ]
                   },
+                  "domain": {
+                    "type": "string",
+                    "maxLength": 253
+                  },
                   "settings": {
                     "type": "object",
                     "properties": {
@@ -11613,6 +11734,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "domain": {
+                    "type": "string",
+                    "maxLength": 253,
+                    "nullable": true
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,
@@ -25791,14 +25917,51 @@
                     "maxSites": {
                       "type": "number",
                       "nullable": true,
-                      "description": "Maximum sites allowed",
-                      "example": 5
+                      "description": "Compatibility value for maximum site containers (null = unlimited)",
+                      "example": 3
                     },
                     "maxUsers": {
                       "type": "number",
                       "nullable": true,
-                      "description": "Maximum users allowed",
-                      "example": 25
+                      "description": "Maximum team seats (null = unlimited on every plan)",
+                      "example": null
+                    },
+                    "limits": {
+                      "type": "object",
+                      "properties": {
+                        "rootDomains": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "subdomains": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "pages": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "teamSeats": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "selfHostedAgentTasks": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "extraRootDomainsAllowed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "rootDomains",
+                        "subdomains",
+                        "pages",
+                        "teamSeats",
+                        "selfHostedAgentTasks",
+                        "extraRootDomainsAllowed"
+                      ],
+                      "description": "Effective plan limits (null = unlimited)"
                     },
                     "expiresAt": {
                       "type": "string",
@@ -25978,6 +26141,18 @@
                               "exclusiveMinimum": 0,
                               "nullable": true
                             },
+                            "extraRootDomains": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "plan": {
+                              "type": "string",
+                              "enum": [
+                                "pilot",
+                                "launch"
+                              ]
+                            },
                             "perpetual": {
                               "type": "boolean"
                             },
@@ -26024,6 +26199,18 @@
                               "type": "integer",
                               "exclusiveMinimum": 0,
                               "nullable": true
+                            },
+                            "extraRootDomains": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "plan": {
+                              "type": "string",
+                              "enum": [
+                                "pilot",
+                                "launch"
+                              ]
                             },
                             "perpetual": {
                               "type": "boolean"
@@ -26217,6 +26404,18 @@
                               "exclusiveMinimum": 0,
                               "nullable": true
                             },
+                            "extraRootDomains": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "plan": {
+                              "type": "string",
+                              "enum": [
+                                "pilot",
+                                "launch"
+                              ]
+                            },
                             "perpetual": {
                               "type": "boolean"
                             },
@@ -26263,6 +26462,18 @@
                               "type": "integer",
                               "exclusiveMinimum": 0,
                               "nullable": true
+                            },
+                            "extraRootDomains": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "plan": {
+                              "type": "string",
+                              "enum": [
+                                "pilot",
+                                "launch"
+                              ]
                             },
                             "perpetual": {
                               "type": "boolean"
@@ -26519,15 +26730,31 @@
                         "type": "integer",
                         "exclusiveMinimum": 0,
                         "maximum": 10000,
-                        "description": "Maximum sites (defaults: Pro=5, Enterprise=unlimited)",
+                        "description": "Legacy field retained for retries and key rotation. Current limits come from the plan.",
                         "example": 5
                       },
                       "maxUsers": {
                         "type": "integer",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000,
-                        "description": "Maximum users (defaults: Pro=25, Enterprise=unlimited)",
+                        "description": "Legacy field retained for retries and key rotation. Team seats are unlimited.",
                         "example": 25
+                      },
+                      "extraRootDomains": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10000,
+                        "description": "Extra root domains purchased for Owner Edition, Pilot, or Launch only",
+                        "example": 1
+                      },
+                      "plan": {
+                        "type": "string",
+                        "enum": [
+                          "pilot",
+                          "launch"
+                        ],
+                        "description": "Studio license path, for Pilot or Launch",
+                        "example": "launch"
                       },
                       "expiresInDays": {
                         "type": "integer",
@@ -26663,15 +26890,31 @@
                         "type": "integer",
                         "exclusiveMinimum": 0,
                         "maximum": 10000,
-                        "description": "Maximum sites (defaults: Pro=5, Enterprise=unlimited)",
+                        "description": "Legacy field retained for retries and key rotation. Current limits come from the plan.",
                         "example": 5
                       },
                       "maxUsers": {
                         "type": "integer",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000,
-                        "description": "Maximum users (defaults: Pro=25, Enterprise=unlimited)",
+                        "description": "Legacy field retained for retries and key rotation. Team seats are unlimited.",
                         "example": 25
+                      },
+                      "extraRootDomains": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10000,
+                        "description": "Extra root domains purchased for Owner Edition, Pilot, or Launch only",
+                        "example": 1
+                      },
+                      "plan": {
+                        "type": "string",
+                        "enum": [
+                          "pilot",
+                          "launch"
+                        ],
+                        "description": "Studio license path, for Pilot or Launch",
+                        "example": "launch"
                       },
                       "expiresInDays": {
                         "type": "integer",
@@ -35098,6 +35341,10 @@
                       "private"
                     ]
                   },
+                  "domain": {
+                    "type": "string",
+                    "maxLength": 253
+                  },
                   "settings": {
                     "type": "object",
                     "properties": {
@@ -35299,6 +35546,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "domain": {
+                    "type": "string",
+                    "maxLength": 253,
+                    "nullable": true
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,

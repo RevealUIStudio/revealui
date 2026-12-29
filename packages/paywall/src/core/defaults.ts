@@ -42,8 +42,15 @@ export const DEFAULT_FEATURES: Record<string, FeatureDefinition<DefaultTier>> = 
 
 /** Standard resource limits. */
 export const DEFAULT_LIMITS: Record<string, LimitDefinition<DefaultTier>> = {
-  sites: { free: 1, pro: 5, max: 15, enterprise: Infinity },
-  users: { free: 3, pro: 25, max: 100, enterprise: Infinity },
+  sites: { free: 3, pro: Infinity, max: Infinity, enterprise: Infinity },
+  rootDomains: { free: 1, pro: 1, max: 1, enterprise: Infinity },
+  subdomains: { free: 2, pro: Infinity, max: Infinity, enterprise: Infinity },
+  pages: { free: 10, pro: Infinity, max: Infinity, enterprise: Infinity },
+  teamSeats: { free: Infinity, pro: Infinity, max: Infinity, enterprise: Infinity },
+  /** Compatibility alias for teamSeats. */
+  users: { free: Infinity, pro: Infinity, max: Infinity, enterprise: Infinity },
+  selfHostedAgentTasks: { free: Infinity, pro: Infinity, max: Infinity, enterprise: Infinity },
+  /** Hosted metered agent tasks. */
   tasksPerMonth: { free: 0, pro: 10_000, max: 50_000, enterprise: Infinity },
 };
 

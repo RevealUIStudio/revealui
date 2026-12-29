@@ -5,6 +5,9 @@ import { getHostedLimitsForTier } from '../tier-limits.js';
 describe('platform operator limits lockstep', () => {
   it('enterprise hosted limits stay unlimited tasks', () => {
     expect(getHostedLimitsForTier('enterprise')).toEqual({
+      maxRootDomains: null,
+      maxSubdomains: null,
+      maxPages: null,
       maxAgentTasks: Number.MAX_SAFE_INTEGER,
     });
   });

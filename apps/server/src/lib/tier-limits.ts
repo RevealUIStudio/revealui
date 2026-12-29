@@ -1,15 +1,15 @@
 /**
- * Hosted-tier resource limits — single source of truth for the four hosted tiers.
+ * Hosted-tier resource limits, derived from the shared plan limits.
  *
- * Originally inlined in `apps/server/src/routes/webhooks.ts` where it was applied
- * to `accountEntitlements` on subscription events. Extracted so the seat-count
- * guard in `./seat-count-guard.ts` and any future limit-driven paths can share
- * the same values without re-declaring them.
+ * Team seats are unlimited on every tier: an omitted maxUsers means unlimited,
+ * including for the database membership trigger. maxSites remains only as a
+ * compatibility value for Free (1 root domain + 2 subdomains).
  *
- * Enterprise is tier-coded for Forge self-hosted deployments; it gets an
- * effectively-unlimited agent-task budget and intentionally omits site/user
- * caps (Forge operators set their own).
+ * maxAgentTasks remains the hosted metered task quota. Self-hosted agent tasks
+ * are unlimited on every tier.
  */
+
+import { PLAN_LIMITS, type PlanLimits } from '@revealui/contracts/pricing';
 
 export type HostedTierId = 'free' | 'pro' | 'max' | 'enterprise';
 
@@ -17,27 +17,76 @@ export interface HostedTierLimits {
   maxSites?: number;
   maxUsers?: number;
   maxAgentTasks?: number;
+  /** null = unlimited. */
+  maxRootDomains?: number | null;
+  /** null = unlimited. */
+  maxSubdomains?: number | null;
+  /** Published pages. null = unlimited. */
+  maxPages?: number | null;
+  /** Server-granted extra root domains for Owner Edition, Pilot, or Launch. */
+  extraRootDomains?: number;
+}
+
+export function toHostedDomainLimits(
+  plan: PlanLimits,
+): Pick<HostedTierLimits, 'maxSites' | 'maxRootDomains' | 'maxSubdomains' | 'maxPages'> {
+  return {
+    ...(plan.rootDomains !== null && plan.subdomains !== null
+      ? { maxSites: plan.rootDomains + plan.subdomains }
+      : {}),
+    maxRootDomains: plan.rootDomains,
+    maxSubdomains: plan.subdomains,
+    maxPages: plan.pages,
+  };
 }
 
 export function getHostedLimitsForTier(tier: HostedTierId): HostedTierLimits {
-  if (tier === 'enterprise') return { maxAgentTasks: Number.MAX_SAFE_INTEGER };
-  if (tier === 'max') return { maxSites: 15, maxUsers: 100, maxAgentTasks: 50_000 };
-  if (tier === 'pro') return { maxSites: 5, maxUsers: 25, maxAgentTasks: 10_000 };
-  return { maxSites: 1, maxUsers: 3, maxAgentTasks: 0 };
+  if (tier === 'enterprise') {
+    return {
+      ...toHostedDomainLimits(PLAN_LIMITS.enterprise),
+      maxAgentTasks: Number.MAX_SAFE_INTEGER,
+    };
+  }
+  // Retired Max is folded into Pro. Existing Max subscriptions keep their
+  // higher hosted task quota.
+  if (tier === 'max') return { ...toHostedDomainLimits(PLAN_LIMITS.max), maxAgentTasks: 50_000 };
+  if (tier === 'pro') return { ...toHostedDomainLimits(PLAN_LIMITS.pro), maxAgentTasks: 10_000 };
+  return { ...toHostedDomainLimits(PLAN_LIMITS.free), maxAgentTasks: 0 };
 }
 
 /**
- * JWT maxSites/maxUsers for perpetual (one-time) license mints.
- *
- * Agency Perpetual / Agency Founding Kit (GAP-448) is Max-tier with a **10 client
- * deployment** cap per offerings-canonical Track C and PERPETUAL_TIERS features.
- * That is intentionally tighter than hosted Max multi-site limits (15 sites above).
+ * JWT compatibility claims for perpetual (one-time) license mints.
+ * Owner Edition and Enterprise omit caps. Retired Agency Perpetual keeps its
+ * original 10 client deployments so that grant stays distinguishable.
  */
 export function getPerpetualLicenseMintLimits(
   tier: HostedTierId,
 ): Pick<HostedTierLimits, 'maxSites' | 'maxUsers'> {
-  if (tier === 'enterprise') return {};
-  if (tier === 'max') return { maxSites: 10, maxUsers: 100 };
-  if (tier === 'pro') return { maxSites: 5, maxUsers: 25 };
-  return { maxSites: 1, maxUsers: 3 };
+  if (tier === 'max') return { maxSites: 10 };
+  return {};
+}
+
+/**
+ * Read-time upgrade of a stored limits object. Existing rows are not rewritten;
+ * their legacy site and team seat caps are replaced by the current plan.
+ * Hosted agent task metering and cost controls are preserved.
+ */
+export function effectiveStoredLimits(
+  tier: HostedTierId | string,
+  stored: Record<string, unknown> | HostedTierLimits | null | undefined,
+): HostedTierLimits {
+  const known: HostedTierId =
+    tier === 'pro' || tier === 'max' || tier === 'enterprise' ? tier : 'free';
+  const current = getHostedLimitsForTier(known);
+  const old = (stored ?? {}) as Record<string, unknown>;
+  const result: HostedTierLimits = { ...current };
+  if (typeof old.maxAgentTasks === 'number') {
+    result.maxAgentTasks = old.maxAgentTasks;
+  } else if (known !== 'enterprise' && Object.keys(old).length === 0) {
+    // Preserve the absence of a stored hosted quota so the caller keeps its
+    // existing fallback behavior.
+    const { maxAgentTasks: _unused, ...withoutQuota } = result;
+    return withoutQuota;
+  }
+  return result;
 }
