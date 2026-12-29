@@ -151,7 +151,6 @@ const bottomItems: NavItem[] = [
   {
     href: '/settings',
     label: 'Settings',
-    adminOnly: true,
     icon: <IconSettings data-slot="icon" className={iconClass} aria-hidden="true" />,
   },
 ];

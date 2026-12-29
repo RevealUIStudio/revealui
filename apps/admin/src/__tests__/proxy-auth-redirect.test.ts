@@ -4,7 +4,7 @@
  * The `revealui-role` cookie carries the actual DB role (owner, admin, editor,
  * viewer, agent, contributor). The proxy uses this for two purposes:
  * 1. Redirect authenticated users off /login + /signup (admins → /, others → /welcome)
- * 2. Gate admin-only paths (/settings, /users) — non-admin roles → /welcome?denied=admin
+ * 2. Gate admin-only paths (/users and workspace /settings pages): non-admin roles go to /welcome?denied=admin
  * 3. All other authenticated paths are open to any role
  *
  * No regex authored (fleet posture): assertions use URL parsing + equality.
@@ -207,13 +207,37 @@ describe('admin proxy — role-aware admin-only gate', () => {
     });
   });
 
-  it('sends a viewer off /settings to /welcome?denied=admin', async () => {
+  it('lets a viewer open /settings (redirects on to personal account settings)', async () => {
     const res = await proxy(req('/settings', VIEWER_COOKIES));
+    expect(redirectPath(res)).toBeNull();
+  });
+
+  it.each([
+    '/settings/account',
+    '/settings/security',
+    '/settings/security/passkeys',
+  ])('lets a viewer and an editor open personal settings %s', async (path) => {
+    expect(redirectPath(await proxy(req(path, VIEWER_COOKIES)))).toBeNull();
+    expect(redirectPath(await proxy(req(path, EDITOR_COOKIES)))).toBeNull();
+  });
+
+  it.each([
+    '/settings/sso',
+    '/settings/api-keys',
+    '/settings/local-ai',
+    '/settings/accountx',
+  ])('still sends a viewer off workspace settings %s to /welcome?denied=admin', async (path) => {
+    const res = await proxy(req(path, VIEWER_COOKIES));
     expect(res.status).toBe(307);
     const location = res.headers.get('location');
     const url = location ? new URL(location) : null;
     expect(url?.pathname).toBe('/welcome');
     expect(url?.searchParams.get('denied')).toBe('admin');
+  });
+
+  it('still sends an unauthenticated visitor off /settings/security to /login', async () => {
+    const res = await proxy(req('/settings/security'));
+    expect(redirectPath(res)).toBe('/login');
   });
 
   it('sends a viewer off /users to /welcome?denied=admin', async () => {

@@ -62,12 +62,30 @@ const ADMIN_ROLES: ReadonlySet<string> = new Set(['owner', 'admin', 'super-admin
 
 // Admin-only paths require owner/admin role. Non-admin authenticated users
 // are redirected to /welcome when they try to access these.
-const ADMIN_ONLY_PREFIXES = ['/settings', '/users'] as const;
+const ADMIN_ONLY_PREFIXES = ['/users'] as const;
+
+// Personal settings every signed-in user may open: their own profile and
+// password (/settings/account) and their own MFA, passkeys, and sessions
+// (/settings/security). /settings itself redirects to /settings/account.
+// Every other /settings path (SSO, API keys, Local AI, and any future page)
+// stays admin-only.
+const PERSONAL_SETTINGS_PREFIXES = ['/settings/account', '/settings/security'] as const;
+
+function matchesPath(pathname: string, path: string): boolean {
+  return pathname === path || pathname.startsWith(`${path}/`);
+}
 
 function isAdminOnlyPath(pathname: string): boolean {
-  return ADMIN_ONLY_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-  );
+  if (ADMIN_ONLY_PREFIXES.some((prefix) => matchesPath(pathname, prefix))) {
+    return true;
+  }
+  if (!matchesPath(pathname, '/settings')) {
+    return false;
+  }
+  if (pathname === '/settings') {
+    return false;
+  }
+  return !PERSONAL_SETTINGS_PREFIXES.some((path) => matchesPath(pathname, path));
 }
 
 // Legacy `/admin/*` paths from before the chip-2 URL flatten (#644) — 301 to
@@ -255,7 +273,7 @@ export default async function proxy(request: NextRequest): Promise<NextResponse 
 
   // Auth gate: protect (backend) pages. Every path that isn't public and
   // isn't internal needs an authenticated session. Admin-only paths
-  // (/settings, /users) additionally require an admin role. The role cookie
+  // (/users and workspace /settings pages) additionally require an admin role. The role cookie
   // is a defense-in-depth UI hint — real enforcement is at the API level via
   // collection access.read checks.
   const isInternal = pathname.startsWith('/api/') || pathname.startsWith('/_next/');

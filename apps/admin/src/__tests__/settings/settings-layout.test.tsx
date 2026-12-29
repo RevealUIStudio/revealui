@@ -28,13 +28,14 @@ vi.mock('next/link', () => ({
 }));
 
 import SettingsLayout from '../../app/(backend)/settings/layout';
+import { SettingsNav } from '../../app/(backend)/settings/SettingsNav';
 
 describe('SettingsLayout', () => {
   it('renders sidebar with navigation links', () => {
     render(
-      <SettingsLayout>
+      <SettingsNav isAdmin={true}>
         <div data-testid="child-content">Page content</div>
-      </SettingsLayout>,
+      </SettingsNav>,
     );
 
     const sidebar = screen.getByRole('complementary');
@@ -47,9 +48,9 @@ describe('SettingsLayout', () => {
 
   it('renders children in the content area', () => {
     render(
-      <SettingsLayout>
+      <SettingsNav isAdmin={true}>
         <div data-testid="child-content">Page content</div>
-      </SettingsLayout>,
+      </SettingsNav>,
     );
 
     expect(screen.getByTestId('child-content')).toBeInTheDocument();
@@ -57,9 +58,9 @@ describe('SettingsLayout', () => {
 
   it('links back to admin dashboard', () => {
     render(
-      <SettingsLayout>
+      <SettingsNav isAdmin={true}>
         <div>Content</div>
-      </SettingsLayout>,
+      </SettingsNav>,
     );
 
     const sidebar = screen.getByRole('complementary');
@@ -69,9 +70,9 @@ describe('SettingsLayout', () => {
 
   it('links Account to /settings/account', () => {
     render(
-      <SettingsLayout>
+      <SettingsNav isAdmin={true}>
         <div>Content</div>
-      </SettingsLayout>,
+      </SettingsNav>,
     );
 
     const sidebar = screen.getByRole('complementary');
@@ -81,9 +82,9 @@ describe('SettingsLayout', () => {
 
   it('links API Keys to /settings/api-keys', () => {
     render(
-      <SettingsLayout>
+      <SettingsNav isAdmin={true}>
         <div>Content</div>
-      </SettingsLayout>,
+      </SettingsNav>,
     );
 
     const sidebar = screen.getByRole('complementary');
@@ -95,9 +96,9 @@ describe('SettingsLayout', () => {
     mockPathname.mockReturnValue('/settings/account');
 
     render(
-      <SettingsLayout>
+      <SettingsNav isAdmin={true}>
         <div>Content</div>
-      </SettingsLayout>,
+      </SettingsNav>,
     );
 
     const sidebar = screen.getByRole('complementary');
@@ -109,9 +110,9 @@ describe('SettingsLayout', () => {
     mockPathname.mockReturnValue('/settings/api-keys');
 
     render(
-      <SettingsLayout>
+      <SettingsNav isAdmin={true}>
         <div>Content</div>
-      </SettingsLayout>,
+      </SettingsNav>,
     );
 
     const sidebar = screen.getByRole('complementary');
@@ -121,5 +122,72 @@ describe('SettingsLayout', () => {
     // Account should NOT be highlighted
     const accountLink = within(sidebar).getByText('Account').closest('a');
     expect(accountLink).not.toHaveAttribute('aria-current', 'page');
+  });
+});
+
+const mockRole = vi.hoisted(() => ({ value: '' }));
+
+vi.mock('next/headers', () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      name === 'revealui-role' && mockRole.value ? { name, value: mockRole.value } : undefined,
+  }),
+}));
+
+describe('SettingsNav for non-admin users', () => {
+  it('shows only the personal Account and Security tabs', () => {
+    render(
+      <SettingsNav isAdmin={false}>
+        <div>Content</div>
+      </SettingsNav>,
+    );
+
+    const sidebar = screen.getByRole('complementary');
+    expect(within(sidebar).getByText('Account')).toBeInTheDocument();
+    expect(within(sidebar).getByText('Security')).toBeInTheDocument();
+    expect(within(sidebar).queryByText('SSO')).not.toBeInTheDocument();
+    expect(within(sidebar).queryByText('API Keys')).not.toBeInTheDocument();
+    expect(within(sidebar).queryByText('Local AI')).not.toBeInTheDocument();
+  });
+
+  it('shows every tab to admins', () => {
+    render(
+      <SettingsNav isAdmin={true}>
+        <div>Content</div>
+      </SettingsNav>,
+    );
+
+    const sidebar = screen.getByRole('complementary');
+    for (const label of ['Account', 'Security', 'SSO', 'API Keys', 'Local AI']) {
+      expect(within(sidebar).getByText(label)).toBeInTheDocument();
+    }
+  });
+});
+
+describe('SettingsLayout role resolution', () => {
+  it('hides workspace tabs when the role cookie is a non-admin role', async () => {
+    mockRole.value = 'editor';
+    render(await SettingsLayout({ children: <div>Content</div> }));
+
+    const sidebar = screen.getByRole('complementary');
+    expect(within(sidebar).getByText('Security')).toBeInTheDocument();
+    expect(within(sidebar).queryByText('SSO')).not.toBeInTheDocument();
+  });
+
+  it('hides workspace tabs when the role cookie is missing', async () => {
+    mockRole.value = '';
+    render(await SettingsLayout({ children: <div>Content</div> }));
+
+    const sidebar = screen.getByRole('complementary');
+    expect(within(sidebar).queryByText('API Keys')).not.toBeInTheDocument();
+  });
+
+  it('shows workspace tabs when the role cookie is admin', async () => {
+    mockRole.value = 'admin';
+    render(await SettingsLayout({ children: <div>Content</div> }));
+
+    const sidebar = screen.getByRole('complementary');
+    expect(within(sidebar).getByText('SSO')).toBeInTheDocument();
+    expect(within(sidebar).getByText('Local AI')).toBeInTheDocument();
   });
 });
