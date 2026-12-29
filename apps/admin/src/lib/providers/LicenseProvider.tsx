@@ -11,7 +11,10 @@ import { isPreAuthPublicPath } from '@/lib/auth/redirect-to-login';
 /** Shared paywall instance for the admin. */
 const paywall = createPaywall();
 
-const LicenseExtrasContext = createContext({ isFleetOperator: false });
+const LicenseExtrasContext = createContext({
+  isFleetOperator: false,
+  allowFreeBuiltinAgents: false,
+});
 
 /**
  * Why tier resolution failed. Surfaces must never invent a FREE plan when this
@@ -36,6 +39,11 @@ export interface LicenseContextValue {
    * this flag — cookie `revealui-role` is CMS shell admin, not `_json.roles`.
    */
   isFleetOperator: boolean;
+  /**
+   * True on self-hosted Forge installs (`REVEALUI_DEPLOYMENT_MODE=forge`),
+   * where shipped built-in agents are usable on the Free tier without a Pro license.
+   */
+  allowFreeBuiltinAgents: boolean;
 }
 
 /**
@@ -146,12 +154,17 @@ export async function resolveSaasTier(): Promise<string> {
 interface LicenseProviderProps {
   children: React.ReactNode;
   isFleetMode?: boolean;
+  allowFreeBuiltinAgents?: boolean;
 }
 
-export function LicenseProvider({ children, isFleetMode = false }: LicenseProviderProps) {
+export function LicenseProvider({
+  children,
+  isFleetMode = false,
+  allowFreeBuiltinAgents = false,
+}: LicenseProviderProps) {
   const resolveTier = isFleetMode ? () => Promise.resolve('enterprise') : resolveSaasTier;
   return (
-    <LicenseExtrasContext value={{ isFleetOperator: isFleetMode }}>
+    <LicenseExtrasContext value={{ isFleetOperator: isFleetMode, allowFreeBuiltinAgents }}>
       <PaywallProvider paywall={paywall} resolveTier={resolveTier}>
         {children}
       </PaywallProvider>
@@ -175,5 +188,6 @@ export function useLicense(): LicenseContextValue {
     resolveError: (resolveError as LicenseResolveError) ?? null,
     refetch,
     isFleetOperator: extras.isFleetOperator,
+    allowFreeBuiltinAgents: extras.allowFreeBuiltinAgents,
   };
 }

@@ -48,6 +48,28 @@ Then continue from [Step 2](#step-2-set-up-environment-variables) below.
 
 ---
 
+## Self-Hosted Free (Built-in Agents)
+
+Built-in agents (`revealui-creator`, `revealui-ticket-agent`, dashboard chat, and the coding stream agent) are free to run on self-hosted installs without a license key. Creating or editing custom agents requires Pro.
+
+Set these environment variables for an unlicensed self-hosted deployment:
+
+```bash
+REVEALUI_DEPLOYMENT_MODE=forge
+REVEALUI_ALLOW_UNLICENSED_SELF_HOST=true
+```
+
+Then configure a local model running through Ubuntu Inference Snaps:
+
+```bash
+LLM_PROVIDER=inference-snaps
+INFERENCE_SNAPS_BASE_URL=http://localhost:9090/v1
+```
+
+This local option needs no API key. To use a provider key instead, save it in Admin under **Settings > API Keys** (with `HOSTED_BYOK_DISPATCH=true` if you want per-user keys checked before environment variables).
+
+Note: the `@revealui/ai` runtime package is source-available under FSL-1.1-MIT (not MIT).
+
 ## Step 2: Set Up Environment Variables
 
 **Canonical path: [RevVault](./fleet/revvault.md).** Every secret this repo needs lives in that vault (separate product). If the CLI is installed, export into the session instead of hand-copying an example file:

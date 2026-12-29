@@ -85,7 +85,7 @@ function reducer(state: State, action: Action): State {
 
 export default function AgentTasksPage() {
   return (
-    <LicenseGate feature="ai">
+    <LicenseGate feature="ai" allowFreeBuiltinAgents>
       <AgentTasksDashboard />
     </LicenseGate>
   );

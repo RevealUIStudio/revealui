@@ -116,7 +116,14 @@ export default function OnboardingChecklist() {
     };
   }, [dismissed]);
 
-  const steps = useMemo(() => walkStepsForTier(walkTier, { kgEntitled }), [walkTier, kgEntitled]);
+  const steps = useMemo(
+    () =>
+      walkStepsForTier(walkTier, {
+        kgEntitled,
+        allowFreeBuiltinAgents: license.allowFreeBuiltinAgents,
+      }),
+    [walkTier, kgEntitled, license.allowFreeBuiltinAgents],
+  );
   const completion = useMemo(
     () => resolveWalkCompletion(steps, signals, visited, landed),
     [steps, signals, visited, landed],

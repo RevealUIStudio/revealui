@@ -1031,7 +1031,8 @@ describe('POST /a2a  -  JSON-RPC validation edge cases', () => {
     expect(body.error?.message ?? '').not.toMatch(/Pro or Enterprise license/i);
   });
 
-  it('returns 403 for tasks/send when ai feature is disabled', async () => {
+  it('returns 403 for tasks/send when ai feature is disabled on hosted', async () => {
+    vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', 'hosted');
     mockIsFeatureEnabled.mockReturnValue(false);
 
     const app = makeA2AApp({ id: 'user-1' });
@@ -1057,7 +1058,8 @@ describe('POST /a2a  -  JSON-RPC validation edge cases', () => {
     expect(mockHandleA2AJsonRpc).not.toHaveBeenCalled();
   });
 
-  it('returns 403 for tasks/sendSubscribe when ai feature is disabled', async () => {
+  it('returns 403 for tasks/sendSubscribe when ai feature is disabled on hosted', async () => {
+    vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', 'hosted');
     mockIsFeatureEnabled.mockReturnValue(false);
 
     const app = makeA2AApp({ id: 'user-1' });
@@ -1075,6 +1077,46 @@ describe('POST /a2a  -  JSON-RPC validation edge cases', () => {
 
     expect(res.status).toBe(403);
     expect(mockHandleA2AJsonRpc).not.toHaveBeenCalled();
+  });
+
+  it('allows built-in agent tasks/send on Free forge, but blocks custom agent IDs', async () => {
+    vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', 'forge');
+    mockIsFeatureEnabled.mockReturnValue(false);
+
+    const app = makeA2AApp({ id: 'user-1' });
+    const builtinRes = await app.request(
+      post(
+        '/',
+        {
+          jsonrpc: '2.0',
+          id: 10,
+          method: 'tasks/send',
+          params: {
+            id: 'task-builtin',
+            message: { role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+          },
+        },
+        {},
+      ),
+    );
+    expect(builtinRes.status).toBe(200);
+
+    const customRes = await app.request(
+      post(
+        '/',
+        {
+          jsonrpc: '2.0',
+          id: 11,
+          method: 'tasks/send',
+          params: {
+            id: 'task-custom',
+            message: { role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+          },
+        },
+        { 'X-Agent-ID': 'custom-user-agent' },
+      ),
+    );
+    expect(customRes.status).toBe(403);
   });
 
   it('allows tasks/get without ai feature gate (read-only method)', async () => {

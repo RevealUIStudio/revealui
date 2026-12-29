@@ -14,6 +14,7 @@
 
 'use client';
 
+import { isBuiltinAgentId } from '@revealui/core/deployment-mode';
 import { Breadcrumb, Button, Card, Select, Textarea } from '@revealui/presentation';
 import { Field, Label } from '@revealui/presentation/client';
 import Link from 'next/link';
@@ -40,7 +41,7 @@ export default function AgentRunPage({ params }: PageProps) {
   };
 
   return (
-    <LicenseGate feature="ai">
+    <LicenseGate feature="ai" allowFreeBuiltinAgents={isBuiltinAgentId(agentId)}>
       <div className="mx-auto max-w-5xl space-y-6 p-6">
         <Breadcrumb
           items={[

@@ -6,7 +6,11 @@
  */
 
 import { getConfiguredStripeMode } from '@revealui/config/stripe-mode';
-import { detectDeploymentMode } from '@revealui/core/deployment-mode';
+import {
+  detectDeploymentMode,
+  isBuiltinAgentId,
+  isFreeSelfHostedBuiltinAgentsAllowed,
+} from '@revealui/core/deployment-mode';
 import {
   type FeatureFlags,
   getFeaturesForTier,
@@ -119,6 +123,17 @@ type RequestEntitlements = {
 type FeatureGateMode = 'hybrid' | 'entitlements';
 type FeatureGateOptions = {
   mode?: FeatureGateMode;
+  /**
+   * When true on `feature === 'ai'`, allow Free self-hosted Forge installs
+   * (`REVEALUI_DEPLOYMENT_MODE=forge`) to access shipped built-in agent routes.
+   */
+  allowFreeSelfHostedBuiltins?: boolean;
+  /**
+   * Optional route param name holding an A2A agent ID. When set alongside
+   * `allowFreeSelfHostedBuiltins`, Free Forge is allowed only for shipped
+   * built-in agent IDs; custom agent IDs still require Pro.
+   */
+  builtinAgentIdParam?: string;
 };
 
 function getRequestEntitlements(c: { get: (key: string) => unknown }): RequestEntitlements | null {
@@ -141,10 +156,16 @@ export const requireFeature = (
     const currentTier =
       requestEntitlements?.tier ?? (mode === 'entitlements' ? 'free' : getCurrentTier());
     const enabledFromRequest = requestEntitlements?.features?.[feature];
-    const enabled =
+    const baseEnabled =
       mode === 'entitlements'
         ? (enabledFromRequest ?? false)
         : (enabledFromRequest ?? isFeatureEnabled(feature));
+    const freeForgeBuiltinAllowed =
+      feature === 'ai' &&
+      options.allowFreeSelfHostedBuiltins === true &&
+      isFreeSelfHostedBuiltinAgentsAllowed() &&
+      (!options.builtinAgentIdParam || isBuiltinAgentId(c.req.param(options.builtinAgentIdParam)));
+    const enabled = baseEnabled || freeForgeBuiltinAllowed;
 
     if (!enabled) {
       const requiredTier = getRequiredTier(feature);
@@ -443,6 +464,11 @@ export const requireAIAccess = (options: FeatureGateOptions = {}): MiddlewareHan
         : (requestEntitlements?.features?.ai ?? isFeatureEnabled('ai'));
 
     if (aiEnabled) {
+      await next();
+      return;
+    }
+
+    if (isFreeSelfHostedBuiltinAgentsAllowed()) {
       await next();
       return;
     }

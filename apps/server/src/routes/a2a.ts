@@ -24,7 +24,12 @@ import {
   A2ATaskSchema,
   AgentDefinitionSchema,
 } from '@revealui/contracts';
-import { getExplicitDeploymentMode } from '@revealui/core/deployment-mode';
+import {
+  BUILTIN_AGENT_IDS,
+  getExplicitDeploymentMode,
+  isBuiltinAgentId,
+  isFreeSelfHostedBuiltinAgentsAllowed,
+} from '@revealui/core/deployment-mode';
 import { logger } from '@revealui/core/observability/logger';
 import { trackX402PaymentRequired } from '@revealui/core/observability/metrics';
 import { classifyAuditWriteFailure } from '@revealui/core/security';
@@ -636,7 +641,7 @@ a2a.use('*', authMiddleware({ required: false }));
 // =============================================================================
 
 // Built-in agents are always pre-seeded in-memory; never persisted to DB.
-const BUILTIN_AGENT_IDS = new Set(['revealui-creator', 'revealui-ticket-agent']);
+const builtinAgentIdSet: ReadonlySet<string> = new Set(BUILTIN_AGENT_IDS);
 
 // Promise singleton  -  ensures hydration runs exactly once per server instance.
 let hydrationPromise: Promise<void> | null = null;
@@ -835,7 +840,13 @@ a2a.openapi(
         id: z.string().openapi({ description: 'Agent ID' }),
       }),
     },
-    middleware: [requireFeature('ai', { mode: 'entitlements' })] as const,
+    middleware: [
+      requireFeature('ai', {
+        mode: 'entitlements',
+        allowFreeSelfHostedBuiltins: true,
+        builtinAgentIdParam: 'id',
+      }),
+    ] as const,
     responses: {
       200: {
         content: { 'application/json': { schema: z.object({ tasks: z.array(z.unknown()) }) } },
@@ -909,7 +920,9 @@ a2a.openapi(
     path: '/agent-tasks/exists',
     tags: ['a2a'],
     summary: 'Check for attributed terminal task receipts and completed executions',
-    middleware: [requireFeature('ai', { mode: 'entitlements' })] as const,
+    middleware: [
+      requireFeature('ai', { mode: 'entitlements', allowFreeSelfHostedBuiltins: true }),
+    ] as const,
     responses: {
       200: {
         content: {
@@ -1044,7 +1057,7 @@ a2a.openapi(
     );
 
     // Persist update to DB for non-built-in agents (best-effort)
-    if (!BUILTIN_AGENT_IDS.has(agentId)) {
+    if (!builtinAgentIdSet.has(agentId)) {
       try {
         const updatedDef = aiMod.agentCardRegistry.getDef(agentId);
         if (updatedDef) {
@@ -1119,7 +1132,7 @@ a2a.openapi(
     }
 
     // Built-in agents cannot be retired
-    if (BUILTIN_AGENT_IDS.has(agentId)) {
+    if (builtinAgentIdSet.has(agentId)) {
       return c.json({ error: 'Built-in platform agents cannot be retired' }, 403);
     }
 
@@ -1256,7 +1269,9 @@ a2a.openapi(
         taskId: z.string().openapi({ description: 'Task ID' }),
       }),
     },
-    middleware: [requireFeature('ai', { mode: 'entitlements' })] as const,
+    middleware: [
+      requireFeature('ai', { mode: 'entitlements', allowFreeSelfHostedBuiltins: true }),
+    ] as const,
     responses: {
       200: {
         content: { 'text/event-stream': { schema: z.unknown() } },
@@ -1452,7 +1467,10 @@ a2a.openapi(
         | { features?: Record<string, boolean> }
         | undefined;
       const aiEnabled = entitlements?.features?.ai ?? false;
-      if (!aiEnabled) {
+      const targetAgentId = agentId ?? 'revealui-creator';
+      const builtinAllowed =
+        isFreeSelfHostedBuiltinAgentsAllowed() && isBuiltinAgentId(targetAgentId);
+      if (!(aiEnabled || builtinAllowed)) {
         // Real entitlement denial (Free / feature off) — not a module load miss.
         return c.json(
           {

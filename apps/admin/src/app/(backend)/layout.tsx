@@ -1,5 +1,8 @@
 import { RootLayout } from '@revealui/core/admin';
-import { isHostedDeployment } from '@revealui/core/deployment-mode';
+import {
+  isFreeSelfHostedBuiltinAgentsAllowed,
+  isHostedDeployment,
+} from '@revealui/core/deployment-mode';
 import { resolveComplianceProfile } from '@revealui/security';
 import { cookies, headers } from 'next/headers';
 import Script from 'next/script';
@@ -37,6 +40,7 @@ const isFleetMode = process.env.REVEALUI_FLEET_MODE === 'true';
 // GAP-260 P4-1: which product posture is this process. FreeTierBanner uses
 // this to stop pointing self-host at a Stripe checkout it has no keys for.
 const isHosted = isHostedDeployment(process.env);
+const allowFreeBuiltinAgents = isFreeSelfHostedBuiltinAgentsAllowed(process.env);
 const ADMIN_ROLES = new Set(['owner', 'admin', 'super-admin']);
 
 export default async function Layout({ children }: Args) {
@@ -56,7 +60,7 @@ export default async function Layout({ children }: Args) {
           dangerouslySetInnerHTML={{ __html: 'window.__RVUI__=1;' }}
         />
       ) : null}
-      <LicenseProvider isFleetMode={isFleetMode}>
+      <LicenseProvider isFleetMode={isFleetMode} allowFreeBuiltinAgents={allowFreeBuiltinAgents}>
         <CookieConsentRoot
           isFleetMode={isFleetMode}
           allowOptionalCookies={compliance.allowOptionalCookies}
