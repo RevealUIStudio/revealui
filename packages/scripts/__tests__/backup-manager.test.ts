@@ -8,6 +8,7 @@ import {
   readFile,
   rm,
   unlink,
+  utimes,
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -554,6 +555,8 @@ describe('backup and restore data integrity', () => {
   it('reports retention failure separately after complete publication', async () => {
     const prior = join(directory, 'backup-prior.json');
     await writeFile(prior, '{"first":[]}');
+    // Make the fixture strictly older, independent of clock and filesystem resolution.
+    await utimes(prior, 0, 0);
     const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
     vi.mocked(unlink).mockImplementation(async (path) => {
       if (path === prior) throw new Error('injected retention failure');
