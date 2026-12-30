@@ -91,7 +91,7 @@ The emitter consumes `@revealui/mcp/contracts-server`'s `getContractsCatalog()` 
 - Component-local pointers and recursion are rebased to their owning component. Identified `$id` resources keep their base; external references remain unchanged and are not fetched. Only schema-valued keywords are traversed, leaving example/default data intact. Unresolved local pointers, serialization-error placeholders and unsupported dynamic-reference keywords stop emission.
 - Site output requires `visibility`; a JSON Schema `default` does not supply a missing property. Tighter timestamp patterns, request input openness, Date projections, primitive unions and added fields need consumer review. In particular, verify the pinned generator's OpenAPI 3.1 support, recursion/`$defs`, string Date handling, optionality and unknown-field behavior.
 
-The generator repair does not refresh the committed contract. The drift gate remains active until the semantic and consumer checks support a separate reference update.
+The committed contract is refreshed from the repaired generator. The drift gate stays active, and consumer qualification of the refreshed mirror is still a separate review.
 
 See the internal contracts-protocol-pyramid ADR (2026-05-03) §"Phase 3" for the full L3-OpenAPI rationale within the protocol-pyramid (L1 Zod → L2 MCP+A2A → L3 OpenAPI).
 
