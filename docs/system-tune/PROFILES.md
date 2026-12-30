@@ -26,7 +26,7 @@ Each profile is a JSON file in `packages/setup/src/system-tune/profiles/`.
 
 | Setting | Value | Why |
 |---------|-------|-----|
-| `memory=4GB` | Hard cap | On a 7.3 GB host, the default ~6 GB allocation starves Windows (explorer, antimalware, Terminal). 4 GB gives WSL enough for Node 24 + turbo builds while leaving ~3 GB for Windows. |
+| `memory=4GB` | Hard cap | On a 7.3 GB host, the default ~6 GB allocation starves Windows (explorer, antimalware, Terminal). 4 GB gives WSL enough for Node 26 + turbo builds while leaving ~3 GB for Windows. |
 | `processors=2` | 2 logical | Limits CPU contention. On a 4-core host, 2 cores for WSL keeps the host responsive. |
 | `swap=2GB` | 2 GB | Provides overflow for memory spikes during `pnpm install` or parallel builds. |
 | `vmIdleTimeout=-1` | Never idle | Disables idle shutdown to prevent clock-skew bugs and `git` timestamp drift when the VM resumes. |

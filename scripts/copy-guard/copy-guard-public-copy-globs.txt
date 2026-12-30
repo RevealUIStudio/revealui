@@ -1,0 +1,11 @@
+# Public copy surfaces scanned for vendor or competitor names (default --public-copy-globs).
+# Only buyer-facing Studio copy. Code, tests, runbooks and internal docs are out of scope because
+# integration and adapter code names its vendors on purpose. A pattern with a slash is repo-root
+# anchored; the prefix **! excludes. Edit this list per repo.
+/apps/marketing/
+/docs/blog/
+/README.md
+/content/
+**!**/__tests__/
+**!**/*.test.ts
+**!**/*.test.tsx

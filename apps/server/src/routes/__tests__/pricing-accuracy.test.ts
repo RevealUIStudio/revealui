@@ -54,9 +54,17 @@ const EXPECTED_HOSTED_LIMITS: Record<
   LicenseTierId,
   { maxSites: number; maxUsers: number; maxAgentTasks: number }
 > = {
-  free: { maxSites: 1, maxUsers: 3, maxAgentTasks: 0 },
-  pro: { maxSites: 5, maxUsers: 25, maxAgentTasks: 10_000 },
-  max: { maxSites: 15, maxUsers: 100, maxAgentTasks: 50_000 },
+  free: { maxSites: 3, maxUsers: Number.MAX_SAFE_INTEGER, maxAgentTasks: 0 },
+  pro: {
+    maxSites: Number.MAX_SAFE_INTEGER,
+    maxUsers: Number.MAX_SAFE_INTEGER,
+    maxAgentTasks: 10_000,
+  },
+  max: {
+    maxSites: Number.MAX_SAFE_INTEGER,
+    maxUsers: Number.MAX_SAFE_INTEGER,
+    maxAgentTasks: 50_000,
+  },
   enterprise: {
     maxSites: Number.MAX_SAFE_INTEGER,
     maxUsers: Number.MAX_SAFE_INTEGER,
@@ -141,8 +149,11 @@ describe('Pricing Accuracy  -  Contracts vs Code Enforcement', () => {
 
     it('free tier has the most restrictive limits', () => {
       const free = TIER_LIMITS.free;
-      expect(free.sites).toBe(1);
-      expect(free.users).toBe(3);
+      expect(free.sites).toBe(3);
+      expect(free.rootDomains).toBe(1);
+      expect(free.subdomains).toBe(2);
+      expect(free.pages).toBe(10);
+      expect(free.users).toBeNull();
       expect(free.agentTasks).toBe(0);
     });
   });
@@ -303,41 +314,24 @@ describe('Pricing Accuracy  -  Contracts vs Code Enforcement', () => {
   });
 
   describe('Cross-validation: contracts limits vs subscription tier feature text', () => {
-    it('Pro tier feature text mentions correct site limit', () => {
-      const pro = SUBSCRIPTION_TIERS.find((t) => t.id === 'pro');
-      const proLimits = TIER_LIMITS.pro;
-      const siteFeature = pro?.features.find((f) => f.toLowerCase().includes('site'));
-      expect(siteFeature).toContain(String(proLimits.sites));
-    });
-
-    it('Pro tier feature text mentions correct user limit', () => {
-      const pro = SUBSCRIPTION_TIERS.find((t) => t.id === 'pro');
-      const proLimits = TIER_LIMITS.pro;
-      const userFeature = pro?.features.find((f) => f.toLowerCase().includes('user'));
-      expect(userFeature).toContain(String(proLimits.users));
-    });
-
-    it('Max tier feature text mentions correct site limit', () => {
-      const max = SUBSCRIPTION_TIERS.find((t) => t.id === 'max');
-      const maxLimits = TIER_LIMITS.max;
-      const siteFeature = max?.features.find((f) => f.toLowerCase().includes('site'));
-      expect(siteFeature).toContain(String(maxLimits.sites));
-    });
-
-    it('Max tier feature text mentions correct user limit', () => {
-      const max = SUBSCRIPTION_TIERS.find((t) => t.id === 'max');
-      const maxLimits = TIER_LIMITS.max;
-      const userFeature = max?.features.find((f) => f.toLowerCase().includes('user'));
-      expect(userFeature).toContain(String(maxLimits.users));
+    it.each([
+      'pro',
+      'max',
+    ] as const)('%s tier feature text mentions correct domain and team seat limits', (id) => {
+      const tier = SUBSCRIPTION_TIERS.find((t) => t.id === id);
+      const limits = TIER_LIMITS[id];
+      expect(limits.rootDomains).toBe(1);
+      expect(limits.subdomains).toBeNull();
+      expect(limits.pages).toBeNull();
+      expect(limits.teamSeats).toBeNull();
+      expect(tier?.features).toContain('1 root domain (unlimited subdomains & pages)');
+      expect(tier?.features).toContain('Unlimited team seats');
     });
 
     it('Enterprise tier feature text mentions unlimited', () => {
       const enterprise = SUBSCRIPTION_TIERS.find((t) => t.id === 'enterprise');
-      const siteFeature = enterprise?.features.find((f) => f.toLowerCase().includes('site'));
-      expect(siteFeature?.toLowerCase()).toContain('unlimited');
-
-      const userFeature = enterprise?.features.find((f) => f.toLowerCase().includes('user'));
-      expect(userFeature?.toLowerCase()).toContain('unlimited');
+      expect(enterprise?.features).toContain('Multi-domain (unlimited subdomains & pages)');
+      expect(enterprise?.features).toContain('Unlimited team seats');
     });
 
     it('agent task limits in feature text match TIER_LIMITS', () => {

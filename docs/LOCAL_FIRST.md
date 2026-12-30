@@ -51,7 +51,7 @@ In the RevealUI directory:
 direnv allow
 ```
 
-The Nix flake activates: Node 24, pnpm 10, Biome, and all build dependencies are available without any other installs.
+The Nix flake activates: Node 26, pnpm 12, Biome, and all build dependencies are available without any other installs.
 
 ## Step 2  -  Local inference (inference snaps or Ollama)
 
@@ -80,7 +80,7 @@ Each snap serves an OpenAI-compatible API at `http://localhost:<port>/v1`.
 Install Ollama, then pull a model:
 ```bash
 ollama serve &
-ollama pull qwen2.5:3b
+ollama pull gemma4:e2b
 ollama pull nomic-embed-text   # for embeddings
 ```
 

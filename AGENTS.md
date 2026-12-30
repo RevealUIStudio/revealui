@@ -34,10 +34,10 @@ Edit monorepo **`docs/`** only. Do **not** author under `apps/docs/public/*.md`
 
 ## Stack
 
-- React 19, Next.js 16, Node 24, TypeScript 6
+- React 19, Next.js 16, Node 26, TypeScript 6
 - Hono (REST API with OpenAPI), Drizzle ORM (NeonDB)
 - Stripe (payments), Tailwind CSS v4, Lexical (rich text), ElectricSQL (sync)
-- pnpm 10, Turborepo, Biome 2, Vitest 4
+- pnpm 12, Turborepo, Biome 2, Vitest 4
 
 ## Discovery URLs
 
@@ -88,6 +88,15 @@ gh pr merge <number> --merge
 ```
 
 Never pass `--squash`, `--rebase`, `--admin`, or `--auto`.
+
+## Cursor Cloud specific instructions
+
+Cloud Agent setup installs Node `24.13.0` and pnpm `10.28.2` on `/usr/local` and symlinks them ahead of the image Node 22. `start` launches PostgreSQL 16 with pgvector, writes gitignored `.env.development.local` (local socket, `REVEALUI_ALLOW_UNLICENSED_SELF_HOST=true`), runs `pnpm --filter @revealui/db db:migrate`, and starts four tmux sessions: `marketing` (`:3000`), `docs` (`:3002`), `api` (`:3004`), and `admin` (`:4000`).
+
+- Database URL: `postgresql://ubuntu@/revealui?host=/var/run/postgresql` (peer auth as the `ubuntu` role).
+- API liveness: `curl -sf http://127.0.0.1:3004/health`. Readiness, including Postgres, is `/health/ready`.
+- First admin account: `POST http://127.0.0.1:4000/api/setup` (the `/setup` page). Dev HMR websockets can fail in this VM; the setup route and server-rendered admin still work.
+- Representative checks that do not need a hosted database: `pnpm --filter @revealui/utils test`, `pnpm --filter marketing typecheck`, `pnpm --filter marketing test`.
 
 ---
 

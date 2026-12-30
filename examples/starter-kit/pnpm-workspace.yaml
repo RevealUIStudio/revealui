@@ -1,0 +1,5 @@
+# pnpm 12 stops an install when a dependency has an unreviewed build script.
+# esbuild's script only verifies its platform binary, and tsx and vitest need
+# it, so it is allowed. Nothing else runs install scripts.
+allowBuilds:
+  esbuild: true

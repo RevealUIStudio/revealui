@@ -69,8 +69,13 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-# Scripts (not needed in production)
-scripts
+# Scripts (not needed in production), except the pnpm installer the images COPY.
+# The parent directories are excluded by their children (not by name) so the
+# re-include below works on every builder.
+scripts/*
+!scripts/docker
+scripts/docker/*
+!scripts/docker/install-pnpm.sh
 
 # CI/CD
 .circleci

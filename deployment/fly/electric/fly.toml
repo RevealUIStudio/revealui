@@ -1,7 +1,7 @@
 # deployment/fly/electric/fly.toml
 #
 # Fly.io configuration for the ElectricSQL sync service (Phase 5 of
-# drop-railway-migrate-to-fly / GAP-230 / GAP-231).
+# ElectricSQL cutover to Fly / GAP-230 / GAP-231).
 #
 # Replicates from Neon prod Postgres (logical replication) and serves
 # shape HTTP to apps/admin shape proxies via ELECTRIC_SERVICE_URL.

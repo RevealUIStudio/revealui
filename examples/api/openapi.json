@@ -132,6 +132,16 @@
                     "platform": {
                       "type": "string"
                     },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "preview",
+                        "live"
+                      ]
+                    },
+                    "paymentsEnabled": {
+                      "type": "boolean"
+                    },
                     "registryUrl": {
                       "type": "string"
                     },
@@ -197,10 +207,10 @@
                   "required": [
                     "version",
                     "platform",
+                    "status",
+                    "paymentsEnabled",
                     "registryUrl",
                     "publishUrl",
-                    "revenueShare",
-                    "paymentMethods",
                     "servers"
                   ]
                 }
@@ -2095,14 +2105,51 @@
                     "maxSites": {
                       "type": "number",
                       "nullable": true,
-                      "description": "Maximum sites allowed",
-                      "example": 5
+                      "description": "Compatibility value for maximum site containers (null = unlimited)",
+                      "example": 3
                     },
                     "maxUsers": {
                       "type": "number",
                       "nullable": true,
-                      "description": "Maximum users allowed",
-                      "example": 25
+                      "description": "Maximum team seats (null = unlimited on every plan)",
+                      "example": null
+                    },
+                    "limits": {
+                      "type": "object",
+                      "properties": {
+                        "rootDomains": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "subdomains": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "pages": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "teamSeats": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "selfHostedAgentTasks": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "extraRootDomainsAllowed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "rootDomains",
+                        "subdomains",
+                        "pages",
+                        "teamSeats",
+                        "selfHostedAgentTasks",
+                        "extraRootDomainsAllowed"
+                      ],
+                      "description": "Effective plan limits (null = unlimited)"
                     },
                     "expiresAt": {
                       "type": "string",
@@ -2282,6 +2329,18 @@
                               "exclusiveMinimum": 0,
                               "nullable": true
                             },
+                            "extraRootDomains": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "plan": {
+                              "type": "string",
+                              "enum": [
+                                "pilot",
+                                "launch"
+                              ]
+                            },
                             "perpetual": {
                               "type": "boolean"
                             },
@@ -2328,6 +2387,18 @@
                               "type": "integer",
                               "exclusiveMinimum": 0,
                               "nullable": true
+                            },
+                            "extraRootDomains": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "plan": {
+                              "type": "string",
+                              "enum": [
+                                "pilot",
+                                "launch"
+                              ]
                             },
                             "perpetual": {
                               "type": "boolean"
@@ -2521,6 +2592,18 @@
                               "exclusiveMinimum": 0,
                               "nullable": true
                             },
+                            "extraRootDomains": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "plan": {
+                              "type": "string",
+                              "enum": [
+                                "pilot",
+                                "launch"
+                              ]
+                            },
                             "perpetual": {
                               "type": "boolean"
                             },
@@ -2567,6 +2650,18 @@
                               "type": "integer",
                               "exclusiveMinimum": 0,
                               "nullable": true
+                            },
+                            "extraRootDomains": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "plan": {
+                              "type": "string",
+                              "enum": [
+                                "pilot",
+                                "launch"
+                              ]
                             },
                             "perpetual": {
                               "type": "boolean"
@@ -2823,15 +2918,31 @@
                         "type": "integer",
                         "exclusiveMinimum": 0,
                         "maximum": 10000,
-                        "description": "Maximum sites (defaults: Pro=5, Enterprise=unlimited)",
+                        "description": "Legacy field retained for retries and key rotation. Current limits come from the plan.",
                         "example": 5
                       },
                       "maxUsers": {
                         "type": "integer",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000,
-                        "description": "Maximum users (defaults: Pro=25, Enterprise=unlimited)",
+                        "description": "Legacy field retained for retries and key rotation. Team seats are unlimited.",
                         "example": 25
+                      },
+                      "extraRootDomains": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10000,
+                        "description": "Extra root domains purchased for Owner Edition, Pilot, or Launch only",
+                        "example": 1
+                      },
+                      "plan": {
+                        "type": "string",
+                        "enum": [
+                          "pilot",
+                          "launch"
+                        ],
+                        "description": "Studio license path, for Pilot or Launch",
+                        "example": "launch"
                       },
                       "expiresInDays": {
                         "type": "integer",
@@ -2967,15 +3078,31 @@
                         "type": "integer",
                         "exclusiveMinimum": 0,
                         "maximum": 10000,
-                        "description": "Maximum sites (defaults: Pro=5, Enterprise=unlimited)",
+                        "description": "Legacy field retained for retries and key rotation. Current limits come from the plan.",
                         "example": 5
                       },
                       "maxUsers": {
                         "type": "integer",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000,
-                        "description": "Maximum users (defaults: Pro=25, Enterprise=unlimited)",
+                        "description": "Legacy field retained for retries and key rotation. Team seats are unlimited.",
                         "example": 25
+                      },
+                      "extraRootDomains": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10000,
+                        "description": "Extra root domains purchased for Owner Edition, Pilot, or Launch only",
+                        "example": 1
+                      },
+                      "plan": {
+                        "type": "string",
+                        "enum": [
+                          "pilot",
+                          "launch"
+                        ],
+                        "description": "Studio license path, for Pilot or Launch",
+                        "example": "launch"
                       },
                       "expiresInDays": {
                         "type": "integer",
@@ -11402,6 +11529,10 @@
                       "private"
                     ]
                   },
+                  "domain": {
+                    "type": "string",
+                    "maxLength": 253
+                  },
                   "settings": {
                     "type": "object",
                     "properties": {
@@ -11603,6 +11734,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "domain": {
+                    "type": "string",
+                    "maxLength": 253,
+                    "nullable": true
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,
@@ -15236,7 +15372,15 @@
                     "format": "email"
                   },
                   "role": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "owner",
+                      "admin",
+                      "editor",
+                      "viewer",
+                      "agent",
+                      "contributor"
+                    ]
                   },
                   "status": {
                     "type": "string"
@@ -16732,6 +16876,14 @@
           },
           "403": {
             "description": "AI feature requires Pro or Enterprise license",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "409": {
+            "description": "No per-account LLM key on a hosted deployment",
             "content": {
               "application/json": {
                 "schema": {}
@@ -18947,7 +19099,7 @@
           }
         },
         "summary": "List coordination sessions across the agent fleet (admin-only)",
-        "description": "Returns sessions from the Neon coordination_sessions table joined with agent info. Default scope is \"active\" (sessions with ended_at IS NULL). Empty result when no daemon writes have landed yet — the surface is intentionally tolerant of the no-data case so admins can deploy this before any daemon is configured.",
+        "description": "Returns sessions from the Neon coordination_sessions table joined with agent info. Default scope is \"active\" (sessions with ended_at IS NULL). Empty result when no daemon writes have landed yet; the surface is intentionally tolerant of the no-data case so admins can deploy this before any daemon is configured.",
         "tags": [
           "admin",
           "coordination"
@@ -18990,6 +19142,2079 @@
               "minimum": 0,
               "default": 0
             }
+          }
+        ]
+      }
+    },
+    "/api/admin/crm/organizations": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Organizations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CrmOrganization"
+                      }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
+                        "limit": {
+                          "type": "number"
+                        },
+                        "offset": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "limit",
+                        "offset"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "pagination"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "List CRM organizations",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            }
+          },
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ]
+      },
+      "post": {
+        "responses": {
+          "201": {
+            "description": "Organization created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CrmOrganization"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Create a CRM organization",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "domain": {
+                    "type": "string",
+                    "maxLength": 253,
+                    "nullable": true
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 5000,
+                    "nullable": true
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/admin/crm/organizations/{id}": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CrmOrganization"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Get a CRM organization",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ]
+      },
+      "patch": {
+        "responses": {
+          "200": {
+            "description": "Organization updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CrmOrganization"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Update a CRM organization",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "domain": {
+                    "type": "string",
+                    "maxLength": 253,
+                    "nullable": true
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 5000,
+                    "nullable": true
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/admin/crm/contacts": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Contacts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CrmContact"
+                      }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
+                        "limit": {
+                          "type": "number"
+                        },
+                        "offset": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "limit",
+                        "offset"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "pagination"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "List CRM contacts",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            }
+          },
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "organizationId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "responses": {
+          "201": {
+            "description": "Contact created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CrmContact"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Create a CRM contact (never an auth user)",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "organizationId": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "displayName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 254,
+                    "nullable": true
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "nullable": true
+                  },
+                  "source": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "nullable": true
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "displayName"
+                ]
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/admin/crm/contacts/{id}": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Contact",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CrmContact"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Get a CRM contact",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ]
+      },
+      "patch": {
+        "responses": {
+          "200": {
+            "description": "Contact updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CrmContact"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Update a CRM contact",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "organizationId": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "displayName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 254,
+                    "nullable": true
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "nullable": true
+                  },
+                  "source": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "nullable": true
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/admin/crm/deals": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Deals",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CrmDeal"
+                      }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
+                        "limit": {
+                          "type": "number"
+                        },
+                        "offset": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "limit",
+                        "offset"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "pagination"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "List CRM deals",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            }
+          },
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "stage",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "lead",
+                "consultation",
+                "pilot",
+                "launch",
+                "care",
+                "closed_won",
+                "closed_lost",
+                "parked"
+              ]
+            }
+          },
+          {
+            "name": "ownerId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ]
+      },
+      "post": {
+        "responses": {
+          "201": {
+            "description": "Deal created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CrmDeal"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Create a CRM deal owned by the calling operator",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "organizationId": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "primaryContactId": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "amountCents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647,
+                    "nullable": true
+                  },
+                  "nextActionNote": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "nullable": true
+                  },
+                  "source": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "nullable": true
+                  },
+                  "sourceRef": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "nullable": true
+                  },
+                  "attribution": {
+                    "type": "object",
+                    "properties": {
+                      "utmSource": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "utmMedium": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "utmCampaign": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "referrerHost": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 253
+                      },
+                      "landingPath": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "additionalProperties": false,
+                    "nullable": true
+                  },
+                  "consultationBookingId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "nullable": true
+                  },
+                  "linkedSiteId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "nullable": true
+                  },
+                  "nextActionAt": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "stage": {
+                    "type": "string",
+                    "enum": [
+                      "lead",
+                      "consultation",
+                      "pilot",
+                      "launch",
+                      "care",
+                      "parked"
+                    ],
+                    "default": "lead"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "title"
+                ]
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/admin/crm/deals/{id}": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Deal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CrmDeal"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Get a CRM deal",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ]
+      },
+      "patch": {
+        "responses": {
+          "200": {
+            "description": "Deal updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CrmDeal"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Update non-stage fields of a CRM deal",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "organizationId": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "primaryContactId": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "amountCents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647,
+                    "nullable": true
+                  },
+                  "nextActionNote": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "nullable": true
+                  },
+                  "source": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "nullable": true
+                  },
+                  "sourceRef": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "nullable": true
+                  },
+                  "attribution": {
+                    "type": "object",
+                    "properties": {
+                      "utmSource": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "utmMedium": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "utmCampaign": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "referrerHost": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 253
+                      },
+                      "landingPath": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "additionalProperties": false,
+                    "nullable": true
+                  },
+                  "consultationBookingId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "nullable": true
+                  },
+                  "linkedSiteId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "nullable": true
+                  },
+                  "nextActionAt": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/admin/crm/deals/{id}/stage": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Stage moved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "deal": {
+                          "$ref": "#/components/schemas/CrmDeal"
+                        },
+                        "activity": {
+                          "$ref": "#/components/schemas/CrmActivity"
+                        }
+                      },
+                      "required": [
+                        "deal",
+                        "activity"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Move a CRM deal to another stage (writes one stage_change activity)",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "to": {
+                    "type": "string",
+                    "enum": [
+                      "lead",
+                      "consultation",
+                      "pilot",
+                      "launch",
+                      "care",
+                      "closed_won",
+                      "closed_lost",
+                      "parked"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "to"
+                ]
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/admin/crm/deals/{id}/activities": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Activities",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CrmActivity"
+                      }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
+                        "limit": {
+                          "type": "number"
+                        },
+                        "offset": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "limit",
+                        "offset"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "pagination"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "List activities on a CRM deal, newest first",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            }
+          }
+        ]
+      },
+      "post": {
+        "responses": {
+          "201": {
+            "description": "Activity logged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CrmActivity"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Log a note, call, email summary or meeting on a CRM deal",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "call",
+                      "email_logged",
+                      "meeting"
+                    ]
+                  },
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 5000
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "body"
+                ]
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/admin/crm/organizations/{id}/archive": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "archive done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "archived": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "archived"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Archive a CRM organization",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ]
+      }
+    },
+    "/api/admin/crm/organizations/{id}/restore": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "restore done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "archived": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "archived"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Restore a CRM organization",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ]
+      }
+    },
+    "/api/admin/crm/contacts/{id}/archive": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "archive done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "archived": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "archived"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Archive a CRM contact",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ]
+      }
+    },
+    "/api/admin/crm/contacts/{id}/restore": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "restore done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "archived": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "archived"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Restore a CRM contact",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ]
+      }
+    },
+    "/api/admin/crm/deals/{id}/archive": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "archive done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "archived": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "archived"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Archive a CRM deal",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ]
+      }
+    },
+    "/api/admin/crm/deals/{id}/restore": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "restore done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "archived": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "archived"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Restore a CRM deal",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
           }
         ]
       }
@@ -23692,14 +25917,51 @@
                     "maxSites": {
                       "type": "number",
                       "nullable": true,
-                      "description": "Maximum sites allowed",
-                      "example": 5
+                      "description": "Compatibility value for maximum site containers (null = unlimited)",
+                      "example": 3
                     },
                     "maxUsers": {
                       "type": "number",
                       "nullable": true,
-                      "description": "Maximum users allowed",
-                      "example": 25
+                      "description": "Maximum team seats (null = unlimited on every plan)",
+                      "example": null
+                    },
+                    "limits": {
+                      "type": "object",
+                      "properties": {
+                        "rootDomains": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "subdomains": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "pages": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "teamSeats": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "selfHostedAgentTasks": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "extraRootDomainsAllowed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "rootDomains",
+                        "subdomains",
+                        "pages",
+                        "teamSeats",
+                        "selfHostedAgentTasks",
+                        "extraRootDomainsAllowed"
+                      ],
+                      "description": "Effective plan limits (null = unlimited)"
                     },
                     "expiresAt": {
                       "type": "string",
@@ -23879,6 +26141,18 @@
                               "exclusiveMinimum": 0,
                               "nullable": true
                             },
+                            "extraRootDomains": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "plan": {
+                              "type": "string",
+                              "enum": [
+                                "pilot",
+                                "launch"
+                              ]
+                            },
                             "perpetual": {
                               "type": "boolean"
                             },
@@ -23925,6 +26199,18 @@
                               "type": "integer",
                               "exclusiveMinimum": 0,
                               "nullable": true
+                            },
+                            "extraRootDomains": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "plan": {
+                              "type": "string",
+                              "enum": [
+                                "pilot",
+                                "launch"
+                              ]
                             },
                             "perpetual": {
                               "type": "boolean"
@@ -24118,6 +26404,18 @@
                               "exclusiveMinimum": 0,
                               "nullable": true
                             },
+                            "extraRootDomains": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "plan": {
+                              "type": "string",
+                              "enum": [
+                                "pilot",
+                                "launch"
+                              ]
+                            },
                             "perpetual": {
                               "type": "boolean"
                             },
@@ -24164,6 +26462,18 @@
                               "type": "integer",
                               "exclusiveMinimum": 0,
                               "nullable": true
+                            },
+                            "extraRootDomains": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "plan": {
+                              "type": "string",
+                              "enum": [
+                                "pilot",
+                                "launch"
+                              ]
                             },
                             "perpetual": {
                               "type": "boolean"
@@ -24420,15 +26730,31 @@
                         "type": "integer",
                         "exclusiveMinimum": 0,
                         "maximum": 10000,
-                        "description": "Maximum sites (defaults: Pro=5, Enterprise=unlimited)",
+                        "description": "Legacy field retained for retries and key rotation. Current limits come from the plan.",
                         "example": 5
                       },
                       "maxUsers": {
                         "type": "integer",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000,
-                        "description": "Maximum users (defaults: Pro=25, Enterprise=unlimited)",
+                        "description": "Legacy field retained for retries and key rotation. Team seats are unlimited.",
                         "example": 25
+                      },
+                      "extraRootDomains": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10000,
+                        "description": "Extra root domains purchased for Owner Edition, Pilot, or Launch only",
+                        "example": 1
+                      },
+                      "plan": {
+                        "type": "string",
+                        "enum": [
+                          "pilot",
+                          "launch"
+                        ],
+                        "description": "Studio license path, for Pilot or Launch",
+                        "example": "launch"
                       },
                       "expiresInDays": {
                         "type": "integer",
@@ -24564,15 +26890,31 @@
                         "type": "integer",
                         "exclusiveMinimum": 0,
                         "maximum": 10000,
-                        "description": "Maximum sites (defaults: Pro=5, Enterprise=unlimited)",
+                        "description": "Legacy field retained for retries and key rotation. Current limits come from the plan.",
                         "example": 5
                       },
                       "maxUsers": {
                         "type": "integer",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000,
-                        "description": "Maximum users (defaults: Pro=25, Enterprise=unlimited)",
+                        "description": "Legacy field retained for retries and key rotation. Team seats are unlimited.",
                         "example": 25
+                      },
+                      "extraRootDomains": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10000,
+                        "description": "Extra root domains purchased for Owner Edition, Pilot, or Launch only",
+                        "example": 1
+                      },
+                      "plan": {
+                        "type": "string",
+                        "enum": [
+                          "pilot",
+                          "launch"
+                        ],
+                        "description": "Studio license path, for Pilot or Launch",
+                        "example": "launch"
                       },
                       "expiresInDays": {
                         "type": "integer",
@@ -32999,6 +35341,10 @@
                       "private"
                     ]
                   },
+                  "domain": {
+                    "type": "string",
+                    "maxLength": 253
+                  },
                   "settings": {
                     "type": "object",
                     "properties": {
@@ -33200,6 +35546,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "domain": {
+                    "type": "string",
+                    "maxLength": 253,
+                    "nullable": true
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,
@@ -36833,7 +39184,15 @@
                     "format": "email"
                   },
                   "role": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "owner",
+                      "admin",
+                      "editor",
+                      "viewer",
+                      "agent",
+                      "contributor"
+                    ]
                   },
                   "status": {
                     "type": "string"
@@ -38329,6 +40688,14 @@
           },
           "403": {
             "description": "AI feature requires Pro or Enterprise license",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "409": {
+            "description": "No per-account LLM key on a hosted deployment",
             "content": {
               "application/json": {
                 "schema": {}
@@ -40544,7 +42911,7 @@
           }
         },
         "summary": "List coordination sessions across the agent fleet (admin-only)",
-        "description": "Returns sessions from the Neon coordination_sessions table joined with agent info. Default scope is \"active\" (sessions with ended_at IS NULL). Empty result when no daemon writes have landed yet — the surface is intentionally tolerant of the no-data case so admins can deploy this before any daemon is configured.",
+        "description": "Returns sessions from the Neon coordination_sessions table joined with agent info. Default scope is \"active\" (sessions with ended_at IS NULL). Empty result when no daemon writes have landed yet; the surface is intentionally tolerant of the no-data case so admins can deploy this before any daemon is configured.",
         "tags": [
           "admin",
           "coordination"
@@ -40587,6 +42954,2079 @@
               "minimum": 0,
               "default": 0
             }
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/crm/organizations": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Organizations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CrmOrganization"
+                      }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
+                        "limit": {
+                          "type": "number"
+                        },
+                        "offset": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "limit",
+                        "offset"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "pagination"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "List CRM organizations",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            }
+          },
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ]
+      },
+      "post": {
+        "responses": {
+          "201": {
+            "description": "Organization created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CrmOrganization"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Create a CRM organization",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "domain": {
+                    "type": "string",
+                    "maxLength": 253,
+                    "nullable": true
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 5000,
+                    "nullable": true
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/v1/admin/crm/organizations/{id}": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CrmOrganization"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Get a CRM organization",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ]
+      },
+      "patch": {
+        "responses": {
+          "200": {
+            "description": "Organization updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CrmOrganization"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Update a CRM organization",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "domain": {
+                    "type": "string",
+                    "maxLength": 253,
+                    "nullable": true
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 5000,
+                    "nullable": true
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/v1/admin/crm/contacts": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Contacts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CrmContact"
+                      }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
+                        "limit": {
+                          "type": "number"
+                        },
+                        "offset": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "limit",
+                        "offset"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "pagination"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "List CRM contacts",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            }
+          },
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "organizationId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "responses": {
+          "201": {
+            "description": "Contact created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CrmContact"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Create a CRM contact (never an auth user)",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "organizationId": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "displayName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 254,
+                    "nullable": true
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "nullable": true
+                  },
+                  "source": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "nullable": true
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "displayName"
+                ]
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/v1/admin/crm/contacts/{id}": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Contact",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CrmContact"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Get a CRM contact",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ]
+      },
+      "patch": {
+        "responses": {
+          "200": {
+            "description": "Contact updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CrmContact"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Update a CRM contact",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "organizationId": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "displayName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 254,
+                    "nullable": true
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "nullable": true
+                  },
+                  "source": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "nullable": true
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/v1/admin/crm/deals": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Deals",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CrmDeal"
+                      }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
+                        "limit": {
+                          "type": "number"
+                        },
+                        "offset": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "limit",
+                        "offset"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "pagination"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "List CRM deals",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            }
+          },
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "stage",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "lead",
+                "consultation",
+                "pilot",
+                "launch",
+                "care",
+                "closed_won",
+                "closed_lost",
+                "parked"
+              ]
+            }
+          },
+          {
+            "name": "ownerId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ]
+      },
+      "post": {
+        "responses": {
+          "201": {
+            "description": "Deal created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CrmDeal"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Create a CRM deal owned by the calling operator",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "organizationId": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "primaryContactId": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "amountCents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647,
+                    "nullable": true
+                  },
+                  "nextActionNote": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "nullable": true
+                  },
+                  "source": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "nullable": true
+                  },
+                  "sourceRef": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "nullable": true
+                  },
+                  "attribution": {
+                    "type": "object",
+                    "properties": {
+                      "utmSource": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "utmMedium": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "utmCampaign": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "referrerHost": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 253
+                      },
+                      "landingPath": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "additionalProperties": false,
+                    "nullable": true
+                  },
+                  "consultationBookingId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "nullable": true
+                  },
+                  "linkedSiteId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "nullable": true
+                  },
+                  "nextActionAt": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "stage": {
+                    "type": "string",
+                    "enum": [
+                      "lead",
+                      "consultation",
+                      "pilot",
+                      "launch",
+                      "care",
+                      "parked"
+                    ],
+                    "default": "lead"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "title"
+                ]
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/v1/admin/crm/deals/{id}": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Deal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CrmDeal"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Get a CRM deal",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ]
+      },
+      "patch": {
+        "responses": {
+          "200": {
+            "description": "Deal updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CrmDeal"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Update non-stage fields of a CRM deal",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "organizationId": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "primaryContactId": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "amountCents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647,
+                    "nullable": true
+                  },
+                  "nextActionNote": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "nullable": true
+                  },
+                  "source": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "nullable": true
+                  },
+                  "sourceRef": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "nullable": true
+                  },
+                  "attribution": {
+                    "type": "object",
+                    "properties": {
+                      "utmSource": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "utmMedium": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "utmCampaign": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "referrerHost": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 253
+                      },
+                      "landingPath": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "additionalProperties": false,
+                    "nullable": true
+                  },
+                  "consultationBookingId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "nullable": true
+                  },
+                  "linkedSiteId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "nullable": true
+                  },
+                  "nextActionAt": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/v1/admin/crm/deals/{id}/stage": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Stage moved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "deal": {
+                          "$ref": "#/components/schemas/CrmDeal"
+                        },
+                        "activity": {
+                          "$ref": "#/components/schemas/CrmActivity"
+                        }
+                      },
+                      "required": [
+                        "deal",
+                        "activity"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Move a CRM deal to another stage (writes one stage_change activity)",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "to": {
+                    "type": "string",
+                    "enum": [
+                      "lead",
+                      "consultation",
+                      "pilot",
+                      "launch",
+                      "care",
+                      "closed_won",
+                      "closed_lost",
+                      "parked"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "to"
+                ]
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/v1/admin/crm/deals/{id}/activities": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Activities",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CrmActivity"
+                      }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
+                        "limit": {
+                          "type": "number"
+                        },
+                        "offset": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "limit",
+                        "offset"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "pagination"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "List activities on a CRM deal, newest first",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            }
+          }
+        ]
+      },
+      "post": {
+        "responses": {
+          "201": {
+            "description": "Activity logged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CrmActivity"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Log a note, call, email summary or meeting on a CRM deal",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "call",
+                      "email_logged",
+                      "meeting"
+                    ]
+                  },
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 5000
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "body"
+                ]
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/v1/admin/crm/organizations/{id}/archive": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "archive done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "archived": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "archived"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Archive a CRM organization",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/crm/organizations/{id}/restore": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "restore done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "archived": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "archived"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Restore a CRM organization",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/crm/contacts/{id}/archive": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "archive done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "archived": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "archived"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Archive a CRM contact",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/crm/contacts/{id}/restore": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "restore done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "archived": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "archived"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Restore a CRM contact",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/crm/deals/{id}/archive": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "archive done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "archived": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "archived"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Archive a CRM deal",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/crm/deals/{id}/restore": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "restore done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "archived": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "archived"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Not found, or the CRM is disabled"
+          },
+          "409": {
+            "description": "Conflict with the current record state"
+          },
+          "422": {
+            "description": "Referenced record not found"
+          },
+          "500": {
+            "description": "Request failed; a write is rolled back"
+          }
+        },
+        "summary": "Restore a CRM deal",
+        "tags": [
+          "admin",
+          "crm"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
           }
         ]
       }
@@ -45515,6 +49955,251 @@
           "metadata",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "CrmOrganization": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "archivedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "domain",
+          "notes",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CrmContact": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string",
+            "nullable": true
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "nullable": true
+          },
+          "archivedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "displayName",
+          "email",
+          "title",
+          "source",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CrmDeal": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string",
+            "nullable": true
+          },
+          "primaryContactId": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "stageChangedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ownerId": {
+            "type": "string",
+            "nullable": true
+          },
+          "amountCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "closedReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "nextActionAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "nextActionNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "nullable": true
+          },
+          "sourceRef": {
+            "type": "string",
+            "nullable": true
+          },
+          "attribution": {},
+          "consultationBookingId": {
+            "type": "string",
+            "nullable": true
+          },
+          "linkedSiteId": {
+            "type": "string",
+            "nullable": true
+          },
+          "archivedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "primaryContactId",
+          "title",
+          "stage",
+          "stageChangedAt",
+          "ownerId",
+          "amountCents",
+          "closedReason",
+          "nextActionAt",
+          "nextActionNote",
+          "source",
+          "sourceRef",
+          "attribution",
+          "consultationBookingId",
+          "linkedSiteId",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CrmActivity": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "dealId": {
+            "type": "string",
+            "nullable": true
+          },
+          "contactId": {
+            "type": "string",
+            "nullable": true
+          },
+          "organizationId": {
+            "type": "string",
+            "nullable": true
+          },
+          "body": {
+            "type": "string",
+            "nullable": true
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "authorId": {
+            "type": "string",
+            "nullable": true
+          },
+          "externalRef": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "dealId",
+          "contactId",
+          "organizationId",
+          "body",
+          "occurredAt",
+          "authorId",
+          "externalRef",
+          "createdAt"
         ]
       },
       "CollabUpdateResponse": {

@@ -8,6 +8,6 @@ export default defineConfig({
   sourcemap: false,
   clean: true,
   shims: true,
-  target: 'node24',
+  target: 'node26',
   outDir: 'dist',
 });

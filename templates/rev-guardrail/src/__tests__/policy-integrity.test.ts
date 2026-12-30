@@ -11,15 +11,16 @@ import type { EnforcementVerb, GuardrailReceipt } from '../types.js';
 const EXAMPLE_LOCKS = join(dirname(fileURLToPath(import.meta.url)), '../../locks.example.json');
 
 describe('required lock enforcement cannot disappear from the verb allowlist', () => {
-  it.each<EnforcementVerb>(['require_snapshot', 'refuse_overclaim', 'needs_human'])(
-    'rejects configured enforcement without %s',
-    (missing) => {
-      const locks = loadLocks(EXAMPLE_LOCKS);
-      locks.banned_icp_phrases.mode = 'enforced';
-      locks.enforcement_verbs = locks.enforcement_verbs.filter((verb) => verb !== missing);
-      expect(() => parseLocks(locks)).toThrow();
-    },
-  );
+  it.each<EnforcementVerb>([
+    'require_snapshot',
+    'refuse_overclaim',
+    'needs_human',
+  ])('rejects configured enforcement without %s', (missing) => {
+    const locks = loadLocks(EXAMPLE_LOCKS);
+    locks.banned_icp_phrases.mode = 'enforced';
+    locks.enforcement_verbs = locks.enforcement_verbs.filter((verb) => verb !== missing);
+    expect(() => parseLocks(locks)).toThrow();
+  });
 
   it('rejects a mutated runtime policy before returning permission', () => {
     const locks = loadLocks(EXAMPLE_LOCKS);

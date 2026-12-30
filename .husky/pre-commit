@@ -76,3 +76,6 @@ if [ -n "$SCHEMA_FILES" ]; then
     exit 1
   fi
 fi
+
+# Optional copy-guard (dashes, retired prices, plus vendor and client names when a local watchlist exists)
+bash "$(git rev-parse --show-toplevel)/scripts/copy-guard/local-hook.sh" pre-commit

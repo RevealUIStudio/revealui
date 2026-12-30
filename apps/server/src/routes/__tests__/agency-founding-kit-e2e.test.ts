@@ -340,12 +340,12 @@ describe('GAP-448 P2-T1 Agency Founding Kit e2e dry-run', () => {
     expect(payload?.tier).toBe('max');
     expect(payload?.customerId).toBe('cus_agency_kit');
     expect(payload?.maxSites).toBe(10);
-    expect(payload?.maxUsers).toBe(100);
+    expect(payload?.maxUsers).toBeUndefined();
     expect(payload?.perpetual).toBe(true);
 
     const claims = decodeJwtSegment(jwt, 1);
     expect(claims.maxSites).toBe(10);
-    expect(claims.maxUsers).toBe(100);
+    expect(claims).not.toHaveProperty('maxUsers');
 
     expect(mockEnqueue).toHaveBeenCalledTimes(1);
     expect(mockEnqueue).toHaveBeenCalledWith(

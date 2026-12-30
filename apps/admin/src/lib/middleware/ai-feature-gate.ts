@@ -16,6 +16,7 @@
  * 6. Dev bypass only when REVEALUI_ALLOW_DEV_FEATURE_BYPASS=1 (not NODE_ENV)
  */
 
+import { isFreeSelfHostedBuiltinAgentsAllowed } from '@revealui/core/deployment-mode';
 import { type FeatureFlags, isFeatureEnabled } from '@revealui/core/features';
 import { getClient } from '@revealui/db/client';
 import { logger } from '@revealui/utils/logger';
@@ -63,6 +64,22 @@ export async function checkAIFeatureGate(
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   if (await userHasFeature(userId, 'ai')) return null;
+  return NextResponse.json({ error: 'AI features require a Pro license' }, { status: 403 });
+}
+
+/**
+ * Built-in agent chat gate: allows Pro+ users (`ai` feature) OR Free
+ * self-hosted Forge installs (`REVEALUI_DEPLOYMENT_MODE=forge`).
+ * Hosted Free users continue to receive 403.
+ */
+export async function checkBuiltinAgentFeatureGate(
+  userId: string | null | undefined,
+): Promise<NextResponse | null> {
+  if (!userId) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  if (await userHasFeature(userId, 'ai')) return null;
+  if (isFreeSelfHostedBuiltinAgentsAllowed()) return null;
   return NextResponse.json({ error: 'AI features require a Pro license' }, { status: 403 });
 }
 

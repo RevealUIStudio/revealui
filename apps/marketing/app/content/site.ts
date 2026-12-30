@@ -38,7 +38,7 @@ export const METRICS = {
    */
   mcpServers: 12,
   /** Drizzle pgTable declarations across packages/db/src/schema/. Source: claim-drift countDbTables. */
-  dbTables: 124,
+  dbTables: 128,
   /** License split. Source: claim-drift licenseSplit. */
   licenseSplit: {
     /** MIT-licensed packages. */
@@ -54,7 +54,7 @@ export type Metrics = typeof METRICS;
 
 export const SITE = {
   brand: 'RevealUI',
-  brandTagline: 'Build your business on software you can run yourself.',
+  brandTagline: 'Take the agents you built to production, on your own domain.',
   urls: {
     signup: 'https://admin.revealui.com/signup',
     admin: 'https://admin.revealui.com',

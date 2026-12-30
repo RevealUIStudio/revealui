@@ -41,9 +41,9 @@ const PRO_PRICE = SUBSCRIPTION_PRICE_FALLBACKS.pro.price;
 const MAX_PRICE = SUBSCRIPTION_PRICE_FALLBACKS.max.price;
 
 function publicPerpetualPrice(): string {
-  const fallback = PERPETUAL_PRICE_FALLBACKS['Pro Perpetual'];
+  const fallback = PERPETUAL_PRICE_FALLBACKS['RevealUI Owner Edition'];
   if (fallback === undefined) {
-    throw new Error('Pro Perpetual is missing from PERPETUAL_PRICE_FALLBACKS');
+    throw new Error('RevealUI Owner Edition is missing from PERPETUAL_PRICE_FALLBACKS');
   }
   return fallback.price;
 }
@@ -86,7 +86,7 @@ export const QUOTE_CALCULATOR = {
     title: 'Self-host licenses',
     free: `Free: ${FREE_PRICE} + your infra. Start free, or run \`npx create-revealui@latest\`.`,
     agents: `Pro ${PRO_PRICE}/mo or Max ${MAX_PRICE}/mo. 7-day trial.`,
-    perpetual: `Optional one-time: Pro Perpetual ${PERPETUAL_PRICE}.`,
+    perpetual: `Optional one-time: RevealUI Owner Edition ${PERPETUAL_PRICE}.`,
     enterprise: 'Enterprise: not in the calculator. Contact sales or book an intro.',
   },
   studioPath: {

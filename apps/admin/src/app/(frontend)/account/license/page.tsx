@@ -53,10 +53,13 @@ interface StudioDevice {
 // perpetual stay mint/display leftovers for already-issued keys.
 const PERPETUAL_PLANS = [
   {
-    label: 'Pro Perpetual',
+    label: 'RevealUI Owner Edition',
     tier: 'pro' as const,
-    priceIdEnv: process.env.NEXT_PUBLIC_STRIPE_PRO_PERPETUAL_PRICE_ID,
-    description: 'Pro features forever. Includes 1 year of support.',
+    priceIdEnv:
+      process.env.NEXT_PUBLIC_STRIPE_OWNER_EDITION_PRICE_ID ??
+      process.env.NEXT_PUBLIC_STRIPE_PRO_PERPETUAL_PRICE_ID,
+    description:
+      'One-time, self-hosted license for your domain. Includes 1 year of updates and email support.',
   },
 ] as const;
 
@@ -340,14 +343,10 @@ function LicenseContent() {
           {canUpgrade && (
             <div className="border-t pt-3 dark:border-zinc-800">
               <Link
-                href={tier === 'max' ? ENTERPRISE_SALES_HREF : '/account/billing'}
+                href={tier === 'free' ? '/account/billing' : ENTERPRISE_SALES_HREF}
                 className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
               >
-                {tier === 'free'
-                  ? 'Upgrade to Pro →'
-                  : tier === 'pro'
-                    ? 'Upgrade to Max →'
-                    : 'Contact sales →'}
+                {tier === 'free' ? 'Upgrade to Pro →' : 'Contact sales →'}
               </Link>
             </div>
           )}
@@ -562,18 +561,20 @@ function LicenseContent() {
           <CardDescription>Usage limits for your current plan.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-zinc-600">Sites</span>
-            <span className="text-sm font-medium">
-              {limits.sites === null ? 'Unlimited' : limits.sites}
-            </span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-zinc-600">Users per site</span>
-            <span className="text-sm font-medium">
-              {limits.users === null ? 'Unlimited' : limits.users}
-            </span>
-          </div>
+          {(
+            [
+              ['Root domains', limits.rootDomains],
+              ['Subdomains', limits.subdomains],
+              ['Published pages', limits.pages],
+              ['Team seats', limits.teamSeats],
+              ['Self-hosted agent tasks', limits.selfHostedAgentTasks],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label} className="flex items-center justify-between">
+              <span className="text-sm text-zinc-600">{label}</span>
+              <span className="text-sm font-medium">{value === null ? 'Unlimited' : value}</span>
+            </div>
+          ))}
         </CardContent>
       </Card>
 

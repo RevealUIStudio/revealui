@@ -22,6 +22,7 @@
  */
 
 import { parseTicketTrustPreset } from '@revealui/contracts';
+import { isFreeSelfHostedBuiltinAgentsAllowed } from '@revealui/core/deployment-mode';
 import { isFeatureEnabled } from '@revealui/core/features';
 import { logger } from '@revealui/core/observability/logger';
 import { getClient } from '@revealui/db/client';
@@ -137,7 +138,7 @@ export async function agentDispatchHandler(
     if (!hasAi) {
       throw new Error('AI feature not entitled for the owning account at dispatch time');
     }
-  } else if (!isFeatureEnabled('ai')) {
+  } else if (!(isFeatureEnabled('ai') || isFreeSelfHostedBuiltinAgentsAllowed())) {
     throw new Error('AI feature unavailable at dispatch time (license lapsed or revoked)');
   }
 

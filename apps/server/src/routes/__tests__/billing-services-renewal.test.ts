@@ -171,8 +171,8 @@ describe('Perpetual tiers  -  launch enabled', () => {
     expect(comingSoonCount).toBe(0);
   });
 
-  it('Pro Perpetual is purchasable', () => {
-    const pro = PERPETUAL_TIERS.find((t) => t.name === 'Pro Perpetual');
+  it('RevealUI Owner Edition is purchasable', () => {
+    const pro = PERPETUAL_TIERS.find((t) => t.name === 'RevealUI Owner Edition');
     expect(pro).toBeDefined();
     expect(pro!.comingSoon).toBe(false);
     expect(pro!.cta).toBeTruthy();

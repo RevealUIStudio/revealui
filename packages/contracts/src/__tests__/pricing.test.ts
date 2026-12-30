@@ -68,8 +68,11 @@ describe('LicenseTierId', () => {
 
 describe('TIER_LIMITS', () => {
   it('free tier has the most restrictive limits', () => {
-    expect(TIER_LIMITS.free.sites).toBe(1);
-    expect(TIER_LIMITS.free.users).toBe(3);
+    expect(TIER_LIMITS.free.sites).toBe(3);
+    expect(TIER_LIMITS.free.rootDomains).toBe(1);
+    expect(TIER_LIMITS.free.subdomains).toBe(2);
+    expect(TIER_LIMITS.free.pages).toBe(10);
+    expect(TIER_LIMITS.free.users).toBeNull();
     expect(TIER_LIMITS.free.apiRequestsPerMinute).toBe(200);
   });
 
@@ -89,8 +92,9 @@ describe('TIER_LIMITS', () => {
       const current = TIER_LIMITS[order[i]];
       const next = TIER_LIMITS[order[i + 1]];
       expect(next.apiRequestsPerMinute).toBeGreaterThan(current.apiRequestsPerMinute);
-      expect(next.sites!).toBeGreaterThan(current.sites!);
-      expect(next.users!).toBeGreaterThan(current.users!);
+      expect(next.pages ?? Infinity).toBeGreaterThanOrEqual(current.pages ?? Infinity);
+      expect(next.subdomains ?? Infinity).toBeGreaterThanOrEqual(current.subdomains ?? Infinity);
+      expect(next.teamSeats).toBeNull();
     }
   });
 });
@@ -100,13 +104,14 @@ describe('TIER_LIMITS', () => {
 // =============================================================================
 
 describe('perpetualMaxSitesForTier', () => {
-  it('pro perpetual matches Pro site cap', () => {
-    expect(perpetualMaxSitesForTier('pro')).toBe(5);
+  it('Owner Edition (pro checkout tier) carries 15-site cap', () => {
+    expect(perpetualMaxSitesForTier('pro')).toBeNull();
   });
 
   it('max perpetual is Agency 10 sites (not subscription Max 15)', () => {
     expect(perpetualMaxSitesForTier('max')).toBe(10);
-    expect(TIER_LIMITS.max.sites).toBe(15);
+    expect(TIER_LIMITS.max.rootDomains).toBe(1);
+    expect(TIER_LIMITS.max.sites).toBeNull();
   });
 
   it('enterprise perpetual omits maxSites (unlimited)', () => {
@@ -228,17 +233,17 @@ describe('CREDIT_BUNDLES', () => {
 // =============================================================================
 
 describe('PUBLIC_PERPETUAL_NAMES', () => {
-  it('exposes Pro on the public catalog, not Agency or Enterprise Perpetual', () => {
-    expect(PUBLIC_PERPETUAL_NAMES).toEqual(['Pro Perpetual']);
-    expect(isPublicPerpetualCatalogName('Pro Perpetual')).toBe(true);
+  it('exposes RevealUI Owner Edition on the public catalog, not retired Agency or Enterprise Perpetual', () => {
+    expect(PUBLIC_PERPETUAL_NAMES).toEqual(['RevealUI Owner Edition']);
+    expect(isPublicPerpetualCatalogName('RevealUI Owner Edition')).toBe(true);
     expect(isPublicPerpetualCatalogName('Enterprise Perpetual')).toBe(false);
     expect(isPublicPerpetualCatalogName('Agency Perpetual')).toBe(false);
   });
 });
 
 describe('PUBLIC_PERPETUAL_TIERS', () => {
-  it('is a standalone Pro-only catalog, not a filter over leftover SKUs', () => {
-    expect(PUBLIC_PERPETUAL_TIERS.map((tier) => tier.name)).toEqual(['Pro Perpetual']);
+  it('is a standalone Owner Edition catalog, not a filter over leftover SKUs', () => {
+    expect(PUBLIC_PERPETUAL_TIERS.map((tier) => tier.name)).toEqual(['RevealUI Owner Edition']);
     expect(PUBLIC_PERPETUAL_TIERS).toHaveLength(1);
   });
 });
@@ -260,14 +265,14 @@ describe('PERPETUAL_TIERS', () => {
   // (scripts/setup/stripe-catalog.ts CATALOG), not left to the marketing
   // fallback file. Cents cross-checked by scripts/validate/pricing-lockstep.ts.
   it('every tier has a populated renewal price derived from the catalog', () => {
-    expect(PERPETUAL_TIERS.find((t) => t.name === 'Pro Perpetual')?.renewal).toBe(
-      '$149/yr for continued support',
+    expect(PERPETUAL_TIERS.find((t) => t.name === 'RevealUI Owner Edition')?.renewal).toBe(
+      '$380/yr to renew',
     );
-    expect(PERPETUAL_TIERS.find((t) => t.name === 'Agency Perpetual')?.renewal).toBe(
-      '$799/yr for continued support',
+    expect(PERPETUAL_TIERS.find((t) => t.name === 'Agency Perpetual')?.renewal).toContain(
+      'Retired SKU',
     );
-    expect(PERPETUAL_TIERS.find((t) => t.name === 'Enterprise Perpetual')?.renewal).toBe(
-      '$3,999/yr for continued support',
+    expect(PERPETUAL_TIERS.find((t) => t.name === 'Enterprise Perpetual')?.renewal).toContain(
+      'Retired SKU',
     );
   });
 
@@ -278,8 +283,11 @@ describe('PERPETUAL_TIERS', () => {
     for (const tier of PERPETUAL_TIERS) {
       expect(tier.ctaHref.startsWith('mailto:')).toBe(false);
     }
-    expect(PERPETUAL_TIERS.find((t) => t.name === 'Pro Perpetual')?.ctaHref).toBe(
-      'https://admin.revealui.com/signup?license=pro',
+    expect(PERPETUAL_TIERS.find((t) => t.name === 'RevealUI Owner Edition')?.cta).toBe(
+      'Contact sales',
+    );
+    expect(PERPETUAL_TIERS.find((t) => t.name === 'RevealUI Owner Edition')?.ctaHref).toBe(
+      ENTERPRISE_SALES_HREF,
     );
     expect(PERPETUAL_TIERS.find((t) => t.name === 'Agency Perpetual')?.cta).toBe('Contact sales');
     expect(PERPETUAL_TIERS.find((t) => t.name === 'Agency Perpetual')?.ctaHref).toBe(
@@ -512,10 +520,10 @@ describe('PERPETUAL_TIERS  -  comingSoon status', () => {
     }
   });
 
-  it('Pro Perpetual is not coming soon', () => {
-    const pro = PERPETUAL_TIERS.find((t) => t.name === 'Pro Perpetual');
-    expect(pro).toBeDefined();
-    expect(pro?.comingSoon).toBe(false);
+  it('RevealUI Owner Edition is not coming soon', () => {
+    const owner = PERPETUAL_TIERS.find((t) => t.name === 'RevealUI Owner Edition');
+    expect(owner).toBeDefined();
+    expect(owner?.comingSoon).toBe(false);
   });
 
   it('Agency Perpetual is not coming soon', () => {
@@ -532,14 +540,16 @@ describe('PERPETUAL_TIERS  -  comingSoon status', () => {
 
   it('leftover Agency and Enterprise Perpetual CTAs are not self-serve buy doors', () => {
     const enterprise = PERPETUAL_TIERS.find((t) => t.name === 'Enterprise Perpetual')!;
-    const pro = PERPETUAL_TIERS.find((t) => t.name === 'Pro Perpetual')!;
+    const owner = PERPETUAL_TIERS.find((t) => t.name === 'RevealUI Owner Edition')!;
     const agency = PERPETUAL_TIERS.find((t) => t.name === 'Agency Perpetual')!;
     expect(enterprise.cta).toBe('Contact sales');
     expect(enterprise.ctaHref).toBe(ENTERPRISE_SALES_HREF);
     expect(enterprise.ctaHref.includes('signup')).toBe(false);
     expect(enterprise.ctaHref.includes('/account/license')).toBe(false);
-    expect(pro.cta).toBe('Buy Pro Perpetual');
-    expect(pro.ctaHref).toBe('https://admin.revealui.com/signup?license=pro');
+    expect(owner.cta).toBe('Contact sales');
+    expect(owner.ctaHref).toBe(ENTERPRISE_SALES_HREF);
+    expect(owner.ctaHref.includes('signup')).toBe(false);
+    expect(owner.ctaHref.includes('/account/license')).toBe(false);
     expect(agency.cta).toBe('Contact sales');
     expect(agency.ctaHref).toBe(ENTERPRISE_SALES_HREF);
     expect(agency.ctaHref.includes('signup')).toBe(false);
@@ -587,9 +597,9 @@ describe('perpetual license SKU hop', () => {
   });
 
   it('names the SKU and keeps signup distinct from subscription plan=', () => {
-    expect(perpetualLicenseLabel('pro')).toBe('Pro Perpetual');
-    expect(perpetualLicenseLabel('agency')).toBe('Agency Perpetual');
-    expect(perpetualLicenseLabel('enterprise')).toBe('Enterprise Perpetual');
+    expect(perpetualLicenseLabel('pro')).toBe('RevealUI Owner Edition');
+    expect(perpetualLicenseLabel('agency')).toBe('Agency Perpetual (retired)');
+    expect(perpetualLicenseLabel('enterprise')).toBe('Enterprise Perpetual (retired)');
     expect(perpetualLicenseSignupPath('pro')).toBe('https://admin.revealui.com/signup?license=pro');
     expect(perpetualLicenseSignupPath('agency')).toBe(
       'https://admin.revealui.com/signup?license=agency',

@@ -45,14 +45,15 @@ describe('owner override preparation helper', () => {
     );
     expect(vi.mocked(execFileSync).mock.calls.every(([program]) => program === 'gh')).toBe(true);
   });
-  it.each(['sign', 'keygen', 'verify'])(
-    'retires unsupported %s command without subprocesses',
-    (command) => {
-      vi.mocked(execFileSync).mockClear();
-      expect(runSignedOverrideCli([command])).toBe(1);
-      expect(execFileSync).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    'sign',
+    'keygen',
+    'verify',
+  ])('retires unsupported %s command without subprocesses', (command) => {
+    vi.mocked(execFileSync).mockClear();
+    expect(runSignedOverrideCli([command])).toBe(1);
+    expect(execFileSync).not.toHaveBeenCalled();
+  });
   it('rejects stale prepared head before posting', () => {
     directory = mkdtempSync(join(tmpdir(), 'override-cli-fixture-'));
     const payload = join(directory, 'payload');

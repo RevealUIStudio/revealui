@@ -526,7 +526,7 @@ Potential optimizations (not yet implemented):
 
 ## Requirements
 
-- Node.js 24.13.0 or higher
+- Node.js 26.15.1 or higher
 - PostgreSQL with pgvector extension
 - Neon Postgres (for production) or compatible database
 

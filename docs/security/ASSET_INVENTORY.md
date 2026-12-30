@@ -4,7 +4,7 @@ status: verified
 audience: maintainer
 title: Asset Inventory
 description: Formal inventory of all services, data stores, third-party processors, and security tooling for SOC 2 compliance.
-last-updated: 2026-07-04
+last-updated: 2026-12-04
 review-cadence: quarterly
 owner: RevealUI Studio <founder@revealui.com>
 classification: internal
@@ -20,7 +20,7 @@ This inventory covers the RevealUI open-core monorepo (MIT core packages + Fair 
 
 > **Infrastructure-in-transition note (added 2026-05-29).** Several entries below are mid-migration and their status is **transitional**, not steady-state:
 > - **Supabase (DS-002, TP-006)** is **decommissioned as an internal datastore** per ADR [`2026-05-01-supabase-removal`](https://github.com/RevealUIStudio/revealui/blob/main/docs/decisions/2026-05-01-supabase-removal.md). RAG and vector embeddings now live on NeonDB `pgvector`. Credential offboarding is complete: no `SUPABASE_*` variable is read by the runtime or required by any env validator. Rows below are retained as historical records for the audit trail. The customer Supabase MCP adapter was also removed.
-> - The **ElectricSQL sync host (DS-003, TP-007)** is re-platforming **Railway → Fly.io** (infrastructure ADR dated 2026-05-18). Railway no longer runs an active RevealUI service — the sync capability is out of production service pending the Fly.io re-platform — so "Railway" rows below are historical.
+> - The **ElectricSQL sync host (DS-003, TP-007)** was re-platformed from Railway (**decommissioned**) to Fly.io (infrastructure ADR dated 2026-05-18). Railway no longer runs an active RevealUI service. The TP-007 row below is retained as a historical record for the audit trail.
 > - **Storage** is Cloudflare R2 (S3-compatible); the legacy Vercel Blob backend was retired.
 > - **RevealCoin (SVC-007)** was cancelled 2026-05-29 (repo private+archived, keys destroyed).
 >
@@ -32,7 +32,7 @@ This inventory covers the RevealUI open-core monorepo (MIT core packages + Fair 
 
 | ID | Service | Type | Framework | Port (dev) | Hosting | Environment | Owner | Data Classification | Status |
 |----|---------|------|-----------|------------|---------|-------------|-------|---------------------|--------|
-| SVC-001 | api | REST API | Hono (Node 24) | 3004 | Vercel Serverless | Production | Founder | Internal | Active |
+| SVC-001 | api | REST API | Hono (Node 26) | 3004 | Vercel Serverless | Production | Founder | Internal | Active |
 | SVC-002 | admin | Web Application | Next.js 16 | 4000 | Vercel | Production | Founder | Internal | Active |
 | SVC-003 | marketing | Marketing Site | Next.js | 3000 | Vercel | Production | Founder | Public | Active |
 | SVC-004 | docs | Documentation | Vite + React | 3002 | Vercel | Production | Founder | Public | Active |
@@ -46,7 +46,7 @@ This inventory covers the RevealUI open-core monorepo (MIT core packages + Fair 
 |----|---------|---------|----------|---------------------|
 | PKG-001 | @revealui/core | Admin engine, REST API, auth, rich text, plugins | npm | Public |
 | PKG-002 | @revealui/contracts | Zod schemas + TypeScript types (single source of truth) | npm | Public |
-| PKG-003 | @revealui/db | Drizzle ORM schema (124 tables) on NeonDB (Postgres) | npm | Public |
+| PKG-003 | @revealui/db | Drizzle ORM schema (128 tables) on NeonDB (Postgres) | npm | Public |
 | PKG-004 | @revealui/auth | Session auth, password reset, rate limiting | npm | Public |
 | PKG-005 | @revealui/presentation | 68 native UI components (Tailwind v4) | npm | Public |
 | PKG-006 | @revealui/router | Lightweight file-based router with SSR | npm | Public |
@@ -82,7 +82,7 @@ This inventory covers the RevealUI open-core monorepo (MIT core packages + Fair 
 
 ### 3.1 Data Categories by Store
 
-**NeonDB (DS-001):** Primary relational data across 124 tables.
+**NeonDB (DS-001):** Primary relational data across 128 tables.
 - User accounts, profiles, and PII (email, name)
 - Session tokens and password hashes (bcrypt, 12 rounds)
 - Content (pages, products, collections)
@@ -112,14 +112,14 @@ This inventory covers the RevealUI open-core monorepo (MIT core packages + Fair 
 | TP-004 | npm (GitHub) | Package distribution (public OSS packages) | Published package source, package metadata | Covered by GitHub DPA | SOC 2 Type II | 2026-04-12 | 2026-07-12 |
 | TP-005 | Neon | Managed PostgreSQL (primary database) | All relational data (users, content, payments metadata, sessions) | Neon DPA in effect | SOC 2 Type II | 2026-04-12 | 2026-07-12 |
 | TP-006 | Supabase (**decommissioned** — offboarding) | Managed PostgreSQL + vectors, secondary auth (historical) | None currently (historically: vector embeddings, OAuth linkage, secondary auth sessions) | Supabase DPA in effect | SOC 2 Type II | 2026-04-12 | — (no forward review; credential offboarding tracked) |
-| TP-007 | Railway (**decommissioning** — no active service; Fly.io re-platform per ADR 2026-05-18) | ElectricSQL proxy hosting (historical) | None currently (historically: sync protocol traffic, encrypted in transit, no persistent storage) | Railway ToS | Review pending | 2026-04-12 | — (no forward review; decommission in progress) |
+| TP-007 | Railway (**decommissioned**; ElectricSQL re-platformed to Fly.io per ADR 2026-05-18) | ElectricSQL proxy hosting (historical) | None currently (historically: sync protocol traffic, encrypted in transit, no persistent storage) | Railway ToS | Review pending | 2026-04-12 | - (no forward review; decommissioned) |
 | TP-008 | Google Workspace | Email (Gmail API for transactional email) | Recipient email addresses, email content | Google Workspace DPA | SOC 2 Type II | 2026-04-12 | 2026-07-12 |
 
 ### 4.1 Subprocessor Notes
 
 - **Stripe** is a PCI DSS Level 1 service provider. RevealUI never stores, processes, or transmits cardholder data. Only Stripe customer IDs, subscription IDs, and webhook event metadata are persisted in NeonDB.
 - **npm** provenance attestations (SLSA Build Level 2) are generated via OIDC trusted publishing in the release workflow. No long-lived NPM_TOKEN is required.
-- **Railway** no longer runs an active RevealUI service: apps/server deploys on Vercel, and the legacy Railway-hosted ElectricSQL proxy is out of production service pending the Fly.io re-platform (ADR 2026-05-18). The proxy was stateless — sync traffic passed through encrypted in transit and was never persisted on the proxy host.
+- **Railway** (**decommissioned**) no longer runs an active RevealUI service: apps/server deploys on Vercel, and the ElectricSQL sync host runs on Fly (ADR 2026-05-18). The proxy was stateless: sync traffic passed through encrypted in transit and was never persisted on the proxy host.
 
 ## 5. Security Tooling Inventory
 

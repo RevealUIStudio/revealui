@@ -8,10 +8,12 @@
 import { validateBlocks } from '@revealui/contracts/content-validation';
 import { PAGE_STATUSES } from '@revealui/contracts/entities';
 import { getExplicitDeploymentMode } from '@revealui/core/deployment-mode';
+import type { Database } from '@revealui/db/client';
 import * as pageQueries from '@revealui/db/queries/pages';
 import * as siteQueries from '@revealui/db/queries/sites';
 import { createRoute, OpenAPIHono, z } from '@revealui/openapi';
 import { HTTPException } from 'hono/http-exception';
+import { assertPageWithinPlan } from '../../lib/content-plan-limits.js';
 import { asNonEmptyTuple } from '../../lib/type-guards.js';
 import { noStoreCacheMiddleware } from '../../middleware/cache-control.js';
 import {
@@ -268,6 +270,7 @@ app.openapi(
     ) {
       throw new HTTPException(403, { message: 'Forbidden' });
     }
+    await assertPageWithinPlan(db as unknown as Database, siteId, null, body.status);
     const page = await pageQueries.createPage(db, {
       id: crypto.randomUUID(),
       siteId,
@@ -362,6 +365,13 @@ app.openapi(
         return c.json({ success: false as const, errors: validation.errors }, 400);
       }
     }
+    await assertPageWithinPlan(
+      db as unknown as Database,
+      existing.siteId,
+      id,
+      body.status,
+      existing.status,
+    );
     const page = await pageQueries.updatePage(db, id, {
       ...body,
       publishedAt:

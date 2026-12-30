@@ -112,16 +112,16 @@ describe('license authority outages', () => {
     expect((await app.request('/resource')).status).toBe(503);
   });
 
-  it.each([null, 'unknown'])(
-    'keeps an authoritative unusable status %s denied during a later outage',
-    async (status) => {
-      const query = vi.fn().mockResolvedValueOnce(status).mockRejectedValue(new Error('offline'));
-      const app = createApp(query);
-      expect((await app.request('/resource')).status).toBe(403);
-      vi.advanceTimersByTime(8 * dayMs);
-      expect((await app.request('/resource')).status).toBe(403);
-    },
-  );
+  it.each([
+    null,
+    'unknown',
+  ])('keeps an authoritative unusable status %s denied during a later outage', async (status) => {
+    const query = vi.fn().mockResolvedValueOnce(status).mockRejectedValue(new Error('offline'));
+    const app = createApp(query);
+    expect((await app.request('/resource')).status).toBe(403);
+    vi.advanceTimersByTime(8 * dayMs);
+    expect((await app.request('/resource')).status).toBe(403);
+  });
 
   it('retains a validated license for seven days, then prevents the handler from executing', async () => {
     const query = vi.fn().mockResolvedValueOnce('active').mockRejectedValue(new Error('offline'));
@@ -160,16 +160,16 @@ describe('license authority outages', () => {
     expect((await app.request('/resource')).status).toBe(503);
   });
 
-  it.each(['revoked', 'expired'])(
-    'never grants outage grace to a known %s license',
-    async (status) => {
-      const query = vi.fn().mockResolvedValueOnce(status).mockRejectedValue(new Error('offline'));
-      const app = createApp(query);
-      expect((await app.request('/resource')).status).toBe(403);
-      vi.advanceTimersByTime(8 * dayMs);
-      expect((await app.request('/resource')).status).toBe(403);
-    },
-  );
+  it.each([
+    'revoked',
+    'expired',
+  ])('never grants outage grace to a known %s license', async (status) => {
+    const query = vi.fn().mockResolvedValueOnce(status).mockRejectedValue(new Error('offline'));
+    const app = createApp(query);
+    expect((await app.request('/resource')).status).toBe(403);
+    vi.advanceTimersByTime(8 * dayMs);
+    expect((await app.request('/resource')).status).toBe(403);
+  });
 
   it('rechecks revocation after the authority recovers from an exhausted outage', async () => {
     const query = vi.fn().mockResolvedValueOnce('active').mockRejectedValue(new Error('offline'));
@@ -204,19 +204,20 @@ describe('license authority outages', () => {
 // Tests
 // ---------------------------------------------------------------------------
 describe('checkLicenseStatus', () => {
-  it.each([{ jti: 'another_jti' }, { tier: 'max' as const }, { perpetual: true }])(
-    'does not share cached authority across signed identities: %o',
-    async (change) => {
-      const first: LicensePayload = { customerId: 'cus_bound', tier: 'pro', jti: 'jti_first' };
-      const query = vi.fn().mockResolvedValueOnce('active').mockResolvedValue('revoked');
-      const app = createApp(query);
-      mockedGetLicensePayload.mockReturnValue(first);
-      expect((await app.request('/resource')).status).toBe(200);
-      mockedGetLicensePayload.mockReturnValue({ ...first, ...change });
-      expect((await app.request('/resource')).status).toBe(403);
-      expect(query).toHaveBeenCalledTimes(2);
-    },
-  );
+  it.each([
+    { jti: 'another_jti' },
+    { tier: 'max' as const },
+    { perpetual: true },
+  ])('does not share cached authority across signed identities: %o', async (change) => {
+    const first: LicensePayload = { customerId: 'cus_bound', tier: 'pro', jti: 'jti_first' };
+    const query = vi.fn().mockResolvedValueOnce('active').mockResolvedValue('revoked');
+    const app = createApp(query);
+    mockedGetLicensePayload.mockReturnValue(first);
+    expect((await app.request('/resource')).status).toBe(200);
+    mockedGetLicensePayload.mockReturnValue({ ...first, ...change });
+    expect((await app.request('/resource')).status).toBe(403);
+    expect(query).toHaveBeenCalledTimes(2);
+  });
 
   it('does not share authority evidence across Stripe billing modes', async () => {
     mockedGetLicensePayload.mockReturnValue({
@@ -311,22 +312,25 @@ describe('checkLicenseStatus', () => {
     expect(queryFn).toHaveBeenCalledTimes(1);
   });
 
-  it.each([null, 'unknown', 'past_due', 'canceled', 'support_expired'])(
-    'denies a subscription grant with unusable registration status %s',
-    async (status) => {
-      mockedGetLicensePayload.mockReturnValue({
-        tier: 'pro',
-        customerId: 'cus_1',
-        jti: 'jti_1',
-      });
-      const queryFn = vi.fn().mockResolvedValue(status);
+  it.each([
+    null,
+    'unknown',
+    'past_due',
+    'canceled',
+    'support_expired',
+  ])('denies a subscription grant with unusable registration status %s', async (status) => {
+    mockedGetLicensePayload.mockReturnValue({
+      tier: 'pro',
+      customerId: 'cus_1',
+      jti: 'jti_1',
+    });
+    const queryFn = vi.fn().mockResolvedValue(status);
 
-      const app = createApp(queryFn);
-      const res = await app.request('/resource');
+    const app = createApp(queryFn);
+    const res = await app.request('/resource');
 
-      expect(res.status).toBe(403);
-    },
-  );
+    expect(res.status).toBe(403);
+  });
 
   it('caches status separately per customerId', async () => {
     const queryFn = vi

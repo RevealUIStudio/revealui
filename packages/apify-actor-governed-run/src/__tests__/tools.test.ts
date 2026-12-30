@@ -343,33 +343,30 @@ describe('webFetchTool', () => {
     it.each([
       ['http://rebind.example/a', 'httpRequests', 'httpsRequests'],
       ['https://rebind.example/a', 'httpsRequests', 'httpRequests'],
-    ] as const)(
-      'pins %s to the first public answer when a later lookup is private',
-      async (url, usedKey, unusedKey) => {
-        let dnsCalls = 0;
-        vi.mocked(dnsLookup).mockImplementation(async () => {
-          dnsCalls += 1;
-          if (dnsCalls === 1) return [{ address: publicAddress, family: 4 }];
-          return [{ address: privateAddress, family: 4 }];
-        });
+    ] as const)('pins %s to the first public answer when a later lookup is private', async (url, usedKey, unusedKey) => {
+      let dnsCalls = 0;
+      vi.mocked(dnsLookup).mockImplementation(async () => {
+        dnsCalls += 1;
+        if (dnsCalls === 1) return [{ address: publicAddress, family: 4 }];
+        return [{ address: privateAddress, family: 4 }];
+      });
 
-        const result = await webFetchTool.execute({ url });
-        const used = netHarness[usedKey];
-        const recorded = used[0];
+      const result = await webFetchTool.execute({ url });
+      const used = netHarness[usedKey];
+      const recorded = used[0];
 
-        expect(result.success).toBe(true);
-        expect(result.content).toBe('ok');
-        expect(used).toHaveLength(1);
-        expect(netHarness[unusedKey]).toHaveLength(0);
-        expect(recorded?.hostname).toBe('rebind.example');
-        expect(recorded?.rejectUnauthorized).not.toBe(false);
-        expect(recorded?.lookupResults).toEqual([{ address: publicAddress, family: 4 }]);
-        expect(recorded?.invokeLookup()).toEqual([{ address: publicAddress, family: 4 }]);
-        expect(dnsCalls).toBe(1);
-        if (url.startsWith('https:')) {
-          expect(recorded?.servername).toBe('rebind.example');
-        }
-      },
-    );
+      expect(result.success).toBe(true);
+      expect(result.content).toBe('ok');
+      expect(used).toHaveLength(1);
+      expect(netHarness[unusedKey]).toHaveLength(0);
+      expect(recorded?.hostname).toBe('rebind.example');
+      expect(recorded?.rejectUnauthorized).not.toBe(false);
+      expect(recorded?.lookupResults).toEqual([{ address: publicAddress, family: 4 }]);
+      expect(recorded?.invokeLookup()).toEqual([{ address: publicAddress, family: 4 }]);
+      expect(dnsCalls).toBe(1);
+      if (url.startsWith('https:')) {
+        expect(recorded?.servername).toBe('rebind.example');
+      }
+    });
   });
 });

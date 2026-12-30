@@ -41,7 +41,7 @@ describe('SHARED_DETECTION_RULES', () => {
     expect(isExonerated).toBe(false);
   });
 
-  it('exonerates Railway marketplace / buyer self-host sales-channel prose (GAP-430)', () => {
+  it('does not exonerate sales-channel or marketplace prose for railway-as-current', () => {
     const rule = SHARED_DETECTION_RULES.find((r) => r.id === 'railway-as-current');
     expect(rule).toBeDefined();
     const line =
@@ -49,7 +49,7 @@ describe('SHARED_DETECTION_RULES', () => {
     const isHit = rule!.anyOf.some((t) => line.includes(t));
     const isExonerated = rule!.unlessLineHas.some((t) => line.includes(t));
     expect(isHit).toBe(true);
-    expect(isExonerated).toBe(true);
+    expect(isExonerated).toBe(false);
   });
 });
 

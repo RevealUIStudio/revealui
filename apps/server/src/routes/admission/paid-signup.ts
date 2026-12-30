@@ -82,7 +82,7 @@ async function createPaidSignupCheckoutSession(params: {
         customer: customerId,
         mode: 'subscription',
         metadata: sessionMetadata,
-        payment_method_types: ['card'],
+        allowed_payment_method_types: ['card'],
         billing_address_collection: 'required',
         tax_id_collection: { enabled: true },
         customer_update: { name: 'auto', address: 'auto' },

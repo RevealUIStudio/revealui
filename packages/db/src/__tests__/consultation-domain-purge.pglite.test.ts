@@ -81,89 +81,88 @@ async function delivery(id: string, verified: boolean) {
 }
 
 describe('durable consultation domain deletion prerequisite', () => {
-  it.each(['pending', 'verified'])(
-    'preserves %s resources through direct deletion, owner cascade and maintained purge until detach',
-    async (state) => {
-      const id = `purge-${state}`;
-      const { ownerId, domain } = await delivery(id, state === 'verified');
-      const databaseConstraint = {
-        cause: { code: '23514', constraint: 'sites_consultation_domain_cleanup_required' },
-      };
-      const rawDeletionError = await testDb.drizzle
-        .delete(schema.sites)
-        .where(eq(schema.sites.id, id))
-        .catch((error: unknown) => error);
-      expect(rawDeletionError).toMatchObject(databaseConstraint);
-      expect(SiteDomainCleanupRequiredError.fromDatabase(rawDeletionError)).toMatchObject({
+  it.each([
+    'pending',
+    'verified',
+  ])('preserves %s resources through direct deletion, owner cascade and maintained purge until detach', async (state) => {
+    const id = `purge-${state}`;
+    const { ownerId, domain } = await delivery(id, state === 'verified');
+    const databaseConstraint = {
+      cause: { code: '23514', constraint: 'sites_consultation_domain_cleanup_required' },
+    };
+    const rawDeletionError = await testDb.drizzle
+      .delete(schema.sites)
+      .where(eq(schema.sites.id, id))
+      .catch((error: unknown) => error);
+    expect(rawDeletionError).toMatchObject(databaseConstraint);
+    expect(SiteDomainCleanupRequiredError.fromDatabase(rawDeletionError)).toMatchObject({
+      statusCode: 409,
+      code: 'SITE_DOMAIN_CLEANUP_REQUIRED',
+    });
+    await expect(
+      testDb.drizzle.delete(schema.users).where(eq(schema.users.id, ownerId)),
+    ).rejects.toMatchObject(databaseConstraint);
+    for (const change of [
+      { status: 'deleted' },
+      { deletedAt: new Date() },
+      { anonymizedAt: new Date() },
+    ])
+      await expect(
+        testDb.drizzle.update(schema.users).set(change).where(eq(schema.users.id, ownerId)),
+      ).rejects.toMatchObject(databaseConstraint);
+    for (const operation of [
+      () => purgeSite(db, id),
+      () => purgeUser(db, ownerId),
+      () => deleteUser(db, ownerId),
+      () => anonymizeUser(db, ownerId),
+      () => assertUserDomainCleanupComplete(db, ownerId),
+      () => updateUser(db, ownerId, { status: 'deleted' }),
+      () => updateUser(db, ownerId, { deletedAt: new Date() }),
+      () => updateUser(db, ownerId, { anonymizedAt: new Date() }),
+    ]) {
+      const result = operation();
+      await expect(result).rejects.toBeInstanceOf(SiteDomainCleanupRequiredError);
+      await expect(result).rejects.toMatchObject({
         statusCode: 409,
         code: 'SITE_DOMAIN_CLEANUP_REQUIRED',
       });
-      await expect(
-        testDb.drizzle.delete(schema.users).where(eq(schema.users.id, ownerId)),
-      ).rejects.toMatchObject(databaseConstraint);
-      for (const change of [
-        { status: 'deleted' },
-        { deletedAt: new Date() },
-        { anonymizedAt: new Date() },
-      ])
-        await expect(
-          testDb.drizzle.update(schema.users).set(change).where(eq(schema.users.id, ownerId)),
-        ).rejects.toMatchObject(databaseConstraint);
-      for (const operation of [
-        () => purgeSite(db, id),
-        () => purgeUser(db, ownerId),
-        () => deleteUser(db, ownerId),
-        () => anonymizeUser(db, ownerId),
-        () => assertUserDomainCleanupComplete(db, ownerId),
-        () => updateUser(db, ownerId, { status: 'deleted' }),
-        () => updateUser(db, ownerId, { deletedAt: new Date() }),
-        () => updateUser(db, ownerId, { anonymizedAt: new Date() }),
-      ]) {
-        const result = operation();
-        await expect(result).rejects.toBeInstanceOf(SiteDomainCleanupRequiredError);
-        await expect(result).rejects.toMatchObject({
-          statusCode: 409,
-          code: 'SITE_DOMAIN_CLEANUP_REQUIRED',
-        });
-      }
-      let erasureStarted = false;
-      await expect(
-        withUserDomainCleanupAdmission(db, ownerId, async () => {
-          erasureStarted = true;
-        }),
-      ).rejects.toBeInstanceOf(SiteDomainCleanupRequiredError);
-      expect(erasureStarted).toBe(false);
-      expect(
-        (await testDb.drizzle.select().from(schema.users).where(eq(schema.users.id, ownerId)))
-          .length,
-      ).toBe(1);
-      expect(
-        (await testDb.drizzle.select().from(schema.users).where(eq(schema.users.id, ownerId)))[0],
-      ).toMatchObject({
-        status: 'active',
-        deletedAt: null,
-        anonymizedAt: null,
-        emailVerified: true,
-      });
-      expect(
-        (await testDb.drizzle.select().from(schema.sites).where(eq(schema.sites.id, id)))[0]
-          ?.settings,
-      ).toHaveProperty(state === 'verified' ? 'consultationDomain' : 'consultationDomainPending');
-      // The provider-backed route removes these keys only after provider success.
-      await removeConsultationDomain(db, id, ownerId, domain.hostname);
-      await expect(
-        withUserDomainCleanupAdmission(db, ownerId, async () => 'erasure admitted'),
-      ).resolves.toBe('erasure admitted');
-      await expect(anonymizeUser(db, ownerId)).resolves.toMatchObject({
-        status: 'deleted',
-        email: null,
-      });
-      await expect(purgeUser(db, ownerId)).resolves.toBeUndefined();
-      expect(
-        await testDb.drizzle.select().from(schema.sites).where(eq(schema.sites.id, id)),
-      ).toEqual([]);
-    },
-  );
+    }
+    let erasureStarted = false;
+    await expect(
+      withUserDomainCleanupAdmission(db, ownerId, async () => {
+        erasureStarted = true;
+      }),
+    ).rejects.toBeInstanceOf(SiteDomainCleanupRequiredError);
+    expect(erasureStarted).toBe(false);
+    expect(
+      (await testDb.drizzle.select().from(schema.users).where(eq(schema.users.id, ownerId))).length,
+    ).toBe(1);
+    expect(
+      (await testDb.drizzle.select().from(schema.users).where(eq(schema.users.id, ownerId)))[0],
+    ).toMatchObject({
+      status: 'active',
+      deletedAt: null,
+      anonymizedAt: null,
+      emailVerified: true,
+    });
+    expect(
+      (await testDb.drizzle.select().from(schema.sites).where(eq(schema.sites.id, id)))[0]
+        ?.settings,
+    ).toHaveProperty(state === 'verified' ? 'consultationDomain' : 'consultationDomainPending');
+    // The provider-backed route removes these keys only after provider success.
+    await removeConsultationDomain(db, id, ownerId, domain.hostname);
+    await expect(
+      withUserDomainCleanupAdmission(db, ownerId, async () => 'erasure admitted'),
+    ).resolves.toBe('erasure admitted');
+    await expect(anonymizeUser(db, ownerId)).resolves.toMatchObject({
+      status: 'deleted',
+      email: null,
+    });
+    await expect(purgeUser(db, ownerId)).resolves.toBeUndefined();
+    expect(await testDb.drizzle.select().from(schema.sites).where(eq(schema.sites.id, id))).toEqual(
+      [],
+    );
+  });
 
   it('keeps ordinary user and site permanent cleanup available', async () => {
     await testDb.drizzle

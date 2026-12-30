@@ -49,14 +49,14 @@ describe('registered license authority (real database)', () => {
     expect(await queryBillingStatusForLicense(testDb.drizzle, identity)).toBe('active');
   });
 
-  it.each(['revoked', 'expired'])(
-    'cannot substitute another active grant for the customer’s %s token',
-    async (status) => {
-      await register({ licenseKey: token('jti_other'), status: 'active' });
-      await register({ status, expiresAt: new Date(Date.now() + 86_400_000) });
-      expect(await queryBillingStatusForLicense(testDb.drizzle, identity)).toBe(status);
-    },
-  );
+  it.each([
+    'revoked',
+    'expired',
+  ])('cannot substitute another active grant for the customer’s %s token', async (status) => {
+    await register({ licenseKey: token('jti_other'), status: 'active' });
+    await register({ status, expiresAt: new Date(Date.now() + 86_400_000) });
+    expect(await queryBillingStatusForLicense(testDb.drizzle, identity)).toBe(status);
+  });
 
   it.each([
     { mode: 'test' },

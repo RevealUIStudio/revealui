@@ -89,8 +89,7 @@ describe('owner SSHSIG override', () => {
     });
   });
   it.each(['2026-09-29', '2026-09-30'])('rejects expired date %s', (date) =>
-    expect(verify(signed(expected, date))).toMatchObject({ ok: false, reason: 'expired' }),
-  );
+    expect(verify(signed(expected, date))).toMatchObject({ ok: false, reason: 'expired' }));
   it('rejects absent anchor without trusting an artifact key', () =>
     expect(verify(signed(), '')).toMatchObject({ ok: false, reason: 'missing-owner-anchor' }));
   it('requires the fixed owner identity', () =>

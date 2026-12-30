@@ -4,7 +4,7 @@ export default defineConfig({
   entry: ['src/index.ts'],
   format: ['esm'],
   platform: 'node',
-  target: 'node24',
+  target: 'node26',
   noExternal: [/^@revealui\//, /^@hono\//, 'hono', 'zod'],
   external: ['pg'],
   clean: true,

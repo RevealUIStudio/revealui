@@ -14,6 +14,11 @@ name: PR Event Relay
 on:
   pull_request:
     branches: [test, main]
+    # Keep edited: retargeting a pull request (for example from a feature
+    # branch to test or main) arrives only as an edited event, and the gates
+    # must re-evaluate against the new base. Title and body edits also relay,
+    # which only re-runs the trusted checks on the same head. The list is
+    # asserted by scripts/ci/__tests__/relay-gate.test.ts.
     types: [opened, synchronize, reopened, ready_for_review, edited, labeled, unlabeled]
 
 permissions: {}

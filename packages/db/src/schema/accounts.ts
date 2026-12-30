@@ -123,6 +123,10 @@ export const accountEntitlements = pgTable(
         maxSites?: number;
         maxUsers?: number;
         maxAgentTasks?: number;
+        maxRootDomains?: number | null;
+        maxSubdomains?: number | null;
+        maxPages?: number | null;
+        extraRootDomains?: number;
       }>()
       .notNull()
       .default({}),

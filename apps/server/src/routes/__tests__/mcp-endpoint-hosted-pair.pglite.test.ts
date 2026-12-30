@@ -210,7 +210,7 @@ afterAll(async () => {
   await kgClose?.();
 });
 
-describe.sequential('hosted pair on /api/mcp (one accountId)', () => {
+describe('hosted pair on /api/mcp (one accountId)', () => {
   it('Cursor publishes and OpenCode search returns the provenance episode id', async () => {
     const url = await startEndpoint({ kgExecutor: kgExec });
     const cursor = client(TOKEN_CURSOR, url, 'cursor');

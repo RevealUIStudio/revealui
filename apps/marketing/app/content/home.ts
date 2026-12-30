@@ -23,6 +23,9 @@
 // 2026-09-15: Brand LOCK — known-for is the agentic business runtime
 // startups operate on their own domain (H1 drafts #2 + #5). Receipts,
 // catalog honesty, and powerful + safe stay in the subtitle, not the H1.
+// 2026-12-07: Joshua-locked hero (H1, subline, CTAs), home SEO fields, and five
+// home sections (SITE-CHANGES). Unused alternate H1 "The self-hosted AI agent
+// platform for agencies and builders." is not shipped.
 
 import { SUBSCRIPTION_PRICE_FALLBACKS } from '../lib/pricing-fallbacks';
 import { SITE } from './site';
@@ -37,20 +40,62 @@ export const HOME_HERO = {
   // Brand LOCK 2026-09-15: known-for H1 (#2 operate on their domain).
   // Public word PROOF = receipted action lives in the subtitle (not
   // "outcome validation", not "proof of work"). Catalog honesty stays here.
-  h1: 'Build your business on software you can run yourself.',
+  h1: 'Take the agents you built to production, on your own domain.',
   subtitle: {
     sentence1:
-      'RevealUI brings People, Content, Offers, Payments, and Agents into one self-hosted runtime.',
+      'RevealUI is a self-hosted AI agent runtime that runs your agents, content, offers and payments on your own domain.',
     sentence2:
-      'Start with the MIT-licensed core. Add Pro for agent tools, memory, and MCP integrations.',
+      'Agent tool calls and tasks leave receipts you can check, and you keep control of your stack.',
     support:
       'Use accounts and infrastructure you control. Hosting, database services, and model usage are separate costs.',
   },
+  // SEO fields for `/`. Title, meta, and og:* are locked wording (2026-12-07).
+  // og:title and og:description differ from the document title and meta on purpose.
+  seo: {
+    title: 'Self-Hosted AI Agents in Production | RevealUI',
+    description:
+      'A self-hosted AI agent runtime that runs your agents, content, offers and payments on your own domain. For agencies and builders running agents in production.',
+    ogTitle: 'Take the agents you built to production, on your own domain',
+    ogDescription:
+      'RevealUI is a self-hosted AI agent runtime for agencies and builders. Memory, receipts, payments and runbooks, on infrastructure you control.',
+  },
+  // Stable analytics label for the H1 that is live on `/`.
+  h1Variant: 'h1-product-production-20261207',
   cta: {
-    primary: { label: 'Read the docs', href: SITE.urls.docs } satisfies Cta,
-    secondary: { label: 'Inspect the source', href: SITE.urls.repo, external: true } satisfies Cta,
+    primary: { label: 'Get started', href: SITE.urls.signup } satisfies Cta,
+    secondary: {
+      label: 'Work with the Studio',
+      href: SITE.urls.agency,
+      external: true,
+    } satisfies Cta,
   },
 } as const;
+
+// Five sections that follow the hero on `/` (2026-12-07 lock). Section 2 is about
+// agencies and builders shipping to their own clients on the product. It is not
+// a Studio agency-capacity or overflow offer.
+export const HOME_SECTIONS = [
+  {
+    heading: 'Built for agentic work that has to keep running',
+    body: 'Agent memory on a database you control, and a record of every run.',
+  },
+  {
+    heading: "Deliver client agents on the client's domain",
+    body: 'Each client gets their own domain, accounts and records. You hand over a runbook, not a shared login.',
+  },
+  {
+    heading: 'See what your agents did yesterday',
+    body: 'Agent tool calls and tasks leave receipts you can check.',
+  },
+  {
+    heading: 'Adapters connect agents to the tools you already use',
+    body: 'One Adapter covers one tool category, such as calendar, payments or CRM, with a receipt and a runbook for each action.',
+  },
+  {
+    heading: 'Run it yourself, or have the Studio set it up',
+    body: 'Self-host any tier. Owner Edition licenses it for your domain, yours to keep.',
+  },
+] as const;
 
 // Trust strip under the hero (sm+). Short chrome; the matching claims live
 // on HOME_HERO.eyebrow and the proof cards.

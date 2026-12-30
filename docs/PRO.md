@@ -845,7 +845,7 @@ RevealUI AI defaults to open source models running on your own hardware. It neve
 
 | Path | Runtime | Notes |
 |------|---------|-------|
-| **Ollama** | Local GGUF models | Any open source GGUF model. Default: `qwen2.5:3b` |
+| **Ollama** | Local GGUF models | US open-weight local tags. Default: `gemma4:e2b` |
 | **Groq** | Cloud, your own key | Bring your own key, opt-in via `GROQ_API_KEY` |
 | **Anthropic** | Cloud, your own key | Bring your own key, opt-in via `ANTHROPIC_API_KEY`. Calls Anthropic's OpenAI-compatible endpoint directly. No proprietary Anthropic SDK. |
 | **OpenAI** | Cloud, your own key | Bring your own key, opt-in via `OPENAI_API_KEY` |
@@ -1204,18 +1204,17 @@ Email: [founder@revealui.com](mailto:founder@revealui.com)
 
 ---
 
-# Perpetual Licenses
+# Owner Edition (One-Time License)
 
-All perpetual tiers are available for purchase. The full checkout flow is wired  -  webhook handler extends `supportExpiresAt` by one year on renewal.
+RevealUI Owner Edition ($1,900 one-time) is available for purchase alongside monthly and annual subscriptions. The webhook handler extends `supportExpiresAt` by one year on renewal ($380/yr).
 
-RevealUI Pro is available as a **perpetual license** in addition to monthly/annual subscriptions. Buy once, use forever on a single production domain.
+RevealUI Owner Edition is a one-time, self-hosted license for your domain: built and licensed for your domain, yours to keep.
 
 ## What's included
 
-- All Pro tier features at time of purchase
-- 12 months of updates (patch + minor releases)
-- Priority support during the coverage period
-- License key scoped to one production domain
+- Includes Pro and Max on one licensed domain, up to 15 sites, 100 users, and 50,000 agent tasks a month
+- First year of updates (patch + minor releases) and email support included, then $380/yr to renew
+- License key scoped to one licensed domain
 
 After the 12-month update period, the license continues to work indefinitely on the version you have. Renewing adds another 12 months of updates.
 
@@ -1291,7 +1290,7 @@ GET /.well-known/marketplace.json
 
 # Enterprise tier
 
-Customers buy the Enterprise tier of RevealUI as a **license plus studio support** on admin.revealui.com (Contact sales / inquire, not a public monthly SKU). The customer self-hosts. See [Enterprise](./ENTERPRISE.md).
+Customers buy Enterprise from RevealUI as a **license plus studio support** on admin.revealui.com (Contact sales / inquire, not a public monthly SKU). The customer self-hosts. See [Enterprise](./ENTERPRISE.md).
 
 - **License (this tier)**: EdDSA-signed JWT, support, and Enterprise entitlements. Studio does **not** operate a dedicated customer VM on `revealui.com` infrastructure.
 - **Self-host**: You deploy on your own infrastructure. See [Enterprise](./ENTERPRISE.md) and [Deployment](./guides/deployment.md).

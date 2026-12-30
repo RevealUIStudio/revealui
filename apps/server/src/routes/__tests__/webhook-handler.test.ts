@@ -445,14 +445,12 @@ describe('POST /stripe webhook  -  handler tests', () => {
       const app = createApp();
       await app.request(postStripe(event));
 
-      // Pro perpetual site/user caps (getPerpetualLicenseMintLimits)
+      // Owner Edition omits legacy caps; verification derives current plan limits.
       expect(vi.mocked(mintModule.mintLicenseKey)).toHaveBeenCalledWith({
         tier: 'pro',
         customerId: 'cus_perp',
         perpetual: true,
         expiresInSeconds: null,
-        maxSites: 5,
-        maxUsers: 25,
       });
     });
 
@@ -478,7 +476,6 @@ describe('POST /stripe webhook  -  handler tests', () => {
         perpetual: true,
         expiresInSeconds: null,
         maxSites: 10,
-        maxUsers: 100,
       });
     });
 

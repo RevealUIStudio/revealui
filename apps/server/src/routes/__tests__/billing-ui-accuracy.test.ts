@@ -43,15 +43,15 @@ const BILLING_ENV_VARS = {
  * These MUST match TIER_LIMITS from contracts.
  */
 const UI_PRO_CLAIMS = {
-  sites: 5,
-  users: 25,
+  sites: null,
+  users: null,
   agentTasks: 10_000,
   apiRequestsPerMinute: 300,
 };
 
 const UI_MAX_CLAIMS = {
-  sites: 15,
-  users: 100,
+  sites: null,
+  users: null,
   agentTasks: 50_000,
   apiRequestsPerMinute: 600,
 };
@@ -113,21 +113,25 @@ describe('Billing UI Accuracy  -  admin Billing Page vs API + Contracts', () => 
   });
 
   describe('UI tier labels match contracts', () => {
-    it.each(['free', 'pro', 'max', 'enterprise'] as LicenseTierId[])(
-      'TIER_LABELS[%s] is defined and non-empty',
-      (tier) => {
-        expect(TIER_LABELS[tier]).toBeDefined();
-        expect(TIER_LABELS[tier].length).toBeGreaterThan(0);
-      },
-    );
+    it.each([
+      'free',
+      'pro',
+      'max',
+      'enterprise',
+    ] as LicenseTierId[])('TIER_LABELS[%s] is defined and non-empty', (tier) => {
+      expect(TIER_LABELS[tier]).toBeDefined();
+      expect(TIER_LABELS[tier].length).toBeGreaterThan(0);
+    });
 
-    it.each(['free', 'pro', 'max', 'enterprise'] as LicenseTierId[])(
-      'TIER_COLORS[%s] is defined and non-empty',
-      (tier) => {
-        expect(TIER_COLORS[tier]).toBeDefined();
-        expect(TIER_COLORS[tier].length).toBeGreaterThan(0);
-      },
-    );
+    it.each([
+      'free',
+      'pro',
+      'max',
+      'enterprise',
+    ] as LicenseTierId[])('TIER_COLORS[%s] is defined and non-empty', (tier) => {
+      expect(TIER_COLORS[tier]).toBeDefined();
+      expect(TIER_COLORS[tier].length).toBeGreaterThan(0);
+    });
   });
 
   describe('Pro "What\'s Included" matches contracts', () => {

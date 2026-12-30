@@ -11,6 +11,7 @@
 
 import { resolveSentryEnvironment } from '@revealui/core/sentry-environment';
 import type * as Sentry from '@sentry/nextjs';
+import { isAuditSelfTestEvent, scrubAuditSelfTestEvent } from './audit-self-test-scrub';
 
 export const sentryConfig: Parameters<typeof Sentry.init>[0] = {
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
@@ -62,6 +63,13 @@ export const sentryConfig: Parameters<typeof Sentry.init>[0] = {
     if (process.env.NODE_ENV !== 'production') {
       // In development, events are logged but not sent to Sentry
       return null;
+    }
+
+    // GAP-338: the audit self-test failure event carries tags only. Drop any
+    // request, user, breadcrumbs, extra data, server name and non-allowlisted
+    // contexts the SDK or other code attached.
+    if (isAuditSelfTestEvent(event)) {
+      return scrubAuditSelfTestEvent(event);
     }
 
     // Filter out sensitive data

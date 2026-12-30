@@ -1,5 +1,12 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { getConfiguredStripeMode } from '@revealui/config/stripe-mode';
+import {
+  checkNewLicenseDomains,
+  getPlanLimitsForLicense,
+  type LicenseLimitClaims,
+  MAX_EXTRA_ROOT_DOMAINS,
+  type PlanLimits,
+} from '@revealui/contracts/pricing';
 import { getFeaturesForTier } from '@revealui/core/features';
 import {
   DEFAULT_MANUAL_MINT_DAYS,
@@ -12,6 +19,7 @@ import {
 } from '@revealui/core/license';
 import {
   canMintLicense,
+  LicenseMintPlanError,
   mintLicenseKey,
   withPerpetualSiteCaps,
 } from '@revealui/core/license/mint-client';
@@ -41,6 +49,22 @@ type LicenseRouteVariables = {
   user?: { id: string };
   entitlements?: { accountId?: string };
 };
+
+function verifiedLimits(claims: LicenseLimitClaims | null): {
+  limits: PlanLimits;
+  maxSites: number | null;
+  maxUsers: null;
+} {
+  const limits = getPlanLimitsForLicense(claims);
+  return {
+    limits,
+    maxSites:
+      limits.rootDomains === null || limits.subdomains === null
+        ? null
+        : limits.rootDomains + limits.subdomains,
+    maxUsers: null,
+  };
+}
 
 const app = new OpenAPIHono<{ Variables: LicenseRouteVariables }>();
 
@@ -88,13 +112,24 @@ const LicenseVerifyResponseSchema = z.object({
     description: 'Feature flags enabled by this license',
   }),
   maxSites: z.number().nullable().openapi({
-    description: 'Maximum sites allowed',
-    example: 5,
+    description: 'Compatibility value for maximum site containers (null = unlimited)',
+    example: 3,
   }),
   maxUsers: z.number().nullable().openapi({
-    description: 'Maximum users allowed',
-    example: 25,
+    description: 'Maximum team seats (null = unlimited on every plan)',
+    example: null,
   }),
+  limits: z
+    .object({
+      rootDomains: z.number().nullable(),
+      subdomains: z.number().nullable(),
+      pages: z.number().nullable(),
+      teamSeats: z.number().nullable(),
+      selfHostedAgentTasks: z.number().nullable(),
+      extraRootDomainsAllowed: z.boolean(),
+    })
+    .optional()
+    .openapi({ description: 'Effective plan limits (null = unlimited)' }),
   expiresAt: z.string().nullable().openapi({
     description: 'License expiration (ISO 8601)',
     example: '2027-02-16T00:00:00.000Z',
@@ -138,13 +173,22 @@ const LicenseGenerateInputSchema = z.object({
       example: ['example.com', 'app.example.com'],
     }),
   maxSites: z.number().int().positive().max(10_000).optional().openapi({
-    description: 'Maximum sites (defaults: Pro=5, Enterprise=unlimited)',
+    description:
+      'Legacy field retained for retries and key rotation. Current limits come from the plan.',
     example: 5,
   }),
   maxUsers: z.number().int().positive().max(1_000_000).optional().openapi({
-    description: 'Maximum users (defaults: Pro=25, Enterprise=unlimited)',
+    description: 'Legacy field retained for retries and key rotation. Team seats are unlimited.',
     example: 25,
   }),
+  extraRootDomains: z.number().int().nonnegative().max(MAX_EXTRA_ROOT_DOMAINS).optional().openapi({
+    description: 'Extra root domains purchased for Owner Edition, Pilot, or Launch only',
+    example: 1,
+  }),
+  plan: z
+    .enum(['pilot', 'launch'])
+    .optional()
+    .openapi({ description: 'Studio license path, for Pilot or Launch', example: 'launch' }),
   expiresInDays: z.number().int().positive().max(3650).optional().openapi({
     description: 'License duration in days (default: 90, max: 10 years)',
     example: 90,
@@ -299,8 +343,7 @@ app.openapi(verifyRoute, async (c) => {
         tier: 'free' as const,
         customerId: null,
         features: getFeaturesForTier('free'),
-        maxSites: 1,
-        maxUsers: 3,
+        ...verifiedLimits(null),
         expiresAt: null,
       },
       200,
@@ -335,8 +378,7 @@ app.openapi(verifyRoute, async (c) => {
         tier: 'free' as const,
         customerId: null,
         features: getFeaturesForTier('free'),
-        maxSites: 1,
-        maxUsers: 3,
+        ...verifiedLimits(null),
         expiresAt: null,
       },
       200,
@@ -356,8 +398,7 @@ app.openapi(verifyRoute, async (c) => {
             tier: 'free' as const,
             customerId: null,
             features: getFeaturesForTier('free'),
-            maxSites: 1,
-            maxUsers: 3,
+            ...verifiedLimits(null),
             expiresAt: null,
           },
           200,
@@ -372,8 +413,7 @@ app.openapi(verifyRoute, async (c) => {
           tier: 'free' as const,
           customerId: null,
           features: getFeaturesForTier('free'),
-          maxSites: 1,
-          maxUsers: 3,
+          ...verifiedLimits(null),
           expiresAt: null,
         },
         200,
@@ -436,8 +476,7 @@ app.openapi(verifyRoute, async (c) => {
         tier: 'free' as const,
         customerId: null,
         features: getFeaturesForTier('free'),
-        maxSites: 1,
-        maxUsers: 3,
+        ...verifiedLimits(null),
         expiresAt: null,
       },
       200,
@@ -459,8 +498,7 @@ app.openapi(verifyRoute, async (c) => {
         tier: 'free' as const,
         customerId: null,
         features: getFeaturesForTier('free'),
-        maxSites: 1,
-        maxUsers: 3,
+        ...verifiedLimits(null),
         expiresAt: null,
       },
       200,
@@ -476,8 +514,7 @@ app.openapi(verifyRoute, async (c) => {
       : {};
 
   const features = getFeaturesForTier(payload.tier);
-  const defaultMaxSites = payload.tier === 'enterprise' ? null : (payload.maxSites ?? 5);
-  const defaultMaxUsers = payload.tier === 'enterprise' ? null : (payload.maxUsers ?? 25);
+  const verified = verifiedLimits(payload);
 
   // GAP-300 durable activation: daemon/runtime successfully verified the JWT.
   // Server-owned write on routes/license (security surface by design).
@@ -528,8 +565,7 @@ app.openapi(verifyRoute, async (c) => {
             tier: 'free' as const,
             customerId: null,
             features: getFeaturesForTier('free'),
-            maxSites: 1,
-            maxUsers: 3,
+            ...verifiedLimits(null),
             expiresAt: null,
           },
           200,
@@ -543,8 +579,7 @@ app.openapi(verifyRoute, async (c) => {
           tier: 'free' as const,
           customerId: null,
           features: getFeaturesForTier('free'),
-          maxSites: 1,
-          maxUsers: 3,
+          ...verifiedLimits(null),
           expiresAt: null,
         },
         200,
@@ -566,8 +601,7 @@ app.openapi(verifyRoute, async (c) => {
         tier: payload.tier,
         customerId: payload.customerId,
         features,
-        maxSites: defaultMaxSites,
-        maxUsers: defaultMaxUsers,
+        ...verified,
         // Perpetual payloads omit `exp`, so there is no expiry to report.
         expiresAt: null,
         supportExpiresAt: supportExpiresAt?.toISOString() ?? null,
@@ -586,8 +620,7 @@ app.openapi(verifyRoute, async (c) => {
       tier: payload.tier,
       customerId: payload.customerId,
       features,
-      maxSites: defaultMaxSites,
-      maxUsers: defaultMaxUsers,
+      ...verified,
       expiresAt: payload.exp ? new Date(payload.exp * 1000).toISOString() : null,
       supportExpiresAt: supportExpiresAt?.toISOString() ?? null,
       supportExpired: false,
@@ -683,11 +716,16 @@ app.openapi(generateRoute, async (c) => {
   }
   const expiresInSeconds =
     perpetual === true ? null : (expiresInDays ?? DEFAULT_MANUAL_MINT_DAYS) * 86_400;
+  const additional = {
+    ...(input.extraRootDomains !== undefined ? { extraRootDomains: input.extraRootDomains } : {}),
+    ...(input.plan !== undefined ? { plan: input.plan } : {}),
+  };
   const grant = {
     tier,
     domains: domains ?? null,
     maxSites: maxSites ?? null,
     maxUsers: maxUsers ?? null,
+    ...additional,
     perpetual: perpetual === true,
     expiresInSeconds,
   };
@@ -722,6 +760,7 @@ app.openapi(generateRoute, async (c) => {
     domains,
     maxSites,
     maxUsers,
+    ...additional,
     perpetual: perpetual === true,
     expiresInSeconds,
   });
@@ -756,6 +795,7 @@ app.openapi(generateRoute, async (c) => {
     domains: domains ?? null,
     maxSites: maxSites ?? null,
     maxUsers: maxUsers ?? null,
+    ...additional,
     perpetual: perpetual === true,
     expiresInSeconds,
     mode,
@@ -797,10 +837,26 @@ app.openapi(generateRoute, async (c) => {
   if (expectedCurrentLicenseKey && (!prior?.jti?.trim() || prior.jti !== prior.jti.trim())) {
     throw new HTTPException(409, { message: 'License migration or current identity required' });
   }
+  // Rotating a previously issued key may keep the root domains that key named.
+  const retainedDomains =
+    prior && checkNewLicenseDomains(mintInput) && prior.domains ? prior.domains : undefined;
+  const planError = checkNewLicenseDomains(mintInput, retainedDomains);
+  if (planError) throw new HTTPException(400, { message: planError });
+
   if (!canMintLicense()) {
     throw new HTTPException(503, { message: 'License signing not configured' });
   }
-  const minted = await mintLicenseKey(mintInput);
+  let minted: string;
+  try {
+    minted = retainedDomains
+      ? await mintLicenseKey(mintInput, { retainedDomains })
+      : await mintLicenseKey(mintInput);
+  } catch (error) {
+    if (error instanceof LicenseMintPlanError) {
+      throw new HTTPException(400, { message: error.message });
+    }
+    throw error;
+  }
   const payload = await validateLicenseKey(minted, publicKeys, customerId);
   if (
     !payload?.jti?.trim() ||
@@ -810,6 +866,8 @@ app.openapi(generateRoute, async (c) => {
     JSON.stringify(payload.domains ?? null) !== JSON.stringify(effectiveGrant.domains) ||
     (payload.maxSites ?? null) !== effectiveGrant.maxSites ||
     (payload.maxUsers ?? null) !== effectiveGrant.maxUsers ||
+    payload.extraRootDomains !== effectiveGrant.extraRootDomains ||
+    payload.plan !== effectiveGrant.plan ||
     (descriptor &&
       !perpetual &&
       (!(Number.isInteger(payload.iat) && Number.isInteger(payload.exp)) ||

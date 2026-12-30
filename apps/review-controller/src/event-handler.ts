@@ -11,6 +11,7 @@ import type { ReceiptPolicy } from './receipt-policy.js';
 import { assertReceiptPublicationScope } from './receipt-policy.js';
 import { persistReceiptThenPublishCheck } from './receipt-publisher.js';
 import type { SignedReceiptStore } from './receipt-store.js';
+import { reviewSystemForBoundModel } from './review-provider.js';
 import type { CodexReviewObservation, ReviewEvidence } from './reviewer.js';
 import { fetchPullRequestSnapshot, PullRequestSnapshotCache } from './snapshot.js';
 import { matchesTrustedReviewBinding } from './trusted-review-binding.js';
@@ -400,7 +401,9 @@ async function codexReviewEvidence(
   const receiptReview = reviewedCurrentHead
     ? {
         reviewerId: `github-user:${Number(author.id)}`,
-        system: trustedReviewer ? 'openai-api-trusted-reviewer-app' : 'openai-codex-subscription',
+        system: trustedReviewer
+          ? reviewSystemForBoundModel(trustedReviewer.model)
+          : 'openai-codex-subscription',
         executionId: `github-review:${Number(review.id)}`,
         revisionSha: reviewedHeadSha,
         verdict:

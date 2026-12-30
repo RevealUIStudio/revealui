@@ -4,6 +4,7 @@
 
 import { createPrivateKey, createPublicKey, timingSafeEqual } from 'node:crypto';
 import { generateLicenseKey } from '@revealui/core/license';
+import { checkNewLicenseDomains, MAX_EXTRA_ROOT_DOMAINS } from '@revealui/core/license/mint-client';
 import { z } from 'zod';
 
 export const mintRequestSchema = z.object({
@@ -12,6 +13,10 @@ export const mintRequestSchema = z.object({
   domains: z.array(z.string()).optional(),
   maxSites: z.number().int().positive().optional(),
   maxUsers: z.number().int().positive().optional(),
+  extraRootDomains: z.number().int().nonnegative().max(MAX_EXTRA_ROOT_DOMAINS).optional(),
+  plan: z.enum(['pilot', 'launch']).optional(),
+  /** Internal rotation metadata from the trusted server. Never signed into the key. */
+  retainedDomains: z.array(z.string()).optional(),
   perpetual: z.boolean().optional(),
   /** When omitted, generateLicenseKey uses the subscription default TTL. */
   expiresInSeconds: z.number().int().positive().nullable().optional(),
@@ -25,6 +30,8 @@ export async function mintLicenseKey(
   privateKeyPem: string,
   publicKeyPem?: string,
 ): Promise<string> {
+  const planError = checkNewLicenseDomains(req, req.retainedDomains);
+  if (planError) throw new Error(planError);
   const expiresIn =
     req.expiresInSeconds === undefined
       ? undefined
@@ -39,6 +46,8 @@ export async function mintLicenseKey(
       domains: req.domains,
       maxSites: req.maxSites,
       maxUsers: req.maxUsers,
+      ...(req.extraRootDomains !== undefined ? { extraRootDomains: req.extraRootDomains } : {}),
+      ...(req.plan !== undefined ? { plan: req.plan } : {}),
       perpetual: req.perpetual,
       jti: req.jti,
     },

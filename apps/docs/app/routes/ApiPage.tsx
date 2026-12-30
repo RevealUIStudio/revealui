@@ -6,6 +6,8 @@ import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { NotFoundPage } from '../components/NotFoundPage';
 import { useNoindex } from '../hooks/useNoindex';
 import { useWildcardPath } from '../hooks/useWildcardPath';
+import { applyDocHead } from '../lib/head';
+import { titleFromMarkdown } from '../lib/route-paths';
 import { loadMarkdownFile, renderMarkdown } from '../utils/markdown';
 import { resolveDocPath } from '../utils/paths';
 
@@ -73,6 +75,18 @@ function ApiPackageContent() {
     };
   }, [path]);
 
+  useEffect(() => {
+    if (loading || error !== null) {
+      return;
+    }
+    if (notFound) {
+      applyDocHead({ title: 'Not Found', noindex: true });
+      return;
+    }
+    const page = titleFromMarkdown(content, 'API Reference');
+    applyDocHead(page);
+  }, [loading, error, notFound, content]);
+
   if (loading) {
     return <LoadingSkeleton />;
   }
@@ -107,7 +121,7 @@ function ApiPackageContent() {
           href={githubUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-medium text-accent no-underline transition-colors hover:text-accent-hover"
+          className="font-medium text-primary-text no-underline transition-colors hover:underline"
         >
           Edit this page on GitHub
         </a>
@@ -156,6 +170,12 @@ pnpm docs:generate:api
 
 export function ApiPage() {
   const path = useWildcardPath();
+
+  useEffect(() => {
+    if (!path) {
+      applyDocHead({ title: 'API Reference' });
+    }
+  }, [path]);
 
   if (!path || path === '') {
     return <ApiIndex />;

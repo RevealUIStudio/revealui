@@ -4,6 +4,8 @@ import { errorEvents } from '@revealui/db/schema';
 import * as Sentry from '@sentry/node';
 import type { ErrorHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
+import { asLLMNotConfigured } from '../lib/llm-not-configured.js';
+import { stripQuery } from '../lib/sentry-scrub.js';
 
 export interface APIErrorResponse {
   success: false;
@@ -36,10 +38,11 @@ function persistError(
         requestId,
       });
     } catch (dbErr) {
-      logger.error(
-        'error-handler: failed to persist error event',
-        dbErr instanceof Error ? dbErr : new Error(String(dbErr)),
-      );
+      // Log the error code only: a driver message can echo query parameters.
+      const code = (dbErr as { code?: unknown } | null)?.code;
+      logger.error('error-handler: failed to persist error event', undefined, {
+        code: typeof code === 'string' ? code : 'none',
+      });
     }
   })();
 }
@@ -47,7 +50,8 @@ function persistError(
 export const errorHandler: ErrorHandler = (err, c) => {
   const requestId = c.get('requestId') as string | undefined;
   const error = err instanceof Error ? err : new Error(String(err));
-  const url = c.req.url;
+  // The query string can hold user input; it goes to neither Sentry nor error_events.
+  const url = stripQuery(c.req.url);
   logger.error('API Error', error, { requestId });
 
   // Handle HTTP exceptions
@@ -93,6 +97,13 @@ export const errorHandler: ErrorHandler = (err, c) => {
       } satisfies APIErrorResponse,
       400,
     );
+  }
+
+  // Missing account key, or a hosted refusal of the deployment env model key.
+  // Configuration, not a server fault: 409, and do not persist it as an outage.
+  const notConfigured = asLLMNotConfigured(err);
+  if (notConfigured) {
+    return c.json(notConfigured, 409);
   }
 
   // Unhandled server error  -  persist and report to Sentry

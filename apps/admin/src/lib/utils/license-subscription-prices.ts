@@ -4,7 +4,7 @@ import type { LicenseTierId, PricingResponse, SubscriptionTier } from '@revealui
  * Display fallbacks for license subscriptions when GET /api/pricing is
  * unreachable. These are the server catalog cents-of-record, not invented
  * UI prices (scripts/setup/stripe-catalog.ts):
- *   Pro 4900 / Max 9900 / Enterprise 149900
+ *   Pro 4900 / Max 9900 / Enterprise inquire only
  * Lockstep with:
  *   - apps/server/src/routes/pricing.ts HARDCODED_SUBSCRIPTION_PRICES
  *   - apps/marketing/app/lib/pricing-fallbacks.ts SUBSCRIPTION_PRICE_FALLBACKS
@@ -20,17 +20,17 @@ export const LICENSE_SUBSCRIPTION_PRICE_FALLBACKS: Record<
   free: { price: '$0' },
   pro: { price: '$49', period: '/mo' },
   max: { price: '$99', period: '/mo' },
-  enterprise: { price: '$1,499', period: '/mo' },
+  enterprise: { price: 'Contact sales' },
 };
 
-/** Annual catalog display. Max is $799/yr — never the retired $299 Max. */
+/** Annual catalog display. Pro is $470/yr and Max is $950/yr (Dec 1, 2026 lock). */
 export const LICENSE_SUBSCRIPTION_ANNUAL_PRICE_FALLBACKS: Record<
   LicenseTierId,
   { price: string; period: string }
 > = {
   free: { price: '$0', period: '/yr' },
-  pro: { price: '$399', period: '/yr' },
-  max: { price: '$799', period: '/yr' },
+  pro: { price: '$470', period: '/yr' },
+  max: { price: '$950', period: '/yr' },
   enterprise: { price: 'Contact sales', period: '/yr' },
 };
 

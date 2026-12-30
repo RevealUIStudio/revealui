@@ -1,10 +1,11 @@
 # syntax=docker/dockerfile:1
 
 # Base stage with Node.js and pnpm
-FROM node:24-alpine AS base
+FROM node:26.15.1-alpine AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable && corepack prepare pnpm@10.28.2 --activate
+COPY scripts/docker/install-pnpm.sh /usr/local/bin/install-pnpm
+RUN install-pnpm
 WORKDIR /app
 
 # Dependencies stage
@@ -47,11 +48,10 @@ COPY packages/ts-strada/package.json ./packages/ts-strada/
 COPY apps/admin/package.json ./apps/admin/
 
 # Install dependencies with frozen lockfile.
-# No BuildKit cache mount here on purpose: this Dockerfile is also the build
-# source for the public Railway marketplace template, and Railway's builder
-# rejects the `--mount=type=cache,id=...` syntax local Docker accepts
+# No BuildKit cache mount here on purpose: some managed-host builders
+# reject the `--mount=type=cache,id=...` syntax local Docker accepts
 # ("missing the cacheKey prefix from its id"). A plain install is portable
-# across Railway, local Docker, and CI. The fleet's own images build from the
+# across managed hosts, local Docker, and CI. The fleet's own images build from the
 # .forge Dockerfiles.
 RUN pnpm install --frozen-lockfile --filter admin...
 

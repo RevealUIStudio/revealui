@@ -61,13 +61,13 @@ export const TERMS_SECTIONS: readonly LegalSection[] = [
       },
       {
         heading: 'Refunds',
-        paragraph: `We offer a full refund if requested within 14 days of your first paid charge (not including the trial period). After 14 days, no refunds are issued for partial billing periods. Contact ${SITE.emails.support} for refund requests. Perpetual licenses follow a separate window; see our full Refund Policy at /refund-policy.`,
+        paragraph: `We offer a full refund if requested within 14 days of your first paid charge (not including the trial period). After 14 days, no refunds are issued for partial billing periods. Contact ${SITE.emails.support} for refund requests. One-time licenses (Owner Edition) follow a separate window; see our full Refund Policy at /refund-policy.`,
       },
       {
         heading: 'License continuity and validation',
         listItems: [
           'Pro and Max subscriptions provide paid features during the paid entitlement period. Canceling renewal takes effect at the end of your current billing period. Export the data you need before changing your deployment or plan.',
-          'Pro Perpetual permits continued use of the acquired Pro version. Renewal is optional and is required only for future updates and support after the included coverage ends. A support renewal lapse does not block reads or writes in the acquired version or remove its purchased Pro features.',
+          'RevealUI Owner Edition ($1,900 one-time) is a one-time, self-hosted license for your domain: built and licensed for your domain, yours to keep. It includes Pro and Max on one licensed domain, up to 15 sites, 100 users, and 50,000 agent tasks a month, with the first year of updates and email support included, then $380/yr to renew. Already-issued licenses keep the version acquired. Renewal is optional and is required only for future updates and email support after the included coverage ends. A renewal lapse does not block reads or writes in the acquired version or remove its purchased features.',
           'Self-hosted installations validate the configured license key. Availability of hosted APIs and integrations also depends on your deployment and service providers. If license validation or a hosted service fails, contact support with the error and affected deployment.',
           'A license may be revoked following a refund, chargeback, or terms violation. Revocation removes the associated paid entitlement.',
           'Invalid or missing license key: configure a valid key to establish the paid entitlement.',

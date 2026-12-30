@@ -310,18 +310,18 @@ describe('private site audience', () => {
     expect((await server.request('/api/content/pages/public-draft')).status).toBe(404);
   });
 
-  it.each(['owner', 'editor'])(
-    'allows %s to read private drafts with no shared caching',
-    async (actor) => {
-      const server = app(actor);
-      const response = await server.request('/api/content/pages/private-draft');
-      expect(response.status).toBe(200);
-      expect(response.headers.get('Cache-Control')).toBe('no-store');
-      expect((await server.request('/api/content/sites/private/pages')).status).toBe(200);
-      expect((await server.request('/api/content/pages/unpublished-draft')).status).toBe(200);
-      expect((await server.request('/api/content/pages/deleted-published')).status).toBe(404);
-    },
-  );
+  it.each([
+    'owner',
+    'editor',
+  ])('allows %s to read private drafts with no shared caching', async (actor) => {
+    const server = app(actor);
+    const response = await server.request('/api/content/pages/private-draft');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect((await server.request('/api/content/sites/private/pages')).status).toBe(200);
+    expect((await server.request('/api/content/pages/unpublished-draft')).status).toBe(200);
+    expect((await server.request('/api/content/pages/deleted-published')).status).toBe(404);
+  });
 
   it('limits viewers to published content from published sites', async () => {
     const server = app('viewer');
@@ -362,37 +362,37 @@ describe('private site audience', () => {
     expect(response.status).toBe(404);
   });
 
-  it.each(['owner', 'editor'])(
-    'lets a %s with a viewer account role edit and publish their site',
-    async (actor) => {
-      const server = app(actor);
-      const created = await server.request('/api/v1/content/sessions', {
-        method: 'POST',
+  it.each([
+    'owner',
+    'editor',
+  ])('lets a %s with a viewer account role edit and publish their site', async (actor) => {
+    const server = app(actor);
+    const created = await server.request('/api/v1/content/sessions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ siteId: 'private', title: 'Member editing' }),
+    });
+    expect(created.status).toBe(201);
+    const { data: session } = await created.json();
+    const patched = await server.request(
+      `/api/content/sessions/${session.id}/docs/page/private-draft`,
+      {
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ siteId: 'private', title: 'Member editing' }),
-      });
-      expect(created.status).toBe(201);
-      const { data: session } = await created.json();
-      const patched = await server.request(
-        `/api/content/sessions/${session.id}/docs/page/private-draft`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ path: 'title', value: 'Updated needle' }),
-        },
-      );
-      expect(patched.status).toBe(200);
-      expect(
-        (await server.request(`/api/content/sessions/${session.id}/publish`, { method: 'POST' }))
-          .status,
-      ).toBe(200);
-      expect((await server.request('/api/content/posts', { method: 'POST' })).status).toBe(403);
-      await testDb.drizzle
-        .update(schema.pages)
-        .set({ status: 'draft' })
-        .where(eq(schema.pages.id, 'private-draft'));
-    },
-  );
+        body: JSON.stringify({ path: 'title', value: 'Updated needle' }),
+      },
+    );
+    expect(patched.status).toBe(200);
+    expect(
+      (await server.request(`/api/content/sessions/${session.id}/publish`, { method: 'POST' }))
+        .status,
+    ).toBe(200);
+    expect((await server.request('/api/content/posts', { method: 'POST' })).status).toBe(403);
+    await testDb.drizzle
+      .update(schema.pages)
+      .set({ status: 'draft' })
+      .where(eq(schema.pages.id, 'private-draft'));
+  });
 
   it('lets a site agent propose drafts and denies agent publication', async () => {
     const server = app('agent');

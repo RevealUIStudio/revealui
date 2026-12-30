@@ -202,6 +202,28 @@ const JOBS = [
   { name: 'report-agent-overage', app: billingApp, path: '/report-agent-overage' },
 ];
 
+/**
+ * Parent monitor check-ins are queued when `withMonitor` settles. Wait this
+ * long so the closing ok check-in leaves before a serverless isolate freezes.
+ */
+const SENTRY_DISPATCH_FLUSH_MS = 2000;
+
+async function flushDispatchSentryMonitor(): Promise<void> {
+  try {
+    const flushed = await Sentry.flush(SENTRY_DISPATCH_FLUSH_MS);
+    if (flushed === false) {
+      logger.warn('[cron-dispatch] Sentry flush returned false');
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    logger.warn(`[cron-dispatch] Sentry flush failed: ${message}`);
+  }
+}
+
+function withDispatchMonitor(runDispatch: () => Promise<Response>): Promise<Response> {
+  return Sentry.withMonitor(resolveDispatchMonitorSlug(), runDispatch, dispatchMonitorConfig);
+}
+
 app.on(['GET', 'POST'], '/dispatch', async (c) => {
   if (!authorizeCronDispatch(c)) {
     return c.json({ error: 'Unauthorized' }, 401);
@@ -273,7 +295,11 @@ app.on(['GET', 'POST'], '/dispatch', async (c) => {
     return runDispatch();
   }
 
-  return Sentry.withMonitor(resolveDispatchMonitorSlug(), runDispatch, dispatchMonitorConfig);
+  try {
+    return await withDispatchMonitor(runDispatch);
+  } finally {
+    await flushDispatchSentryMonitor();
+  }
 });
 
 export default app;

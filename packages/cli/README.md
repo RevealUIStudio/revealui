@@ -57,8 +57,8 @@ Options:
 
 ## Requirements
 
-- Node.js 24.13.0 or higher
-- pnpm 10.28.2 or higher
+- Node.js 26.15.1 or higher
+- pnpm 12.29.0 or higher
 
 ## What Gets Created
 

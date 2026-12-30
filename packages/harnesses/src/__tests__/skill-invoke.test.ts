@@ -170,15 +170,17 @@ describe('skill suitability contract', () => {
     expect(result.toolsCompleted).toBe(0);
     expect(result.error).toContain('Assess the skill');
   });
-  it.each([null, {}, { verdict: 'unknown' }, { limitations: null }])(
-    'returns a diagnostic for malformed assessment %j',
-    (assessment) => {
-      const dir = mkdtempSync(join(tmpdir(), 'skill-malformed-'));
-      expect(
-        buildSkillInvokeRequest('doctor', [entry('revealui-doctor', dir)], assessment),
-      ).toHaveProperty('error');
-    },
-  );
+  it.each([
+    null,
+    {},
+    { verdict: 'unknown' },
+    { limitations: null },
+  ])('returns a diagnostic for malformed assessment %j', (assessment) => {
+    const dir = mkdtempSync(join(tmpdir(), 'skill-malformed-'));
+    expect(
+      buildSkillInvokeRequest('doctor', [entry('revealui-doctor', dir)], assessment),
+    ).toHaveProperty('error');
+  });
 
   it('rejects missing destination inputs, unapproved tools, and changed skill content', () => {
     const dir = mkdtempSync(join(tmpdir(), 'skill-assessment-'));

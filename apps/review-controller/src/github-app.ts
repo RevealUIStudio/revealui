@@ -35,7 +35,7 @@ export interface GitHubAppConfig {
   repositoryFullName: string;
   privateKey: string;
   receiptEvaluationEnabled?: boolean;
-  role?: 'controller' | 'reviewer';
+  role?: 'controller' | 'reviewer' | 'fetcher';
 }
 
 export interface PullRequestFile {
@@ -93,6 +93,21 @@ export interface GitHubPullRequestReviewComment {
   body: string;
   user: { id: number; login: string; type: string };
 }
+
+export interface OpenPullRequestSummary {
+  number: number;
+  draft: boolean;
+  /** Last activity on the pull request, milliseconds since the epoch. */
+  updatedAtMs: number;
+  headSha: string;
+}
+
+/** The review state GitHub reports for each submitted event. */
+const SUBMITTED_REVIEW_STATES = Object.freeze({
+  APPROVE: 'APPROVED',
+  REQUEST_CHANGES: 'CHANGES_REQUESTED',
+  COMMENT: 'COMMENTED',
+} as const);
 
 export class GitHubAppError extends Error {
   constructor(
@@ -169,6 +184,39 @@ export class GitHubAppClient {
   }
 
   async listOpenPullRequestNumbers(baseRef: string): Promise<number[]> {
+    return (await this.listOpenPullRequestRecords(baseRef)).map((record) => record.number);
+  }
+
+  /**
+   * Open same-repository pull requests into baseRef with the fields the sweep
+   * uses to skip drafts and idle pull requests before any per-PR API call.
+   * Every field is required here, so a malformed list stops the sweep.
+   */
+  async listOpenPullRequests(baseRef: string): Promise<OpenPullRequestSummary[]> {
+    return (await this.listOpenPullRequestRecords(baseRef)).map((record) => {
+      if (
+        typeof record.draft !== 'boolean' ||
+        record.updatedAtMs === undefined ||
+        record.headSha === undefined
+      )
+        throw new GitHubAppError('invalid_pull_request_list');
+      return {
+        number: record.number,
+        draft: record.draft,
+        updatedAtMs: record.updatedAtMs,
+        headSha: record.headSha,
+      };
+    });
+  }
+
+  private async listOpenPullRequestRecords(baseRef: string): Promise<
+    Array<{
+      number: number;
+      draft?: boolean;
+      updatedAtMs?: number;
+      headSha?: string;
+    }>
+  > {
     if (!/^[A-Za-z0-9._/-]{1,128}$/.test(baseRef)) throw new Error('invalid base ref');
     const results = await this.getPaginated(
       `/repos/${this.config.repositoryFullName}/pulls?state=open&base=${encodeURIComponent(baseRef)}`,
@@ -188,7 +236,18 @@ export class GitHubAppClient {
         !Number.isSafeInteger(headRepo.id)
       )
         throw new GitHubAppError('invalid_pull_request_list');
-      return headRepo.id === this.config.repositoryId ? [Number(value.number)] : [];
+      if (headRepo.id !== this.config.repositoryId) return [];
+      const updated = typeof value.updated_at === 'string' ? Date.parse(value.updated_at) : NaN;
+      return [
+        {
+          number: Number(value.number),
+          ...(typeof value.draft === 'boolean' ? { draft: value.draft } : {}),
+          ...(Number.isFinite(updated) ? { updatedAtMs: updated } : {}),
+          ...(typeof head?.sha === 'string' && /^[a-f0-9]{40,64}$/.test(head.sha)
+            ? { headSha: head.sha }
+            : {}),
+        },
+      ];
     });
   }
 
@@ -228,10 +287,61 @@ export class GitHubAppClient {
     });
   }
 
+  async listIssueComments(number: number): Promise<
+    Array<{
+      id: number;
+      body: string;
+      user: { id: number; login: string; type: string };
+    }>
+  > {
+    if (!Number.isSafeInteger(number) || number <= 0)
+      throw new Error('invalid pull request number');
+    const comments = await this.getPaginated(
+      `/repos/${this.config.repositoryFullName}/issues/${number}/comments`,
+    );
+    return comments.map((value) => {
+      if (
+        !(
+          isRecord(value) &&
+          isRecord(value.user) &&
+          Number.isSafeInteger(value.id) &&
+          (value.body === null || typeof value.body === 'string') &&
+          Number.isSafeInteger(value.user.id)
+        ) ||
+        typeof value.user.login !== 'string' ||
+        typeof value.user.type !== 'string'
+      )
+        throw new GitHubAppError('invalid_issue_comment');
+      return {
+        id: Number(value.id),
+        body: value.body ?? '',
+        user: { id: Number(value.user.id), login: value.user.login, type: value.user.type },
+      };
+    });
+  }
+
+  async createIssueComment(number: number, body: string): Promise<number> {
+    if (
+      !Number.isSafeInteger(number) ||
+      number <= 0 ||
+      body.length === 0 ||
+      Buffer.byteLength(body, 'utf8') > 4 * 1024
+    )
+      throw new Error('invalid issue comment');
+    const value = await this.postJson(
+      `/repos/${this.config.repositoryFullName}/issues/${number}/comments`,
+      { body },
+    );
+    if (!(isRecord(value) && Number.isSafeInteger(value.id)))
+      throw new GitHubAppError('invalid_issue_comment');
+    return Number(value.id);
+  }
+
   async submitPullRequestReview(input: {
     pullNumber: number;
     commitId: string;
-    event: 'APPROVE' | 'REQUEST_CHANGES';
+    /** COMMENT is used only by the laptop poster (unqualified approve or needs human). */
+    event: 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT';
     body: string;
     reviewer: { id: number; login: string };
   }): Promise<number> {
@@ -249,7 +359,7 @@ export class GitHubAppClient {
     if (
       !(isRecord(value) && isRecord(value.user) && Number.isSafeInteger(value.id)) ||
       value.commit_id !== input.commitId ||
-      value.state !== (input.event === 'APPROVE' ? 'APPROVED' : 'CHANGES_REQUESTED') ||
+      value.state !== SUBMITTED_REVIEW_STATES[input.event] ||
       value.user.id !== input.reviewer.id ||
       value.user.login !== input.reviewer.login ||
       value.user.type !== 'Bot'

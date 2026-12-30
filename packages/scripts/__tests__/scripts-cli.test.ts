@@ -35,13 +35,13 @@ describe('Actual script explorer shared execution contract', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it.each(['--supports-dry-run', '-d'])(
-    'retains dry-run support filtering via %s',
-    async (flag) => {
-      await new ScriptsCLI({ argv: ['list', flag], exitOnComplete: false }).run();
-      expect(owners.search).toHaveBeenCalledWith({ supportsDryRun: true });
-    },
-  );
+  it.each([
+    '--supports-dry-run',
+    '-d',
+  ])('retains dry-run support filtering via %s', async (flag) => {
+    await new ScriptsCLI({ argv: ['list', flag], exitOnComplete: false }).run();
+    expect(owners.search).toHaveBeenCalledWith({ supportsDryRun: true });
+  });
 
   it('makes the old --dry-run filter a universal plan without registry or audit mutation', async () => {
     expect(
