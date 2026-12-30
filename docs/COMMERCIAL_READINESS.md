@@ -175,8 +175,8 @@ the internal hub master plan § Current Reality). The remaining work is operatio
 ### Support
 
 - [ ] **One support channel, documented:** email, with the shared `PAID_SUPPORT_POLICY`
-      revision: best-effort targets of 24 hours for weekday requests and 4 hours
-      for critical issues, without guaranteed response or staffed coverage. The founder
+      revision: Email support: replies within 1 business day for Care and for Owner Edition while renewed.
+      Care clients get priority support during business hours. The founder
       has no backup staff. Earlier accepted agreements retain their stated commitments;
       the new policy applies to new purchases after publication.
 - [ ] **Response policy surfaced before purchase:** pricing, support, SLA, terms, hosted
