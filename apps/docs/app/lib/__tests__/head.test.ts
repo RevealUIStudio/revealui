@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { applyDocHead, buildOgUrl } from '../head';
+import { applyDocHead, buildOgUrl, setRobotsNoindex } from '../head';
+import { docsCanonicalUrl } from '../route-paths';
 
 function metaContent(attr: 'name' | 'property', key: string): string | null {
   return document.head.querySelector(`meta[${attr}="${key}"]`)?.getAttribute('content') ?? null;
@@ -40,6 +41,46 @@ describe('applyDocHead', () => {
     applyDocHead({ title: '   ', description: '  ' });
     expect(document.title).toBe('RevealUI Documentation');
     expect(metaContent('name', 'description') ?? '').toContain('self-hosted AI agent runtime');
+  });
+});
+
+describe('docs canonical', () => {
+  beforeEach(() => {
+    document.head.innerHTML = '';
+  });
+
+  it('sets a self-referencing canonical and og:url for the page pathname', () => {
+    applyDocHead({ title: 'Admin Guide', pathname: '/admin-guide' });
+    expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
+      'https://docs.revealui.com/admin-guide',
+    );
+    expect(metaContent('property', 'og:url')).toBe('https://docs.revealui.com/admin-guide');
+  });
+
+  it('uses the bare origin for home, matching index.html', () => {
+    applyDocHead({ pathname: '/' });
+    expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
+      'https://docs.revealui.com',
+    );
+  });
+
+  it('drops the canonical and sets noindex for not-found pages', () => {
+    applyDocHead({ title: 'Admin Guide', pathname: '/admin-guide' });
+    applyDocHead({ title: 'Not Found', noindex: true, pathname: '/missing' });
+    expect(document.querySelector('link[rel="canonical"]')).toBeNull();
+    expect(metaContent('property', 'og:url')).toBeNull();
+    expect(metaContent('name', 'robots')).toBe('noindex, nofollow');
+  });
+
+  it('strips a trailing slash, query, and hash', () => {
+    expect(docsCanonicalUrl('/admin-guide/?a=1#x')).toBe('https://docs.revealui.com/admin-guide');
+  });
+
+  it('removes the canonical while noindex is on', () => {
+    document.head.innerHTML = '<link rel="canonical" href="https://docs.revealui.com" />';
+    setRobotsNoindex(true);
+    expect(document.querySelector('link[rel="canonical"]')).toBeNull();
+    expect(metaContent('name', 'robots')).toBe('noindex, nofollow');
   });
 });
 

@@ -655,8 +655,8 @@ describe('Billing Metrics', { timeout: 60_000 }, () => {
       expect(res.status).toBe(200);
       const body = await res.json();
       expect(body.tierBreakdown).toEqual({ pro: 5, max: 0, enterprise: 2 });
-      // MRR = (5 * 3900) + (0 * anything) + (2 * 149900) = 19500 + 0 + 299800 = 319300
-      expect(body.mrr).toBe(319_300);
+      // MRR = (5 * 3900) + (0 * anything) + (2 * 0) = 19500 (Enterprise is inquire only; fallback 0)
+      expect(body.mrr).toBe(19_500);
     });
 
     it('ignores unknown tiers in breakdown', async () => {

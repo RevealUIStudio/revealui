@@ -269,7 +269,7 @@ Everything else in this doc makes the business more durable but isn't blocking t
 
 ## Deliberately *not* blocking (do later)
 
-- SOC2 Type II: required for Enterprise tier deals, not for SMB Pro. Phase 6 of the internal hub master plan
+- SOC2 Type II: required for Enterprise deals, not for SMB Pro. Phase 6 of the internal hub master plan
   already tracks this.
 - ISO 27001: same as above.
 - 24×7 support: not credible or necessary for a solo-operator Pro tier.
@@ -298,7 +298,7 @@ These need explicit answers from the founder before the tracks above can resolve
 ## What already exists (don't redo)
 
 - `docs/LAUNCH-CHECKLIST.md`: 15-section operational pre-launch checklist.
-- Internal hub master plan § Phase 5: feature-level commercialization (Tracks A–D, owner actions).
+- Internal hub master plan § Phase 5: feature-level commercialization (Tracks A to D, owner actions).
 - Internal hub master plan § Phase 6: SOC2 Type II track for enterprise.
 - `docs/security/INCIDENT_RESPONSE.md`: runbook exists; needs drill + dated review.
 - `docs/PRO.md`: FSL-1.1-MIT licence terms (already public).

@@ -41,16 +41,17 @@ async function seed(id: string) {
 }
 
 describe('browser sessions use current canonical account state', () => {
-  it.each(['suspended', 'pending', 'deleted'])(
-    'denies an unexpired operator session after status becomes %s',
-    async (status) => {
-      const id = `session-${status}`;
-      const headers = await seed(id);
-      expect((await getSession(headers))?.user.id).toBe(id);
-      await testDb.drizzle.update(users).set({ status }).where(eq(users.id, id));
-      expect(await getSession(headers)).toBeNull();
-    },
-  );
+  it.each([
+    'suspended',
+    'pending',
+    'deleted',
+  ])('denies an unexpired operator session after status becomes %s', async (status) => {
+    const id = `session-${status}`;
+    const headers = await seed(id);
+    expect((await getSession(headers))?.user.id).toBe(id);
+    await testDb.drizzle.update(users).set({ status }).where(eq(users.id, id));
+    expect(await getSession(headers)).toBeNull();
+  });
   it('denies soft deletion even when status is active', async () => {
     const headers = await seed('session-soft-delete');
     await testDb.drizzle

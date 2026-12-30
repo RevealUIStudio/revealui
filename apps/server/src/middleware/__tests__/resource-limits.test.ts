@@ -1,222 +1,211 @@
+import {
+  accountEntitlements,
+  accountMemberships,
+  licenses,
+  pages,
+  sites,
+} from '@revealui/db/schema';
 import { Hono } from 'hono';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// ---------------------------------------------------------------------------
-// Mock dependencies
-// ---------------------------------------------------------------------------
-vi.mock('@revealui/core/license', () => ({
-  normalizePem: (raw: string) => raw.split('\\n').join('\n'),
-  readPemEnv: (name: string) => process.env[name],
-  coversRenewalBound: vi.fn(() => false),
-  getMaxSites: vi.fn(() => 5),
-  getMaxUsers: vi.fn(() => 25),
-}));
+const state = vi.hoisted(() => ({ plan: 'free' as 'free' | 'pro' | 'enterprise' }));
+
+vi.mock('@revealui/core/license', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@revealui/core/license')>();
+  const { PLAN_LIMITS: plans } = await import('@revealui/contracts/pricing');
+  return {
+    ...actual,
+    getCurrentPlanLimits: () => plans[state.plan],
+    getPublicKeys: () => [],
+  };
+});
 
 vi.mock('@revealui/core/observability/logger', () => ({
   logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
 
-vi.mock('drizzle-orm', async (importOriginal: <T>() => Promise<T>) => {
-  const actual = await importOriginal<typeof import('drizzle-orm')>();
-  return {
-    ...actual,
-    count: vi.fn(() => 'count_fn'),
-    eq: vi.fn(() => 'eq_fn'),
-    inArray: vi.fn(() => 'inArray_fn'),
-  };
-});
+vi.mock('@revealui/config/stripe-mode', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@revealui/config/stripe-mode')>()),
+  getConfiguredStripeMode: () => 'test',
+}));
 
-import { getMaxSites, getMaxUsers } from '@revealui/core/license';
+import { assertPageWithinPlan } from '../../lib/content-plan-limits.js';
 import { errorHandler } from '../error.js';
 import { enforceSiteLimit, enforceUserLimit } from '../resource-limits.js';
 
-const mockedGetMaxSites = vi.mocked(getMaxSites);
-const mockedGetMaxUsers = vi.mocked(getMaxUsers);
-
-// biome-ignore lint/suspicious/noExplicitAny: test helper  -  response shape varies per endpoint
-async function parseBody(res: Response): Promise<any> {
-  return res.json();
+interface Fixture {
+  sites?: Record<string, unknown>[];
+  pages?: Record<string, unknown>[];
+  memberships?: Record<string, unknown>[];
+  entitlements?: Record<string, unknown>[];
+  licenses?: Record<string, unknown>[];
 }
 
-function createMockDb(countResult: number, { withAccountLookup = false } = {}) {
-  // enforceSiteLimit makes two query chains:
-  //   1. getAccountMemberIds: select().from().where().limit() → [] (no account membership)
-  //   2. count query: select().from().where() → [{ count: countResult }]
-  // enforceUserLimit makes only one chain (count query only).
-  const countResult_ = [{ count: countResult }];
-  const mockDb: Record<string, ReturnType<typeof vi.fn>> = {
-    select: vi.fn().mockImplementation(() => mockDb),
-    from: vi.fn().mockImplementation(() => mockDb),
-    where: vi.fn().mockReturnValue(countResult_),
-    limit: vi.fn().mockResolvedValue([]),
+function createMockDb(fixture: Fixture = {}) {
+  return {
+    select: vi.fn(() => {
+      let rows: Record<string, unknown>[] = [];
+      const chain = Promise.resolve().then(() => rows) as Promise<Record<string, unknown>[]> &
+        Record<string, unknown>;
+      chain.from = (table: unknown) => {
+        if (table === sites) rows = fixture.sites ?? [];
+        else if (table === pages) rows = fixture.pages ?? [];
+        else if (table === accountMemberships) rows = fixture.memberships ?? [];
+        else if (table === accountEntitlements) rows = fixture.entitlements ?? [];
+        else if (table === licenses) rows = fixture.licenses ?? [];
+        else rows = [];
+        return chain;
+      };
+      for (const method of ['where', 'orderBy', 'limit']) chain[method] = () => chain;
+      return chain;
+    }),
   };
-  if (withAccountLookup) {
-    // First where() call returns mockDb (chainable for .limit()), second returns count
-    mockDb.where.mockReturnValueOnce(mockDb).mockReturnValue(countResult_);
-  }
-  return mockDb;
 }
-
-const fakeSitesTable = { ownerId: { name: 'owner_id' } };
-const fakeUsersTable = { status: { name: 'status' } };
 
 // biome-ignore lint/suspicious/noExplicitAny: test helper  -  Hono Variables type requires loose typing in tests
 type TestVariables = { db: any; user: any };
 
-function createSiteLimitApp(db: unknown) {
+function siteApp(db: unknown, authenticated = true) {
   const app = new Hono<{ Variables: TestVariables }>();
   app.use('*', async (c, next) => {
     c.set('db', db);
-    c.set('user', { id: 'user-1' });
+    if (authenticated) c.set('user', { id: 'user-1' });
     await next();
   });
-  // biome-ignore lint/suspicious/noExplicitAny: test helper  -  middleware type is flexible
-  app.use('*', enforceSiteLimit(() => fakeSitesTable) as any);
+  app.use(
+    '*',
+    enforceSiteLimit(() => sites),
+  );
   app.post('/sites', (c) => c.json({ created: true }, 201));
   app.onError(errorHandler);
   return app;
 }
 
-function createUserLimitApp(db: unknown) {
-  const app = new Hono<{ Variables: TestVariables }>();
-  app.use('*', async (c, next) => {
-    c.set('db', db);
-    await next();
+const existing = (...domains: string[]) =>
+  domains.map((domain, i) => ({
+    id: `site-${i}`,
+    ownerId: 'user-1',
+    settings: { domain },
+    status: 'published',
+  }));
+
+function post(db: unknown, body?: unknown) {
+  return siteApp(db).request('/sites', {
+    method: 'POST',
+    ...(body === undefined
+      ? {}
+      : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
   });
-  // biome-ignore lint/suspicious/noExplicitAny: test helper  -  middleware type is flexible
-  app.use('*', enforceUserLimit(() => fakeUsersTable) as any);
-  app.post('/users', (c) => c.json({ created: true }, 201));
-  app.onError(errorHandler);
-  return app;
 }
 
-// ---------------------------------------------------------------------------
-// enforceSiteLimit
-// ---------------------------------------------------------------------------
+beforeEach(() => {
+  state.plan = 'free';
+  vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', 'forge');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe('enforceSiteLimit', () => {
   it('passes when under the site limit', async () => {
-    mockedGetMaxSites.mockReturnValue(5);
-    const db = createMockDb(3, { withAccountLookup: true });
-
-    const app = createSiteLimitApp(db);
-    const res = await app.request('/sites', { method: 'POST' });
-
-    expect(res.status).toBe(201);
+    const db = createMockDb({ sites: existing('acme.com') });
+    expect((await post(db, { domain: 'docs.acme.com' })).status).toBe(201);
   });
 
   it('returns 403 when at the site limit', async () => {
-    mockedGetMaxSites.mockReturnValue(5);
-    const db = createMockDb(5, { withAccountLookup: true });
-
-    const app = createSiteLimitApp(db);
-    const res = await app.request('/sites', { method: 'POST' });
-
+    const db = createMockDb({
+      sites: existing('acme.com', 'docs.acme.com', 'staging.acme.com'),
+    });
+    const res = await post(db, { domain: 'blog.acme.com' });
     expect(res.status).toBe(403);
-    const body = await parseBody(res);
-    expect(body.error).toContain('Site limit reached');
-    expect(body.error).toContain('5/5');
+    expect(await res.text()).toContain('Free includes 1 root domain + 2 subdomains');
+  });
+
+  it('rejects a second root domain on Pro', async () => {
+    state.plan = 'pro';
+    const db = createMockDb({ sites: existing('acme.com') });
+    const res = await post(db, { domain: 'other.com' });
+    expect(res.status).toBe(403);
+    expect(await res.text()).toContain('Root domain limit reached');
+    expect((await post(db, { domain: 'portal.acme.com' })).status).toBe(201);
   });
 
   it('skips limit check for enterprise (Infinity)', async () => {
-    mockedGetMaxSites.mockReturnValue(Number.POSITIVE_INFINITY);
-    const db = createMockDb(1000, { withAccountLookup: true });
-
-    const app = createSiteLimitApp(db);
-    const res = await app.request('/sites', { method: 'POST' });
-
-    expect(res.status).toBe(201);
-    // DB should not be queried when limit is Infinity
+    state.plan = 'enterprise';
+    const db = createMockDb();
+    expect((await post(db)).status).toBe(201);
     expect(db.select).not.toHaveBeenCalled();
   });
 
   it('returns 401 when user is not authenticated', async () => {
-    const app = new Hono<{ Variables: TestVariables }>();
-    app.use('*', async (c, next) => {
-      c.set('db', createMockDb(0, { withAccountLookup: true }));
-      // No user set
-      await next();
-    });
-    app.use(
-      '*',
-      enforceSiteLimit(() => fakeSitesTable),
-    );
-    app.post('/sites', (c) => c.json({ created: true }, 201));
-    app.onError(errorHandler);
-
-    const res = await app.request('/sites', { method: 'POST' });
+    const res = await siteApp(createMockDb(), false).request('/sites', { method: 'POST' });
     expect(res.status).toBe(401);
   });
 });
 
-// ---------------------------------------------------------------------------
-// enforceUserLimit
-// ---------------------------------------------------------------------------
 describe('enforceUserLimit', () => {
-  // The deployment-license user cap is self-hosted (Forge) only; mode = forge
-  // when REVEALUI_LICENSE_PRIVATE_KEY is absent. Default every case to forge so
-  // the cap is active, except the explicit hosted case below.
-  beforeEach(() => {
-    delete process.env.REVEALUI_LICENSE_PRIVATE_KEY;
-  });
-
-  it('passes when under the user limit', async () => {
-    mockedGetMaxUsers.mockReturnValue(25);
-    const db = createMockDb(10);
-
-    const app = createUserLimitApp(db);
+  it.each(['forge', 'hosted'])('allows unlimited team seats in %s mode', async (mode) => {
+    vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', mode);
+    const db = createMockDb();
+    const app = new Hono<{ Variables: TestVariables }>();
+    app.use('*', async (c, next) => {
+      c.set('db', db);
+      await next();
+    });
+    app.use('*', enforceUserLimit(vi.fn() as never));
+    app.post('/users', (c) => c.json({ created: true }, 201));
+    app.onError(errorHandler);
     const res = await app.request('/users', { method: 'POST' });
-
-    expect(res.status).toBe(201);
-  });
-
-  it('returns 403 when at the user limit', async () => {
-    mockedGetMaxUsers.mockReturnValue(25);
-    const db = createMockDb(25);
-
-    const app = createUserLimitApp(db);
-    const res = await app.request('/users', { method: 'POST' });
-
-    expect(res.status).toBe(403);
-    const body = await parseBody(res);
-    expect(body.error).toContain('User limit reached');
-    expect(body.error).toContain('25/25');
-  });
-
-  it('skips limit check for enterprise (Infinity)', async () => {
-    mockedGetMaxUsers.mockReturnValue(Number.POSITIVE_INFINITY);
-    const db = createMockDb(5000);
-
-    const app = createUserLimitApp(db);
-    const res = await app.request('/users', { method: 'POST' });
-
     expect(res.status).toBe(201);
     expect(db.select).not.toHaveBeenCalled();
   });
+});
 
-  it('still enforces the cap on self-hosted Forge (no signing key)', async () => {
-    mockedGetMaxUsers.mockReturnValue(3);
-    const db = createMockDb(3);
+describe('published page limits', () => {
+  type Db = Parameters<typeof assertPageWithinPlan>[0];
 
-    const app = createUserLimitApp(db);
-    const res = await app.request('/users', { method: 'POST' });
-
-    expect(res.status).toBe(403);
-    const body = await parseBody(res);
-    expect(body.error).toContain('User limit reached');
+  it('allows ten published pages on Free and rejects the eleventh', async () => {
+    const ok = createMockDb({ sites: existing('acme.com'), pages: [{ value: 9 }] });
+    await expect(
+      assertPageWithinPlan(ok as unknown as Db, 'site-0', null, 'published'),
+    ).resolves.toBeUndefined();
+    const full = createMockDb({ sites: existing('acme.com'), pages: [{ value: 10 }] });
+    await expect(
+      assertPageWithinPlan(full as unknown as Db, 'site-0', null, 'published'),
+    ).rejects.toMatchObject({ status: 403, code: 'PLAN_LIMIT_REACHED' });
+    await expect(
+      assertPageWithinPlan(full as unknown as Db, 'site-0', null, 'scheduled'),
+    ).rejects.toThrow('Published page limit reached');
   });
 
-  it('skips the cap on hosted SaaS (deployment mode = hosted)', async () => {
-    // Hosted mode is detected by REVEALUI_LICENSE_PRIVATE_KEY presence; the
-    // global deployment-license cap must not gate hosted onboarding.
-    process.env.REVEALUI_LICENSE_PRIVATE_KEY = 'test-signing-key';
-    mockedGetMaxUsers.mockReturnValue(3);
-    const db = createMockDb(9999); // far over any cap
-
-    const app = createUserLimitApp(db);
-    const res = await app.request('/users', { method: 'POST' });
-
-    expect(res.status).toBe(201);
-    // The global active-user count query must NOT run on hosted.
+  it('does not count drafts or block edits to already published pages', async () => {
+    const db = createMockDb();
+    await assertPageWithinPlan(db as unknown as Db, 'site-0', null, 'draft');
+    await assertPageWithinPlan(db as unknown as Db, 'site-0', 'p1', 'published', 'published');
     expect(db.select).not.toHaveBeenCalled();
+  });
+
+  it('uses the hosted account entitlement, including legacy stored caps', async () => {
+    vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', 'hosted');
+    const fixture: Fixture = {
+      sites: existing('acme.com'),
+      pages: [{ value: 50 }],
+      memberships: [{ accountId: 'a1', userId: 'user-1', role: 'owner' }],
+      entitlements: [
+        {
+          tier: 'pro',
+          status: 'active',
+          graceUntil: null,
+          limits: { maxSites: 5, maxUsers: 25, maxAgentTasks: 10_000 },
+        },
+      ],
+    };
+    await expect(
+      assertPageWithinPlan(createMockDb(fixture) as unknown as Db, 'site-0', null, 'published'),
+    ).resolves.toBeUndefined();
+    fixture.entitlements = [{ tier: 'pro', status: 'revoked', graceUntil: null, limits: {} }];
+    await expect(
+      assertPageWithinPlan(createMockDb(fixture) as unknown as Db, 'site-0', null, 'published'),
+    ).rejects.toThrow('Published page limit reached');
   });
 });

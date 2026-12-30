@@ -485,7 +485,7 @@ ${samples
 
 - Concurrent-write load. This is an unloaded serial measurement.
   Propagation under 50 concurrent agents is unknown.
-- The Vercel→Railway→Supabase cloud path. The first Forge customer's
+- The historic hosted-cloud path (managed host plus the retired datastore). The first Forge customer's
   deployment is local-box; cloud measurement would add hops that won't
   exist on the customer's box.
 `;

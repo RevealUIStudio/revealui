@@ -4,7 +4,7 @@ import { createContext, type ReactNode, use, useMemo, useSyncExternalStore } fro
 
 interface ElectricContextValue {
   /**
-   * Direct Electric service URL (e.g. the Railway instance).
+   * Direct Electric service URL (for example the Electric sync host).
    * Stored in context for future use  -  not consumed by the current proxy-based hooks.
    * All hooks use proxyBaseUrl + /api/shapes/* instead.
    */

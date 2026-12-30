@@ -43,10 +43,32 @@ Then continue from [Step 2](#step-2-set-up-environment-variables) below.
 
 ## Prerequisites
 
-- **Node.js 24+** ([nodejs.org](https://nodejs.org))
-- **pnpm 10+** ([pnpm.io/installation](https://pnpm.io/installation))
+- **Node.js 26.15.1+** ([nodejs.org](https://nodejs.org))
+- **pnpm 12+** ([pnpm.io/installation](https://pnpm.io/installation))
 
 ---
+
+## Self-Hosted Free (Built-in Agents)
+
+Built-in agents (`revealui-creator`, `revealui-ticket-agent`, dashboard chat, and the coding stream agent) are free to run on self-hosted installs without a license key. Creating or editing custom agents requires Pro.
+
+Set these environment variables for an unlicensed self-hosted deployment:
+
+```bash
+REVEALUI_DEPLOYMENT_MODE=forge
+REVEALUI_ALLOW_UNLICENSED_SELF_HOST=true
+```
+
+Then configure a local model running through Ubuntu Inference Snaps:
+
+```bash
+LLM_PROVIDER=inference-snaps
+INFERENCE_SNAPS_BASE_URL=http://localhost:9090/v1
+```
+
+This local option needs no API key. To use a provider key instead, save it in Admin under **Settings > API Keys** (with `HOSTED_BYOK_DISPATCH=true` if you want per-user keys checked before environment variables).
+
+Note: the `@revealui/ai` runtime package is source-available under FSL-1.1-MIT (not MIT).
 
 ## Step 2: Set Up Environment Variables
 
@@ -122,7 +144,7 @@ Before starting the dev server, initialize the database schema:
 pnpm db:migrate
 ```
 
-This creates all 124 tables. If you see a connection error, double-check your `POSTGRES_URL`  -  it must include `?sslmode=require` for NeonDB.
+This creates all 128 tables. If you see a connection error, double-check your `POSTGRES_URL`  -  it must include `?sslmode=require` for NeonDB.
 
 ---
 

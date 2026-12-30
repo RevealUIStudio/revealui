@@ -20,7 +20,7 @@ const story: ShowcaseStory = {
       <DescriptionTerm>Language</DescriptionTerm>
       <DescriptionDetails>TypeScript 6</DescriptionDetails>
       <DescriptionTerm>Package Manager</DescriptionTerm>
-      <DescriptionDetails>pnpm 10</DescriptionDetails>
+      <DescriptionDetails>pnpm 12</DescriptionDetails>
     </DescriptionList>
   ),
 

@@ -1,8 +1,9 @@
-FROM node:24-alpine AS builder
+FROM node:26.15.1-alpine AS builder
 
 RUN apk add --no-cache python3 make g++ libc6-compat
 WORKDIR /repo
-RUN corepack enable
+COPY scripts/docker/install-pnpm.sh /usr/local/bin/install-pnpm
+RUN install-pnpm
 
 COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
 COPY .npmrc* tsconfig.json ./
@@ -13,7 +14,7 @@ RUN pnpm install --frozen-lockfile --filter "@revealui/review-controller..."
 RUN pnpm --filter @revealui/review-controller... build
 RUN pnpm --filter @revealui/review-controller deploy /app/review-controller-deploy --prod --legacy
 
-FROM node:24-alpine
+FROM node:26.15.1-alpine
 WORKDIR /app
 COPY --from=builder /repo/apps/review-controller/dist ./dist
 COPY --from=builder /app/review-controller-deploy/package.json ./package.json

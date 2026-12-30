@@ -111,8 +111,10 @@ export async function ensurePaidPendingEntitlement(
     now,
     source: 'signup',
     limits: {
-      maxSites: limits.maxSites,
-      maxUsers: limits.maxUsers,
+      maxSites: 3,
+      maxRootDomains: 1,
+      maxSubdomains: 2,
+      maxPages: 10,
       maxAgentTasks: limits.maxAgentTasks,
     },
     features: buildPaidPendingFeatureMap(),

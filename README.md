@@ -12,7 +12,7 @@ People. Content. Offers. Payments. Agents. Five primitives for humans and agents
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![React 19](https://img.shields.io/badge/React-19-61dafb.svg)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-blue.svg)](https://www.typescriptlang.org/)
-[![Node.js 24](https://img.shields.io/badge/Node.js-24-339933.svg)](https://nodejs.org/)
+[![Node.js 26](https://img.shields.io/badge/Node.js-26-339933.svg)](https://nodejs.org/)
 
 [Documentation](https://docs.revealui.com) | [Quick Start](#quick-start) | [Pro](#pro-ai-for-your-business) | [Contributing](CONTRIBUTING.md)
 
@@ -37,7 +37,7 @@ Public get-started paths that are live today:
 1. `npx create-revealui@latest`
 2. GitHub templates (Use this template): [starter](https://github.com/RevealUIStudio/revealui-template-starter), [basic-blog](https://github.com/RevealUIStudio/revealui-template-basic-blog), [portfolio](https://github.com/RevealUIStudio/revealui-template-portfolio), [e-commerce](https://github.com/RevealUIStudio/revealui-template-e-commerce)
 3. Apify [governed-agent-run](https://apify.com/revealuistudio/governed-agent-run): pay-per-event.
-4. Marketing templates page: [revealui.com/templates](https://revealui.com/templates). Deploy to Vercel for the four Next.js GitHub twins. `starter-native` has no twin. There is no live `vercel.com/templates` listing.
+4. Marketing templates page: [revealui.com/templates](https://revealui.com/templates). Deploy the four Next.js GitHub twins to a hosting provider. `starter-native` has no twin. There is no live hosting-provider templates listing.
 
 Open [http://localhost:4000/admin](http://localhost:4000/admin).
 
@@ -157,7 +157,7 @@ The RevealUI Studio agency site (revealuistudio.com) lives in [RevealUIStudio/ag
 | ------------------------------------------------------- | ------------------------------------------------- |
 | [`@revealui/core`](packages/core)                       | Runtime engine, REST API, auth, rich text, [plugins](docs/PLUGINS.md) |
 | [`@revealui/contracts`](packages/contracts)             | Zod schemas + TypeScript types (single source)    |
-| [`@revealui/db`](packages/db)                           | Drizzle ORM schema (124 tables) on NeonDB (Postgres) |
+| [`@revealui/db`](packages/db)                           | Drizzle ORM schema (128 tables) on NeonDB (Postgres) |
 | [`@revealui/auth`](packages/auth)                       | Session auth, password reset, rate limiting       |
 | [`@revealui/presentation`](packages/presentation)       | 68 UI components (Tailwind v4, zero ext deps)     |
 | [`@revealui/openapi`](packages/openapi)                 | OpenAPI route helpers and Swagger generation       |
@@ -204,7 +204,7 @@ The RevealUI Studio agency site (revealuistudio.com) lives in [RevealUIStudio/ag
 | Layer     | Technology                                  |
 | --------- | ------------------------------------------- |
 | Frontend  | React 19, Tailwind CSS v4                   |
-| Backend   | Node.js 24, Hono, REST + OpenAPI            |
+| Backend   | Node.js 26, Hono, REST + OpenAPI            |
 | Database  | NeonDB (Postgres), Drizzle ORM             |
 | Auth      | Session-based, bcrypt, RBAC + ABAC          |
 | Rich Text | Lexical editor                              |
@@ -218,8 +218,8 @@ The RevealUI Studio agency site (revealuistudio.com) lives in [RevealUIStudio/ag
 
 ## Prerequisites
 
-- Node.js 24+
-- pnpm 10+
+- Node.js 26.15.1+
+- pnpm 12+
 - PostgreSQL database ([NeonDB](https://neon.tech) free tier works)
 - Stripe account (for billing features)
 

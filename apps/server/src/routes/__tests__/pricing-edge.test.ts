@@ -226,7 +226,7 @@ describe('GET /api/pricing  -  missing metadata fields', () => {
     mockProductsList.mockResolvedValue({
       data: [
         {
-          name: 'Pro Perpetual',
+          name: 'RevealUI Owner Edition',
           metadata: {
             revealui_track: 'perpetual',
             revealui_tier: 'pro-perpetual',
@@ -241,7 +241,9 @@ describe('GET /api/pricing  -  missing metadata fields', () => {
     const res = await freshApp.request('/');
     const data = await res.json();
 
-    const proPerpetual = data.perpetual.find((t: { name: string }) => t.name === 'Pro Perpetual');
+    const proPerpetual = data.perpetual.find(
+      (t: { name: string }) => t.name === 'RevealUI Owner Edition',
+    );
     expect(proPerpetual.renewal).toBe('');
   });
 
@@ -330,13 +332,13 @@ describe('GET /api/pricing  -  logger call verification', () => {
 });
 
 describe('GET /api/pricing  -  formatPrice edge values', () => {
-  it('formats large unit amounts correctly ($149900 → $1,499)', async () => {
+  it('formats large unit amounts correctly ($190000 to $1,900)', async () => {
     mockProductsList.mockResolvedValue({
       data: [
         {
-          name: 'Pro Perpetual',
+          name: 'RevealUI Owner Edition',
           metadata: { revealui_track: 'perpetual', revealui_tier: 'pro_perpetual' },
-          default_price: { unit_amount: 149900 },
+          default_price: { unit_amount: 190000 },
         },
       ],
     });
@@ -344,8 +346,10 @@ describe('GET /api/pricing  -  formatPrice edge values', () => {
     const res = await freshApp.request('/');
     const data = await res.json();
 
-    const proPerpetual = data.perpetual.find((t: { name: string }) => t.name === 'Pro Perpetual');
-    expect(proPerpetual.price).toBe('$1,499');
+    const proPerpetual = data.perpetual.find(
+      (t: { name: string }) => t.name === 'RevealUI Owner Edition',
+    );
+    expect(proPerpetual.price).toBe('$1,900');
   });
 
   it('formats period as /year for annually-billed subscriptions', async () => {
@@ -370,9 +374,9 @@ describe('GET /api/pricing  -  formatPrice edge values', () => {
     mockProductsList.mockResolvedValue({
       data: [
         {
-          name: 'Pro Perpetual',
+          name: 'RevealUI Owner Edition',
           metadata: { revealui_track: 'perpetual', revealui_tier: 'pro_perpetual' },
-          default_price: { unit_amount: 149900 }, // no recurring
+          default_price: { unit_amount: 190000 }, // no recurring
         },
       ],
     });
@@ -380,7 +384,9 @@ describe('GET /api/pricing  -  formatPrice edge values', () => {
     const res = await freshApp.request('/');
     const data = await res.json();
 
-    const proPerpetual = data.perpetual.find((t: { name: string }) => t.name === 'Pro Perpetual');
+    const proPerpetual = data.perpetual.find(
+      (t: { name: string }) => t.name === 'RevealUI Owner Edition',
+    );
     expect(proPerpetual).not.toHaveProperty('period');
     expect(data.credits).toEqual([]);
   });

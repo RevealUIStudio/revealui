@@ -4,19 +4,23 @@
  * When a user downgrades (e.g., Pro → Free), this module detects resources
  * that exceed the new tier's limits and soft-disables the excess:
  *
- *   - Sites over limit → archived (data preserved, read-only)
- *   - Users over limit → memberships revoked (non-owners, newest first)
+ *   - Sites over root domain or subdomain limit → archived (data preserved, read-only)
+ *   - Team seats → unchanged (unlimited on every plan)
  *
  * Agent task metering is handled separately via meteringStatus in entitlements.
- * Capping is non-destructive: archived sites can be restored on upgrade,
- * and revoked memberships can be re-invited.
+ * Capping is non-destructive: archived sites can be restored on upgrade.
  */
 
-import { type LicenseTierId, TIER_LIMITS } from '@revealui/contracts/pricing';
+import {
+  checkPlanSites,
+  type LicenseTierId,
+  TIER_LIMITS,
+  type TierLimits,
+} from '@revealui/contracts/pricing';
 import { logger } from '@revealui/core/observability/logger';
 import type { Database } from '@revealui/db/client';
 import { accountMemberships, sites } from '@revealui/db/schema';
-import { and, asc, count, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
 
 // =============================================================================
 // Tier Comparison
@@ -111,14 +115,10 @@ export async function capResourcesOnDowngrade(
   const memberIds = members.map((m) => m.userId);
   if (memberIds.length === 0) return result;
 
-  // --- Cap Sites ---
-  if (newLimits.sites !== null) {
-    await capSites(db, memberIds, newLimits.sites, result);
-  }
-
-  // --- Cap Users (memberships) ---
-  if (newLimits.users !== null) {
-    await capMemberships(db, accountId, newLimits.users, result);
+  // Team seats are unlimited on every plan, including after a downgrade.
+  // --- Cap root domains and subdomains ---
+  if (newLimits.rootDomains !== null || newLimits.subdomains !== null) {
+    await capDomains(db, memberIds, newLimits, result);
   }
 
   result.capped = result.sitesArchived > 0 || result.membershipsRevoked > 0;
@@ -137,45 +137,41 @@ export async function capResourcesOnDowngrade(
 }
 
 // =============================================================================
-// Site Capping
+// Domain Capping
 // =============================================================================
 
 /**
- * Archive excess sites beyond the new tier limit.
- * Archives the oldest non-archived, non-deleted sites first.
+ * Archive sites that exceed the new tier's root domain and subdomain limits.
+ * Keeps the newest site that fits first, matching the previous newest-first
+ * preference, and preserves every archived site's data.
  */
-async function capSites(
+async function capDomains(
   db: Pick<Database, 'select' | 'update'>,
   memberIds: string[],
-  maxSites: number,
+  limits: TierLimits,
   result: CapResult,
 ): Promise<void> {
-  // Count active (non-archived, non-deleted) sites owned by account members
-  const [countResult] = await db
-    .select({ count: count() })
-    .from(sites)
-    .where(
-      and(inArray(sites.ownerId, memberIds), ne(sites.status, 'archived'), isNull(sites.deletedAt)),
-    );
-
-  const currentCount = countResult?.count ?? 0;
-  if (currentCount <= maxSites) return;
-
-  const excess = currentCount - maxSites;
-
-  // Get the oldest non-archived sites to archive (preserve the newest)
-  const sitesToArchive = await db
-    .select({ id: sites.id })
+  const rows = await db
+    .select({ id: sites.id, settings: sites.settings })
     .from(sites)
     .where(
       and(inArray(sites.ownerId, memberIds), ne(sites.status, 'archived'), isNull(sites.deletedAt)),
     )
-    .orderBy(asc(sites.createdAt))
-    .limit(excess);
+    .orderBy(desc(sites.createdAt), desc(sites.id));
 
-  if (sitesToArchive.length === 0) return;
+  const kept: typeof rows = [];
+  const idsToArchive: string[] = [];
+  for (const row of rows) {
+    // Studio consultation deliveries are governed by their own fulfillment.
+    if (row.settings && typeof row.settings === 'object' && 'consultation' in row.settings) {
+      continue;
+    }
+    const violation = checkPlanSites(limits, [...kept, row], kept);
+    if (violation) idsToArchive.push(row.id);
+    else kept.push(row);
+  }
 
-  const idsToArchive = sitesToArchive.map((s) => s.id);
+  if (idsToArchive.length === 0) return;
 
   await db
     .update(sites)
@@ -184,58 +180,4 @@ async function capSites(
 
   result.sitesArchived = idsToArchive.length;
   result.archivedSiteIds = idsToArchive;
-}
-
-// =============================================================================
-// Membership Capping
-// =============================================================================
-
-/**
- * Revoke excess memberships beyond the new tier's user limit.
- * Revokes the newest non-owner memberships first (owners are never revoked).
- */
-async function capMemberships(
-  db: Pick<Database, 'select' | 'update'>,
-  accountId: string,
-  maxUsers: number,
-  result: CapResult,
-): Promise<void> {
-  // Count active memberships
-  const [countResult] = await db
-    .select({ count: count() })
-    .from(accountMemberships)
-    .where(
-      and(eq(accountMemberships.accountId, accountId), eq(accountMemberships.status, 'active')),
-    );
-
-  const currentCount = countResult?.count ?? 0;
-  if (currentCount <= maxUsers) return;
-
-  const excess = currentCount - maxUsers;
-
-  // Get the newest non-owner memberships to revoke
-  const membershipsToRevoke = await db
-    .select({ id: accountMemberships.id })
-    .from(accountMemberships)
-    .where(
-      and(
-        eq(accountMemberships.accountId, accountId),
-        eq(accountMemberships.status, 'active'),
-        ne(accountMemberships.role, 'owner'),
-      ),
-    )
-    .orderBy(desc(accountMemberships.createdAt))
-    .limit(excess);
-
-  if (membershipsToRevoke.length === 0) return;
-
-  const idsToRevoke = membershipsToRevoke.map((m) => m.id);
-
-  await db
-    .update(accountMemberships)
-    .set({ status: 'revoked', updatedAt: new Date() })
-    .where(inArray(accountMemberships.id, idsToRevoke));
-
-  result.membershipsRevoked = idsToRevoke.length;
-  result.revokedMembershipIds = idsToRevoke;
 }

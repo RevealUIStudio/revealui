@@ -27,8 +27,8 @@ export const ANNUAL_SUBSCRIPTION_PRICE_FALLBACKS: Record<
   { price: string; period: string }
 > = {
   free: { price: '$0', period: '/year' },
-  pro: { price: '$399', period: '/year' },
-  max: { price: '$799', period: '/year' },
+  pro: { price: '$470', period: '/year' },
+  max: { price: '$950', period: '/year' },
   enterprise: { price: 'Contact sales', period: '/year' },
 };
 
@@ -36,10 +36,10 @@ export const PERPETUAL_PRICE_FALLBACKS: Record<
   string,
   { price: string; priceNote: string; renewal: string }
 > = {
-  'Pro Perpetual': {
-    price: '$1,499',
+  'RevealUI Owner Edition': {
+    price: '$1,900',
     priceNote: 'one-time',
-    renewal: '$149/yr for continued support',
+    renewal: '$380/yr to renew',
   },
 };
 

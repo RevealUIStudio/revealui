@@ -117,7 +117,7 @@ The gates compose the quality pipeline:
 - `security-gate.ts` (`pnpm gate:security`)
 - `test-coverage-gate.ts` (`pnpm coverage:check`)
 - `types-gate.ts` (`pnpm gate:types`)
-- `ops/deploy.ts` (`pnpm deploy`)
+- `ops/deploy.ts` (`pnpm deploy:vercel`)
 
 ## Directory Conventions
 

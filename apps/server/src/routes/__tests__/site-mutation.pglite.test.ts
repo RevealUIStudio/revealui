@@ -361,36 +361,36 @@ describe('shared ordinary site mutation boundary', () => {
     );
   });
 
-  it.each([false, true])(
-    'retains provider ownership until maintained cleanup, verified=%s',
-    async (verified) => {
-      await makeSite('bound');
-      await reserveDomain('bound', verified);
-      const before = await getSiteById(testDb.drizzle, 'bound');
-      await expect(deleteSite(testDb.drizzle, 'bound')).rejects.toBeInstanceOf(
-        SiteDomainCleanupRequiredError,
-      );
-      const direct = await app().request('/api/content/sites/bound', { method: 'DELETE' });
-      expect(direct.status).toBe(409);
-      expect((await direct.json()).error).toContain('Detach');
-      const batch = await mutate('/batch/delete', {
-        collection: 'sites',
-        items: [{ id: 'bound' }],
-      });
-      expect((await batch.json()).results[0]).toMatchObject({
-        id: 'bound',
-        status: 'error',
-        error: 'Detach the consultation hostname before deleting this site.',
-      });
-      expect(await getSiteById(testDb.drizzle, 'bound')).toEqual(before);
-      // The specialized owner removes its provider resource before this DB completion.
-      await removeConsultationDomain(testDb.drizzle, 'bound', 'operator', domain.hostname);
-      expect((await app().request('/api/content/sites/bound', { method: 'DELETE' })).status).toBe(
-        200,
-      );
-      expect(await getSiteById(testDb.drizzle, 'bound')).toBeNull();
-    },
-  );
+  it.each([
+    false,
+    true,
+  ])('retains provider ownership until maintained cleanup, verified=%s', async (verified) => {
+    await makeSite('bound');
+    await reserveDomain('bound', verified);
+    const before = await getSiteById(testDb.drizzle, 'bound');
+    await expect(deleteSite(testDb.drizzle, 'bound')).rejects.toBeInstanceOf(
+      SiteDomainCleanupRequiredError,
+    );
+    const direct = await app().request('/api/content/sites/bound', { method: 'DELETE' });
+    expect(direct.status).toBe(409);
+    expect((await direct.json()).error).toContain('Detach');
+    const batch = await mutate('/batch/delete', {
+      collection: 'sites',
+      items: [{ id: 'bound' }],
+    });
+    expect((await batch.json()).results[0]).toMatchObject({
+      id: 'bound',
+      status: 'error',
+      error: 'Detach the consultation hostname before deleting this site.',
+    });
+    expect(await getSiteById(testDb.drizzle, 'bound')).toEqual(before);
+    // The specialized owner removes its provider resource before this DB completion.
+    await removeConsultationDomain(testDb.drizzle, 'bound', 'operator', domain.hostname);
+    expect((await app().request('/api/content/sites/bound', { method: 'DELETE' })).status).toBe(
+      200,
+    );
+    expect(await getSiteById(testDb.drizzle, 'bound')).toBeNull();
+  });
 
   it('checks current stored alias state in the mutation statement rather than an earlier caller snapshot', async () => {
     await makeSite('bound');

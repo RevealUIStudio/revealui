@@ -110,6 +110,13 @@ export function createVitestConfig(options: CreateVitestConfigOptions = {}): Vit
       environment,
       pool: 'forks',
       maxWorkers,
+      // Node 26 defines its own localStorage and sessionStorage globals, which
+      // shadow the DOM environment's Storage and read as undefined without
+      // --localstorage-file. DOM test workers turn Node's Web Storage off so
+      // the DOM environment provides it.
+      ...(environment === 'jsdom' || environment === 'happy-dom'
+        ? { execArgv: ['--no-webstorage'] }
+        : {}),
       include,
       exclude,
       ...(hookTimeout !== undefined ? { hookTimeout } : {}),

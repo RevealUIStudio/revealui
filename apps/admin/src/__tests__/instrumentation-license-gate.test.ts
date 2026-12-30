@@ -132,19 +132,19 @@ describe('instrumentation.ts register() — Forge boot license enforcement (GAP-
     expect(loggerMock.info).not.toHaveBeenCalledWith('no license key — running Free (OSS) tier');
   });
 
-  it.each(['', 'typo'])(
-    'refuses production boot with unknown mode %s even under legacy SKIP',
-    async (mode) => {
-      vi.stubEnv('NODE_ENV', 'production');
-      vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', mode);
-      vi.stubEnv('SKIP_ENV_VALIDATION', 'true');
-      const { register } = await import('../instrumentation');
-      await expect(register()).rejects.toThrow('__process-exit-called__');
-      expect(exitSpy).toHaveBeenCalledWith(1);
-      expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining('REVEALUI_DEPLOYMENT_MODE'));
-      expect(detectDeploymentMode).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    '',
+    'typo',
+  ])('refuses production boot with unknown mode %s even under legacy SKIP', async (mode) => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', mode);
+    vi.stubEnv('SKIP_ENV_VALIDATION', 'true');
+    const { register } = await import('../instrumentation');
+    await expect(register()).rejects.toThrow('__process-exit-called__');
+    expect(exitSpy).toHaveBeenCalledWith(1);
+    expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining('REVEALUI_DEPLOYMENT_MODE'));
+    expect(detectDeploymentMode).not.toHaveBeenCalled();
+  });
 
   it('does not run the Node license gate on Edge (GAP-335)', async () => {
     detectDeploymentMode.mockReturnValue('forge');

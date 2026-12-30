@@ -17,11 +17,12 @@ export {
   isPublicPerpetualCatalogName,
   LAUNCH_PACKAGE_PRICE,
   type LicenseTierId,
+  OWNER_EDITION_PRICE,
+  OWNER_EDITION_RENEWAL,
   PAID_TIER_SUPPORT,
   type PerpetualTier,
   PILOT_PRICE,
   PILOT_SERVICE_ID,
-  PRO_PERPETUAL_PRICE,
   PROOF_SPRINT_PRICE,
   PROOF_SPRINT_SERVICE_ID,
   type PricingResponse,
@@ -33,6 +34,7 @@ export {
   type SubscriptionTier,
 } from './public-catalog.js';
 
+import { PLAN_LIMITS, type PlanLimitId } from './plan-limits.js';
 import {
   BOOK_INTRO_HREF,
   CONSULTATION_PRICE,
@@ -123,33 +125,55 @@ export const FEATURE_LABELS: Record<FeatureFlagKey, string> = {
 // Tier Limits
 // =============================================================================
 
+export * from './plan-limits.js';
+
 export interface TierLimits {
+  /** Compatibility value: 1 root domain + 2 subdomains on Free; null = unlimited. */
   sites: number | null;
+  /** Compatibility field for team seats. null = unlimited. */
   users: number | null;
+  /** Hosted metered agent tasks. Self-hosted agent tasks are unlimited. */
   agentTasks: number | null;
   apiRequestsPerMinute: number;
+  rootDomains: number | null;
+  subdomains: number | null;
+  pages: number | null;
+  teamSeats: number | null;
+  selfHostedAgentTasks: number | null;
+  extraRootDomainsAllowed: boolean;
+}
+
+function tierLimits(
+  plan: PlanLimitId,
+  agentTasks: number | null,
+  apiRequestsPerMinute: number,
+): TierLimits {
+  const limits = PLAN_LIMITS[plan];
+  const sites =
+    limits.subdomains === null || limits.rootDomains === null
+      ? null
+      : limits.rootDomains + limits.subdomains;
+  return { sites, users: limits.teamSeats, agentTasks, apiRequestsPerMinute, ...limits };
 }
 
 export const TIER_LIMITS: Record<LicenseTierId, TierLimits> = {
-  free: { sites: 1, users: 3, agentTasks: 0, apiRequestsPerMinute: 200 },
-  pro: { sites: 5, users: 25, agentTasks: 10_000, apiRequestsPerMinute: 300 },
-  max: { sites: 15, users: 100, agentTasks: 50_000, apiRequestsPerMinute: 600 },
-  enterprise: { sites: null, users: null, agentTasks: null, apiRequestsPerMinute: 1_000 },
+  free: tierLimits('free', 0, 200),
+  pro: tierLimits('pro', 10_000, 300),
+  // Retired Max subscription: folded into Pro, keeping its higher hosted task quota.
+  max: tierLimits('max', 50_000, 600),
+  enterprise: tierLimits('enterprise', null, 1_000),
 };
 
 /**
- * Site caps baked into **perpetual** license JWTs at mint time (GAP-448).
- *
- * Runtime subscription Max uses {@link TIER_LIMITS}.max.sites (15). Agency
- * Perpetual is the self-serve Fleet rung (canon: up to **10** client
- * deployments) and checkouts with `tier: max` + perpetual metadata — so mint
- * must pass maxSites explicitly or Agency keys inherit the wider Max default.
+ * Legacy site cap for perpetual license JWTs.
+ * New Owner Edition keys omit maxSites and derive their limits from the plan.
+ * Already-issued keys keep their signed claims and still verify.
  *
  * `null` = omit maxSites on the JWT (unlimited).
  */
 export function perpetualMaxSitesForTier(tier: 'pro' | 'max' | 'enterprise'): number | null {
-  if (tier === 'pro') return TIER_LIMITS.pro.sites;
-  // Agency Perpetual (and only perpetual max checkout) — offerings-canonical Track C.
+  // Retired Agency Perpetual keeps its original client deployment grant, so
+  // that existing grant remains distinguishable from a plain Owner Edition.
   if (tier === 'max') return 10;
   return null;
 }
@@ -278,16 +302,13 @@ export const PERPETUAL_TIERS: PerpetualTier[] = [
   {
     name: 'Agency Perpetual',
     description:
-      'Max-tier license for agencies: up to ten client deployments. License plus a thin kit.',
+      'Retired Dec 1, 2026. Retained only for display of already-issued keys (up to 10 sites).',
     features: [
-      'All Max tier features',
-      'License key never expires',
+      'Retired SKU (already-issued keys only)',
       'Up to 10 client deployments',
-      '1 year priority support included',
-      'All Max updates released during support period',
-      'Private GitHub repo access',
+      'Retained for already-issued license verification',
     ],
-    renewal: '$799/yr for continued support',
+    renewal: 'Retired SKU; new one-time licenses use RevealUI Owner Edition ($380/yr renewal)',
     cta: 'Contact sales',
     ctaHref: ENTERPRISE_SALES_HREF,
     comingSoon: false,
@@ -295,16 +316,13 @@ export const PERPETUAL_TIERS: PerpetualTier[] = [
   {
     name: 'Enterprise Perpetual',
     description:
-      'Enterprise license plus studio onboarding. Not an unattended Fleet pull-and-run kit.',
+      'Retired Dec 1, 2026. Enterprise is inquire only; retained only for already-issued keys.',
     features: [
-      'All Enterprise tier features',
-      'License key never expires',
-      'Unlimited deployments after studio onboarding',
-      '1 year priority support included',
-      'All Enterprise tier updates released during support period',
-      'Private GitHub repo access after studio onboarding',
+      'Retired SKU (already-issued keys only)',
+      'Enterprise is license, inquire only',
+      'Retained for already-issued license verification',
     ],
-    renewal: '$3,999/yr for continued support',
+    renewal: 'Retired SKU; inquire for Enterprise license terms',
     cta: 'Contact sales',
     ctaHref: 'https://revealui.com/contact',
     comingSoon: false,
@@ -338,9 +356,9 @@ export function allowsUnattendedCheckout(tier: LicenseTierId): boolean {
 }
 
 /**
- * Unattended perpetual checkout keep-list. Pro Perpetual ($1,499) is the
- * only self-serve perpetual SKU. Leftover Agency (`max`) and Enterprise
- * perpetual stay in {@link PERPETUAL_TIERS} for issued-key display/mint.
+ * Unattended one-time checkout keep-list. RevealUI Owner Edition ($1,900 one-time,
+ * checkout tier `pro`) is the only self-serve one-time SKU. Retired Agency (`max`)
+ * and Enterprise perpetual stay in {@link PERPETUAL_TIERS} for already-issued keys.
  */
 export function allowsUnattendedPerpetualCheckout(tier: LicenseTierId): boolean {
   return tier === 'pro';
@@ -371,9 +389,9 @@ export function parsePerpetualLicenseSku(raw: string | null): PerpetualLicenseSk
 }
 
 export function perpetualLicenseLabel(sku: PerpetualLicenseSku): string {
-  if (sku === 'pro') return 'Pro Perpetual';
-  if (sku === 'agency') return 'Agency Perpetual';
-  return 'Enterprise Perpetual';
+  if (sku === 'pro') return 'RevealUI Owner Edition';
+  if (sku === 'agency') return 'Agency Perpetual (retired)';
+  return 'Enterprise Perpetual (retired)';
 }
 
 export function perpetualLicenseSignupPath(sku: PerpetualLicenseSku): string {

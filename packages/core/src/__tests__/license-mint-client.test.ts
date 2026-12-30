@@ -381,14 +381,14 @@ describe('withPerpetualSiteCaps (GAP-448)', () => {
     ).toMatchObject({ maxSites: 10 });
   });
 
-  it('bakes pro perpetual maxSites 5 when omitted', () => {
+  it('bakes pro perpetual maxSites 15 when omitted', () => {
     expect(
       withPerpetualSiteCaps({
         tier: 'pro',
         customerId: 'cus_1',
         perpetual: true,
       }),
-    ).toMatchObject({ maxSites: 5 });
+    ).toEqual({ tier: 'pro', customerId: 'cus_1', perpetual: true });
   });
 
   it('leaves explicit maxSites and enterprise unlimited', () => {

@@ -6,7 +6,9 @@ name: Release OSS Packages
 # Prerequisites (one-time setup):
 #   1. Configure trusted publishing on npmjs.org for each OSS package:
 #      Package Settings > Publishing > Trusted Publishers > Add GitHub Actions
-#      Repository: RevealUIStudio/revealui, Workflow: release.yml
+#      Repository: RevealUIStudio/revealui, Workflow: release.yml,
+#      Environment: npm-publish (so only a run that passed the npm-publish
+#      environment rules, main only with a required reviewer, can publish)
 #   2. No NPM_TOKEN secret is needed — OIDC handles authentication.
 #
 # Trigger: manually from GitHub Actions UI (Actions > Release OSS Packages > Run workflow)
@@ -20,17 +22,18 @@ on:
         type: boolean
         default: false
 
+# Nothing at workflow level: the publish job below holds the only write and
+# OIDC grants, so no other job added here can push tags or mint an npm token.
 permissions:
-  contents: write # push tags, create GitHub releases
-  id-token: write # OIDC token for npm provenance (SLSA B2)
+  contents: read
 
 concurrency:
   group: release-oss
   cancel-in-progress: false
 
 env:
-  NODE_VERSION: "24"
-  PNPM_VERSION: "10.28.2"
+  NODE_VERSION: "26.15.1"
+  PNPM_VERSION: "12.30.1"
   # CI runners must not execute dev-machine git hooks: the husky pre-push gate
   # fired on the "Push tags" step (run 27389106334) and ran the full repo gate
   # inside the release runner — an environment the admin test suite was never
@@ -44,6 +47,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: npm-publish
+    permissions:
+      contents: write # push tags, create GitHub releases
+      id-token: write # OIDC token for npm provenance (SLSA B2)
 
     steps:
       # Publishing is main-only: changeset status resolves against the main
@@ -52,15 +58,24 @@ jobs:
       # changesets' "Failed to find where HEAD diverged from main" (GAP-380,
       # runs 29518547299 + 29559527527, both dispatched on test). Fail fast
       # with an actionable message instead.
+      #
+      # This step only fails fast. A dispatch runs the workflow file from the
+      # selected ref, so an edited copy on another branch could drop it. The
+      # real control is the npm-publish environment: deployment branches limited
+      # to main and a required reviewer (owner setting), and each npm trusted
+      # publisher bound to that environment. The ref goes through env, never
+      # straight into the script, so a crafted ref name cannot inject commands.
       - name: Guard dispatch ref (main only)
         if: github.ref != 'refs/heads/main'
+        env:
+          DISPATCH_REF: ${{ github.ref }}
         run: |
-          echo "::error::release.yml publishes from main only; it was dispatched on ${{ github.ref }}."
+          echo "::error::release.yml publishes from main only; it was dispatched on ${DISPATCH_REF}."
           echo "::error::Re-run with: gh workflow run release.yml --ref main"
           exit 1
 
       - name: Checkout
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           # Need remote package@version tags so `changeset tag` can skip names
@@ -78,12 +93,12 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
       - name: Setup Node.js
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -123,7 +138,7 @@ jobs:
         env:
           FETCH_LICENSE: "false"
         run: |
-          npx --yes @cyclonedx/cdxgen@12.8.4 \
+          pnpm dlx @cyclonedx/cdxgen@12.8.4 \
             -t pnpm \
             -o sbom.json \
             --spec-version 1.6 \

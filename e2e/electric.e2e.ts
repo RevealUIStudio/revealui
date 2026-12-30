@@ -7,7 +7,7 @@
  *   GET /api/shapes/agent-memories    -  row-level filtered by agent_id
  *
  * Architecture:
- *   Admin (Next.js) → shape route → Electric (Railway) → NeonDB (logical replication)
+ *   Admin (Next.js) → shape route → Electric (Fly) → NeonDB (logical replication)
  *
  * Test strategy:
  *   - Unauthenticated tests verify auth enforcement  -  no credentials required.
@@ -15,8 +15,8 @@
  *     Gracefully skip if rate-limited (5 sign-up/sign-in attempts per 15 minutes).
  *
  * REQUIRES live services:
- *   - apps/admin with ELECTRIC_SERVICE_URL pointing to Railway Electric instance
- *   - Electric running on Railway connected to NeonDB (logical replication enabled)
+ *   - apps/admin with ELECTRIC_SERVICE_URL pointing to the Electric sync host
+ *   - Electric running and connected to NeonDB (logical replication enabled)
  *
  * Run against production (CI=true skips local dev server startup):
  *   CI=true \

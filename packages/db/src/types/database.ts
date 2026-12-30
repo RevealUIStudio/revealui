@@ -49,6 +49,10 @@ import type {
   coordinationSessions,
   coordinationWorkItems,
   crdtOperations,
+  crmActivities,
+  crmContacts,
+  crmDeals,
+  crmOrganizations,
   editSessionDocs,
   editSessionEvents,
   editSessions,
@@ -338,6 +342,26 @@ export type CoordinationWorkItemsUpdate = Partial<CoordinationWorkItemsInsert>
 export type CrdtOperationsRow = typeof crdtOperations.$inferSelect
 export type CrdtOperationsInsert = typeof crdtOperations.$inferInsert
 export type CrdtOperationsUpdate = Partial<CrdtOperationsInsert>
+
+// Crm Activities
+export type CrmActivitiesRow = typeof crmActivities.$inferSelect
+export type CrmActivitiesInsert = typeof crmActivities.$inferInsert
+export type CrmActivitiesUpdate = Partial<CrmActivitiesInsert>
+
+// Crm Contacts
+export type CrmContactsRow = typeof crmContacts.$inferSelect
+export type CrmContactsInsert = typeof crmContacts.$inferInsert
+export type CrmContactsUpdate = Partial<CrmContactsInsert>
+
+// Crm Deals
+export type CrmDealsRow = typeof crmDeals.$inferSelect
+export type CrmDealsInsert = typeof crmDeals.$inferInsert
+export type CrmDealsUpdate = Partial<CrmDealsInsert>
+
+// Crm Organizations
+export type CrmOrganizationsRow = typeof crmOrganizations.$inferSelect
+export type CrmOrganizationsInsert = typeof crmOrganizations.$inferInsert
+export type CrmOrganizationsUpdate = Partial<CrmOrganizationsInsert>
 
 // Edit Session Docs
 export type EditSessionDocsRow = typeof editSessionDocs.$inferSelect
@@ -823,6 +847,10 @@ export type DatabaseRelationships = {
   coordinationSessions: Relationship[]
   coordinationWorkItems: Relationship[]
   crdtOperations: Relationship[]
+  crmActivities: Relationship[]
+  crmContacts: Relationship[]
+  crmDeals: Relationship[]
+  crmOrganizations: Relationship[]
   editSessionDocs: Relationship[]
   editSessionEvents: Relationship[]
   editSessions: Relationship[]
@@ -1065,6 +1093,18 @@ export const coordinationWorkItemsRelationships: readonly Relationship[] = []
 
 // CrdtOperations relationships
 export const crdtOperationsRelationships: readonly Relationship[] = []
+
+// CrmActivities relationships
+export const crmActivitiesRelationships: readonly Relationship[] = []
+
+// CrmContacts relationships
+export const crmContactsRelationships: readonly Relationship[] = []
+
+// CrmDeals relationships
+export const crmDealsRelationships: readonly Relationship[] = []
+
+// CrmOrganizations relationships
+export const crmOrganizationsRelationships: readonly Relationship[] = []
 
 // EditSessionDocs relationships
 export const editSessionDocsRelationships = [
@@ -1688,6 +1728,30 @@ export type Database = {
         Insert: CrdtOperationsInsert
         Update: CrdtOperationsUpdate
         Relationships: typeof crdtOperationsRelationships
+      }
+      crm_activities: {
+        Row: CrmActivitiesRow
+        Insert: CrmActivitiesInsert
+        Update: CrmActivitiesUpdate
+        Relationships: typeof crmActivitiesRelationships
+      }
+      crm_contacts: {
+        Row: CrmContactsRow
+        Insert: CrmContactsInsert
+        Update: CrmContactsUpdate
+        Relationships: typeof crmContactsRelationships
+      }
+      crm_deals: {
+        Row: CrmDealsRow
+        Insert: CrmDealsInsert
+        Update: CrmDealsUpdate
+        Relationships: typeof crmDealsRelationships
+      }
+      crm_organizations: {
+        Row: CrmOrganizationsRow
+        Insert: CrmOrganizationsInsert
+        Update: CrmOrganizationsUpdate
+        Relationships: typeof crmOrganizationsRelationships
       }
       edit_session_docs: {
         Row: EditSessionDocsRow

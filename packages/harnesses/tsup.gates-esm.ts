@@ -5,7 +5,7 @@ export default defineConfig({
   entry: { 'gates/index': 'src/gates/index.ts' },
   format: ['esm'],
   platform: 'node',
-  target: 'node24',
+  target: 'node26',
   dts: true,
   sourcemap: false,
   clean: false,

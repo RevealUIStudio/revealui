@@ -49,8 +49,7 @@ export type AdmitFreeIntakeResult = PureAdmitResult & {
 
 /** Hosted free open limits — lockstep with apps/server getHostedLimitsForTier('free'). */
 export const OPEN_FREE_LIMITS: CohortLimits = {
-  maxSites: 1,
-  maxUsers: 3,
+  maxSites: 3,
   maxAgentTasks: 0,
 };
 
@@ -319,8 +318,10 @@ export async function ensureFreeSignupEntitlement(params: {
     status: 'active',
     features,
     limits: {
-      maxSites: params.cohortLimits.maxSites,
-      maxUsers: params.cohortLimits.maxUsers,
+      maxSites: 3,
+      maxRootDomains: 1,
+      maxSubdomains: 2,
+      maxPages: 10,
       maxAgentTasks: params.cohortLimits.maxAgentTasks,
     },
     meteringStatus: 'active',

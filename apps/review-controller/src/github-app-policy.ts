@@ -17,8 +17,10 @@ export const GITHUB_INSTALLATION_PERMISSIONS = Object.freeze({
 
 export function installationPermissions(
   receiptEvaluationEnabled: boolean,
-  role: 'controller' | 'reviewer' = 'controller',
+  role: 'controller' | 'reviewer' | 'fetcher' = 'controller',
 ) {
+  // The laptop fetch stage holds a separate read only App: it can never mint a write permission.
+  if (role === 'fetcher') return { contents: 'read' as const, pull_requests: 'read' as const };
   if (role === 'reviewer') return { contents: 'read' as const, pull_requests: 'write' as const };
   return {
     ...GITHUB_INSTALLATION_PERMISSIONS,

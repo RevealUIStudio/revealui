@@ -1,7 +1,7 @@
 ---
 title: "Owner publish checklist — Vercel one-click template"
 description: "Owner-only steps to sync GitHub twins and submit vercel.com/templates. Listing URL is not live."
-visibility: public
+visibility: internal
 status: verified
 audience: maintainer
 ---

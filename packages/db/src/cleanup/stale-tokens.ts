@@ -35,6 +35,12 @@ export interface StaleTokenCleanupOptions {
   dryRun?: boolean;
   /** Limit cleanup to specific tables; defaults to all */
   tables?: CleanupTable[];
+  /**
+   * Plan check required before publishing scheduled pages.
+   * Return false to leave a scheduled page unpublished because of plan limits.
+   * When omitted, no scheduled pages are published.
+   */
+  canPublishScheduledPage?: (page: { id: string; siteId: string }) => Promise<boolean>;
 }
 
 export interface StaleTokenCleanupResult {
@@ -121,7 +127,8 @@ export async function cleanupStaleTokens(
     }
   }
 
-  if (tables.includes('scheduledPages')) {
+  if (tables.includes('scheduledPages') && (dryRun || options.canPublishScheduledPage)) {
+    const check = options.canPublishScheduledPage;
     const where = and(
       eq(pages.status, 'scheduled'),
       isNotNull(pages.scheduledAt),
@@ -131,14 +138,19 @@ export async function cleanupStaleTokens(
       const rows = await db.select({ id: pages.id }).from(pages).where(where);
       result.scheduledPages = rows.length;
     } else {
-      const due = await db.select({ id: pages.id }).from(pages).where(where);
+      const due = await db.select({ id: pages.id, siteId: pages.siteId }).from(pages).where(where);
+      let published = 0;
       for (const page of due) {
+        if (!(check && (await check(page)))) {
+          continue;
+        }
         await db
           .update(pages)
           .set({ status: 'published', publishedAt: now, updatedAt: now })
           .where(eq(pages.id, page.id));
+        published += 1;
       }
-      result.scheduledPages = due.length;
+      result.scheduledPages = published;
     }
   }
 

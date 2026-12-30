@@ -64,8 +64,8 @@ const HARDCODED_ANNUAL_SUBSCRIPTION_PRICES: Record<
   string,
   { annualPrice: string; annualPeriod: string }
 > = {
-  pro: { annualPrice: '$399', annualPeriod: '/year' },
-  max: { annualPrice: '$799', annualPeriod: '/year' },
+  pro: { annualPrice: '$470', annualPeriod: '/year' },
+  max: { annualPrice: '$950', annualPeriod: '/year' },
 };
 
 const ANNUAL_PRICE_ENV_GUARDS: Record<string, string> = {
@@ -77,10 +77,10 @@ const HARDCODED_PERPETUAL_PRICES: Record<
   string,
   { price: string; priceNote: string; renewal: string }
 > = {
-  'Pro Perpetual': {
-    price: '$1,499',
+  'RevealUI Owner Edition': {
+    price: '$1,900',
     priceNote: 'one-time',
-    renewal: '$149/yr for continued support',
+    renewal: '$380/yr to renew',
   },
 };
 

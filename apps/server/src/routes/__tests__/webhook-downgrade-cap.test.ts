@@ -359,14 +359,19 @@ afterEach(async () => {
 // ─── Tests ──────────────────────────────────────────────────────────────────
 
 describe('webhook downgrade cap  -  max → pro (over-quota)', () => {
-  it('archives the oldest excess sites (count > pro limit) and retains the rest', async () => {
-    // Pro limit = 5 sites; seed 8 → expect 3 oldest archived, 5 newest retained.
+  it('archives sites on extra root domains when downgrading to pro and retains the rest', async () => {
+    // Pro = 1 root domain with unlimited subdomains. Three sites use other root domains.
     const seeded = await seedAccount({
       prefix: 'overquota',
       tier: 'max',
       siteCount: 8,
       nonOwnerMembers: 2,
     });
+
+    for (const [i, id] of seeded.siteIds.entries()) {
+      const domain = i < 3 ? `client${i}.org` : `site${i}.example.com`;
+      await testDb.drizzle.update(sites).set({ settings: { domain } }).where(eq(sites.id, id));
+    }
 
     const event = makeDowngradeEvent({
       customerId: seeded.customerId,

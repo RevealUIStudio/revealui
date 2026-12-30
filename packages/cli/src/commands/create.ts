@@ -187,7 +187,7 @@ export async function createProject(cfg: CreateProjectConfig): Promise<void> {
     } else {
       const { version, valid } = await checkPnpmVersion();
       if (!valid) {
-        logger.error(`pnpm 10.28.2 or higher is required. You have ${version}.`);
+        logger.error(`pnpm 12.29.0 or higher is required. You have ${version}.`);
         logger.info('Upgrade: https://pnpm.io/installation');
         process.exit(1);
       }

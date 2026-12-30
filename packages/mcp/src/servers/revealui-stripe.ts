@@ -53,7 +53,9 @@ function stripeHeaders(secretKey: string): Record<string, string> {
   return {
     Authorization: `Bearer ${secretKey}`,
     'Content-Type': 'application/x-www-form-urlencoded',
-    'Stripe-Version': '2025-03-31.basil',
+    // Raw REST client (no stripe SDK import). Keep this header on the same
+    // pin as Stripe.API_VERSION in stripe-node 23.2.0.
+    'Stripe-Version': '2026-11-18.endive',
     'User-Agent': 'RevealUI-MCP/1.0',
   };
 }

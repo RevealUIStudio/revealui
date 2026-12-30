@@ -4174,7 +4174,7 @@ Auto-generated getting-started guide specific to your project configuration.
 
 ### `devbox.json` (optional)
 
-Generated if you answer yes to the Devbox prompt. Pre-configures the development shell with Node.js 24, pnpm 10, PostgreSQL 16, and the Stripe CLI.
+Generated if you answer yes to the Devbox prompt. Pre-configures the development shell with Node.js 26, pnpm 12, PostgreSQL 16, and the Stripe CLI.
 
 ### `.devcontainer/` (optional)
 

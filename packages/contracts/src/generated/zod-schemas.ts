@@ -1054,6 +1054,110 @@ export type CrdtOperationsRow = z.infer<typeof CrdtOperationsSelectSchema>
 export type CrdtOperationsInsert = z.infer<typeof CrdtOperationsInsertSchema>
 
 // =============================================================================
+// CrmActivities Schemas
+// =============================================================================
+
+/**
+ * Zod schema for selecting crmActivities rows from database
+ * Generated from Drizzle table definition: tables.crmActivities
+ */
+export const CrmActivitiesSelectSchema = createSelectSchema(tables.crmActivities)
+
+/**
+ * Zod schema for inserting crmActivities rows to database
+ * Generated from Drizzle table definition: tables.crmActivities
+ */
+export const CrmActivitiesInsertSchema = createInsertSchema(tables.crmActivities)
+
+/**
+ * TypeScript type for crmActivities row (Select)
+ */
+export type CrmActivitiesRow = z.infer<typeof CrmActivitiesSelectSchema>
+
+/**
+ * TypeScript type for crmActivities insert
+ */
+export type CrmActivitiesInsert = z.infer<typeof CrmActivitiesInsertSchema>
+
+// =============================================================================
+// CrmContacts Schemas
+// =============================================================================
+
+/**
+ * Zod schema for selecting crmContacts rows from database
+ * Generated from Drizzle table definition: tables.crmContacts
+ */
+export const CrmContactsSelectSchema = createSelectSchema(tables.crmContacts)
+
+/**
+ * Zod schema for inserting crmContacts rows to database
+ * Generated from Drizzle table definition: tables.crmContacts
+ */
+export const CrmContactsInsertSchema = createInsertSchema(tables.crmContacts)
+
+/**
+ * TypeScript type for crmContacts row (Select)
+ */
+export type CrmContactsRow = z.infer<typeof CrmContactsSelectSchema>
+
+/**
+ * TypeScript type for crmContacts insert
+ */
+export type CrmContactsInsert = z.infer<typeof CrmContactsInsertSchema>
+
+// =============================================================================
+// CrmDeals Schemas
+// =============================================================================
+
+/**
+ * Zod schema for selecting crmDeals rows from database
+ * Generated from Drizzle table definition: tables.crmDeals
+ */
+export const CrmDealsSelectSchema = createSelectSchema(tables.crmDeals)
+
+/**
+ * Zod schema for inserting crmDeals rows to database
+ * Generated from Drizzle table definition: tables.crmDeals
+ */
+export const CrmDealsInsertSchema = createInsertSchema(tables.crmDeals)
+
+/**
+ * TypeScript type for crmDeals row (Select)
+ */
+export type CrmDealsRow = z.infer<typeof CrmDealsSelectSchema>
+
+/**
+ * TypeScript type for crmDeals insert
+ */
+export type CrmDealsInsert = z.infer<typeof CrmDealsInsertSchema>
+
+// =============================================================================
+// CrmOrganizations Schemas
+// =============================================================================
+
+/**
+ * Zod schema for selecting crmOrganizations rows from database
+ * Generated from Drizzle table definition: tables.crmOrganizations
+ */
+export const CrmOrganizationsSelectSchema = createSelectSchema(tables.crmOrganizations)
+
+/**
+ * Zod schema for inserting crmOrganizations rows to database
+ * Generated from Drizzle table definition: tables.crmOrganizations
+ */
+export const CrmOrganizationsInsertSchema = createInsertSchema(tables.crmOrganizations)
+
+/**
+ * TypeScript type for crmOrganizations row (Select)
+ */
+export type CrmOrganizationsRow = z.infer<typeof CrmOrganizationsSelectSchema>
+
+/**
+ * TypeScript type for crmOrganizations insert
+ */
+export type CrmOrganizationsInsert = z.infer<typeof CrmOrganizationsInsertSchema>
+
+// =============================================================================
 // EditSessionDocs Schemas
 // =============================================================================
 

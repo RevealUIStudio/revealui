@@ -1,5 +1,6 @@
 import { resolveSentryEnvironment } from '@revealui/core/sentry-environment';
 import * as Sentry from '@sentry/node';
+import { sentryHygieneOptions } from './lib/sentry-scrub.js';
 
 // Initialize Sentry before all other imports for proper instrumentation.
 // Environment is not NODE_ENV: staging boots with NODE_ENV=production.
@@ -8,16 +9,9 @@ if (process.env.SENTRY_DSN) {
     dsn: process.env.SENTRY_DSN,
     environment: resolveSentryEnvironment(process.env),
     tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
-    beforeSend(event) {
-      // Don't send events in non-production environments
-      if (process.env.NODE_ENV !== 'production') return null;
-      // Strip sensitive headers
-      if (event.request?.headers) {
-        const { cookie: _, authorization: __, ...safe } = event.request.headers;
-        event.request.headers = safe;
-      }
-      return event;
-    },
+    // One shared scrub (lib/sentry-scrub.ts) for error events, transactions and
+    // breadcrumbs, and no request body capture; see that file for what it covers.
+    ...sentryHygieneOptions(),
   });
 }
 

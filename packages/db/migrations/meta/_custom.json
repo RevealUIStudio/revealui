@@ -4,6 +4,11 @@
   "doc": "Allowlist of migrations whose SQL was NOT produced by `drizzle-kit generate`. Every entry must have a rationale that survives a code review. The migration-journal validator hard-fails on hand-written migrations (`ADD CONSTRAINT` outside DO $$ block, `DROP CONSTRAINT` without IF EXISTS, missing snapshot) UNLESS their tag appears here AND meets the per-tag conditions below.",
   "custom": [
     {
+      "tag": "0056_unlimited_team_seats",
+      "rationale": "Replaces the PL/pgSQL membership seat-limit trigger function from 0007 with a no-op because team seats are unlimited on every plan. Trigger function only; no Drizzle schema changes.",
+      "missingSnapshot": true,
+      "snapshotDebtNote": "Snapshot would copy 0055 because this migration adds no Drizzle-modeled columns or tables."
+    },    {
       "tag": "0007_account_membership_seat_limit",
       "rationale": "PG PL/pgSQL trigger (enforce_account_membership_seat_limit) plus BEFORE INSERT / UPDATE OF status trigger on account_memberships \u2014 DB-level backstop for the app-level guard at apps/server/src/lib/seat-count-guard.ts. CR8-P2-03 defense-in-depth. Not expressible in Drizzle's schema DSL (no schema changes; trigger + function only).",
       "missingSnapshot": true,
@@ -218,6 +223,11 @@
     {
       "tag": "0054_review_controller_receipt_immutable",
       "rationale": "Drizzle cannot express the append-only receipt trigger. This migration adds the database mutation guard after the generated receipt schema migration; its snapshot repeats the 0053 schema state unchanged.",
+      "missingSnapshot": false
+    },
+    {
+      "tag": "0055_crm_mvp_tables",
+      "rationale": "Normal drizzle-kit generation (pnpm db:generate --name crm_mvp_tables) produced the SQL and snapshot from 0054. The only change to the generated SQL wraps each of the 8 crm foreign key ADD CONSTRAINT statements in the repository's duplicate_object guard, which drizzle-kit does not emit (same pattern as 0053). No snapshot content was manually edited.",
       "missingSnapshot": false
     }
   ]

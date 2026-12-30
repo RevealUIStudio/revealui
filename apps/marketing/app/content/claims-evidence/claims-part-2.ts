@@ -16,6 +16,7 @@ import {
   COMMERCIAL_POLICY,
   EMAIL_AGENT,
   FAIR_SOURCE_PAGE,
+  LEGAL_REFUND_CONTENT,
   LICENSE_MIT,
   LICENSE_RUNTIME_GATE_TEST,
   LICENSE_SPLIT,
@@ -115,6 +116,44 @@ export const claimsPart2: readonly ClaimEntry[] = [
   },
   {
     file: 'pricing.ts',
+    exportPath: 'SUBSCRIPTION_TIERS[0].features[1]',
+    proofGrade: 'behavior',
+    text: '1 root domain + 2 subdomains (up to 10 pages)',
+    evidence: [
+      {
+        kind: 'test',
+        ref: 'packages/contracts/src/__tests__/plan-limits.test.ts#limits Free to 1 root domain + 2 subdomains (up to 10 pages)',
+        note: 'Free allows 1 root domain and 2 subdomains and rejects an additional one of either',
+      },
+      {
+        kind: 'test',
+        ref: 'apps/server/src/middleware/__tests__/resource-limits.test.ts#returns 403 when at the site limit',
+        note: 'server rejects a third subdomain on Free',
+      },
+      {
+        kind: 'test',
+        ref: 'apps/server/src/middleware/__tests__/resource-limits.test.ts#allows ten published pages on Free and rejects the eleventh',
+        note: 'server allows 10 published pages on Free and rejects the eleventh',
+      },
+      {
+        kind: 'code',
+        ref: 'packages/contracts/src/plan-limits.ts',
+        note: 'PLAN_LIMITS.free: 1 root domain, 2 subdomains, 10 published pages',
+      },
+      {
+        kind: 'code',
+        ref: 'packages/auth/src/server/content-plan-limits.ts',
+        note: 'assertSiteWithinPlan and assertPageWithinPlan enforce the resolved plan on content writes',
+      },
+      {
+        kind: 'code',
+        ref: 'apps/server/src/lib/content-plan-limits.ts',
+        note: 'server adapter returns 403 when a content write exceeds the plan',
+      },
+    ],
+  },
+  {
+    file: 'pricing.ts',
     exportPath: 'SUBSCRIPTION_TIERS[0].features[5]',
     text: 'Local AI inference (open-model runtimes)',
     evidence: [OPEN_WEIGHT],
@@ -130,6 +169,49 @@ export const claimsPart2: readonly ClaimEntry[] = [
     exportPath: 'SUBSCRIPTION_TIERS[1].features[0]',
     text: 'Admin collections for offers and pages you ship (not a Contents/Videos CMS SKU)',
     evidence: [COLLECTIONS],
+  },
+  {
+    file: 'pricing.ts',
+    exportPath: 'SUBSCRIPTION_TIERS[1].features[1]',
+    proofGrade: 'behavior',
+    text: '1 root domain (unlimited subdomains & pages)',
+    evidence: [
+      {
+        kind: 'test',
+        ref: 'packages/contracts/src/__tests__/plan-limits.test.ts#enforces distinct Pro root domains',
+        note: 'Pro rejects a second root domain and allows subdomains of the first',
+      },
+      {
+        kind: 'test',
+        ref: 'apps/server/src/middleware/__tests__/resource-limits.test.ts#rejects a second root domain on Pro',
+        note: 'server rejects another root domain and allows another subdomain on Pro',
+      },
+      {
+        kind: 'test',
+        ref: 'apps/server/src/middleware/__tests__/resource-limits.test.ts#uses the hosted account entitlement, including legacy stored caps',
+        note: 'Pro can publish beyond 10 pages',
+      },
+      {
+        kind: 'test',
+        ref: 'apps/server/src/routes/__tests__/pricing-accuracy.test.ts#tier feature text mentions correct domain and team seat limits',
+        note: 'Pro and Max have 1 root domain with unlimited subdomains and pages',
+      },
+      {
+        kind: 'code',
+        ref: 'packages/contracts/src/plan-limits.ts',
+        note: 'PLAN_LIMITS.pro: 1 root domain, unlimited subdomains and published pages',
+      },
+      {
+        kind: 'code',
+        ref: 'packages/auth/src/server/content-plan-limits.ts',
+        note: 'assertSiteWithinPlan and assertPageWithinPlan enforce the resolved plan on content writes',
+      },
+      {
+        kind: 'code',
+        ref: 'apps/server/src/lib/content-plan-limits.ts',
+        note: 'server adapter returns 403 when a content write exceeds the plan',
+      },
+    ],
   },
   {
     file: 'pricing.ts',
@@ -166,6 +248,44 @@ export const claimsPart2: readonly ClaimEntry[] = [
     exportPath: 'SUBSCRIPTION_TIERS[2].description',
     text: 'Unattended inference and higher limits.',
     evidence: [PROVIDERS, OPEN_WEIGHT],
+  },
+  {
+    file: 'pricing.ts',
+    exportPath: 'SUBSCRIPTION_TIERS[2].features[1]',
+    proofGrade: 'behavior',
+    text: '1 root domain (unlimited subdomains & pages)',
+    evidence: [
+      {
+        kind: 'test',
+        ref: 'apps/server/src/routes/__tests__/pricing-accuracy.test.ts#tier feature text mentions correct domain and team seat limits',
+        note: 'Pro and Max have 1 root domain with unlimited subdomains and pages',
+      },
+      {
+        kind: 'test',
+        ref: 'apps/server/src/lib/__tests__/tier-limits-perpetual.test.ts#hosted Max uses the Pro domain model',
+        note: 'Max has 1 root domain with unlimited subdomains and pages',
+      },
+      {
+        kind: 'test',
+        ref: 'packages/contracts/src/__tests__/plan-limits.test.ts#upgrades legacy license caps to the current plan',
+        note: 'Max maps to the current Pro limits',
+      },
+      {
+        kind: 'code',
+        ref: 'packages/contracts/src/plan-limits.ts',
+        note: 'PLAN_LIMITS.max: 1 root domain, unlimited subdomains and published pages',
+      },
+      {
+        kind: 'code',
+        ref: 'packages/auth/src/server/content-plan-limits.ts',
+        note: 'assertSiteWithinPlan and assertPageWithinPlan enforce the resolved plan on content writes',
+      },
+      {
+        kind: 'code',
+        ref: 'apps/server/src/lib/content-plan-limits.ts',
+        note: 'server adapter returns 403 when a content write exceeds the plan',
+      },
+    ],
   },
   {
     file: 'pricing.ts',
@@ -221,6 +341,44 @@ export const claimsPart2: readonly ClaimEntry[] = [
   },
   {
     file: 'pricing.ts',
+    exportPath: 'SUBSCRIPTION_TIERS[3].features[1]',
+    proofGrade: 'behavior',
+    text: 'Multi-domain (unlimited subdomains & pages)',
+    evidence: [
+      {
+        kind: 'test',
+        ref: 'apps/server/src/middleware/__tests__/resource-limits.test.ts#skips limit check for enterprise (Infinity)',
+        note: 'server imposes no domain limit on Enterprise',
+      },
+      {
+        kind: 'test',
+        ref: 'packages/contracts/src/__tests__/plan-limits.test.ts#upgrades legacy license caps to the current plan',
+        note: 'Enterprise licenses resolve to the Enterprise plan limits',
+      },
+      {
+        kind: 'test',
+        ref: 'packages/contracts/src/__tests__/pricing.test.ts#enterprise perpetual omits maxSites (unlimited)',
+        note: 'Enterprise perpetual licenses have no site cap',
+      },
+      {
+        kind: 'code',
+        ref: 'packages/contracts/src/plan-limits.ts',
+        note: 'PLAN_LIMITS.enterprise: unlimited root domains, subdomains and published pages',
+      },
+      {
+        kind: 'code',
+        ref: 'packages/auth/src/server/content-plan-limits.ts',
+        note: 'assertSiteWithinPlan and assertPageWithinPlan enforce the resolved plan on content writes',
+      },
+      {
+        kind: 'code',
+        ref: 'apps/server/src/lib/content-plan-limits.ts',
+        note: 'server adapter returns 403 when a content write exceeds the plan',
+      },
+    ],
+  },
+  {
+    file: 'pricing.ts',
     exportPath: 'SUBSCRIPTION_TIERS[3].features[3]',
     text: 'Session-based auth + OAuth',
     evidence: [AUTH_SESSIONS],
@@ -240,19 +398,25 @@ export const claimsPart2: readonly ClaimEntry[] = [
   {
     file: 'pricing.ts',
     exportPath: 'PUBLIC_PERPETUAL_TIERS[0].description',
-    text: 'Pro features, forever. No subscription required.',
+    text: 'One-time, self-hosted license for your domain: built and licensed for your domain, yours to keep.',
     evidence: [PERPETUAL],
   },
   {
     file: 'pricing.ts',
-    exportPath: 'PUBLIC_PERPETUAL_TIERS[0].renewal',
-    text: '$149/yr for continued support',
-    evidence: [PERPETUAL, PRICING_FALLBACKS],
+    exportPath: 'PUBLIC_PERPETUAL_TIERS[0].features[0]',
+    text: 'Includes Pro and Max on one licensed domain',
+    evidence: [PERPETUAL],
+  },
+  {
+    file: 'pricing.ts',
+    exportPath: 'PUBLIC_PERPETUAL_TIERS[0].features[1]',
+    text: 'Up to 15 sites, 100 users, and 50,000 agent tasks a month',
+    evidence: [PERPETUAL],
   },
   {
     file: 'pricing.ts',
     exportPath: 'PUBLIC_PERPETUAL_TIERS[0].features[2]',
-    text: '1 year email support included',
+    text: 'The first year of updates and email support is included',
     evidence: [PERPETUAL, PAID_SUPPORT_POLICY_CONTENT],
   },
   {
@@ -260,12 +424,6 @@ export const claimsPart2: readonly ClaimEntry[] = [
     exportPath: 'PUBLIC_PERPETUAL_TIERS[0].features[3]',
     text: PAID_SUPPORT_POLICY.emailResponse,
     evidence: [PAID_SUPPORT_POLICY_CONTENT, PAID_SUPPORT_POLICY_RENDERED_TEST, SLA_PAGE],
-  },
-  {
-    file: 'pricing.ts',
-    exportPath: 'PUBLIC_PERPETUAL_TIERS[0].features[4]',
-    text: 'All Pro updates released during support period',
-    evidence: [COMMERCIAL_POLICY],
   },
 
   {
@@ -308,14 +466,8 @@ export const claimsPart2: readonly ClaimEntry[] = [
   },
   {
     file: 'pricing-faq.ts',
-    exportPath: 'PRICING_FAQS[3].question',
-    text: 'What are perpetual licenses?',
-    evidence: [PERPETUAL],
-  },
-  {
-    file: 'pricing-faq.ts',
     exportPath: 'PRICING_FAQS[3].answer',
-    text: 'A perpetual license is a one-time purchase that gives you a license key for the corresponding tier, forever, with no monthly subscription required. Support and updates are included for 1 year; after that, renew your support contract or keep using the version you have. This page sells Pro Perpetual as a license. Studio SKUs live on revealuistudio.com.',
+    text: 'RevealUI Owner Edition, $1,900 one-time. One-time, self-hosted license for your domain: built and licensed for your domain, yours to keep. Includes Pro and Max on one licensed domain, up to 15 sites, 100 users and 50,000 agent tasks a month. The first year of updates and email support is included, then $380/yr to renew.',
     evidence: [PERPETUAL, COMMERCIAL_POLICY],
   },
   {
@@ -384,7 +536,55 @@ export const claimsPart2: readonly ClaimEntry[] = [
   },
   {
     file: 'pricing-faq.ts',
+    exportPath: 'PRICING_FAQS[9].question',
+    text: 'Where does Owner Edition run, and who controls it?',
+    evidence: [PERPETUAL, SELF_HOST],
+  },
+  {
+    file: 'pricing-faq.ts',
     exportPath: 'PRICING_FAQS[9].answer',
+    text: 'You run RevealUI on your own infrastructure, on your own domain. Owner Edition is a one-time, self-hosted license for your domain, yours to keep. For model access, you can use subscription model access, a budget-capped API, or local self-hosted inference. If you are not sure what your setup needs, a Consultation is the place to scope it: a paid session of 1 to 8 hours, on a video call, to scope your work. Booking: https://revealuistudio.com/consultation/book',
+    evidence: [PERPETUAL, SELF_HOST, COMMERCIAL_POLICY],
+  },
+  {
+    file: 'pricing-faq.ts',
+    exportPath: 'PRICING_FAQS[10].question',
+    text: 'How is Owner Edition different from a Studio Pilot or Launch?',
+    evidence: [PERPETUAL, COMMERCIAL_POLICY],
+  },
+  {
+    file: 'pricing-faq.ts',
+    exportPath: 'PRICING_FAQS[10].answer',
+    text: 'Owner Edition is the software license. A Pilot and a Launch are Studio services that set RevealUI up for you. A Pilot sets up RevealUI on one domain, with 1 Adapter, and you can add Owner Edition at Pilot checkout. A Launch sets it up on one domain with up to 3 Adapters and includes Owner Edition for your domain, with the first year of updates and support. Studio details: https://revealuistudio.com',
+    evidence: [PERPETUAL, COMMERCIAL_POLICY],
+  },
+  {
+    file: 'pricing-faq.ts',
+    exportPath: 'PRICING_FAQS[11].question',
+    text: 'What is the refund policy for Owner Edition?',
+    evidence: [LEGAL_REFUND_CONTENT],
+  },
+  {
+    file: 'pricing-faq.ts',
+    exportPath: 'PRICING_FAQS[11].answer',
+    text: 'You may request a full refund within 14 days of purchase, for any reason, no questions asked. Refunds are processed within 5 business days. Your license key is revoked once the refund is issued. After the 14-day window, refunds are available only for documented product defects, at our discretion.',
+    evidence: [LEGAL_REFUND_CONTENT],
+  },
+  {
+    file: 'pricing-faq.ts',
+    exportPath: 'PRICING_FAQS[12].question',
+    text: 'Can I upgrade from Pro or Max to Owner Edition?',
+    evidence: [PERPETUAL, BILLING],
+  },
+  {
+    file: 'pricing-faq.ts',
+    exportPath: 'PRICING_FAQS[12].answer',
+    text: 'Yes. If you have a Pro or Max subscription and upgrade to Owner Edition, your unused Pro or Max subscription time is prorated and credited toward Owner Edition.',
+    evidence: [PERPETUAL, BILLING, COMMERCIAL_POLICY],
+  },
+  {
+    file: 'pricing-faq.ts',
+    exportPath: 'PRICING_FAQS[13].answer',
     text: 'RevealUI Studio ships RevealFleet. RevealUI is the lead product and the buyable runtime on this site. RevealFleet sits with the tools you already use: payments, database, hosting, git, calendar, mail, and a BYO model. The catalog is Free, Pro at $49/mo or $470/yr, Max at $99/mo or $950/yr, and Owner Edition at $1,900 one-time, then $380/yr renewal. Enterprise is by inquiry. RevVault is encrypted secret management inside Pro. It is not a separate paid SKU.',
     evidence: [
       REPO,

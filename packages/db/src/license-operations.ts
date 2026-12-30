@@ -7,6 +7,8 @@ export const LicenseOperationGrantSchema = z.strictObject({
   domains: z.array(z.string()).nullable(),
   maxSites: z.number().int().positive().nullable(),
   maxUsers: z.number().int().positive().nullable(),
+  extraRootDomains: z.number().int().nonnegative().max(10_000).optional(),
+  plan: z.enum(['pilot', 'launch']).optional(),
   perpetual: z.boolean(),
   expiresInSeconds: z.number().int().positive().nullable(),
 });
@@ -53,11 +55,17 @@ export const LicenseOperationDescriptorSchema = z
       JSON.stringify(descriptor.effectiveGrant.domains) !==
         JSON.stringify(descriptor.grant.domains) ||
       descriptor.effectiveGrant.maxUsers !== descriptor.grant.maxUsers ||
+      descriptor.effectiveGrant.extraRootDomains !== descriptor.grant.extraRootDomains ||
+      descriptor.effectiveGrant.plan !== descriptor.grant.plan ||
       (descriptor.grant.maxSites !== null
         ? descriptor.effectiveGrant.maxSites !== descriptor.grant.maxSites
         : !descriptor.grant.perpetual || descriptor.grant.tier === 'enterprise'
           ? descriptor.effectiveGrant.maxSites !== null
-          : descriptor.effectiveGrant.maxSites === null)
+          : descriptor.grant.tier === 'pro'
+            ? // Current Owner Edition mints omit caps (null). Stored operations
+              // from before this change carry the former default cap.
+              false
+            : descriptor.effectiveGrant.maxSites === null)
     ) {
       ctx.addIssue({ code: 'custom', message: 'Incoherent license operation descriptor' });
     }

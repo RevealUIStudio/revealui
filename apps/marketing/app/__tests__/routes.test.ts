@@ -5,6 +5,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
+import { ROUTE_META } from '../content/route-meta';
 import { NotFoundPage } from '../routes/NotFoundPage';
 
 // Keep route registration and destination calculation real without leaving jsdom.
@@ -219,7 +220,8 @@ describe('marketing route registry', () => {
     const appSource = readFileSync(path.resolve(process.cwd(), 'app/App.tsx'), 'utf8');
     expect(appSource.includes("path: '/templates'")).toBe(true);
     expect(appSource.includes('TemplatesPage')).toBe(true);
-    expect(appSource.includes("title: 'Templates | RevealUI'")).toBe(true);
+    expect(appSource.includes("meta: ROUTE_META['/templates']")).toBe(true);
+    expect(ROUTE_META['/templates'].title).toBe('Templates | RevealUI');
   });
 
   it('redirects /services off leftover storefronts and keeps /products as licenses', () => {

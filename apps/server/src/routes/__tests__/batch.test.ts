@@ -374,26 +374,27 @@ describe('hosted batch platform authority', () => {
     expect(response.status).toBe(403);
     expect(mockPostQueries.updatePost).not.toHaveBeenCalled();
   });
-  it.each(['create', 'update', 'delete'])(
-    'denies raw tenant admin at batch %s before any mutation',
-    async (operation) => {
-      const response = await buildApp(adminUser).request(`/batch/${operation}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          collection: 'pages',
-          items:
-            operation === 'delete'
-              ? [{ id: 'foreign' }]
-              : [{ id: 'foreign', title: 'Forged', slug: 'forged', siteId: 'foreign' }],
-        }),
-      });
-      expect(response.status).toBe(403);
-      expect(mockPageQueries.createPage).not.toHaveBeenCalled();
-      expect(mockPageQueries.updatePage).not.toHaveBeenCalled();
-      expect(mockPageQueries.deletePage).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    'create',
+    'update',
+    'delete',
+  ])('denies raw tenant admin at batch %s before any mutation', async (operation) => {
+    const response = await buildApp(adminUser).request(`/batch/${operation}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        collection: 'pages',
+        items:
+          operation === 'delete'
+            ? [{ id: 'foreign' }]
+            : [{ id: 'foreign', title: 'Forged', slug: 'forged', siteId: 'foreign' }],
+      }),
+    });
+    expect(response.status).toBe(403);
+    expect(mockPageQueries.createPage).not.toHaveBeenCalled();
+    expect(mockPageQueries.updatePage).not.toHaveBeenCalled();
+    expect(mockPageQueries.deletePage).not.toHaveBeenCalled();
+  });
   it('allows the verified operator through the same maintained gate', async () => {
     mockPageQueries.deletePage.mockResolvedValue({ id: 'page-1' });
     const response = await buildApp({

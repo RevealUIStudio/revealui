@@ -39,12 +39,16 @@ describe('isUsOriginInferenceSnap', () => {
     expect(isUsOriginInferenceSnap('  Gemma4  ')).toBe(true);
   });
 
-  it.each(['deepseek-r1', 'qwen-vl', 'qwen3', 'qwen3-coder', 'qwen3-6', 'glm-4-7-flash'])(
-    'rejects %s',
-    (id) => {
-      expect(isUsOriginInferenceSnap(id)).toBe(false);
-    },
-  );
+  it.each([
+    'deepseek-r1',
+    'qwen-vl',
+    'qwen3',
+    'qwen3-coder',
+    'qwen3-6',
+    'glm-4-7-flash',
+  ])('rejects %s', (id) => {
+    expect(isUsOriginInferenceSnap(id)).toBe(false);
+  });
 
   it('allows Canonical engine model ids under an allowlisted snap prefix', () => {
     expect(isUsOriginInferenceSnap('nemotron-3-nano-30b-a3b-q4-k-m')).toBe(true);

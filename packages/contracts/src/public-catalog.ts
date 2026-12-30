@@ -99,8 +99,8 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
     description: 'Build with the free core on your infrastructure.',
     features: [
       'Admin collections for offers and pages you ship (not a Contents/Videos CMS SKU)',
-      '1 site',
-      'Up to 3 users/editors',
+      '1 root domain + 2 subdomains (up to 10 pages)',
+      'Unlimited team seats',
       'Session-based auth',
       'Basic real-time sync',
       'Local AI inference (open-model runtimes)',
@@ -117,8 +117,8 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
     description: 'Add agent features and higher limits to your runtime.',
     features: [
       'Admin collections for offers and pages you ship (not a Contents/Videos CMS SKU)',
-      'Up to 5 sites',
-      'Up to 25 users/editors',
+      '1 root domain (unlimited subdomains & pages)',
+      'Unlimited team seats',
       'Session-based auth',
       'AI agents (local + cloud via RevealUI harness)',
       'Full AI memory (working + episodic + vector)',
@@ -143,8 +143,8 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
     description: 'Unattended inference and higher limits.',
     features: [
       'Everything in Pro',
-      'Up to 15 sites',
-      'Up to 100 users/editors',
+      '1 root domain (unlimited subdomains & pages)',
+      'Unlimited team seats',
       'Unattended inference (open-model inference configuration)',
       '50,000 agent tasks/month included',
       'Community support',
@@ -160,8 +160,8 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
     description: 'Discuss licensing for larger deployments and your requirements.',
     features: [
       'Everything in Max',
-      'Unlimited sites',
-      'Unlimited users/editors',
+      'Multi-domain (unlimited subdomains & pages)',
+      'Unlimited team seats',
       'Session-based auth + OAuth',
       'Supported open-model configurations',
       'Unlimited agent tasks',
@@ -214,21 +214,21 @@ export const PROOF_SPRINT_SERVICE_ID = 'proof-sprint' as const;
 export const LAUNCH_PACKAGE_PRICE = '$14,500' as const;
 
 /**
- * Pro Perpetual stays $1,499 one-time (2026-08-31 lock). Yearly Pro is now
- * $399/yr (~3.75 years to match). Leave the perpetual price; do not invent
- * a new one to close the gap.
+ * RevealUI Owner Edition is $1,900 one-time with $380/yr renewal (Dec 1, 2026 lock).
+ * Replaces retired Pro Perpetual ($1,499).
  */
-export const PRO_PERPETUAL_PRICE = '$1,499' as const;
+export const OWNER_EDITION_PRICE = '$1,900' as const;
+export const OWNER_EDITION_RENEWAL = '$380/yr' as const;
 
 export function perpetualLicenseSignupPath(sku: 'pro'): string {
   return `https://admin.revealui.com/signup?license=${sku}`;
 }
 
 /**
- * Public catalog perpetual names for GET /api/pricing and /pricing.
- * Pro Perpetual is the only public license buy.
+ * Public catalog one-time license names for GET /api/pricing and /pricing.
+ * RevealUI Owner Edition is the only public one-time license buy.
  */
-export const PUBLIC_PERPETUAL_NAMES = ['Pro Perpetual'] as const;
+export const PUBLIC_PERPETUAL_NAMES = ['RevealUI Owner Edition'] as const;
 
 export function isPublicPerpetualCatalogName(name: string): boolean {
   return (PUBLIC_PERPETUAL_NAMES as readonly string[]).includes(name);
@@ -249,18 +249,18 @@ export {
 /** Standalone public perpetual catalog. Do not derive this from leftover SKUs. */
 export const PUBLIC_PERPETUAL_TIERS: PerpetualTier[] = [
   {
-    name: 'Pro Perpetual',
-    description: 'Pro features, forever. No subscription required.',
+    name: 'RevealUI Owner Edition',
+    description:
+      'One-time, self-hosted license for your domain: built and licensed for your domain, yours to keep.',
     features: [
-      'All Pro tier features',
-      'License key never expires',
-      '1 year email support included',
+      'Includes Pro and Max on one licensed domain',
+      'Up to 15 sites, 100 users, and 50,000 agent tasks a month',
+      'The first year of updates and email support is included',
       PAID_TIER_SUPPORT,
-      'All Pro updates released during support period',
     ],
-    renewal: '$149/yr for continued support',
-    cta: 'Buy Pro Perpetual',
-    ctaHref: perpetualLicenseSignupPath('pro'),
+    renewal: '$380/yr to renew',
+    cta: 'Contact sales',
+    ctaHref: ENTERPRISE_SALES_HREF,
     comingSoon: false,
   },
 ];

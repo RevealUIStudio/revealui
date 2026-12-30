@@ -64,20 +64,20 @@ afterAll(async () => {
 });
 
 describe('canonical typed page bridge authorization', () => {
-  it.each([undefined, 'other'])(
-    'denies private lists and IDs for %s despite forged shell roles',
-    async (actor) => {
-      const storage = createTypedCollectionStorage();
-      const request = actor ? req(actor) : undefined;
-      expect(await storage?.findByID?.(collection, { id: 'published', req: request })).toBeNull();
-      const list = await storage?.find?.(collection, {
-        req: request,
-        where: { siteId: { equals: 'private' } },
-      });
-      expect(list?.docs).toEqual([]);
-      expect(list?.totalDocs).toBe(0);
-    },
-  );
+  it.each([
+    undefined,
+    'other',
+  ])('denies private lists and IDs for %s despite forged shell roles', async (actor) => {
+    const storage = createTypedCollectionStorage();
+    const request = actor ? req(actor) : undefined;
+    expect(await storage?.findByID?.(collection, { id: 'published', req: request })).toBeNull();
+    const list = await storage?.find?.(collection, {
+      req: request,
+      where: { siteId: { equals: 'private' } },
+    });
+    expect(list?.docs).toEqual([]);
+    expect(list?.totalDocs).toBe(0);
+  });
   it('scopes viewer lists, direct IDs and writes to their actual membership', async () => {
     const storage = createTypedCollectionStorage();
     expect(

@@ -28,7 +28,7 @@
     "@revealui/db": "workspace:*",
     "@revealui/resilience": "workspace:*",
     "lru-cache": "^11.5.1",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "catalog:",
@@ -39,10 +39,10 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "typescript": "catalog:",
-    "vitest": "^4.1.11"
+    "vitest": "^5.1.0"
   },
   "engines": {
-    "node": ">=24.13.0"
+    "node": ">=26.15.1"
   },
   "exports": {
     ".": {
@@ -159,6 +159,11 @@
       "types": "./dist/llm/providers/openai-compat.d.ts",
       "import": "./dist/llm/providers/openai-compat.js",
       "default": "./dist/llm/providers/openai-compat.js"
+    },
+    "./llm/providers/us-origin-snaps": {
+      "types": "./dist/llm/providers/us-origin-snaps.d.ts",
+      "import": "./dist/llm/providers/us-origin-snaps.js",
+      "default": "./dist/llm/providers/us-origin-snaps.js"
     },
     "./llm/response-cache": {
       "types": "./dist/llm/response-cache.d.ts",

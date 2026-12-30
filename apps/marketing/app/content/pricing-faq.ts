@@ -27,9 +27,9 @@ export const PRICING_FAQS: readonly FaqItem[] = [
       'Every paid subscription includes a monthly task allowance: 10,000 tasks on Pro, 50,000 on Max, unlimited on Enterprise. Metered overage billing ships later; nothing is charged beyond the allowance today.',
   },
   {
-    question: 'What are perpetual licenses?',
+    question: 'What is Owner Edition?',
     answer:
-      'A perpetual license is a one-time purchase that gives you a license key for the corresponding tier, forever, with no monthly subscription required. Support and updates are included for 1 year; after that, renew your support contract or keep using the version you have. This page sells Pro Perpetual as a license. Studio SKUs live on revealuistudio.com.',
+      'RevealUI Owner Edition, $1,900 one-time. One-time, self-hosted license for your domain: built and licensed for your domain, yours to keep. Includes Pro and Max on one licensed domain, up to 15 sites, 100 users and 50,000 agent tasks a month. The first year of updates and email support is included, then $380/yr to renew.',
   },
   {
     question: 'Can I upgrade or downgrade my plan?',
@@ -52,6 +52,26 @@ export const PRICING_FAQS: readonly FaqItem[] = [
   {
     question: 'How do I buy Enterprise?',
     answer: `Enterprise is a license. Contact ${SITE.emails.support} to inquire. See /support-terms for support terms.`,
+  },
+  {
+    question: 'Where does Owner Edition run, and who controls it?',
+    answer:
+      'You run RevealUI on your own infrastructure, on your own domain. Owner Edition is a one-time, self-hosted license for your domain, yours to keep. For model access, you can use subscription model access, a budget-capped API, or local self-hosted inference. If you are not sure what your setup needs, a Consultation is the place to scope it: a paid session of 1 to 8 hours, on a video call, to scope your work. Booking: https://revealuistudio.com/consultation/book',
+  },
+  {
+    question: 'How is Owner Edition different from a Studio Pilot or Launch?',
+    answer:
+      'Owner Edition is the software license. A Pilot and a Launch are Studio services that set RevealUI up for you. A Pilot sets up RevealUI on one domain, with 1 Adapter, and you can add Owner Edition at Pilot checkout. A Launch sets it up on one domain with up to 3 Adapters and includes Owner Edition for your domain, with the first year of updates and support. Studio details: https://revealuistudio.com',
+  },
+  {
+    question: 'What is the refund policy for Owner Edition?',
+    answer:
+      'You may request a full refund within 14 days of purchase, for any reason, no questions asked. Refunds are processed within 5 business days. Your license key is revoked once the refund is issued. After the 14-day window, refunds are available only for documented product defects, at our discretion.',
+  },
+  {
+    question: 'Can I upgrade from Pro or Max to Owner Edition?',
+    answer:
+      'Yes. If you have a Pro or Max subscription and upgrade to Owner Edition, your unused Pro or Max subscription time is prorated and credited toward Owner Edition.',
   },
   {
     question: 'What is RevealFleet?',

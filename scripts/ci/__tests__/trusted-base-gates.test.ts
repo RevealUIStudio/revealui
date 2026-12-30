@@ -38,6 +38,10 @@ describe('gate scripts execute from the base commit', () => {
       ['.github/workflows/security.yml', 'name: Dependency Review'],
       ['.github/workflows/no-submodules.yml', 'name: Submodule Audit'],
       ['.github/workflows/check-client-leaks.yml', 'name: Client / prospect name leak scan'],
+      [
+        '.github/workflows/check-client-leaks-publisher.yml',
+        '--name "Client / prospect name leak scan"',
+      ],
       ['.github/workflows/security-review-gate.yml', '--name "Security review gate"'],
       ['.github/workflows/docker.yml', 'name: Docker images'],
       ['.github/workflows/backflow-merge-method-guard.yml', 'name: Backflow merge-commit policy'],
@@ -206,7 +210,7 @@ describe('gate scripts execute from the base commit', () => {
     const token = ['GH_TOKEN: $', '{{ secrets.GITHUB_TOKEN }}'].join('');
     expect(judge).toContain(workflowRef);
     expect(judge.includes(recordedBase)).toBe(false);
-    expect(judge).toContain('actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0');
+    expect(judge).toContain('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1');
     expect(judge).toContain(token);
     expect(judge.includes(headRef)).toBe(false);
     expect(judge.includes(runHeadRef)).toBe(false);

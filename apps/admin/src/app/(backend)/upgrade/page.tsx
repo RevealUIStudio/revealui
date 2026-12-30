@@ -163,7 +163,9 @@ export default function UpgradePage() {
             <tbody>
               {/* Limits */}
               <tr className="border-b dark:border-zinc-800">
-                <td className="py-3 px-4 font-medium text-zinc-700 dark:text-zinc-300">Sites</td>
+                <td className="py-3 px-4 font-medium text-zinc-700 dark:text-zinc-300">
+                  Root domains
+                </td>
                 {SUBSCRIPTION_TIERS.map((t) => {
                   const limits = TIER_LIMITS[t.id];
                   return (
@@ -171,28 +173,80 @@ export default function UpgradePage() {
                       key={t.id}
                       className="py-3 px-4 text-center text-zinc-600 dark:text-zinc-400"
                     >
-                      {limits.sites === null ? 'Unlimited' : limits.sites}
-                    </td>
-                  );
-                })}
-              </tr>
-              <tr className="border-b dark:border-zinc-800">
-                <td className="py-3 px-4 font-medium text-zinc-700 dark:text-zinc-300">Users</td>
-                {SUBSCRIPTION_TIERS.map((t) => {
-                  const limits = TIER_LIMITS[t.id];
-                  return (
-                    <td
-                      key={t.id}
-                      className="py-3 px-4 text-center text-zinc-600 dark:text-zinc-400"
-                    >
-                      {limits.users === null ? 'Unlimited' : limits.users}
+                      {limits.rootDomains === null ? 'Unlimited' : limits.rootDomains}
                     </td>
                   );
                 })}
               </tr>
               <tr className="border-b dark:border-zinc-800">
                 <td className="py-3 px-4 font-medium text-zinc-700 dark:text-zinc-300">
-                  Agent Tasks/mo
+                  Subdomains
+                </td>
+                {SUBSCRIPTION_TIERS.map((t) => {
+                  const limits = TIER_LIMITS[t.id];
+                  return (
+                    <td
+                      key={t.id}
+                      className="py-3 px-4 text-center text-zinc-600 dark:text-zinc-400"
+                    >
+                      {limits.subdomains === null ? 'Unlimited' : limits.subdomains}
+                    </td>
+                  );
+                })}
+              </tr>
+              <tr className="border-b dark:border-zinc-800">
+                <td className="py-3 px-4 font-medium text-zinc-700 dark:text-zinc-300">
+                  Published pages
+                </td>
+                {SUBSCRIPTION_TIERS.map((t) => {
+                  const limits = TIER_LIMITS[t.id];
+                  return (
+                    <td
+                      key={t.id}
+                      className="py-3 px-4 text-center text-zinc-600 dark:text-zinc-400"
+                    >
+                      {limits.pages === null ? 'Unlimited' : limits.pages}
+                    </td>
+                  );
+                })}
+              </tr>
+              <tr className="border-b dark:border-zinc-800">
+                <td className="py-3 px-4 font-medium text-zinc-700 dark:text-zinc-300">
+                  Team seats
+                </td>
+                {SUBSCRIPTION_TIERS.map((t) => {
+                  const limits = TIER_LIMITS[t.id];
+                  return (
+                    <td
+                      key={t.id}
+                      className="py-3 px-4 text-center text-zinc-600 dark:text-zinc-400"
+                    >
+                      {limits.teamSeats === null ? 'Unlimited' : limits.teamSeats}
+                    </td>
+                  );
+                })}
+              </tr>
+              <tr className="border-b dark:border-zinc-800">
+                <td className="py-3 px-4 font-medium text-zinc-700 dark:text-zinc-300">
+                  Self-hosted agent tasks
+                </td>
+                {SUBSCRIPTION_TIERS.map((t) => {
+                  const limits = TIER_LIMITS[t.id];
+                  return (
+                    <td
+                      key={t.id}
+                      className="py-3 px-4 text-center text-zinc-600 dark:text-zinc-400"
+                    >
+                      {limits.selfHostedAgentTasks === null
+                        ? 'Unlimited'
+                        : limits.selfHostedAgentTasks}
+                    </td>
+                  );
+                })}
+              </tr>
+              <tr className="border-b dark:border-zinc-800">
+                <td className="py-3 px-4 font-medium text-zinc-700 dark:text-zinc-300">
+                  Hosted Agent Tasks/mo
                 </td>
                 {SUBSCRIPTION_TIERS.map((t) => {
                   const limits = TIER_LIMITS[t.id];

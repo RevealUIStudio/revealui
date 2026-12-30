@@ -1055,6 +1055,110 @@ export const CrdtOperationsInsertContract = createContract({
 })
 
 // =============================================================================
+// CrmActivities Contracts
+// =============================================================================
+
+/**
+ * Contract for crmActivities row (Select)
+ * Database table: crm_activities
+ */
+export const CrmActivitiesRowContract = createContract({
+  name: 'CrmActivitiesRow',
+  version: '1',
+  description: 'Database row contract for crm_activities table',
+  schema: Schemas.CrmActivitiesSelectSchema,
+})
+
+/**
+ * Contract for crmActivities insert
+ * Database table: crm_activities
+ */
+export const CrmActivitiesInsertContract = createContract({
+  name: 'CrmActivitiesInsert',
+  version: '1',
+  description: 'Database insert contract for crm_activities table',
+  schema: Schemas.CrmActivitiesInsertSchema,
+})
+
+// =============================================================================
+// CrmContacts Contracts
+// =============================================================================
+
+/**
+ * Contract for crmContacts row (Select)
+ * Database table: crm_contacts
+ */
+export const CrmContactsRowContract = createContract({
+  name: 'CrmContactsRow',
+  version: '1',
+  description: 'Database row contract for crm_contacts table',
+  schema: Schemas.CrmContactsSelectSchema,
+})
+
+/**
+ * Contract for crmContacts insert
+ * Database table: crm_contacts
+ */
+export const CrmContactsInsertContract = createContract({
+  name: 'CrmContactsInsert',
+  version: '1',
+  description: 'Database insert contract for crm_contacts table',
+  schema: Schemas.CrmContactsInsertSchema,
+})
+
+// =============================================================================
+// CrmDeals Contracts
+// =============================================================================
+
+/**
+ * Contract for crmDeals row (Select)
+ * Database table: crm_deals
+ */
+export const CrmDealsRowContract = createContract({
+  name: 'CrmDealsRow',
+  version: '1',
+  description: 'Database row contract for crm_deals table',
+  schema: Schemas.CrmDealsSelectSchema,
+})
+
+/**
+ * Contract for crmDeals insert
+ * Database table: crm_deals
+ */
+export const CrmDealsInsertContract = createContract({
+  name: 'CrmDealsInsert',
+  version: '1',
+  description: 'Database insert contract for crm_deals table',
+  schema: Schemas.CrmDealsInsertSchema,
+})
+
+// =============================================================================
+// CrmOrganizations Contracts
+// =============================================================================
+
+/**
+ * Contract for crmOrganizations row (Select)
+ * Database table: crm_organizations
+ */
+export const CrmOrganizationsRowContract = createContract({
+  name: 'CrmOrganizationsRow',
+  version: '1',
+  description: 'Database row contract for crm_organizations table',
+  schema: Schemas.CrmOrganizationsSelectSchema,
+})
+
+/**
+ * Contract for crmOrganizations insert
+ * Database table: crm_organizations
+ */
+export const CrmOrganizationsInsertContract = createContract({
+  name: 'CrmOrganizationsInsert',
+  version: '1',
+  description: 'Database insert contract for crm_organizations table',
+  schema: Schemas.CrmOrganizationsInsertSchema,
+})
+
+// =============================================================================
 // EditSessionDocs Contracts
 // =============================================================================
 

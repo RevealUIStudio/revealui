@@ -1,3 +1,4 @@
+import { assertPageWithinPlan } from '@revealui/auth/content-plan-limits';
 import { getExplicitDeploymentMode } from '@revealui/core/deployment-mode';
 import type {
   RevealCollectionConfig,
@@ -7,7 +8,7 @@ import type {
   RevealPaginatedResult,
   RevealRequest,
 } from '@revealui/core/types';
-import { getRestClient } from '@revealui/db/client';
+import { getRestClient, type Database as PlanDatabase } from '@revealui/db/client';
 import {
   createPage,
   deletePage,
@@ -720,6 +721,7 @@ async function createTypedPage(
   };
 
   const db = getRestClient();
+  await assertPageWithinPlan(db as unknown as PlanDatabase, siteId, null, values.status);
   const row = await createPage(db, values);
   if (!row) {
     throw new Error('pages create failed: no row returned');
@@ -788,6 +790,13 @@ async function updateTypedPage(
     patch.publishedAt = toDateOrNull(data.publishedAt);
   }
 
+  await assertPageWithinPlan(
+    db as unknown as PlanDatabase,
+    existing.siteId,
+    id,
+    patch.status,
+    existing.status,
+  );
   const row = await updatePage(db, id, patch);
   if (!row) {
     throw new Error(`pages update: page not found: ${id}`);

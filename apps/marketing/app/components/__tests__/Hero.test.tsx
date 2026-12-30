@@ -48,8 +48,10 @@ describe('Hero (product homepage)', () => {
     renderHero();
     const proof = screen.getByText(HOME_HERO.subtitle.sentence2);
     expect(proof.className).toContain('text-body');
-    expect(proof.textContent ?? '').toContain('MIT-licensed core');
-    expect(proof.textContent ?? '').toContain('Add Pro');
+    expect(proof.textContent ?? '').toContain(
+      'Agent tool calls and tasks leave receipts you can check',
+    );
+    expect(proof.textContent ?? '').not.toContain('MCP');
     expect(proof.textContent ?? '').not.toContain('outcome validation');
     expect(proof.textContent ?? '').not.toContain('proof of work');
     expect(screen.getByText(HOME_HERO.subtitle.support)).toBeInTheDocument();
@@ -67,13 +69,13 @@ describe('Hero (product homepage)', () => {
 
   it('shows the docs link, GitHub, and the create-revealui command', () => {
     renderHero();
-    expect(screen.getByRole('link', { name: 'Read the docs' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Get started' })).toHaveAttribute(
       'href',
       HOME_HERO.cta.primary.href,
     );
-    expect(screen.getByRole('link', { name: 'Inspect the source' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Work with the Studio' })).toHaveAttribute(
       'href',
-      HOME_HERO.cta.secondary.href,
+      'https://revealuistudio.com',
     );
     expect(screen.getByText(HOME_GET_STARTED.cli.command[0] ?? 'npx')).toBeInTheDocument();
   });

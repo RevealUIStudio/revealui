@@ -4,7 +4,7 @@ import { apiClient } from '@revealui/core/admin/utils/apiClient';
 import { getClient } from '@revealui/db';
 import { logger } from '@revealui/utils/logger';
 import type { NextRequest } from 'next/server';
-import { checkAIFeatureGate } from '@/lib/middleware/ai-feature-gate';
+import { checkBuiltinAgentFeatureGate } from '@/lib/middleware/ai-feature-gate';
 import { rateLimit } from '@/lib/middleware/rate-limit';
 import {
   createApplicationErrorResponse,
@@ -187,7 +187,7 @@ export async function POST(request: NextRequest) {
       headers: { 'Content-Type': 'application/json' },
     });
   }
-  const aiGate = await checkAIFeatureGate(authSession.user.id);
+  const aiGate = await checkBuiltinAgentFeatureGate(authSession.user.id);
   if (aiGate) return aiGate;
 
   try {

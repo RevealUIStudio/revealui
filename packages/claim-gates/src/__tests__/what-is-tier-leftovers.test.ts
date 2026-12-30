@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { TIER_LIMITS } from '../../../../packages/contracts/src/pricing.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, '../../../../');
@@ -72,7 +73,7 @@ describe('WHAT_IS leftover public-copy pins (#528 claim-drift)', () => {
   it('does not pin Free to a public 1,000 agent-task quota in contracts', () => {
     const pricing = readRepo('packages/contracts/src/pricing.ts');
     expect(pricing.includes('free: { sites: 1, users: 3, agentTasks: 1_000')).toBe(false);
-    expect(pricing.includes('free: { sites: 1, users: 3, agentTasks: 0')).toBe(true);
+    expect(TIER_LIMITS.free.agentTasks).toBe(0);
   });
 
   it('does not sell RevKit or a Fleet kit on the public README catalog table', () => {

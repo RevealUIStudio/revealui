@@ -21,8 +21,9 @@
  * re-validates the token AND asserts it resolves to the bound user. A mismatch
  * is a 401 and terminates the session.
  *
- * Audit (I-5). Every tool call writes a hash-chained receipt via
- * `recordMcpToolAudit`. Mutating tools fail closed on an audit-write failure;
+ * Audit (I-5). Every tool call writes one receipt row via `recordMcpToolAudit`,
+ * signed independently with Ed25519 (no hash chain; see lib/mcp-audit.ts).
+ * Mutating tools fail closed on an audit-write failure;
  * reads degrade. Phase 1 exposes read tools only, but the fail-closed branch is
  * wired so Phase 2 writes inherit it.
  */

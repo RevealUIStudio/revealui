@@ -276,8 +276,6 @@ export const VALIDATOR_COMMANDS = [
   ['pnpm', 'exec', 'tsx', 'scripts/validate/marketing-deploy-lockstep.ts'],
   ['pnpm', 'exec', 'tsx', 'scripts/validate/rules-lockstep.ts'],
   ['pnpm', 'exec', 'tsx', 'scripts/validate/dockerfile-deps-lockstep.ts'],
-  ['pnpm', 'exec', 'vitest', 'run', 'scripts/validate/__tests__/railway-marketplace-template.test.ts'],
-  ['pnpm', 'exec', 'tsx', 'scripts/validate/railway-marketplace-template.ts'],
   ['pnpm', 'exec', 'tsx', 'scripts/validate/marketing-voice.ts'],
   ['pnpm', 'exec', 'tsx', 'scripts/validate/marketing-voice-prose-slots.ts'],
   ['pnpm', 'exec', 'tsx', 'scripts/validate/doc-currency.ts', '--mode=ci'],

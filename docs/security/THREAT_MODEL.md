@@ -78,7 +78,7 @@ Mitigations cite file paths. Where a mitigation is planned but not shipped, it i
 | Threat | Example | Mitigations |
 |--------|---------|-------------|
 | **Spoofing** | Forged Stripe webhook | Stripe webhook signature verification with `STRIPE_WEBHOOK_SECRET`; livemode guard on webhook events (revealui#789) |
-| **Tampering** | MITM on an outbound API call | TLS 1.2+ enforced on all outbound (Vercel function runtime, Node 24 defaults); HSTS on inbound |
+| **Tampering** | MITM on an outbound API call | TLS 1.2+ enforced on all outbound (Vercel function runtime, Node 26 defaults); HSTS on inbound |
 | **Repudiation** | Vendor denies receiving a request | All outbound calls go through `@revealui/services` with structured logging; Sentry captures errors (revealui#823, #787 GAP-S1) |
 | **Information Disclosure** | A secret leaks via logs or error traces | `pnpm audit:console` finds production console statements (warn); Gitleaks in pre-commit + CI; revvault paths logged, never values; `pnpm audit:any` tracks unsafe `any` types that could mask leaks |
 | **Denial of Service** | Upstream provider outage cascades | `@revealui/resilience` circuit breaker + retry + bulkhead; `@revealui/cache` ISR + edge cache; Stripe circuit breaker in `@revealui/services`; reconciliation crons with Sentry failure alerts (revealui#787 GAP-S2) |

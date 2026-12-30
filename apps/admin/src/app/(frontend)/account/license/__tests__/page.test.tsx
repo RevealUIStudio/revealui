@@ -149,14 +149,14 @@ describe('LicensePage activation instructions', () => {
 // in @revealui/contracts/pricing exactly (the price lookup keys off it).
 // Enterprise is Contact sales — same door as public pricing — not a Buy.
 describe('LicensePage perpetual purchase plans', () => {
-  it('renders Pro Perpetual as the only buyable leftover-admin SKU', async () => {
+  it('renders RevealUI Owner Edition as the only buyable one-time license', async () => {
     render(<LicensePage />);
 
     await waitFor(() => {
       expect(screen.getByText('test-license-jwt')).toBeDefined();
     });
 
-    expect(screen.getByText('Pro Perpetual')).toBeDefined();
+    expect(screen.getByText('RevealUI Owner Edition')).toBeDefined();
     expect(screen.queryByText('Agency Perpetual')).toBeNull();
     expect(screen.queryByText('Enterprise Perpetual')).toBeNull();
     expect(screen.queryByText('Max Perpetual')).toBeNull();
@@ -164,7 +164,7 @@ describe('LicensePage perpetual purchase plans', () => {
     expect(screen.queryByRole('button', { name: /Buy \$42/ })).toBeNull();
   });
 
-  it('names the SKU and auto-starts Pro Perpetual checkout from ?license=pro', async () => {
+  it('names the SKU and auto-starts Owner Edition checkout from ?license=pro', async () => {
     mockLicenseParam = 'pro';
     vi.mocked(apiFetch).mockResolvedValue({
       ok: true,
@@ -174,7 +174,7 @@ describe('LicensePage perpetual purchase plans', () => {
     render(<LicensePage />);
 
     await waitFor(() => {
-      expect(screen.getByText('Continuing Pro Perpetual checkout.')).toBeDefined();
+      expect(screen.getByText('Continuing RevealUI Owner Edition checkout.')).toBeDefined();
     });
     await waitFor(() => {
       expect(safeStripeRedirect).toHaveBeenCalledWith(
@@ -225,7 +225,7 @@ describe('LicensePage session miss', () => {
     render(<LicensePage />);
 
     await waitFor(() => {
-      expect(screen.getByText('Continuing Pro Perpetual checkout.')).toBeDefined();
+      expect(screen.getByText('Continuing RevealUI Owner Edition checkout.')).toBeDefined();
     });
     expect(mockPush).not.toHaveBeenCalled();
     expect(mockPush).not.toHaveBeenCalledWith('/login?redirect=/account/license');

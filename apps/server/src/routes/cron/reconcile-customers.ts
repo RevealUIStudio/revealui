@@ -39,6 +39,19 @@
  * user or subscription match still wins. Otherwise the scan records
  * `skipped-studio-consultation` and does not write an orphan alert.
  *
+ * Dry-run customers are stamped with metadata key `dry_run` set to an
+ * explicit dry-run value (`true`, `1`, `yes` or `dry_run`, compared after
+ * trimming and lowercasing). Any other value, including `false`, `False`,
+ * `0`, `no`, `off` and an empty string, still alerts. Those scans record
+ * `skipped-dry-run`
+ * and do not write an orphan alert. Neither skip updates or deletes an
+ * existing `customer.orphaned` row.
+ *
+ * Because a dry-run stamp suppresses the alert, each tick also counts the
+ * customers it skipped that way. The count is returned as `skippedDryRun` in
+ * the response and written in the completion summary log, so a spike in
+ * skipped dry-run customers is visible instead of silent.
+ *
  * Bounded batch: process up to 100 Stripe customers per cron tick. If
  * pagination would have continued beyond the batch, log a WARN so ops
  * knows the next tick has more work.
@@ -67,6 +80,14 @@ const ORPHAN_EVENT_TYPE = 'customer.orphaned';
  * by agency / book→pay. Product checkout uses `revealui_user_id` instead.
  */
 const STUDIO_CONSULTATION_DEAL_PREFIX = 'consultation_';
+/** Dry-run Stripe customers are stamped with this metadata key. */
+const DRY_RUN_METADATA_KEY = 'dry_run';
+/**
+ * Values of `metadata.dry_run` that mark a dry run, compared after trimming
+ * and lowercasing. Only these explicit values suppress an orphan alert, so
+ * a falsy or unknown stamp such as `False`, `0`, `no` or `off` still alerts.
+ */
+const DRY_RUN_TRUE_VALUES: ReadonlySet<string> = new Set(['true', '1', 'yes', 'dry_run']);
 
 interface CustomerScanResult {
   customerId: string;
@@ -75,7 +96,8 @@ interface CustomerScanResult {
     | 'matched'
     | 'orphan-already-tracked'
     | 'orphan-newly-alerted'
-    | 'skipped-studio-consultation';
+    | 'skipped-studio-consultation'
+    | 'skipped-dry-run';
 }
 
 function isStudioConsultationInvoiceCustomer(
@@ -83,6 +105,14 @@ function isStudioConsultationInvoiceCustomer(
 ): boolean {
   const deal = metadata?.deal;
   return typeof deal === 'string' && deal.startsWith(STUDIO_CONSULTATION_DEAL_PREFIX);
+}
+
+function isDryRunCustomer(metadata: Stripe.Metadata | null | undefined): boolean {
+  const dryRun = metadata?.[DRY_RUN_METADATA_KEY];
+  if (typeof dryRun !== 'string') {
+    return false;
+  }
+  return DRY_RUN_TRUE_VALUES.has(dryRun.trim().toLowerCase());
 }
 
 app.post('/reconcile-customers', async (c) => {
@@ -147,7 +177,14 @@ app.post('/reconcile-customers', async (c) => {
 
   if (customers.length === 0) {
     return c.json(
-      { scanned: 0, orphaned: 0, alerted: 0, hasMore: page.has_more, results: [] },
+      {
+        scanned: 0,
+        orphaned: 0,
+        alerted: 0,
+        skippedDryRun: 0,
+        hasMore: page.has_more,
+        results: [],
+      },
       200,
     );
   }
@@ -156,6 +193,7 @@ app.post('/reconcile-customers', async (c) => {
   const results: CustomerScanResult[] = [];
   let orphanedCount = 0;
   let alertedCount = 0;
+  let skippedDryRunCount = 0;
 
   for (const customer of customers) {
     // Stripe SDK types `deleted` only on the DeletedCustomer subtype; the
@@ -214,6 +252,22 @@ app.post('/reconcile-customers', async (c) => {
         customerId: customer.id,
         email: customer.email ?? null,
         outcome: 'skipped-studio-consultation',
+      });
+      continue;
+    }
+
+    // Dry-run customers are rehearsals, not product orphans. Leave any
+    // existing customer.orphaned row untouched: this path only skips the insert.
+    if (isDryRunCustomer(customer.metadata)) {
+      skippedDryRunCount += 1;
+      logger.info(`[reconcile-customers] skipped dry-run customer ${customer.id}`, {
+        customerId: customer.id,
+        reason: 'dry-run-metadata',
+      });
+      results.push({
+        customerId: customer.id,
+        email: customer.email ?? null,
+        outcome: 'skipped-dry-run',
       });
       continue;
     }
@@ -299,6 +353,16 @@ app.post('/reconcile-customers', async (c) => {
     }
   }
 
+  // Completion summary: one info line per tick with the scan counts. A dry-run
+  // stamp suppresses the orphan alert, so `skippedDryRun` is reported here to
+  // make a rise in skipped customers visible to ops.
+  logger.info('[reconcile-customers] scan complete', {
+    scanned: customers.length,
+    orphaned: orphanedCount,
+    alerted: alertedCount,
+    skippedDryRun: skippedDryRunCount,
+  });
+
   // Pagination signal: if Stripe says there's more we didn't pull, log a
   // WARN so ops knows backlogs are deeper than one tick.
   if (page.has_more) {
@@ -317,6 +381,7 @@ app.post('/reconcile-customers', async (c) => {
       scanned: customers.length,
       orphaned: orphanedCount,
       alerted: alertedCount,
+      skippedDryRun: skippedDryRunCount,
       hasMore: page.has_more,
       durationMs: Date.now() - startedAt,
       results,

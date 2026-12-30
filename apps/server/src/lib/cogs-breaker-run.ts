@@ -78,7 +78,13 @@ export async function runCogsBreakerSweep(
       .set({
         cogsBreakerTrippedAt: now,
         cogsBreakerReason: decision.reason,
-        limits: { maxSites: 1, maxUsers: 1, maxAgentTasks: 0 },
+        limits: {
+          maxSites: 3,
+          maxRootDomains: 1,
+          maxSubdomains: 2,
+          maxPages: 10,
+          maxAgentTasks: 0,
+        },
         updatedAt: now,
       })
       .where(

@@ -1,3 +1,6 @@
+> **HISTORICAL / RETIRED (archived 2026-12-21, Wave 0 pricing scrub, Brand decision A50).**
+> GAP-448 closed as a dead SKU (`offerings-canonical.md` line 104). The agency one-time SKU is retired; do not sell or fulfill new Agency Founding Kits. Current one-time license: RevealUI Owner Edition ($1,900 one-time, then $380/yr).
+
 # Agency Founding Kit fulfillment (GAP-448)
 
 Operator + automation notes after a buyer completes **Agency Perpetual**

@@ -63,10 +63,10 @@ const CANONICAL_SUBSCRIPTION_PRICES = {
 } as const;
 
 const CANONICAL_PERPETUAL_PRICES = {
-  'Pro Perpetual': {
-    price: '$1,499',
+  'RevealUI Owner Edition': {
+    price: '$1,900',
     priceNote: 'one-time',
-    renewal: '$149/yr for continued support',
+    renewal: '$380/yr to renew',
   },
 } as const;
 
@@ -121,7 +121,7 @@ describe('Pricing Marketing Drift — fallback prices match docs/MARKETING_METRI
   it('MRR_TIER_PRICE_FALLBACK_USD matches canonical subscription prices', () => {
     expect(MRR_TIER_PRICE_FALLBACK_USD.pro, 'MRR pro price drift').toBe(49);
     expect(MRR_TIER_PRICE_FALLBACK_USD.max, 'MRR max price drift').toBe(99);
-    expect(MRR_TIER_PRICE_FALLBACK_USD.enterprise, 'MRR enterprise price drift').toBe(1499);
+    expect(MRR_TIER_PRICE_FALLBACK_USD.enterprise, 'MRR enterprise price drift').toBe(0);
   });
 
   it('annual subscription prices absent from response when env guards unset', async () => {
@@ -149,8 +149,8 @@ describe('Pricing Marketing Drift — fallback prices match docs/MARKETING_METRI
       const body = await res.json();
 
       const ANNUAL_PRICES: Record<string, { annualPrice: string; annualPeriod: string }> = {
-        pro: { annualPrice: '$399', annualPeriod: '/year' },
-        max: { annualPrice: '$799', annualPeriod: '/year' },
+        pro: { annualPrice: '$470', annualPeriod: '/year' },
+        max: { annualPrice: '$950', annualPeriod: '/year' },
       };
 
       for (const tier of body.subscriptions) {

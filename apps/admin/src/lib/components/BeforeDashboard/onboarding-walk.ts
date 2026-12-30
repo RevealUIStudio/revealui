@@ -37,6 +37,8 @@ export interface WalkStepOptions {
    * `/api/kg/repos` (that route applies both checks). Default hidden.
    */
   kgEntitled?: boolean;
+  /** True on self-hosted Forge installs where built-in agents are included on Free. */
+  allowFreeBuiltinAgents?: boolean;
 }
 
 export type WalkStepKind = 'open' | 'locked';
@@ -112,7 +114,9 @@ export function walkStepsForTier(
   tier: LicenseTierId | null,
   options: WalkStepOptions = {},
 ): WalkStep[] {
-  const entitled = entitlesReceiptedAgentAction(tier);
+  const entitled =
+    entitlesReceiptedAgentAction(tier) ||
+    (tier === 'free' && options.allowFreeBuiltinAgents === true);
   const firstDay: WalkStep = entitled
     ? {
         id: 'firstDayAction',

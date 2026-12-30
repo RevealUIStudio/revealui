@@ -119,22 +119,12 @@ export const SHARED_DETECTION_RULES: readonly DetectionRule[] = [
   },
   {
     id: 'railway-as-current',
-    // Studio production is Vercel + Neon + Fly. Railway remains a *customer*
-    // marketplace self-host path (GAP-430, deployment/railway/). Exonerate
-    // those sales-channel lines so docs can link the template without
-    // re-introducing Railway as Studio's own infrastructure.
+    // Studio production is Vercel + Neon + Fly. The retired one-click
+    // marketplace host is gone. Keep past-tense / Fly exonerations so
+    // historical notes can say the host was dropped. Do not exonerate
+    // sales-channel prose; that path is retired.
     anyOf: ['railway'],
-    unlessLineHas: [
-      ...COMMON_EXON,
-      'fly.io',
-      'fly machine',
-      'not railway',
-      'marketplace',
-      'buyer',
-      'customer',
-      'sales channel',
-      'deployment/railway',
-    ],
+    unlessLineHas: [...COMMON_EXON, 'fly.io', 'fly machine', 'not railway'],
   },
   {
     id: 'vercel-blob-as-current',
@@ -194,12 +184,9 @@ export const SHARED_DETECTION_RULES: readonly DetectionRule[] = [
     unlessLineHas: [...COMMON_EXON, 'renamed', 'now enterprise'],
   },
   {
-    // Pricing-truth guard. RevealUI Max is $99/mo; retired $149 and $299
-    // figures presented as current are stale drift. Enumerated tier+price
-    // phrasings (like stripe-not-live-claim) rather than a bare '$149',
-    // because $149 is a legitimate current figure elsewhere (the Pro
-    // Perpetual support renewal is $149/yr) — anchoring the Max name beside
-    // the price avoids flagging those.
+    // Pricing-truth guard. RevealUI Max is $99/mo ($950/yr); retired $149 and
+    // $299 Max figures presented as current are stale drift. Owner Edition
+    // renewal is $380/yr (the old $149/yr Pro Perpetual renewal is retired).
     id: 'max-price-stale',
     anyOf: [
       'max $149',
@@ -235,7 +222,7 @@ export const SHARED_DETECTION_RULES: readonly DetectionRule[] = [
       '$299/mo for max',
       '$299/month for max',
     ],
-    unlessLineHas: [...COMMON_EXON, '$99', '99/mo', 'perpetual', 'renewal'],
+    unlessLineHas: [...COMMON_EXON, '$99', '99/mo', 'renewal'],
   },
   {
     // Username-free form only — see the file header's privacy carve-out.

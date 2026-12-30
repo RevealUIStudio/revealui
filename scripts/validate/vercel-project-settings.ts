@@ -261,12 +261,83 @@ export function patchBodyFromExpected(expected: ExpectedProjectSettings): Record
   };
 }
 
-function runVercelApi(path: string, method: 'GET' | 'PATCH', body?: unknown): unknown {
-  const args = ['api', path, '--method', method];
+export const VERCEL_API_BASE = 'https://api.vercel.com';
+
+const CLI_CONFIG_WARNING_PREFIX = 'Error while parsing config file:';
+
+/**
+ * Parse JSON printed by `vercel api`.
+ *
+ * Vercel CLI 69.5.1 reads pnpm-lock.yaml while detecting the package manager and
+ * calls the removed js-yaml 4 `safeLoadAll`, so it prints
+ * `Error while parsing config file: ".../pnpm-lock.yaml"` with console.log.
+ * That line lands on stdout after the JSON body and breaks a plain JSON.parse.
+ * Only whole lines that start with that known warning are ignored, and only
+ * before or after the JSON value. Anything else that is not valid JSON still
+ * throws, including truncated output.
+ */
+export function parseVercelCliJson(stdout: string): unknown {
+  const kept = stdout
+    .split(/\r?\n/)
+    .filter((line) => !line.trimStart().startsWith(CLI_CONFIG_WARNING_PREFIX));
+  return JSON.parse(kept.join('\n'));
+}
+
+export function vercelTeamId(env: Record<string, string | undefined> = process.env): string {
+  return env.VERCEL_TEAM_ID || env.VERCEL_ORG_ID || '';
+}
+
+export function vercelRestUrl(path: string, teamId: string): string {
+  const url = new URL(path, VERCEL_API_BASE);
+  if (teamId && !url.searchParams.has('teamId')) {
+    url.searchParams.set('teamId', teamId);
+  }
+  return url.toString();
+}
+
+async function runVercelRest(
+  path: string,
+  method: 'GET' | 'PATCH',
+  token: string,
+  body?: unknown,
+): Promise<{ status: number; text: string }> {
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await fetch(vercelRestUrl(path, vercelTeamId()), {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, text: await res.text() };
+}
+
+function parseRestJson(path: string, method: string, status: number, text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    throw new Error(
+      `Vercel REST ${method} ${path} returned malformed JSON (HTTP ${status}): ${detail}`,
+    );
+  }
+}
+
+async function runVercelApi(
+  path: string,
+  method: 'GET' | 'PATCH',
+  body?: unknown,
+): Promise<unknown> {
   const token = process.env.VERCEL_TOKEN;
   if (token && token.length > 0) {
-    args.push('--token', token);
+    const res = await runVercelRest(path, method, token, body);
+    if (res.status < 200 || res.status >= 300) {
+      throw new Error(
+        `Vercel REST ${method} ${path} failed: HTTP ${res.status} ${res.text.trim().slice(0, 500)}`,
+      );
+    }
+    return parseRestJson(path, method, res.status, res.text);
   }
+  const args = ['api', path, '--method', method];
   if (body !== undefined) {
     args.push('--input', '-');
   }
@@ -279,11 +350,11 @@ function runVercelApi(path: string, method: 'GET' | 'PATCH', body?: unknown): un
       `vercel api ${method} ${path} failed: ${(result.stderr || result.stdout || '').trim()}`,
     );
   }
-  return JSON.parse(result.stdout);
+  return parseVercelCliJson(result.stdout);
 }
 
 export async function fetchLiveProject(projectId: string): Promise<LiveProjectSettings> {
-  const body = runVercelApi(`/v9/projects/${projectId}`, 'GET');
+  const body = await runVercelApi(`/v9/projects/${projectId}`, 'GET');
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new Error(`unexpected GET /v9/projects/${projectId} body`);
   }
@@ -291,17 +362,30 @@ export async function fetchLiveProject(projectId: string): Promise<LiveProjectSe
 }
 
 export async function syncLiveProject(expected: ExpectedProjectSettings): Promise<void> {
-  runVercelApi(`/v9/projects/${expected.projectId}`, 'PATCH', patchBodyFromExpected(expected));
+  await runVercelApi(
+    `/v9/projects/${expected.projectId}`,
+    'PATCH',
+    patchBodyFromExpected(expected),
+  );
 }
 
 export async function strayRevealuiProjectExists(): Promise<boolean> {
-  const args = ['api', '/v9/projects/revealui'];
   const token = process.env.VERCEL_TOKEN;
-  if (token && token.length > 0) args.push('--token', token);
-  const result = spawnSync('vercel', args, { encoding: 'utf8' });
+  if (token && token.length > 0) {
+    const res = await runVercelRest('/v9/projects/revealui', 'GET', token);
+    if (res.status === 404) return false;
+    if (res.status < 200 || res.status >= 300) return false;
+    try {
+      const body: unknown = JSON.parse(res.text);
+      return Boolean(body && typeof body === 'object' && !Array.isArray(body) && 'id' in body);
+    } catch {
+      return false;
+    }
+  }
+  const result = spawnSync('vercel', ['api', '/v9/projects/revealui'], { encoding: 'utf8' });
   if (result.status !== 0) return false;
   try {
-    const body: unknown = JSON.parse(result.stdout);
+    const body: unknown = parseVercelCliJson(result.stdout);
     return Boolean(body && typeof body === 'object' && !Array.isArray(body) && 'id' in body);
   } catch {
     return false;

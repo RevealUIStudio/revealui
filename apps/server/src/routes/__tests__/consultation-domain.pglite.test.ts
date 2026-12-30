@@ -198,33 +198,30 @@ describe('provider-backed private consultation domains', () => {
     ['operator role', 'operator', { _json: { roles: [] } }],
     ['buyer status', 'buyer', { status: 'suspended' }],
     ['buyer verification', 'buyer', { emailVerified: false }],
-  ])(
-    'denies promotion after current %s is lost during provider verification',
-    async (_name, userId, change) => {
-      await createSite('authority-during-verification');
-      provider.mockImplementation(async (url: URL) => {
-        if (url.pathname.includes('/config')) {
-          // Change canonical rows in the actual transaction before promotion. PGlite
-          // has one connection; using that transaction avoids a second queued query.
-          if (!transaction.current) throw new Error('Expected the owning transaction');
-          await transaction.current
-            .update(schema.users)
-            .set(change)
-            .where(eq(schema.users.id, userId));
-          return json(dns);
-        }
-        return json(project);
-      });
-      expect((await attach('authority-during-verification')).status).toBe(409);
-      const [site] = await testDb.drizzle
-        .select()
-        .from(schema.sites)
-        .where(eq(schema.sites.id, 'authority-during-verification'));
-      expect(site?.settings).not.toHaveProperty('consultationDomain');
-      expect(site?.settings).toHaveProperty('consultationDomainPending');
-      expect((await resolve()).status).toBe(404);
-    },
-  );
+  ])('denies promotion after current %s is lost during provider verification', async (_name, userId, change) => {
+    await createSite('authority-during-verification');
+    provider.mockImplementation(async (url: URL) => {
+      if (url.pathname.includes('/config')) {
+        // Change canonical rows in the actual transaction before promotion. PGlite
+        // has one connection; using that transaction avoids a second queued query.
+        if (!transaction.current) throw new Error('Expected the owning transaction');
+        await transaction.current
+          .update(schema.users)
+          .set(change)
+          .where(eq(schema.users.id, userId));
+        return json(dns);
+      }
+      return json(project);
+    });
+    expect((await attach('authority-during-verification')).status).toBe(409);
+    const [site] = await testDb.drizzle
+      .select()
+      .from(schema.sites)
+      .where(eq(schema.sites.id, 'authority-during-verification'));
+    expect(site?.settings).not.toHaveProperty('consultationDomain');
+    expect(site?.settings).toHaveProperty('consultationDomainPending');
+    expect((await resolve()).status).toBe(404);
+  });
 
   it('uses one deadline across sequential provider calls and retains the committed reservation after abort', async () => {
     await createSite('deadline');

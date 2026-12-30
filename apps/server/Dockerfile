@@ -1,10 +1,11 @@
 # syntax=docker/dockerfile:1
 
 # Base stage with Node.js and pnpm
-FROM node:24-alpine AS base
+FROM node:26.15.1-alpine AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable && corepack prepare pnpm@10.28.2 --activate
+COPY scripts/docker/install-pnpm.sh /usr/local/bin/install-pnpm
+RUN install-pnpm
 WORKDIR /app
 
 # Dependencies stage
@@ -22,6 +23,7 @@ COPY packages/contracts/package.json ./packages/contracts/
 COPY packages/core/package.json ./packages/core/
 COPY packages/db/package.json ./packages/db/
 COPY packages/dev/package.json ./packages/dev/
+COPY packages/harnesses/package.json ./packages/harnesses/
 COPY packages/knowledge-graph/package.json ./packages/knowledge-graph/
 COPY packages/mcp/package.json ./packages/mcp/
 COPY packages/openapi/package.json ./packages/openapi/
@@ -38,11 +40,10 @@ COPY packages/ts-strada/package.json ./packages/ts-strada/
 COPY apps/server/package.json ./apps/server/
 
 # Install dependencies with frozen lockfile.
-# No BuildKit cache mount here on purpose: this Dockerfile is also the build
-# source for the public Railway marketplace template, and Railway's builder
-# rejects the `--mount=type=cache,id=...` syntax local Docker accepts
+# No BuildKit cache mount here on purpose: some managed-host builders
+# reject the `--mount=type=cache,id=...` syntax local Docker accepts
 # ("missing the cacheKey prefix from its id"). A plain install is portable
-# across Railway, local Docker, and CI. The fleet's own images build from the
+# across managed hosts, local Docker, and CI. The fleet's own images build from the
 # .forge Dockerfiles.
 RUN pnpm install --frozen-lockfile --filter server...
 
@@ -70,7 +71,7 @@ RUN pnpm turbo run build --filter=server...
 RUN pnpm --filter server deploy /app/server-deploy --prod --legacy
 
 # Runner stage — minimal image with only the built bundle
-FROM node:24-alpine AS runner
+FROM node:26.15.1-alpine AS runner
 ENV NODE_ENV=production
 WORKDIR /app
 
@@ -95,7 +96,7 @@ EXPOSE 3004
 # PORT is read by src/worker.ts (WORKER_PORT || PORT, falling back to 8080);
 # setting it explicitly here keeps the container's default bind port at 3004
 # to match this image's EXPOSE + every compose file's port mapping. A PaaS
-# that injects its own PORT (Railway, Render, etc.) overrides this at runtime
+# that injects its own PORT (a managed host, for example) overrides this at runtime
 # and the app follows it automatically.
 ENV PORT=3004
 
