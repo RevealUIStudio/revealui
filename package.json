@@ -207,6 +207,8 @@
     "validate:agent-authorize-chokepoints": "node --import tsx scripts/validate/agent-authorize-chokepoints.ts",
     "validate:kek-rotation": "vitest run scripts/security/__tests__/rotate-kek.test.ts",
     "validate:migrations": "node --import tsx scripts/validate/migration-journal.ts",
+    "validate:journal-when": "node --import tsx scripts/validate/drizzle-journal-when.ts",
+    "test:journal-when": "node --import tsx --test scripts/validate/__tests__/drizzle-journal-when.test.ts",
     "validate:prod-env": "node --import tsx scripts/validate/prod-env.ts",
     "validate:vercel-settings": "node --import tsx scripts/validate/vercel-project-settings.ts",
     "validate:raw-sql": "node --import tsx scripts/validate/raw-sql.ts",
