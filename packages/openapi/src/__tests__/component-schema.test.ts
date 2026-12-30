@@ -52,12 +52,14 @@ describe('standalone schema embedding', () => {
     expect(embedComponentSchema('sample', schema)).toEqual(schema);
   });
 
-  it.each(['#/$defs/missing', '#/default', '#/toString', '#/%ZZ'])(
-    'rejects unresolved reference %s',
-    ($ref) => {
-      expect(() => embedComponentSchema('broken', { $ref, default: {} })).toThrow('broken');
-    },
-  );
+  it.each([
+    '#/$defs/missing',
+    '#/default',
+    '#/toString',
+    '#/%ZZ',
+  ])('rejects unresolved reference %s', ($ref) => {
+    expect(() => embedComponentSchema('broken', { $ref, default: {} })).toThrow('broken');
+  });
 
   it('rejects nested serialization-error placeholders', () => {
     expect(() =>

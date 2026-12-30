@@ -28,25 +28,26 @@ describe('contract JSON conversion policies', () => {
     expect(JSON.stringify(catalog)).not.toContain('JSON Schema serialization failed:');
   });
 
-  it.each(['signIn', 'signUp', 'passwordReset'])(
-    'describes %s input while retaining runtime normalization',
-    (name) => {
-      const schema = getContractsCatalog().api_auth.schemas[name];
-      expect(schema).toMatchObject({
-        type: 'object',
-        properties: { email: { type: 'string', format: 'email' } },
-      });
-      const data = {
-        email: 'UPPER@example.com',
-        password: 'long-enough-password',
-        name: '<b>Test</b>',
-        tosAccepted: true,
-      };
-      const parsed = validatePayload('api_auth', name, data);
-      expect(parsed.success).toBe(true);
-      if (parsed.success) expect(parsed.data).toMatchObject({ email: 'upper@example.com' });
-    },
-  );
+  it.each([
+    'signIn',
+    'signUp',
+    'passwordReset',
+  ])('describes %s input while retaining runtime normalization', (name) => {
+    const schema = getContractsCatalog().api_auth.schemas[name];
+    expect(schema).toMatchObject({
+      type: 'object',
+      properties: { email: { type: 'string', format: 'email' } },
+    });
+    const data = {
+      email: 'UPPER@example.com',
+      password: 'long-enough-password',
+      name: '<b>Test</b>',
+      tosAccepted: true,
+    };
+    const parsed = validatePayload('api_auth', name, data);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data).toMatchObject({ email: 'upper@example.com' });
+  });
 
   it('keeps entity output defaults required while request input defaults stay optional', () => {
     const schema = z.object({ visibility: z.string().default('public') });
