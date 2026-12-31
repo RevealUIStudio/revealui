@@ -255,23 +255,20 @@ describe('Collection CRUD concurrency', () => {
         tags: ['new'],
       } as never);
 
-      mockDb.query
-        .mockResolvedValueOnce({
-          rows: [{ _json: 'not valid json{' }],
-        } as DatabaseResult)
-        .mockResolvedValueOnce({ rows: [] } as DatabaseResult);
+      mockDb.query.mockResolvedValueOnce({
+        rows: [{ _json: 'not valid json{' }],
+      } as DatabaseResult);
 
-      // Should not throw  -  logs warning and continues with empty JSON
-      const result = await update(
-        mockConfig,
-        mockDb as never,
-        {
-          id: 'doc-1',
-          data: { tags: ['new'] },
-        } as RevealUpdateOptions,
-      );
-
-      expect(result).toBeDefined();
+      await expect(
+        update(
+          mockConfig,
+          mockDb as never,
+          {
+            id: 'doc-1',
+            data: { tags: ['new'] },
+          } as RevealUpdateOptions,
+        ),
+      ).rejects.toThrow('Invalid _json JSON in articles.id=doc-1');
     });
 
     it('handles _json as pre-parsed object (PostgreSQL jsonb)', async () => {

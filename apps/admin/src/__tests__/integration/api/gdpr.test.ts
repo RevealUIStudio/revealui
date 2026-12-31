@@ -35,6 +35,14 @@ vi.mock('@/lib/middleware/rate-limit', () => ({
 // The GDPR delete route calls db.delete(appLogs/errorEvents) (blocking SQL
 // cascade) and db.select().from(users) (Stripe customer ID lookup) — both
 // must resolve cleanly for the success-path tests to pass.
+vi.mock('@revealui/db/client', () => ({
+  withReadOnlyRepeatableRead: (callback: (executor: object) => Promise<unknown>) => callback({}),
+}));
+
+vi.mock('@/lib/db/collectionReadExecutor', () => ({
+  withCollectionReadExecutor: (_executor: object, callback: () => Promise<unknown>) => callback(),
+}));
+
 vi.mock('@revealui/db', () => ({
   getClient: vi.fn(() => ({
     delete: vi.fn(() => ({ where: vi.fn().mockResolvedValue(undefined) })),
@@ -83,7 +91,7 @@ const mockSession = {
 // biome-ignore lint/suspicious/noExplicitAny: test mock does not need strict typing
 function makeMockRevealUI(overrides: Record<string, any> = {}) {
   return {
-    find: vi.fn().mockResolvedValue({ docs: [] }),
+    find: vi.fn().mockResolvedValue({ docs: [], hasNextPage: false, page: 1, totalDocs: 0 }),
     delete: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
@@ -117,9 +125,19 @@ describe('GDPR Export  -  POST /api/gdpr/export', () => {
       makeMockRevealUI({
         find: vi
           .fn()
-          .mockResolvedValueOnce({ docs: conversations })
-          .mockResolvedValueOnce({ docs: orders })
-          .mockResolvedValueOnce({ docs: [] }),
+          .mockResolvedValueOnce({
+            docs: conversations,
+            hasNextPage: false,
+            page: 1,
+            totalDocs: conversations.length,
+          })
+          .mockResolvedValueOnce({
+            docs: orders,
+            hasNextPage: false,
+            page: 1,
+            totalDocs: orders.length,
+          })
+          .mockResolvedValueOnce({ docs: [], hasNextPage: false, page: 1, totalDocs: 0 }),
       }) as never,
     );
 
@@ -135,25 +153,20 @@ describe('GDPR Export  -  POST /api/gdpr/export', () => {
     expect(body.exportedAt).toBeDefined();
   });
 
-  it('includes partial data when some collections fail', async () => {
-    const orders = [{ id: 'order-1' }];
+  it('fails closed with 500 when a collection read fails', async () => {
     vi.mocked(getRevealUIInstance).mockResolvedValue(
       makeMockRevealUI({
         find: vi
           .fn()
           .mockRejectedValueOnce(new Error('conversations DB error'))
-          .mockResolvedValueOnce({ docs: orders })
-          .mockResolvedValueOnce({ docs: [] }),
+          .mockResolvedValueOnce({ docs: [{ id: 'order-1' }] })
+          .mockResolvedValueOnce({ docs: [], hasNextPage: false, page: 1, totalDocs: 0 }),
       }) as never,
     );
 
     const { POST } = await import('../../../app/api/gdpr/export/route');
     const res = await POST(makeRequest({}));
-    // Partial failures are non-fatal  -  endpoint still returns 200 with available data
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.data.orders).toEqual(orders);
-    expect(body.data.conversations).toEqual([]);
+    expect(res.status).toBe(500);
   });
 
   it('sets Content-Disposition header for download', async () => {
@@ -235,7 +248,7 @@ describe('GDPR Delete  -  POST /api/gdpr/delete', () => {
           .mockRejectedValueOnce(new Error('conversations collection unavailable'))
           .mockResolvedValueOnce({ docs: [] }) // orders
           .mockResolvedValueOnce({ docs: [] }) // subscriptions
-          .mockResolvedValueOnce({ docs: [] }), // events
+          .mockResolvedValueOnce({ docs: [], hasNextPage: false, page: 1, totalDocs: 0 }), // events
       }) as never,
     );
 

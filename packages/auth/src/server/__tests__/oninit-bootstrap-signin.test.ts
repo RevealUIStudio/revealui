@@ -23,7 +23,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 let testDb: TestDb;
 
-vi.mock('@revealui/db/client', () => ({
+vi.mock('@revealui/db/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@revealui/db/client')>()),
   getClient: () => testDb.drizzle,
   // DatabaseStorage's constructor calls createRestClient() to open its own real
   // `pg` Pool. The pool is never queried in these tests — its `.db` is

@@ -102,6 +102,13 @@ vi.mock('@revealui/db', () => ({
   }),
 }));
 
+vi.mock('@revealui/db/client', () => ({
+  withTransaction: async (
+    db: { transaction: (cb: (tx: unknown) => Promise<void>) => Promise<void> },
+    cb: (tx: unknown) => Promise<void>,
+  ) => db.transaction(cb),
+}));
+
 vi.mock('@revealui/db/schema', () => ({
   users: { id: 'id', email: 'email', status: 'status' },
 }));
