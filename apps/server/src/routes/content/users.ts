@@ -395,7 +395,7 @@ app.openapi(
       const updated = await userQueries.updateUser(db, id, sanitized).catch(rethrowDomainCleanup);
       if (!updated) throw new HTTPException(404, { message: 'User not found' });
       if (emailChanged) {
-        await userQueries.revokeUserSessions(db, id, { exceptSessionId });
+        await userQueries.revokeCredentialsAfterEmailChange(db, id, { exceptSessionId });
       }
       return c.json({ success: true as const, data: serializeUser(updated) }, 200);
     }
@@ -443,7 +443,7 @@ app.openapi(
         const row = await userQueries.updateUser(tx, id, sanitized).catch(rethrowDomainCleanup);
         if (!row) throw new HTTPException(404, { message: 'User not found' });
         if (emailChanged) {
-          await userQueries.revokeUserSessions(tx, id, { exceptSessionId });
+          await userQueries.revokeCredentialsAfterEmailChange(tx, id, { exceptSessionId });
         }
         return row;
       });
@@ -486,7 +486,7 @@ app.openapi(
     }
 
     if (emailChanged) {
-      await userQueries.revokeUserSessions(db, id, { exceptSessionId });
+      await userQueries.revokeCredentialsAfterEmailChange(db, id, { exceptSessionId });
     }
 
     return c.json({ success: true as const, data: serializeUser(updated) }, 200);

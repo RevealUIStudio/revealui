@@ -18,6 +18,7 @@ import {
 } from '@revealui/core/license/mint-client';
 import { logger } from '@revealui/core/observability/logger';
 import { executeSaga, getClient } from '@revealui/db';
+import * as userQueries from '@revealui/db/queries/users';
 import type { SagaStep } from '@revealui/db/saga';
 import {
   agentCreditBalance,
@@ -1281,10 +1282,23 @@ app.openapi(stripeWebhookRoute, async (c) => {
           break;
         }
 
+        const syncedUsers = await db
+          .select({ id: users.id, email: users.email })
+          .from(users)
+          .where(eq(users.stripeCustomerId, updatedCustomerId))
+          .limit(1000);
+
         await db
           .update(users)
           .set({ email: newEmail, updatedAt: new Date() })
           .where(eq(users.stripeCustomerId, updatedCustomerId));
+
+        // An email change invalidates outstanding password reset tokens and device tokens.
+        for (const synced of syncedUsers) {
+          if ((synced.email ?? '').trim().toLowerCase() === newEmail.trim().toLowerCase()) continue;
+          await userQueries.invalidatePasswordResetTokensForUser(db, synced.id);
+          await userQueries.revokeUserDeviceTokens(db, synced.id);
+        }
 
         logger.info('customer.updated: synced users.email from Stripe', {
           customerId: updatedCustomerId,

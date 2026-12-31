@@ -11,7 +11,6 @@ import { POST_STATUSES } from '@revealui/contracts/entities';
 import * as postQueries from '@revealui/db/queries/posts';
 import { createRoute, OpenAPIHono, z } from '@revealui/openapi';
 import { HTTPException } from 'hono/http-exception';
-import { hasApiRole } from '../../lib/api-roles.js';
 import { asNonEmptyTuple } from '../../lib/type-guards.js';
 import {
   ErrorSchema,
@@ -23,6 +22,7 @@ import {
 } from '../_helpers/content-schemas.js';
 import { PaginationQuery } from '../_helpers/pagination.js';
 import { dateToString, nullableDateToString } from '../_helpers/serialize.js';
+import { resolveContentScope, scopeAllowsOwner } from './content-scope.js';
 import type { ContentVariables } from './index.js';
 
 const app = new OpenAPIHono<{ Variables: ContentVariables }>();
@@ -131,9 +131,19 @@ app.openapi(
         200,
       );
     }
-    // Non-admin users can only read their own posts
-    const effectiveAuthorId = hasApiRole(user, 'admin') ? authorId : user.id;
-    const filterOpts = { status, authorId: effectiveAuthorId };
+    // Operators list every author's posts. Everyone else is limited to their
+    // own posts and posts by members of accounts they own or administer.
+    const scope = await resolveContentScope(db, user);
+    let filterOpts: { status?: string; authorId?: string; authorIds?: readonly string[] };
+    if (scope.isOperator) {
+      filterOpts = { status, authorId };
+    } else {
+      const ownerIds = scope.ownerIds ?? [user.id];
+      filterOpts =
+        authorId !== undefined
+          ? { status, authorIds: ownerIds.includes(authorId) ? [authorId] : [] }
+          : { status, authorIds: ownerIds };
+    }
     const [data, totalDocs] = await Promise.all([
       postQueries.getAllPosts(db, { ...filterOpts, limit, offset }),
       postQueries.countPosts(db, filterOpts),
@@ -237,7 +247,8 @@ app.openapi(
       }
       return c.json({ success: true as const, data: serializePost(post) }, 200);
     }
-    if (!hasApiRole(user, 'admin') && post.authorId !== user.id) {
+    const scope = await resolveContentScope(db, user);
+    if (!scopeAllowsOwner(scope, post.authorId)) {
       throw new HTTPException(403, { message: 'Forbidden' });
     }
     return c.json({ success: true as const, data: serializePost(post) }, 200);
@@ -275,7 +286,8 @@ app.openapi(
       }
       return c.json({ success: true as const, data: serializePost(post) }, 200);
     }
-    if (!hasApiRole(user, 'admin') && post.authorId !== user.id) {
+    const scope = await resolveContentScope(db, user);
+    if (!scopeAllowsOwner(scope, post.authorId)) {
       throw new HTTPException(403, { message: 'Forbidden' });
     }
     return c.json({ success: true as const, data: serializePost(post) }, 200);
@@ -320,7 +332,8 @@ app.openapi(
     const { id } = c.req.valid('param');
     const existing = await postQueries.getPostById(db, id);
     if (!existing) throw new HTTPException(404, { message: 'Post not found' });
-    if (!hasApiRole(user, 'admin') && existing.authorId !== user.id) {
+    const scope = await resolveContentScope(db, user);
+    if (!scopeAllowsOwner(scope, existing.authorId)) {
       throw new HTTPException(403, { message: 'Forbidden' });
     }
     const body = c.req.valid('json');
@@ -372,7 +385,8 @@ app.openapi(
     const { id } = c.req.valid('param');
     const existing = await postQueries.getPostById(db, id);
     if (!existing) throw new HTTPException(404, { message: 'Post not found' });
-    if (!hasApiRole(user, 'admin') && existing.authorId !== user.id) {
+    const scope = await resolveContentScope(db, user);
+    if (!scopeAllowsOwner(scope, existing.authorId)) {
       throw new HTTPException(403, { message: 'Forbidden' });
     }
     await postQueries.deletePost(db, id);

@@ -19,10 +19,10 @@ import { logger } from '@revealui/core/observability/logger';
 import * as mediaQueries from '@revealui/db/queries/media';
 import { createRoute, OpenAPIHono, z } from '@revealui/openapi';
 import { HTTPException } from 'hono/http-exception';
-import { hasApiRole } from '../../lib/api-roles.js';
 import { getMediaStorage } from '../../lib/storage.js';
 import { ErrorSchema, IdParam, MediaPatchSchema } from '../_helpers/content-schemas.js';
 import { PaginationQuery } from '../_helpers/pagination.js';
+import { resolveContentScope, scopeAllowsOwner } from './content-scope.js';
 import type { ContentVariables } from './index.js';
 
 const app = new OpenAPIHono<{ Variables: ContentVariables }>();
@@ -516,9 +516,14 @@ app.openapi(
     const user = c.get('user');
     if (!user) throw new HTTPException(401, { message: 'Authentication required' });
     const { mimeType, limit, offset } = c.req.valid('query');
-    // Non-admin users only see their own uploads (R5-C5 multi-tenancy fix)
-    const uploadedBy = hasApiRole(user, 'admin') ? undefined : user.id;
-    const filterOpts = { mimeType, uploadedBy };
+    // Operators list every upload. Everyone else sees their own uploads and
+    // uploads by members of accounts they own or administer (R5-C5 multi-tenancy fix).
+    const scope = await resolveContentScope(db, user);
+    const filterOpts: {
+      mimeType?: string;
+      uploadedBy?: string;
+      uploadedByIds?: readonly string[];
+    } = scope.isOperator ? { mimeType } : { mimeType, uploadedByIds: scope.ownerIds ?? [user.id] };
     const [data, totalDocs] = await Promise.all([
       mediaQueries.getAllMedia(db, { ...filterOpts, limit, offset }),
       mediaQueries.countMedia(db, filterOpts),
@@ -564,7 +569,8 @@ app.openapi(
     const { id } = c.req.valid('param');
     const item = await mediaQueries.getMediaById(db, id);
     if (!item) throw new HTTPException(404, { message: 'Media not found' });
-    if (!hasApiRole(user, 'admin') && item.uploadedBy !== user.id) {
+    const scope = await resolveContentScope(db, user);
+    if (!scopeAllowsOwner(scope, item.uploadedBy)) {
       throw new HTTPException(403, { message: 'Forbidden' });
     }
     return c.json({ success: true as const, data: item }, 200);
@@ -607,7 +613,8 @@ app.openapi(
     const { id } = c.req.valid('param');
     const existing = await mediaQueries.getMediaById(db, id);
     if (!existing) throw new HTTPException(404, { message: 'Media not found' });
-    if (!hasApiRole(user, 'admin') && existing.uploadedBy !== user.id) {
+    const scope = await resolveContentScope(db, user);
+    if (!scopeAllowsOwner(scope, existing.uploadedBy)) {
       throw new HTTPException(403, { message: 'Forbidden' });
     }
     const body = c.req.valid('json');
@@ -644,7 +651,8 @@ app.openapi(
     const { id } = c.req.valid('param');
     const existing = await mediaQueries.getMediaById(db, id);
     if (!existing) throw new HTTPException(404, { message: 'Media not found' });
-    if (!hasApiRole(user, 'admin') && existing.uploadedBy !== user.id) {
+    const scope = await resolveContentScope(db, user);
+    if (!scopeAllowsOwner(scope, existing.uploadedBy)) {
       throw new HTTPException(403, { message: 'Forbidden' });
     }
     // Delete the stored object (best-effort  -  the DB record takes priority).

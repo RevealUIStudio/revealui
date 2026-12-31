@@ -18,10 +18,14 @@ import * as mediaQueries from '@revealui/db/queries/media';
 import * as pageQueries from '@revealui/db/queries/pages';
 import * as postQueries from '@revealui/db/queries/posts';
 import * as siteQueries from '@revealui/db/queries/sites';
+import * as userQueries from '@revealui/db/queries/users';
 import { createRoute, OpenAPIHono, z } from '@revealui/openapi';
+import {
+  canAdministerAllContent as canAdministerAllContentForMode,
+  isPlatformSuperAdmin,
+} from '@revealui/utils/validation';
 import { HTTPException } from 'hono/http-exception';
 import { canAdministerAllContent } from '../../lib/access.js';
-import { hasApiRole } from '../../lib/api-roles.js';
 import {
   assertPageWithinPlan,
   assertSiteWithinPlan,
@@ -129,8 +133,17 @@ async function requireContentMutationAuthority(
   ownerId: string | null,
 ) {
   const actor = await getMutationActor(db, userId);
-  if (!actor || (!hasApiRole(actor, 'admin') && ownerId !== userId))
+  if (!actor)
     throw new siteQueries.SiteMutationProtectedError('Current content authority required.');
+  if (ownerId === userId) return;
+  const mode = getExplicitDeploymentMode();
+  const isOperator =
+    mode === 'forge'
+      ? isPlatformSuperAdmin(actor) || canAdministerAllContentForMode(actor, mode)
+      : isPlatformSuperAdmin(actor);
+  if (isOperator) return;
+  if (ownerId && (await userQueries.isUserInManagedAccounts(db, userId, ownerId))) return;
+  throw new siteQueries.SiteMutationProtectedError('Current content authority required.');
 }
 
 async function requireSiteMutationAuthority(

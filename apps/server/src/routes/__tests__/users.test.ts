@@ -23,6 +23,7 @@ const { mockUserQueries, mockSiteQueries } = vi.hoisted(() => ({
     isUserInManagedAccounts: vi.fn(),
     hasActiveAccountAdminMembership: vi.fn(),
     revokeUserSessions: vi.fn(),
+    revokeCredentialsAfterEmailChange: vi.fn(),
   },
   mockSiteQueries: { getSiteContentActor: vi.fn() },
 }));
@@ -42,6 +43,7 @@ beforeEach(() => {
   mockUserQueries.isUserInManagedAccounts.mockReset().mockResolvedValue(false);
   mockUserQueries.hasActiveAccountAdminMembership.mockReset().mockResolvedValue(false);
   mockUserQueries.revokeUserSessions.mockReset().mockResolvedValue(undefined);
+  mockUserQueries.revokeCredentialsAfterEmailChange.mockReset().mockResolvedValue(undefined);
   mockSiteQueries.getSiteContentActor
     .mockReset()
     .mockImplementation(async (_db: unknown, id: string) => {
@@ -767,9 +769,13 @@ describe('hosted account scoping, protected rows, email change, and forge mode',
         emailVerificationTokenExpiresAt: null,
       }),
     );
-    expect(mockUserQueries.revokeUserSessions).toHaveBeenCalledWith(expect.any(Object), 'user-a', {
-      exceptSessionId: 'sess-current',
-    });
+    expect(mockUserQueries.revokeCredentialsAfterEmailChange).toHaveBeenCalledWith(
+      expect.any(Object),
+      'user-a',
+      {
+        exceptSessionId: 'sess-current',
+      },
+    );
   });
 
   it('blocks hosted customer admin from deleting out-of-account or owner/operator users', async () => {
