@@ -38,7 +38,10 @@
  * - External (fallback only): docker + docker compose
  */
 
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { parseEnv } from 'node:util';
 import { ErrorCode } from '@revealui/scripts/errors.js';
 import {
   commandExists,
@@ -51,7 +54,34 @@ import {
 const logger = createLogger();
 
 const COMPOSE_FILE = 'infrastructure/docker-compose/services/test.yml';
-const DOCKER_TEST_URL = 'postgresql://test:test@localhost:5433/test_revealui';
+const COMPOSE_LOCAL_FILE = 'infrastructure/docker-compose/services/test.localhost.yml';
+
+/** Read test database settings from the environment, the root .env, or the Compose .env. */
+function resolveDockerDatabaseEnv(projectRoot: string): Record<string, string> {
+  const loaded: Record<string, string | undefined> = {};
+  for (const file of [
+    join(projectRoot, 'infrastructure', 'docker-compose', 'services', '.env'),
+    join(projectRoot, '.env'),
+  ]) {
+    if (existsSync(file)) Object.assign(loaded, parseEnv(readFileSync(file, 'utf8')));
+  }
+  const get = (name: string): string | undefined =>
+    process.env[name] !== undefined ? process.env[name] : loaded[name];
+
+  const password = get('TEST_POSTGRES_PASSWORD');
+  if (!password) {
+    logger.error(
+      'Set a strong TEST_POSTGRES_PASSWORD in the root .env file or your environment ' +
+        '(for example with openssl rand -hex 32) before starting the bundled test database.',
+    );
+    return process.exit(ErrorCode.CONFIG_ERROR);
+  }
+  return {
+    TEST_POSTGRES_USER: get('TEST_POSTGRES_USER') || 'test',
+    TEST_POSTGRES_PASSWORD: password,
+    TEST_POSTGRES_DB: get('TEST_POSTGRES_DB') || 'test_revealui',
+  };
+}
 const URL_FLAG = '--url=';
 
 export interface EnsureTestDatabaseOptions {
@@ -120,13 +150,22 @@ async function resolveComposeCommand(): Promise<string> {
 }
 
 /** Start the bundled docker-compose Postgres and wait until it accepts connections. */
-async function startDockerDatabase(projectRoot: string, composeCmd: string): Promise<void> {
+async function startDockerDatabase(
+  projectRoot: string,
+  composeCmd: string,
+  dbEnv: Record<string, string>,
+): Promise<void> {
   logger.info('Starting bundled test database (docker compose)…');
   const [cmd, ...prefix] = composeCmd.split(' ');
 
-  const startResult = await execCommand(cmd, [...prefix, '-f', COMPOSE_FILE, 'up', '-d'], {
-    cwd: projectRoot,
-  });
+  const startResult = await execCommand(
+    cmd,
+    [...prefix, '-f', COMPOSE_FILE, '-f', COMPOSE_LOCAL_FILE, 'up', '-d'],
+    {
+      cwd: projectRoot,
+      env: dbEnv,
+    },
+  );
   if (!startResult.success) {
     logger.error('Failed to start the docker-compose test database');
     process.exit(ErrorCode.EXECUTION_ERROR);
@@ -136,8 +175,20 @@ async function startDockerDatabase(projectRoot: string, composeCmd: string): Pro
     async () => {
       const probe = await execCommand(
         cmd,
-        [...prefix, '-f', COMPOSE_FILE, 'exec', '-T', 'postgres-test', 'pg_isready', '-U', 'test'],
-        { cwd: projectRoot, capture: true },
+        [
+          ...prefix,
+          '-f',
+          COMPOSE_FILE,
+          '-f',
+          COMPOSE_LOCAL_FILE,
+          'exec',
+          '-T',
+          'postgres-test',
+          'pg_isready',
+          '-U',
+          dbEnv.TEST_POSTGRES_USER ?? 'test',
+        ],
+        { cwd: projectRoot, capture: true, env: dbEnv },
       );
       return probe.success;
     },
@@ -231,12 +282,16 @@ export async function ensureTestDatabase(
   if (url) {
     logger.info(`Using existing database: ${redactUrl(url)}`);
   } else {
+    const dbEnv = resolveDockerDatabaseEnv(projectRoot);
     const composeCmd = await resolveComposeCommand();
-    await startDockerDatabase(projectRoot, composeCmd);
-    url = DOCKER_TEST_URL;
+    await startDockerDatabase(projectRoot, composeCmd, dbEnv);
+    const user = encodeURIComponent(dbEnv.TEST_POSTGRES_USER ?? 'test');
+    const password = encodeURIComponent(dbEnv.TEST_POSTGRES_PASSWORD ?? '');
+    const db = encodeURIComponent(dbEnv.TEST_POSTGRES_DB ?? 'test_revealui');
+    url = `postgresql://${user}:${password}@127.0.0.1:5433/${db}`;
     usedDocker = true;
     logger.info(`Using bundled test database: ${redactUrl(url)}`);
-    logger.info(`  Stop it with: ${composeCmd} -f ${COMPOSE_FILE} down`);
+    logger.info(`  Stop it with: ${composeCmd} -f ${COMPOSE_FILE} -f ${COMPOSE_LOCAL_FILE} down`);
   }
 
   const migrated = await applySchema(projectRoot, url, options.push ?? false);

@@ -157,7 +157,7 @@ export async function assertSeedDatabaseReady(options?: {
   if (!url) {
     throw new SeedEnvError(
       'No database URL for seed. Set POSTGRES_URL (preferred) or DATABASE_URL to the ' +
-        'local docker-compose Postgres (default host port 5432) or your Neon branch. ' +
+        'local docker-compose Postgres (optional loopback port 5432) or your Neon branch. ' +
         'Example local: POSTGRES_URL=postgresql://…@127.0.0.1:5432/revealui',
     );
   }

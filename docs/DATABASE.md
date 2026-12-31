@@ -440,6 +440,8 @@ docker-compose restart db
 docker-compose logs db
 ```
 
+Before opening the Dev Container, set a strong `POSTGRES_PASSWORD` in `.devcontainer/.env` (generate one with `openssl rand -hex 32`).
+
 **Application-level** (use pnpm scripts):
 
 ```bash
@@ -453,7 +455,7 @@ pnpm db:reset     # Same as Nix
 
 ```bash
 # In Dev Container, database host is "db" (service name)
-DATABASE_URL=postgresql://postgres@db:5432/revealui
+DATABASE_URL=postgresql://postgres:<POSTGRES_PASSWORD>@db:5432/revealui
 ```
 
 ### Manual Setup
@@ -749,13 +751,13 @@ services:
     environment:
       POSTGRES_DB: revealui_test
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
 
   app:
     depends_on:
       - db
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/revealui_test
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/revealui_test
     command: |
       pnpm db:init
       pnpm db:migrate

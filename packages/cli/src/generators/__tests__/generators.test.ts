@@ -315,7 +315,7 @@ describe('generateEnvFile', () => {
     await generateEnvFile('/tmp/my-app', config);
     const content = mockWriteFile.mock.calls[0][1] as string;
     expect(content).toContain(
-      'POSTGRES_URL=postgresql://postgres:postgres@localhost:5432/revealui',
+      'POSTGRES_URL=postgresql://postgres:<POSTGRES_PASSWORD>@localhost:5432/revealui',
     );
   });
 

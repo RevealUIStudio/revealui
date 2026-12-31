@@ -47,6 +47,8 @@ This directory contains the Dev Container configuration for RevealUI, enabling d
 
 ## Quick Start
 
+Before using either option, copy `.devcontainer/.env.example` to `.devcontainer/.env` and set a strong `POSTGRES_PASSWORD`. For GitHub Codespaces, you can instead provide `POSTGRES_PASSWORD` as a Codespaces secret.
+
 ### Option 1: VS Code
 
 1. Install [VS Code](https://code.visualstudio.com/) and the [Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers)
@@ -165,7 +167,7 @@ pnpm db:seed      # Seed database
 ### Database connection errors
 - Verify PostgreSQL is running: `docker ps | grep postgres`
 - Check `.env.local` has correct `DATABASE_URL`
-- Try: `DATABASE_URL=postgresql://postgres:postgres@localhost:5432/revealui`
+- Try: `DATABASE_URL=postgresql://postgres:<POSTGRES_PASSWORD>@localhost:5432/revealui`, replacing `<POSTGRES_PASSWORD>` with your value
 
 ### Port already in use
 - Stop conflicting services on ports 3000, 4000, 5432, 5133

@@ -9,7 +9,7 @@
  *
  * To run these tests:
  * 1. Start test database: ./scripts/setup-test-db.sh
- * 2. Set POSTGRES_URL: export POSTGRES_URL="postgresql://test:test@localhost:5433/test_revealui"
+ * 2. Set POSTGRES_URL: export POSTGRES_URL="postgresql://test:<TEST_POSTGRES_PASSWORD>@localhost:5433/test_revealui"
  * 3. Run tests: pnpm --filter @revealui/ai test __tests__/integration/automated-validation.test.ts
  */
 

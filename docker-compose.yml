@@ -5,6 +5,9 @@
 # Quick start:
 #   1. Copy .env.production.example → .env
 #   2. Fill in required values (database URLs, Stripe keys, secrets)
+#      Set a strong POSTGRES_PASSWORD. PostgreSQL is internal only by default.
+#      Optional loopback access: docker compose -f docker-compose.yml -f docker-compose.localhost.yml up -d
+#      Put the API and admin apps behind a TLS reverse proxy.
 #   3. docker compose up -d
 #
 # Apps:
@@ -33,12 +36,10 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-revealui}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       PGDATA: /var/lib/postgresql/data/pgdata
     volumes:
       - postgres-data:/var/lib/postgresql/data
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
       interval: 10s
@@ -61,7 +62,7 @@ services:
       NODE_ENV: production
       API_PORT: "3004"
       # Use local postgres if not using external NeonDB
-      # POSTGRES_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-revealui}
+      # POSTGRES_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-revealui}
     ports:
       - "${API_PORT:-3004}:3004"
     depends_on:

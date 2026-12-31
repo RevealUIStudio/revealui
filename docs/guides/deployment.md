@@ -195,9 +195,12 @@ services:
 
 ### Running
 
+PostgreSQL is available only on the internal Docker Compose network by default. Set a strong `POSTGRES_PASSWORD` before starting, and put the API and admin apps behind a TLS reverse proxy.
+
 ```bash
 # Create a .env file with your production values (RevVault export-env is preferred)
 cp .env.template .env
+# Set POSTGRES_PASSWORD to a strong value, for example from: openssl rand -hex 32
 
 # Build and start all services
 docker compose up -d --build
