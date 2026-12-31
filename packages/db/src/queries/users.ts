@@ -254,6 +254,30 @@ export async function listContentScopeUserIds(
   return [...ids];
 }
 
+/**
+ * Every user linked to a Stripe customer id, read in pages so no row cap
+ * drops users from email sync cleanup.
+ */
+export async function listUsersByStripeCustomerId(
+  db: Database,
+  stripeCustomerId: string,
+  pageSize = 500,
+): Promise<Array<{ id: string; email: string | null }>> {
+  const rows: Array<{ id: string; email: string | null }> = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await db
+      .select({ id: users.id, email: users.email })
+      .from(users)
+      .where(eq(users.stripeCustomerId, stripeCustomerId))
+      .orderBy(users.id)
+      .offset(offset)
+      .limit(pageSize);
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return rows;
+}
+
 export interface ListUsersOptions {
   status?: string;
   role?: string;

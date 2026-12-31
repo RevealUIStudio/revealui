@@ -17,7 +17,7 @@ import {
   mintLicenseKey,
 } from '@revealui/core/license/mint-client';
 import { logger } from '@revealui/core/observability/logger';
-import { executeSaga, getClient } from '@revealui/db';
+import { executeSaga, getClient, withTransaction } from '@revealui/db';
 import * as userQueries from '@revealui/db/queries/users';
 import type { SagaStep } from '@revealui/db/saga';
 import {
@@ -1282,23 +1282,32 @@ app.openapi(stripeWebhookRoute, async (c) => {
           break;
         }
 
-        const syncedUsers = await db
-          .select({ id: users.id, email: users.email })
-          .from(users)
-          .where(eq(users.stripeCustomerId, updatedCustomerId))
-          .limit(1000);
+        // Email sync and credential cleanup run in one transaction, so a failed
+        // cleanup cannot leave a changed email with old credentials still valid.
+        await withTransaction(db, async (tx) => {
+          // Page through every user linked to this Stripe customer (no row cap).
+          const syncedUsers = await userQueries.listUsersByStripeCustomerId(tx, updatedCustomerId);
 
-        await db
-          .update(users)
-          .set({ email: newEmail, updatedAt: new Date() })
-          .where(eq(users.stripeCustomerId, updatedCustomerId));
-
-        // An email change invalidates outstanding password reset tokens and device tokens.
-        for (const synced of syncedUsers) {
-          if ((synced.email ?? '').trim().toLowerCase() === newEmail.trim().toLowerCase()) continue;
-          await userQueries.invalidatePasswordResetTokensForUser(db, synced.id);
-          await userQueries.revokeUserDeviceTokens(db, synced.id);
-        }
+          const normalizedNewEmail = newEmail.trim().toLowerCase();
+          for (const synced of syncedUsers) {
+            const emailChanged = (synced.email ?? '').trim().toLowerCase() !== normalizedNewEmail;
+            // Leave rows whose email is unchanged (ignoring case and spaces) as
+            // they are, so verification is not reset by a no-op rewrite.
+            if (!emailChanged) continue;
+            await tx
+              .update(users)
+              .set({
+                email: newEmail,
+                emailVerified: false,
+                emailVerificationToken: null,
+                emailVerificationTokenExpiresAt: null,
+                updatedAt: new Date(),
+              })
+              .where(eq(users.id, synced.id));
+            // Same cleanup as the users PATCH route: sessions, reset tokens, device tokens.
+            await userQueries.revokeCredentialsAfterEmailChange(tx, synced.id);
+          }
+        });
 
         logger.info('customer.updated: synced users.email from Stripe', {
           customerId: updatedCustomerId,
