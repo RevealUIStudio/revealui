@@ -33,7 +33,17 @@ function createApp(db: Database) {
 }
 
 async function seedViewer(testDb: TestDb): Promise<void> {
-  await testDb.drizzle.insert(users).values({ id: 'user-a', name: 'Alice', role: 'viewer' });
+  await testDb.drizzle.insert(users).values([
+    {
+      id: 'admin-1',
+      name: 'Operator',
+      email: 'admin@test.com',
+      role: 'admin',
+      emailVerified: true,
+      _json: { roles: ['super-admin'] },
+    },
+    { id: 'user-a', name: 'Alice', role: 'viewer' },
+  ]);
 }
 
 describe('PATCH /users/:id role audit transaction', () => {

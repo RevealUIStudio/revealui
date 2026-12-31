@@ -167,10 +167,14 @@ describe('provider-backed private consultation domains', () => {
     expect(
       (await app('account-admin').request('/api/content/users/operator', { method: 'DELETE' }))
         .status,
+    ).toBe(403);
+    expect(
+      (await app('other-operator').request('/api/content/users/operator', { method: 'DELETE' }))
+        .status,
     ).toBe(409);
     expect(
       (
-        await app('account-admin').request('/api/content/users/operator', {
+        await app('other-operator').request('/api/content/users/operator', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ status: 'deleted' }),
