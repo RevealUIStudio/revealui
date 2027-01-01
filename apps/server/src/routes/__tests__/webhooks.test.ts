@@ -79,7 +79,13 @@ vi.mock('@revealui/core/observability/logger', () => ({
 
 const mockAuditAppend = vi.fn();
 
-const mockDbSelectChain = { from: vi.fn(), where: vi.fn(), orderBy: vi.fn(), limit: vi.fn() };
+const mockDbSelectChain = {
+  from: vi.fn(),
+  where: vi.fn(),
+  orderBy: vi.fn(),
+  offset: vi.fn(),
+  limit: vi.fn(),
+};
 const mockDbInsertChain = { values: vi.fn() };
 const mockDbDeleteChain = { where: vi.fn() };
 const mockDbUpdateChain = { set: vi.fn(), where: vi.fn() };
@@ -94,6 +100,9 @@ const mockDb = {
 
 vi.mock('@revealui/db', () => ({
   getClient: vi.fn(() => mockDb),
+  withTransaction: vi.fn(async (db: typeof mockDb, fn: (tx: typeof mockDb) => Promise<unknown>) =>
+    db.transaction(fn),
+  ),
   // Must use a class  -  auditLicenseEvent calls `new DrizzleAuditStore(db)`
   DrizzleAuditStore: vi.fn().mockImplementation(
     class {
@@ -273,6 +282,7 @@ describe('POST /stripe webhook', () => {
     mockDbSelectChain.from.mockReturnValue(mockDbSelectChain);
     mockDbSelectChain.where.mockReturnValue(mockDbSelectChain);
     mockDbSelectChain.orderBy.mockReturnValue(mockDbSelectChain);
+    mockDbSelectChain.offset.mockReturnValue(mockDbSelectChain);
     mockDbSelectChain.limit.mockResolvedValue([]); // default: not found
     mockDbInsertChain.values.mockResolvedValue(undefined);
     mockDbDeleteChain.where.mockResolvedValue({ rowCount: 1 });
@@ -1122,6 +1132,9 @@ describe('POST /stripe webhook', () => {
     it('updates users.email when Stripe customer email changes', async () => {
       const event = makeCustomerUpdatedEvent('evt_cust_updated_1', 'newemail@example.com');
       mockConstructEvent.mockReturnValueOnce(event);
+      mockDbSelectChain.limit.mockResolvedValueOnce([
+        { id: 'user-sync', email: 'old@example.com' },
+      ]);
 
       // idempotency INSERT returns undefined (not duplicate)
       mockDbInsertChain.values.mockResolvedValueOnce(undefined);
@@ -1152,6 +1165,9 @@ describe('POST /stripe webhook', () => {
     it('is idempotent: duplicate event id returns 200 without re-updating', async () => {
       const event = makeCustomerUpdatedEvent('evt_cust_updated_idem', 'same@example.com');
       mockConstructEvent.mockReturnValue(event);
+      mockDbSelectChain.limit.mockResolvedValueOnce([
+        { id: 'user-sync', email: 'older@example.com' },
+      ]);
 
       // First call: idempotency INSERT succeeds (not duplicate)
       mockDbInsertChain.values.mockResolvedValueOnce(undefined);
@@ -1171,8 +1187,9 @@ describe('POST /stripe webhook', () => {
 
       expect(res2.status).toBe(200);
       expect(body2.duplicate).toBe(true);
-      // update was called twice on first delivery (customer email update + markCompleted bookkeeping); second is short-circuited
-      expect(mockDb.update).toHaveBeenCalledTimes(2); // +1 = markCompleted bookkeeping update on processed_webhook_events
+      // First delivery: customer email update, reset token invalidation, device
+      // token revocation, and markCompleted bookkeeping. Second is short-circuited.
+      expect(mockDb.update).toHaveBeenCalledTimes(4);
     });
   });
 });

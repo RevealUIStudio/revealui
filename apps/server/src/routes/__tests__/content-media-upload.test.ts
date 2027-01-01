@@ -7,7 +7,16 @@
 
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// Legacy admin expectations describe self-hosted Forge installs, where install admins
+// keep authority over all media. Hosted scoping is covered separately below.
+beforeEach(() => {
+  vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', 'forge');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
@@ -48,11 +57,15 @@ vi.mock('@revealui/db/queries/posts', () => ({
   deletePost: vi.fn(),
 }));
 vi.mock('@revealui/db/queries/sites', () => ({
+  getSiteContentActor: vi.fn(async () => null),
   getAllSites: vi.fn(),
   createSite: vi.fn(),
   getSiteById: vi.fn(),
   updateSite: vi.fn(),
   deleteSite: vi.fn(),
+}));
+vi.mock('@revealui/db/queries/users', () => ({
+  listContentScopeUserIds: vi.fn(async (_db: unknown, userId: string) => [userId]),
 }));
 vi.mock('@revealui/db/queries/pages', () => ({
   getAllPages: vi.fn(),
@@ -494,7 +507,7 @@ describe('GET /media  -  list scoping', () => {
     await app.request('/media');
     expect(mockMediaQueries.getAllMedia).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ uploadedBy: USER_A.id }),
+      expect.objectContaining({ uploadedByIds: [USER_A.id] }),
     );
   });
 
@@ -503,7 +516,11 @@ describe('GET /media  -  list scoping', () => {
     await app.request('/media');
     expect(mockMediaQueries.getAllMedia).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ uploadedBy: undefined }),
+      expect.not.objectContaining({ uploadedBy: expect.anything() }),
+    );
+    expect(mockMediaQueries.getAllMedia).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.not.objectContaining({ uploadedByIds: expect.anything() }),
     );
   });
 

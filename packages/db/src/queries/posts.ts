@@ -2,7 +2,7 @@
  * Post database queries
  */
 
-import { and, count, desc, eq, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../client/index.js';
 import { posts } from '../schema/admin.js';
 import { users } from '../schema/users.js';
@@ -10,13 +10,16 @@ import { users } from '../schema/users.js';
 /** Count posts matching filters (for pagination) */
 export async function countPosts(
   db: Database,
-  options: { status?: string; authorId?: string } = {},
+  options: { status?: string; authorId?: string; authorIds?: readonly string[] } = {},
 ) {
-  const { status, authorId } = options;
+  const { status, authorId, authorIds } = options;
   const conditions = [
     isNull(posts.deletedAt),
     ...(status ? [eq(posts.status, status)] : []),
     ...(authorId ? [eq(posts.authorId, authorId)] : []),
+    ...(authorIds
+      ? [authorIds.length > 0 ? inArray(posts.authorId, [...authorIds]) : sql`false`]
+      : []),
   ];
   const result = await db
     .select({ total: count() })
@@ -27,13 +30,22 @@ export async function countPosts(
 
 export async function getAllPosts(
   db: Database,
-  options: { status?: string; authorId?: string; limit?: number; offset?: number } = {},
+  options: {
+    status?: string;
+    authorId?: string;
+    authorIds?: readonly string[];
+    limit?: number;
+    offset?: number;
+  } = {},
 ) {
-  const { status, authorId, limit = 20, offset = 0 } = options;
+  const { status, authorId, authorIds, limit = 20, offset = 0 } = options;
   const conditions = [
     isNull(posts.deletedAt),
     ...(status ? [eq(posts.status, status)] : []),
     ...(authorId ? [eq(posts.authorId, authorId)] : []),
+    ...(authorIds
+      ? [authorIds.length > 0 ? inArray(posts.authorId, [...authorIds]) : sql`false`]
+      : []),
   ];
   return db
     .select()

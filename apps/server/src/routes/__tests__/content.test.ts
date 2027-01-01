@@ -14,6 +14,10 @@ beforeEach(() => {
   vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', 'forge');
   mockSiteQueries.actorCanReadSite.mockResolvedValue(true);
   mockSiteQueries.actorCanManageSite.mockResolvedValue(true);
+  mockSiteQueries.getSiteContentActor.mockResolvedValue(null);
+  mockUserQueries.listContentScopeUserIds.mockImplementation(
+    async (_db: unknown, userId: string) => [userId],
+  );
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -24,48 +28,54 @@ afterEach(() => {
 // const/let declarations are initialized (temporal dead zone). Use vi.hoisted()
 // so the mock objects are created in the same hoisted scope as the factories.
 
-const { mockPostQueries, mockMediaQueries, mockSiteQueries, mockPageQueries } = vi.hoisted(() => ({
-  mockPostQueries: {
-    getAllPosts: vi.fn(),
-    countPosts: vi.fn(),
-    createPost: vi.fn(),
-    getPostById: vi.fn(),
-    getPostBySlug: vi.fn(),
-    updatePost: vi.fn(),
-    deletePost: vi.fn(),
-  },
-  mockMediaQueries: {
-    getAllMedia: vi.fn(),
-    countMedia: vi.fn(),
-    getMediaById: vi.fn(),
-    updateMedia: vi.fn(),
-    deleteMedia: vi.fn(),
-  },
-  mockSiteQueries: {
-    actorCanReadSite: vi.fn(),
-    actorCanManageSite: vi.fn(),
-    getAllSites: vi.fn(),
-    countSites: vi.fn(),
-    createSite: vi.fn(),
-    getSiteById: vi.fn(),
-    updateSite: vi.fn(),
-    deleteSite: vi.fn(),
-  },
-  mockPageQueries: {
-    getAllPages: vi.fn(),
-    getPagesBySite: vi.fn(),
-    getPages: vi.fn(),
-    countPages: vi.fn(),
-    createPage: vi.fn(),
-    getPageById: vi.fn(),
-    updatePage: vi.fn(),
-    deletePage: vi.fn(),
-  },
-}));
+const { mockPostQueries, mockMediaQueries, mockSiteQueries, mockPageQueries, mockUserQueries } =
+  vi.hoisted(() => ({
+    mockUserQueries: {
+      listContentScopeUserIds: vi.fn(),
+    },
+    mockPostQueries: {
+      getAllPosts: vi.fn(),
+      countPosts: vi.fn(),
+      createPost: vi.fn(),
+      getPostById: vi.fn(),
+      getPostBySlug: vi.fn(),
+      updatePost: vi.fn(),
+      deletePost: vi.fn(),
+    },
+    mockMediaQueries: {
+      getAllMedia: vi.fn(),
+      countMedia: vi.fn(),
+      getMediaById: vi.fn(),
+      updateMedia: vi.fn(),
+      deleteMedia: vi.fn(),
+    },
+    mockSiteQueries: {
+      actorCanReadSite: vi.fn(),
+      actorCanManageSite: vi.fn(),
+      getAllSites: vi.fn(),
+      countSites: vi.fn(),
+      createSite: vi.fn(),
+      getSiteById: vi.fn(),
+      updateSite: vi.fn(),
+      deleteSite: vi.fn(),
+      getSiteContentActor: vi.fn(),
+    },
+    mockPageQueries: {
+      getAllPages: vi.fn(),
+      getPagesBySite: vi.fn(),
+      getPages: vi.fn(),
+      countPages: vi.fn(),
+      createPage: vi.fn(),
+      getPageById: vi.fn(),
+      updatePage: vi.fn(),
+      deletePage: vi.fn(),
+    },
+  }));
 
 vi.mock('@revealui/db/queries/posts', () => mockPostQueries);
 vi.mock('@revealui/db/queries/media', () => mockMediaQueries);
 vi.mock('@revealui/db/queries/sites', () => mockSiteQueries);
+vi.mock('@revealui/db/queries/users', () => mockUserQueries);
 vi.mock('@revealui/db/queries/pages', () => mockPageQueries);
 // Plan enforcement has its own database-backed tests; this suite mocks every query.
 vi.mock('../../lib/content-plan-limits.js', async (importOriginal) => ({
@@ -226,7 +236,7 @@ describe('GET /posts  -  list posts', () => {
     await app.request('/posts');
     expect(mockPostQueries.getAllPosts).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ authorId: USER_A.id }),
+      expect.objectContaining({ authorIds: [USER_A.id] }),
     );
   });
 

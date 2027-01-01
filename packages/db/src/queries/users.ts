@@ -5,6 +5,8 @@
 import { and, count, desc, eq, gt, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { type Database, withTransaction } from '../client/index.js';
 import { accountMemberships } from '../schema/accounts.js';
+import { userDevices } from '../schema/agents.js';
+import { passwordResetTokens } from '../schema/password-reset-tokens.js';
 import { sites } from '../schema/sites.js';
 import { sessions, users } from '../schema/users.js';
 import { SiteDomainCleanupRequiredError } from './sites.js';
@@ -187,6 +189,93 @@ export async function revokeUserSessions(
         ? and(eq(sessions.userId, userId), ne(sessions.id, exceptSessionId))
         : eq(sessions.userId, userId),
     );
+}
+
+/** Mark every outstanding password reset token for a user as used. */
+export async function invalidatePasswordResetTokensForUser(
+  db: Database,
+  userId: string,
+): Promise<void> {
+  await db
+    .update(passwordResetTokens)
+    .set({ usedAt: new Date() })
+    .where(and(eq(passwordResetTokens.userId, userId), isNull(passwordResetTokens.usedAt)));
+}
+
+/** Revoke every device bearer token issued to a user. */
+export async function revokeUserDeviceTokens(db: Database, userId: string): Promise<void> {
+  await db
+    .update(userDevices)
+    .set({
+      tokenHash: null,
+      tokenExpiresAt: null,
+      tokenIssuedAt: null,
+      isActive: false,
+      updatedAt: new Date(),
+    })
+    .where(eq(userDevices.userId, userId));
+}
+
+/**
+ * Credential cleanup after a user's email changes: revoke other sessions,
+ * outstanding password reset tokens, and device bearer tokens.
+ */
+export async function revokeCredentialsAfterEmailChange(
+  db: Database,
+  userId: string,
+  options: { exceptSessionId?: string } = {},
+): Promise<void> {
+  await revokeUserSessions(db, userId, options);
+  await invalidatePasswordResetTokensForUser(db, userId);
+  await revokeUserDeviceTokens(db, userId);
+}
+
+/**
+ * User ids whose posts and media a caller may see when the caller is not an
+ * operator: the caller, plus active or invited members of accounts the caller
+ * actively owns or administers.
+ */
+export async function listContentScopeUserIds(
+  db: Database,
+  actorUserId: string,
+): Promise<string[]> {
+  const ids = new Set<string>([actorUserId]);
+  if (!(await hasActiveAccountAdminMembership(db, actorUserId))) return [...ids];
+  const rows = await db
+    .select({ userId: accountMemberships.userId })
+    .from(accountMemberships)
+    .where(
+      and(
+        inArray(accountMemberships.accountId, managedAccountIdsSubquery(db, actorUserId)),
+        inArray(accountMemberships.status, ['active', 'invited']),
+      ),
+    );
+  for (const row of rows) ids.add(row.userId);
+  return [...ids];
+}
+
+/**
+ * Every user linked to a Stripe customer id, read in pages so no row cap
+ * drops users from email sync cleanup.
+ */
+export async function listUsersByStripeCustomerId(
+  db: Database,
+  stripeCustomerId: string,
+  pageSize = 500,
+): Promise<Array<{ id: string; email: string | null }>> {
+  const rows: Array<{ id: string; email: string | null }> = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await db
+      .select({ id: users.id, email: users.email })
+      .from(users)
+      .where(eq(users.stripeCustomerId, stripeCustomerId))
+      .orderBy(users.id)
+      .offset(offset)
+      .limit(pageSize);
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return rows;
 }
 
 export interface ListUsersOptions {

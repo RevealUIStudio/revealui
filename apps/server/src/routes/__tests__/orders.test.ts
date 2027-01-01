@@ -13,7 +13,7 @@
 
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 // vi.mock() factories are hoisted to the top of the file by Vitest before any
@@ -51,9 +51,39 @@ vi.mock('../../lib/type-guards.js', () => ({
   },
 }));
 
+// Scope resolution reads the database; these unit tests mock it. The caller is
+// treated as an operator only in Forge mode when the session role is admin,
+// which keeps the existing install-admin expectations. Hosted scoping is
+// covered by admin-commerce-scope.pglite.test.ts.
+const { mockScope } = vi.hoisted(() => ({ mockScope: { operatorIds: new Set<string>() } }));
+vi.mock('../content/content-scope.js', () => ({
+  resolveContentScope: vi.fn(async (_db: unknown, user: { id: string; role: string }) => {
+    const forge = process.env.REVEALUI_DEPLOYMENT_MODE === 'forge';
+    if (
+      (forge && (user.role === 'admin' || user.role === 'owner')) ||
+      mockScope.operatorIds.has(user.id)
+    ) {
+      return { isOperator: true };
+    }
+    return { isOperator: false, ownerIds: [user.id] };
+  }),
+  scopeAllowsOwner: (
+    scope: { isOperator: boolean; ownerIds?: string[] },
+    ownerId: string | null | undefined,
+  ) => scope.isOperator || (!!ownerId && (scope.ownerIds ?? []).includes(ownerId)),
+}));
+
 // ─── Import under test ────────────────────────────────────────────────────────
 
 import ordersApp from '../content/orders.js';
+
+beforeEach(() => {
+  vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', 'forge');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  mockScope.operatorIds.clear();
+});
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -119,7 +149,7 @@ describe('GET /orders  -  list orders', () => {
     expect(body.data).toEqual([]);
     expect(mockOrderQueries.getAllOrders).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ customerId: undefined }),
+      expect.not.objectContaining({ customerIds: expect.anything() }),
     );
   });
 
@@ -128,7 +158,7 @@ describe('GET /orders  -  list orders', () => {
     await app.request('/orders');
     expect(mockOrderQueries.getAllOrders).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ customerId: USER_A.id }),
+      expect.objectContaining({ customerIds: [USER_A.id] }),
     );
   });
 

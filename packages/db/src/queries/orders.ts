@@ -2,7 +2,7 @@
  * Order database queries
  */
 
-import { and, count, desc, eq, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../client/index.js';
 import { orders } from '../schema/products.js';
 
@@ -10,14 +10,26 @@ function activeOrderCondition() {
   return isNull(orders.deletedAt);
 }
 
+export interface OrderListFilters {
+  customerId?: string;
+  /** Restrict to orders placed by these customers. An empty list matches no rows. */
+  customerIds?: readonly string[];
+  status?: string;
+}
+
+function orderScopeConditions(options: OrderListFilters) {
+  const { customerIds } = options;
+  return customerIds
+    ? [customerIds.length > 0 ? inArray(orders.customerId, [...customerIds]) : sql`false`]
+    : [];
+}
+
 /** Count orders matching filters (for pagination) */
-export async function countOrders(
-  db: Database,
-  options: { customerId?: string; status?: string } = {},
-) {
+export async function countOrders(db: Database, options: OrderListFilters = {}) {
   const { customerId, status } = options;
   const conditions = [
     ...(customerId ? [eq(orders.customerId, customerId)] : []),
+    ...orderScopeConditions(options),
     ...(status ? [eq(orders.status, status)] : []),
   ];
   const result = await db
@@ -29,11 +41,12 @@ export async function countOrders(
 
 export async function getAllOrders(
   db: Database,
-  options: { customerId?: string; status?: string; limit?: number; offset?: number } = {},
+  options: OrderListFilters & { limit?: number; offset?: number } = {},
 ) {
   const { customerId, status, limit = 20, offset = 0 } = options;
   const conditions = [
     ...(customerId ? [eq(orders.customerId, customerId)] : []),
+    ...orderScopeConditions(options),
     ...(status ? [eq(orders.status, status)] : []),
   ];
   return db

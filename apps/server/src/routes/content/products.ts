@@ -1,7 +1,8 @@
 /**
  * Product CRUD routes
  *
- * GET /products          -  List products (public: published only; admin: all)
+ * GET /products          -  List products (public: published only; operator: all;
+ *                           others: published plus own and managed-account rows)
  * POST /products         -  Create a product (admin-only)
  * GET /products/:id      -  Get product by ID (public: published only)
  * PATCH /products/:id    -  Update a product (admin-only)
@@ -17,6 +18,7 @@ import { asNonEmptyTuple } from '../../lib/type-guards.js';
 import { ErrorSchema, IdParam, SlugField } from '../_helpers/content-schemas.js';
 import { PaginationQuery } from '../_helpers/pagination.js';
 import { dateToString, nullableDateToString } from '../_helpers/serialize.js';
+import { resolveContentScope, scopeAllowsOwner } from './content-scope.js';
 import type { ContentVariables } from './index.js';
 
 const app = new OpenAPIHono<{ Variables: ContentVariables }>();
@@ -133,9 +135,27 @@ app.openapi(
       );
     }
 
-    // Admin sees all; non-admin sees only published
-    const effectiveStatus = hasApiRole(user, 'admin') ? status : 'published';
-    const filterOpts = { status: effectiveStatus };
+    // Operators list every product in any status. Everyone else keeps the
+    // published storefront listing and additionally sees their own unpublished
+    // products and those of members of accounts they own or administer.
+    const scope = await resolveContentScope(db, user);
+    let filterOpts: {
+      status?: string;
+      ownerIds?: readonly string[];
+      publishedOrOwnerIds?: readonly string[];
+    };
+    if (scope.isOperator) {
+      filterOpts = { status };
+    } else {
+      const ownerIds = scope.ownerIds ?? [user.id];
+      if (status === 'published') {
+        filterOpts = { status: 'published' };
+      } else if (status) {
+        filterOpts = { status, ownerIds };
+      } else {
+        filterOpts = { publishedOrOwnerIds: ownerIds };
+      }
+    }
     const [data, totalDocs] = await Promise.all([
       productQueries.getAllProducts(db, { ...filterOpts, limit, offset }),
       productQueries.countProducts(db, filterOpts),
@@ -243,9 +263,13 @@ app.openapi(
       throw new HTTPException(404, { message: 'Product not found' });
     }
 
-    // Non-admin users can only see published products
-    if (user && !hasApiRole(user, 'admin') && product.status !== 'published') {
-      throw new HTTPException(404, { message: 'Product not found' });
+    // Signed-in non-operators see published products (storefront) and
+    // unpublished products in their own scope. Others get 404.
+    if (user && product.status !== 'published') {
+      const scope = await resolveContentScope(db, user);
+      if (!scopeAllowsOwner(scope, product.ownerId)) {
+        throw new HTTPException(404, { message: 'Product not found' });
+      }
     }
 
     return c.json({ success: true as const, data: serializeProduct(product) }, 200);
@@ -303,6 +327,10 @@ app.openapi(
     const { id } = c.req.valid('param');
     const existing = await productQueries.getProductById(db, id);
     if (!existing) throw new HTTPException(404, { message: 'Product not found' });
+    const scope = await resolveContentScope(db, user);
+    if (!scopeAllowsOwner(scope, existing.ownerId)) {
+      throw new HTTPException(403, { message: 'Forbidden' });
+    }
 
     const body = c.req.valid('json');
     const product = await productQueries.updateProduct(db, id, body);
@@ -341,6 +369,10 @@ app.openapi(
     const { id } = c.req.valid('param');
     const existing = await productQueries.getProductById(db, id);
     if (!existing) throw new HTTPException(404, { message: 'Product not found' });
+    const scope = await resolveContentScope(db, user);
+    if (!scopeAllowsOwner(scope, existing.ownerId)) {
+      throw new HTTPException(403, { message: 'Forbidden' });
+    }
 
     await productQueries.deleteProduct(db, id);
     return c.json({ success: true as const, message: 'Product deleted' }, 200);
