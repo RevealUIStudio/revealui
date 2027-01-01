@@ -36,7 +36,7 @@ in this folder are true vector traces of the Dec 5 masters.
 - Revision 2: the traced masters are optimized (potrace opttolerance 1,
   1 decimal coordinates, svgo preset-default, silhouette path shared with its
   clip path through an internal `<use>`). Same placement, no visible change.
-- `RevealUIMark` in `brand-mark.tsx` stacks both variants in one grid cell.
+- `RevealUIMark` in `brand-mark.tsx` positions both variants absolutely inside one square wrapper.
   The Circuit-R rules at the end of `packages/tokens/src/tokens.css` show the
   navy R on light themes and the light R on dark themes, following the same
   precedence as the color tokens (dark-first default, system light preference,

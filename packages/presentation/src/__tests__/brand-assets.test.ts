@@ -134,6 +134,35 @@ describe('Circuit-R brand family', () => {
     expect(adapters).toHaveLength(3);
   });
 
+  it('keeps the 512px root sizing contract on every canonical Circuit-R SVG', () => {
+    const repoRoot = path.resolve(brandDir, '../../../../..');
+    const files = [
+      ...PRODUCT_LOGO_PATHS,
+      'apps/admin/public/favicon.svg',
+      'apps/docs/public/favicon.svg',
+      'apps/marketing/public/favicon.svg',
+      'apps/marketing/public/icon-mark.svg',
+      'packages/presentation/src/assets/brand/favicon.svg',
+      'packages/presentation/src/assets/brand/icon-mark.svg',
+      'packages/presentation/src/assets/brand/icon-maskable.svg',
+      'packages/presentation/src/assets/brand/revealui-mark.svg',
+    ];
+    expect(files).toHaveLength(16);
+    for (const file of files) {
+      const svg = readFileSync(path.join(repoRoot, file), 'utf8');
+      const root = svg.match(/<svg\b[^>]*>/)?.[0];
+      expect(root, file).toBeDefined();
+      const attrs = new Map(
+        Array.from((root ?? '').matchAll(/([\w:-]+)\s*=\s*"([^"]*)"/g), (m) => [m[1], m[2]]),
+      );
+      expect(attrs.get('width'), file).toBe('512');
+      expect(attrs.get('height'), file).toBe('512');
+      expect(attrs.get('viewBox'), file).toBe('0 0 512 512');
+      expect(attrs.get('preserveAspectRatio') ?? 'xMidYMid meet', file).toBe('xMidYMid meet');
+      expect(/id="circuit-r-(light|dark)"/.test(svg), file).toBe(true);
+    }
+  });
+
   it('tiles the canonical light R on a navy plate, inset for a circular crop', () => {
     const iconMark = readBrand('icon-mark.svg');
     const maskable = readBrand('icon-maskable.svg');

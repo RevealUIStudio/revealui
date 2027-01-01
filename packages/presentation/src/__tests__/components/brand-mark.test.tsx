@@ -41,14 +41,32 @@ describe('RevealUIMark', () => {
 });
 
 describe('RevealUIMark theme variant', () => {
-  it('stacks both variants in one grid cell so either can be hidden without collapse', () => {
-    const { container } = render(<RevealUIMark title="RevealUI" />);
-    const wrapper = container.querySelector('[role="img"]');
-    expect(wrapper?.className).toContain('inline-grid');
-    expect(wrapper?.className).toContain('*:col-start-1');
-    expect(wrapper?.className).toContain('*:row-start-1');
-    const dark = container.querySelector('img[data-circuit-r="dark"]');
-    expect(dark?.className).not.toContain('absolute');
+  it.each([
+    undefined,
+    'RevealUI',
+  ])('keeps both variants inside a square wrapper when title is %s', (title) => {
+    const { container } = render(<RevealUIMark className="h-16 w-auto shrink-0" title={title} />);
+    const wrapper = container.querySelector('span');
+    expect(wrapper?.classList.contains('relative')).toBe(true);
+    expect(wrapper?.classList.contains('aspect-square')).toBe(true);
+    expect(wrapper?.classList.contains('h-16')).toBe(true);
+    const images = Array.from(container.querySelectorAll('img[data-circuit-r]'));
+    expect(images).toHaveLength(2);
+    for (const image of images) {
+      for (const cls of ['absolute', 'inset-0', 'h-full', 'w-full', 'object-contain']) {
+        expect(image.classList.contains(cls)).toBe(true);
+      }
+      expect(image.classList.contains('w-auto')).toBe(false);
+    }
+  });
+
+  it('lets the caller override the default wrapper size', () => {
+    const { container, rerender } = render(<RevealUIMark className="size-3.5" />);
+    const wrapper = container.querySelector('span');
+    expect(wrapper?.classList.contains('size-3.5')).toBe(true);
+    expect(wrapper?.classList.contains('h-[1em]')).toBe(false);
+    rerender(<RevealUIMark />);
+    expect(wrapper?.classList.contains('h-[1em]')).toBe(true);
   });
 
   it('shows the navy R on light themes and the light R on dark themes via tokens.css', () => {

@@ -15,6 +15,7 @@
 
 import { expect, test } from '@playwright/test';
 import { checkAccessibility } from './utils/a11y-helper';
+import { expectBrandMarksFit } from './utils/brand-marks';
 import { assertHonestProductCatalog } from './utils/catalog-honesty';
 
 const MarketingBase = process.env.MARKETING_BASE_URL || 'http://localhost:3000';
@@ -56,6 +57,7 @@ for (const width of [390, 1440]) {
         await page.goto(`${MarketingBase}${path}`, { waitUntil: 'load' });
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
         await page.evaluate(() => document.fonts.ready);
+        await expectBrandMarksFit(page);
 
         const expectReflow = async () => {
           await expect

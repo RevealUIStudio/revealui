@@ -357,8 +357,8 @@
 /* ===============================================================
  * CIRCUIT-R MARK: show the variant that matches the surface theme
  *
- * RevealUIMark stacks revealui-logo.svg (navy R, light surfaces) and
- * revealui-logo-dark.svg (light R, dark surfaces) in one grid cell.
+ * RevealUIMark overlays revealui-logo.svg (navy R, light surfaces) and
+ * revealui-logo-dark.svg (light R, dark surfaces) inside one square wrapper.
  * The theme rules follow the same precedence as the color tokens:
  *   dark-first :root default          -> light R
  *   prefers-color-scheme: light, no explicit [data-theme] -> navy R

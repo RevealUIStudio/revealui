@@ -17,7 +17,8 @@ export interface RevealUIMarkProps {
  * Public copies of the kit master in `src/assets/brand/`.
  * `revealui-logo.svg` is the canonical Dec 5 light variant (navy R, light
  * surfaces). `revealui-logo-dark.svg` is the dark variant (light R, dark
- * surfaces). Both sit in one grid cell, and the Circuit-R rules in
+ * surfaces). Both are absolutely positioned inside one square box, and the
+ * Circuit-R rules in
  * tokens.css show the one that matches the nearest theme.
  * No invert. No inline path data.
  */
@@ -40,24 +41,21 @@ export function RevealUIMark({
         src={CIRCUIT_R_MASTER_LIGHT_SRC}
         alt=""
         data-circuit-r="light"
-        className="block h-full w-auto max-w-none"
+        className="absolute inset-0 block h-full w-full max-w-none object-contain"
       />
       {/* biome-ignore lint/performance/noImgElement: kit master asset, not a Next image */}
       <img
         src={CIRCUIT_R_MASTER_DARK_SRC}
         alt=""
         data-circuit-r="dark"
-        className="block h-full w-auto max-w-none"
+        className="absolute inset-0 block h-full w-full max-w-none object-contain"
       />
     </>
   );
 
   if (!title) {
     return (
-      <span
-        className={cn('relative inline-grid *:col-start-1 *:row-start-1', className)}
-        aria-hidden
-      >
+      <span className={cn('relative inline-grid aspect-square h-[1em]', className)} aria-hidden>
         {marks}
       </span>
     );
@@ -65,7 +63,7 @@ export function RevealUIMark({
 
   return (
     <span
-      className={cn('relative inline-grid *:col-start-1 *:row-start-1', className)}
+      className={cn('relative inline-grid aspect-square h-[1em]', className)}
       role="img"
       aria-label={title}
     >

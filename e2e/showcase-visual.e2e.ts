@@ -46,6 +46,7 @@
 
 import { expect, type Page, test } from '@playwright/test';
 import { showcaseEntries } from '../apps/docs/app/components/showcase/registry.js';
+import { expectBrandMarksFit } from './utils/brand-marks';
 
 interface ThemedShowcasePage {
   slug: string;
@@ -132,6 +133,9 @@ test.describe('Showcase visual regression', () => {
       test(`${showcasePage.slug} (${theme})`, async ({ page }) => {
         await gotoShowcasePage(page, showcasePage.path);
         await setPreviewTheme(page, theme);
+        if (showcasePage.slug === 'brand-mark' || showcasePage.slug === 'wordmark') {
+          await expectBrandMarksFit(page);
+        }
 
         await expect(page).toHaveScreenshot(`${showcasePage.slug}-${theme}.png`, {
           fullPage: true,

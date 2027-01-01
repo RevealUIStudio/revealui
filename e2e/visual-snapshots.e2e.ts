@@ -24,6 +24,7 @@
 
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
+import { expectBrandMarksFit } from './utils/brand-marks';
 import {
   COOKIE_CONSENT_READY_SELECTOR,
   decidedConsentSerialized,
@@ -69,6 +70,8 @@ test.describe('Visual Snapshots - Admin Application', () => {
       await page.goto('/login');
       await page.waitForLoadState('networkidle');
       await settleVisualPage(page);
+
+      await expectBrandMarksFit(page);
 
       await expect(page).toHaveScreenshot('admin-login-page.png', {
         fullPage: true,
