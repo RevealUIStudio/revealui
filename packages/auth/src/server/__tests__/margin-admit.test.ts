@@ -6,19 +6,12 @@
 
 import { decideFreeIntake } from '@revealui/core/margin-governor';
 import { describe, expect, it } from 'vitest';
-
-/** Mirror of OPEN_FREE_LIMITS in margin-admit.ts */
-const OPEN_FREE_LIMITS = {
-  maxSites: 1,
-  maxUsers: 3,
-  maxAgentTasks: 0,
-} as const;
+import { OPEN_FREE_LIMITS } from '../margin-admit.js';
 
 describe('OPEN_FREE_LIMITS lockstep', () => {
-  it('matches hosted free tier (1 site / 3 users / no public agent quota)', () => {
+  it('matches hosted free tier (3 sites / no public agent quota)', () => {
     expect(OPEN_FREE_LIMITS).toEqual({
-      maxSites: 1,
-      maxUsers: 3,
+      maxSites: 3,
       maxAgentTasks: 0,
     });
   });
