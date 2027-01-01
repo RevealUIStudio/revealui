@@ -33,8 +33,11 @@ From a RevealUI checkout:
 
 ```bash
 cp .env.production.example .env
+# Set a strong POSTGRES_PASSWORD in .env
 docker compose up -d
 ```
+
+PostgreSQL is available only on the internal Docker Compose network by default. Set a strong `POSTGRES_PASSWORD` before starting, and put the API and admin apps behind a TLS reverse proxy.
 
 See the repo-root `docker-compose.yml`. Marketing is not part of compose. Bring your own Postgres (compose includes a local pgvector image) or point `POSTGRES_URL` at Neon.
 

@@ -81,7 +81,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: revealui
     volumes:
       - postgres-data:/var/lib/postgresql/data
@@ -107,6 +107,8 @@ RUN mkdir -p /usr/local/lib/pnpm && curl -fsSL https://registry.npmjs.org/@pnpm/
 
   // Create README
   const readme = `# Dev Container Setup
+
+Before starting, set a strong POSTGRES_PASSWORD in .devcontainer/.env. Generate one with openssl rand -hex 32.
 
 This directory contains the Dev Container configuration for RevealUI.
 

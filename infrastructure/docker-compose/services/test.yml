@@ -19,10 +19,8 @@ services:
     container_name: revealui-postgres-test
     environment:
       POSTGRES_USER: ${TEST_POSTGRES_USER:-test}
-      POSTGRES_PASSWORD: ${TEST_POSTGRES_PASSWORD:-test}
+      POSTGRES_PASSWORD: ${TEST_POSTGRES_PASSWORD:?Set TEST_POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${TEST_POSTGRES_DB:-test_revealui}
-    ports:
-      - "5433:5432"  # Use different port to avoid conflicts with main Postgres
     healthcheck:
       # Verify Postgres is ready and database is accessible
       test: ["CMD-SHELL", "pg_isready -U ${TEST_POSTGRES_USER:-test} && psql -U ${TEST_POSTGRES_USER:-test} -d ${TEST_POSTGRES_DB:-test_revealui} -c 'SELECT 1' > /dev/null 2>&1"]

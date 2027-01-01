@@ -19,7 +19,8 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
-COMPOSE="docker compose -f docker-compose.starter.yml"
+# The starter app runs on the host, so enable loopback-only access.
+COMPOSE="docker compose -f docker-compose.starter.yml -f docker-compose.starter.localhost.yml"
 
 echo "==> Starting postgres"
 $COMPOSE up -d postgres

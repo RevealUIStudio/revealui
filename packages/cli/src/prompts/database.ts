@@ -33,7 +33,7 @@ export async function promptDatabaseConfig(): Promise<DatabaseConfig> {
   if (provider === 'local') {
     const postgresUrl = await text({
       message: 'Enter your PostgreSQL connection string:',
-      defaultValue: 'postgresql://postgres:postgres@localhost:5432/revealui',
+      defaultValue: 'postgresql://postgres:<POSTGRES_PASSWORD>@localhost:5432/revealui',
       validate: (input) => {
         if (!input) return undefined;
         const result = validateNeonUrl(input);

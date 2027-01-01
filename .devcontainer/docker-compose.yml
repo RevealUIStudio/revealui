@@ -1,3 +1,4 @@
+# Before starting, set POSTGRES_PASSWORD in .devcontainer/.env.
 services:
   app:
     build:
@@ -15,18 +16,16 @@ services:
     restart: "no"
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: revealui
     volumes:
       - postgres-data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
 
   electric:
     image: electricsql/electric:latest
     restart: "no"
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/revealui
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/revealui
       ELECTRIC_WRITE_TO_PG_MODE: direct_writes
       ELECTRIC_INSECURE: "true"
     ports:

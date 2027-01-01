@@ -76,6 +76,8 @@ Standard Vitest tests. Each package has its own test suite. Run with `pnpm --fil
 
 Tests that exercise a real Postgres (and, where keyed, Stripe). They run separately from unit tests because they need a live database. Provision one with `pnpm db:setup-test` — it uses `$POSTGRES_URL` if set, otherwise spins up a docker-compose Postgres, and works equally against the Nix dev-shell Postgres, a CI service container, or a Neon branch.
 
+The docker-compose fallback requires a strong `TEST_POSTGRES_PASSWORD` in the root `.env` file or your environment. The fallback enables access on `127.0.0.1:5433` so tests running on the host can connect.
+
 ```bash
 # Provision a test database (idempotent): $POSTGRES_URL, else docker-compose
 pnpm db:setup-test

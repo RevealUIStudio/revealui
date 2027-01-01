@@ -78,7 +78,7 @@ bash scripts/generate-secrets.sh >> .env   # fills in every *_SECRET / *_KEY val
 bash scripts/bootstrap.sh                  # starts postgres, waits for health
 ```
 
-`bootstrap.sh` prints the exact `POSTGRES_URL` to use in the next step.
+`bootstrap.sh` prints the exact `POSTGRES_URL` to use in the next step. It enables access to PostgreSQL on `127.0.0.1` only, because the app runs on your machine.
 
 **2. Create your app.**
 
