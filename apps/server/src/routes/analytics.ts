@@ -27,13 +27,15 @@ import { createRoute, OpenAPIHono, z } from '@revealui/openapi';
 import { and, eq, gte, isNull, sql } from 'drizzle-orm';
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { hasApiRole } from '../lib/api-roles.js';
+import { canViewPlatformRevenue } from '../lib/access.js';
 
 interface UserContext {
   id: string;
   email: string | null;
   name: string;
   role: string;
+  emailVerified?: boolean | null;
+  _json?: unknown;
 }
 
 type AnalyticsVariables = {
@@ -61,8 +63,8 @@ function requireUser(c: Context): UserContext {
  */
 function requireAdmin(c: Context): UserContext {
   const user = requireUser(c);
-  if (!hasApiRole(user, 'admin')) {
-    throw new HTTPException(403, { message: 'Admin role required' });
+  if (!canViewPlatformRevenue(user)) {
+    throw new HTTPException(403, { message: 'Operator access required' });
   }
   return user;
 }

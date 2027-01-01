@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ADMIN_ROLES, isAdminRole, isFleetOperator } from '../access.js';
+import {
+  ADMIN_ROLES,
+  canIssueRefunds,
+  canViewPlatformRevenue,
+  isAdminRole,
+  isFleetOperator,
+} from '../access.js';
 import type { ApiAuthUser } from '../api-roles.js';
 
 // ---------------------------------------------------------------------------
@@ -62,5 +68,77 @@ describe('isFleetOperator', () => {
   it('denies null / undefined', () => {
     expect(isFleetOperator(null)).toBe(false);
     expect(isFleetOperator(undefined)).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// canIssueRefunds / canViewPlatformRevenue
+// ---------------------------------------------------------------------------
+describe('canIssueRefunds', () => {
+  const customerAdmin: ApiAuthUser = {
+    id: 'c1',
+    role: 'admin',
+    emailVerified: true,
+    _json: {},
+  };
+  const owner: ApiAuthUser = { id: 'o1', role: 'owner', emailVerified: true };
+  const operator: ApiAuthUser = {
+    id: 'op',
+    role: 'viewer',
+    emailVerified: true,
+    _json: { roles: ['super-admin'] },
+  };
+
+  it('allows only the verified operator on hosted', () => {
+    expect(canIssueRefunds(customerAdmin, 'hosted')).toBe(false);
+    expect(canIssueRefunds(owner, 'hosted')).toBe(false);
+    expect(canIssueRefunds(operator, 'hosted')).toBe(true);
+  });
+
+  it('fails closed to operator only when the mode is not explicit', () => {
+    expect(canIssueRefunds(customerAdmin, null)).toBe(false);
+    expect(canIssueRefunds(operator, null)).toBe(true);
+  });
+
+  it('keeps the install owner and admins on Forge', () => {
+    expect(canIssueRefunds(customerAdmin, 'forge')).toBe(true);
+    expect(canIssueRefunds(owner, 'forge')).toBe(true);
+    expect(canIssueRefunds(operator, 'forge')).toBe(true);
+    expect(canIssueRefunds({ id: 'e', role: 'editor' }, 'forge')).toBe(false);
+  });
+
+  it('denies an unverified super-admin on hosted and a missing user', () => {
+    expect(canIssueRefunds({ ...operator, emailVerified: false }, 'hosted')).toBe(false);
+    expect(canIssueRefunds(null, 'forge')).toBe(false);
+  });
+});
+
+describe('canViewPlatformRevenue', () => {
+  const admin: ApiAuthUser = { id: 'a', role: 'admin', emailVerified: true };
+  const owner: ApiAuthUser = { id: 'o', role: 'owner', emailVerified: true };
+  const operator: ApiAuthUser = {
+    id: 'op',
+    role: 'viewer',
+    emailVerified: true,
+    _json: { roles: ['super-admin'] },
+  };
+
+  it.each([
+    'hosted',
+    null,
+  ] as const)('allows only the verified operator when mode is %s', (mode) => {
+    expect(canViewPlatformRevenue(admin, mode)).toBe(false);
+    expect(canViewPlatformRevenue(owner, mode)).toBe(false);
+    expect(canViewPlatformRevenue(operator, mode)).toBe(true);
+    expect(canViewPlatformRevenue({ ...operator, emailVerified: false }, mode)).toBe(false);
+    expect(canViewPlatformRevenue(undefined, mode)).toBe(false);
+  });
+
+  it('keeps the install owner and admins on Forge', () => {
+    expect(canViewPlatformRevenue(admin, 'forge')).toBe(true);
+    expect(canViewPlatformRevenue(owner, 'forge')).toBe(true);
+    expect(canViewPlatformRevenue(operator, 'forge')).toBe(true);
+    expect(canViewPlatformRevenue({ id: 'e', role: 'editor' }, 'forge')).toBe(false);
+    expect(canViewPlatformRevenue(undefined, 'forge')).toBe(false);
   });
 });
