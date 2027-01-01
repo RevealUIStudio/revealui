@@ -2,20 +2,50 @@
  * Product database queries
  */
 
-import { and, count, desc, eq, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Database } from '../client/index.js';
 import { products } from '../schema/products.js';
 
 /** Count products matching filters (for pagination) */
-export async function countProducts(
-  db: Database,
-  options: { status?: string; ownerId?: string } = {},
-) {
+export interface ProductListFilters {
+  status?: string;
+  ownerId?: string;
+  /** Restrict to products owned by these users. An empty list matches no rows. */
+  ownerIds?: readonly string[];
+  /**
+   * Storefront-preserving scope: published products from any owner, plus
+   * products owned by these users. An empty list keeps published products only.
+   */
+  publishedOrOwnerIds?: readonly string[];
+}
+
+function productScopeConditions(options: ProductListFilters) {
+  const { ownerIds, publishedOrOwnerIds } = options;
+  return [
+    ...(ownerIds
+      ? [ownerIds.length > 0 ? inArray(products.ownerId, [...ownerIds]) : sql`false`]
+      : []),
+    ...(publishedOrOwnerIds
+      ? [
+          publishedOrOwnerIds.length > 0
+            ? or(
+                eq(products.status, 'published'),
+                inArray(products.ownerId, [...publishedOrOwnerIds]),
+              )
+            : eq(products.status, 'published'),
+        ]
+      : []),
+  ];
+}
+
+/** Count products matching filters (for pagination) */
+export async function countProducts(db: Database, options: ProductListFilters = {}) {
   const { status, ownerId } = options;
   const conditions = [
     isNull(products.deletedAt),
     ...(status ? [eq(products.status, status)] : []),
     ...(ownerId ? [eq(products.ownerId, ownerId)] : []),
+    ...productScopeConditions(options),
   ];
   const result = await db
     .select({ total: count() })
@@ -26,13 +56,14 @@ export async function countProducts(
 
 export async function getAllProducts(
   db: Database,
-  options: { status?: string; ownerId?: string; limit?: number; offset?: number } = {},
+  options: ProductListFilters & { limit?: number; offset?: number } = {},
 ) {
   const { status, ownerId, limit = 20, offset = 0 } = options;
   const conditions = [
     isNull(products.deletedAt),
     ...(status ? [eq(products.status, status)] : []),
     ...(ownerId ? [eq(products.ownerId, ownerId)] : []),
+    ...productScopeConditions(options),
   ];
   return db
     .select()
