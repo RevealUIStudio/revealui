@@ -78,7 +78,18 @@ interface UserContext {
   email: string | null;
   name: string;
   role: string;
+  emailVerified?: boolean | null;
+  _json?: unknown;
 }
+
+const SUPER_ADMIN_USER: UserContext = {
+  id: 'operator',
+  email: 'operator@test.com',
+  name: 'Operator',
+  role: 'admin',
+  emailVerified: true,
+  _json: { roles: ['super-admin'] },
+};
 
 const ADMIN_USER: UserContext = {
   id: 'admin',
@@ -161,7 +172,21 @@ describe('GET /health (billing health)', () => {
     expect(res.status).toBe(403);
   });
 
-  it('returns 200 with health metrics for admin users', async () => {
+  it('returns 403 for hosted non-operator admin and owner users', async () => {
+    const prevMode = process.env.REVEALUI_DEPLOYMENT_MODE;
+    process.env.REVEALUI_DEPLOYMENT_MODE = 'hosted';
+    try {
+      const adminRes = await createApp(ADMIN_USER).request(get('/health'));
+      expect(adminRes.status).toBe(403);
+      const ownerRes = await createApp(OWNER_USER).request(get('/health'));
+      expect(ownerRes.status).toBe(403);
+    } finally {
+      if (prevMode === undefined) delete process.env.REVEALUI_DEPLOYMENT_MODE;
+      else process.env.REVEALUI_DEPLOYMENT_MODE = prevMode;
+    }
+  });
+
+  it('returns 200 with health metrics for verified operator users', async () => {
     queueSelectResults(
       // 1. tier counts
       [
@@ -179,7 +204,7 @@ describe('GET /health (billing health)', () => {
       [{ count: 0 }],
     );
 
-    const app = createApp(ADMIN_USER);
+    const app = createApp(SUPER_ADMIN_USER);
     const res = await app.request(get('/health'));
 
     expect(res.status).toBe(200);
@@ -198,19 +223,26 @@ describe('GET /health (billing health)', () => {
     expect(body.checkedAt).toBeDefined();
   });
 
-  it('returns 200 for owner role', async () => {
-    queueSelectResults(
-      [{ tier: 'pro', count: 1 }],
-      [{ count: 0 }],
-      [{ count: 0 }],
-      [{ count: 0 }],
-      [{ count: 0 }],
-    );
+  it('returns 200 for owner role in forge mode', async () => {
+    const prevMode = process.env.REVEALUI_DEPLOYMENT_MODE;
+    process.env.REVEALUI_DEPLOYMENT_MODE = 'forge';
+    try {
+      queueSelectResults(
+        [{ tier: 'pro', count: 1 }],
+        [{ count: 0 }],
+        [{ count: 0 }],
+        [{ count: 0 }],
+        [{ count: 0 }],
+      );
 
-    const app = createApp(OWNER_USER);
-    const res = await app.request(get('/health'));
+      const app = createApp(OWNER_USER);
+      const res = await app.request(get('/health'));
 
-    expect(res.status).toBe(200);
+      expect(res.status).toBe(200);
+    } finally {
+      if (prevMode === undefined) delete process.env.REVEALUI_DEPLOYMENT_MODE;
+      else process.env.REVEALUI_DEPLOYMENT_MODE = prevMode;
+    }
   });
 
   it('returns 0% webhook success rate when no events processed', async () => {
@@ -222,7 +254,7 @@ describe('GET /health (billing health)', () => {
       [{ count: 0 }],
     );
 
-    const app = createApp(ADMIN_USER);
+    const app = createApp(SUPER_ADMIN_USER);
     const res = await app.request(get('/health'));
 
     expect(res.status).toBe(200);
@@ -235,7 +267,7 @@ describe('GET /health (billing health)', () => {
       throw new Error('Database connection failed');
     });
 
-    const app = createApp(ADMIN_USER);
+    const app = createApp(SUPER_ADMIN_USER);
     const res = await app.request(get('/health'));
 
     expect(res.status).toBe(500);
@@ -252,7 +284,7 @@ describe('GET /health (billing health)', () => {
       [{ count: 0 }],
     );
 
-    const app = createApp(ADMIN_USER);
+    const app = createApp(SUPER_ADMIN_USER);
     const res = await app.request(get('/health'));
 
     expect(res.status).toBe(200);

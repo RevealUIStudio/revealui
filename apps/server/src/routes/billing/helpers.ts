@@ -160,6 +160,9 @@ interface UserContext {
   email: string | null;
   name: string;
   role: string;
+  emailVerified?: boolean | null;
+  mfaEnabled?: boolean | null;
+  _json?: unknown;
 }
 
 export interface RequestEntitlements {
@@ -175,6 +178,8 @@ export interface BillingEnv {
   Variables: {
     user: UserContext | undefined;
     entitlements?: RequestEntitlements | undefined;
+    /** Set by auth middleware: the session row, or a synthetic device-token session. */
+    session?: { metadata?: Record<string, unknown> | null; deviceAuth?: boolean } | undefined;
   };
 }
 

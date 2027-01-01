@@ -5,8 +5,10 @@
  * with Stripe customer records via the `stripe_customer_id` column.
  */
 
+import { checkSessionMfa } from '@revealui/auth/server';
 import { getConfiguredStripeMode } from '@revealui/config/stripe-mode';
 import { logger } from '@revealui/core/observability/logger';
+import { audit, getClientIp } from '@revealui/core/security';
 import { getClient } from '@revealui/db';
 import {
   accountEntitlements,
@@ -38,7 +40,7 @@ import {
 } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type Stripe from 'stripe';
-import { hasApiRole } from '../../lib/api-roles.js';
+import { canIssueRefunds, canViewPlatformRevenue } from '../../lib/access.js';
 import { revealuiCronSecretMatches } from '../../lib/cron-auth.js';
 import { getServices } from '../../lib/services-loader.js';
 import { getHostedLimitsForTier } from '../../lib/tier-limits.js';
@@ -1964,8 +1966,29 @@ app.openapi(refundRoute, async (c) => {
   if (!user) {
     throw new HTTPException(401, { message: 'Authentication required' });
   }
-  if (!hasApiRole(user, 'admin', 'owner')) {
-    throw new HTTPException(403, { message: 'Admin access required to issue refunds' });
+  if (!canIssueRefunds(user)) {
+    throw new HTTPException(403, { message: 'Operator access required to issue refunds' });
+  }
+
+  // Step-up: the caller must have MFA enabled and verified in this session
+  // (TOTP, backup code, or a passkey sign-in). Device tokens carry no MFA
+  // verification, so they are refused. A missing session fails closed.
+  const session = c.get('session');
+  const mfaUser = user as typeof user & { mfaEnabled?: boolean | null };
+  const mfa = session
+    ? checkSessionMfa(
+        {
+          user: { id: user.id, role: user.role, mfaEnabled: mfaUser.mfaEnabled === true },
+          session: { metadata: session.metadata ?? null },
+        },
+        { operations: ['refund'], operation: 'refund' },
+      )
+    : null;
+  if (!mfa?.allowed) {
+    return c.json(
+      mfa?.body ?? { error: 'MFA verification required', code: 'MFA_VERIFY_REQUIRED' as const },
+      403,
+    );
   }
 
   const { paymentIntentId, chargeId, amount, reason } = c.req.valid('json');
@@ -2002,6 +2025,37 @@ app.openapi(refundRoute, async (c) => {
     paymentIntentId,
     chargeId,
   });
+
+  // Record the refund in the audit trail. The Stripe refund already exists,
+  // so a failed audit write is logged and does not fail the response.
+  const ip = getClientIp(c.req.raw);
+  try {
+    await audit.log({
+      type: 'data.update',
+      severity: 'high',
+      actor: { id: user.id, type: 'user', ...(ip !== 'unknown' ? { ip } : {}) },
+      resource: {
+        type: 'billing.refund',
+        id: refund.refundId,
+      },
+      action: 'billing.refund',
+      result: 'success',
+      metadata: {
+        refundId: refund.refundId,
+        amount: refund.amount,
+        currency: refund.currency,
+        status: refund.status,
+        paymentIntentId: paymentIntentId ?? null,
+        chargeId: chargeId ?? null,
+        reason: reason ?? null,
+      },
+    });
+  } catch (err) {
+    logger.error(
+      'Refund audit event was not recorded',
+      err instanceof Error ? err : new Error(String(err)),
+    );
+  }
 
   return c.json(
     {
@@ -2081,8 +2135,8 @@ app.openapi(metricsRoute, async (c) => {
   if (!user) {
     throw new HTTPException(401, { message: 'Authentication required' });
   }
-  if (!hasApiRole(user, 'admin', 'owner')) {
-    throw new HTTPException(403, { message: 'Admin access required to view revenue metrics' });
+  if (!canViewPlatformRevenue(user)) {
+    throw new HTTPException(403, { message: 'Operator access required to view revenue metrics' });
   }
 
   // Parse and validate date range for recent events

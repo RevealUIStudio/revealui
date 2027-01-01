@@ -11,7 +11,7 @@
 
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ─── Mocks  -  declared before imports so vi.mock hoisting takes effect ─────────
 
@@ -386,6 +386,56 @@ describe('Billing Metrics', { timeout: 60_000 }, () => {
     beforeEach(() => {
       vi.clearAllMocks();
       resetChains();
+      vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', 'hosted');
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    describe.each(['hosted', '', 'unknown'])('deployment mode "%s"', (mode) => {
+      beforeEach(() => {
+        vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', mode);
+        if (mode === '') delete process.env.REVEALUI_DEPLOYMENT_MODE;
+      });
+
+      it.each([
+        ['admin', ADMIN_USER],
+        ['owner', OWNER_USER],
+        ['unverified super-admin', { ...SUPER_ADMIN_USER, emailVerified: false }],
+      ] as const)('returns 403 for %s without reading metrics', async (_name, user) => {
+        const res = await createBillingApp(user).request(get('/metrics'));
+        expect(res.status).toBe(403);
+        expect(mockDb.select).not.toHaveBeenCalled();
+      });
+
+      it('returns 200 for the verified operator', async () => {
+        queueMetricsResults({});
+        const res = await createBillingApp(SUPER_ADMIN_USER).request(get('/metrics'));
+        expect(res.status).toBe(200);
+      });
+    });
+
+    describe('Forge mode', () => {
+      beforeEach(() => {
+        vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', 'forge');
+      });
+
+      it.each([
+        ['admin', ADMIN_USER],
+        ['owner', OWNER_USER],
+        ['operator', SUPER_ADMIN_USER],
+      ] as const)('returns 200 for %s', async (_name, user) => {
+        queueMetricsResults({});
+        const res = await createBillingApp(user).request(get('/metrics'));
+        expect(res.status).toBe(200);
+      });
+
+      it('returns 403 for a regular user', async () => {
+        const res = await createBillingApp(REGULAR_USER).request(get('/metrics'));
+        expect(res.status).toBe(403);
+        expect(mockDb.select).not.toHaveBeenCalled();
+      });
     });
 
     it('returns 401 when not authenticated', async () => {
@@ -403,23 +453,21 @@ describe('Billing Metrics', { timeout: 60_000 }, () => {
 
       expect(res.status).toBe(403);
       const body = await res.json();
-      expect(body.error).toMatch(/admin/i);
+      expect(body.error).toMatch(/operator/i);
     });
 
-    it('returns 200 for admin user', async () => {
-      queueMetricsResults({});
+    it('returns 403 for admin user', async () => {
       const app = createBillingApp(ADMIN_USER);
       const res = await app.request(get('/metrics'));
 
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(403);
     });
 
-    it('returns 200 for owner user', async () => {
-      queueMetricsResults({});
+    it('returns 403 for owner user', async () => {
       const app = createBillingApp(OWNER_USER);
       const res = await app.request(get('/metrics'));
 
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(403);
     });
 
     it('returns 200 for platform super-admin (GAP-444)', async () => {
@@ -442,7 +490,7 @@ describe('Billing Metrics', { timeout: 60_000 }, () => {
     });
 
     it('rejects invalid "from" date format', async () => {
-      const app = createBillingApp(ADMIN_USER);
+      const app = createBillingApp(SUPER_ADMIN_USER);
       const res = await app.request(get('/metrics?from=not-a-date'));
 
       // OpenAPI schema validation catches non-datetime strings
@@ -450,14 +498,14 @@ describe('Billing Metrics', { timeout: 60_000 }, () => {
     });
 
     it('rejects invalid "to" date format', async () => {
-      const app = createBillingApp(ADMIN_USER);
+      const app = createBillingApp(SUPER_ADMIN_USER);
       const res = await app.request(get('/metrics?to=garbage'));
 
       expect(res.status).toBeGreaterThanOrEqual(400);
     });
 
     it('rejects "from" >= "to"', async () => {
-      const app = createBillingApp(ADMIN_USER);
+      const app = createBillingApp(SUPER_ADMIN_USER);
       const res = await app.request(
         get('/metrics?from=2024-06-15T00:00:00.000Z&to=2024-06-15T00:00:00.000Z'),
       );
@@ -469,7 +517,7 @@ describe('Billing Metrics', { timeout: 60_000 }, () => {
 
     it('rejects future dates', async () => {
       const futureDate = new Date(Date.now() + 86_400_000 * 30).toISOString();
-      const app = createBillingApp(ADMIN_USER);
+      const app = createBillingApp(SUPER_ADMIN_USER);
       const res = await app.request(get(`/metrics?to=${futureDate}`));
 
       expect(res.status).toBe(400);
@@ -480,7 +528,7 @@ describe('Billing Metrics', { timeout: 60_000 }, () => {
     it('rejects date range exceeding 365 days', async () => {
       const twoYearsAgo = new Date(Date.now() - 730 * 86_400_000).toISOString();
       const oneYearAgo = new Date(Date.now() - 30 * 86_400_000).toISOString();
-      const app = createBillingApp(ADMIN_USER);
+      const app = createBillingApp(SUPER_ADMIN_USER);
       const res = await app.request(get(`/metrics?from=${twoYearsAgo}&to=${oneYearAgo}`));
 
       expect(res.status).toBe(400);
@@ -492,7 +540,7 @@ describe('Billing Metrics', { timeout: 60_000 }, () => {
       queueMetricsResults({});
       const from = new Date(Date.now() - 7 * 86_400_000).toISOString();
       const to = new Date(Date.now() - 86_400_000).toISOString();
-      const app = createBillingApp(ADMIN_USER);
+      const app = createBillingApp(SUPER_ADMIN_USER);
       const res = await app.request(get(`/metrics?from=${from}&to=${to}`));
 
       expect(res.status).toBe(200);
@@ -500,7 +548,7 @@ describe('Billing Metrics', { timeout: 60_000 }, () => {
 
     it('uses default 30-day range when no params given', async () => {
       queueMetricsResults({});
-      const app = createBillingApp(ADMIN_USER);
+      const app = createBillingApp(SUPER_ADMIN_USER);
       const res = await app.request(get('/metrics'));
 
       expect(res.status).toBe(200);
@@ -523,7 +571,7 @@ describe('Billing Metrics', { timeout: 60_000 }, () => {
         subStats: { activeCount: 42, uniqueCustomers: 38 },
       });
 
-      const app = createBillingApp(ADMIN_USER);
+      const app = createBillingApp(SUPER_ADMIN_USER);
       const res = await app.request(get('/metrics'));
 
       expect(res.status).toBe(200);
@@ -541,7 +589,7 @@ describe('Billing Metrics', { timeout: 60_000 }, () => {
         ],
       });
 
-      const app = createBillingApp(ADMIN_USER);
+      const app = createBillingApp(SUPER_ADMIN_USER);
       const res = await app.request(get('/metrics'));
 
       expect(res.status).toBe(200);
@@ -561,7 +609,7 @@ describe('Billing Metrics', { timeout: 60_000 }, () => {
         ],
       });
 
-      const app = createBillingApp(ADMIN_USER);
+      const app = createBillingApp(SUPER_ADMIN_USER);
       const res = await app.request(get('/metrics'));
 
       expect(res.status).toBe(200);
@@ -580,7 +628,7 @@ describe('Billing Metrics', { timeout: 60_000 }, () => {
         catalogRows: [], // no catalog entries
       });
 
-      const app = createBillingApp(ADMIN_USER);
+      const app = createBillingApp(SUPER_ADMIN_USER);
       const res = await app.request(get('/metrics'));
 
       expect(res.status).toBe(200);
@@ -603,7 +651,7 @@ describe('Billing Metrics', { timeout: 60_000 }, () => {
         ],
       });
 
-      const app = createBillingApp(ADMIN_USER);
+      const app = createBillingApp(SUPER_ADMIN_USER);
       const res = await app.request(get('/metrics'));
 
       expect(res.status).toBe(200);
@@ -623,7 +671,7 @@ describe('Billing Metrics', { timeout: 60_000 }, () => {
     it('returns zero data for fresh deployment', async () => {
       queueMetricsResults({});
 
-      const app = createBillingApp(ADMIN_USER);
+      const app = createBillingApp(SUPER_ADMIN_USER);
       const res = await app.request(get('/metrics'));
 
       expect(res.status).toBe(200);
@@ -649,7 +697,7 @@ describe('Billing Metrics', { timeout: 60_000 }, () => {
         ],
       });
 
-      const app = createBillingApp(ADMIN_USER);
+      const app = createBillingApp(SUPER_ADMIN_USER);
       const res = await app.request(get('/metrics'));
 
       expect(res.status).toBe(200);
@@ -667,7 +715,7 @@ describe('Billing Metrics', { timeout: 60_000 }, () => {
         ],
       });
 
-      const app = createBillingApp(ADMIN_USER);
+      const app = createBillingApp(SUPER_ADMIN_USER);
       const res = await app.request(get('/metrics'));
 
       expect(res.status).toBe(200);
@@ -686,7 +734,7 @@ describe('Billing Metrics', { timeout: 60_000 }, () => {
         ],
       });
 
-      const app = createBillingApp(ADMIN_USER);
+      const app = createBillingApp(SUPER_ADMIN_USER);
       const res = await app.request(get('/metrics'));
 
       expect(res.status).toBe(200);
