@@ -52,9 +52,11 @@ export function BrandedAuthLayout({ children }: { children: React.ReactNode }) {
           className="max-h-24 w-auto max-w-xs object-contain lg:max-h-40 lg:max-w-sm"
         />
       ) : (
-        // biome-ignore lint/performance/noImgElement: canonical circuit master from gen-brand-assets; brand panel, not nav chrome
+        // The default panel is midnight (surface-0, forced dark), so it uses the
+        // dark variant (light R). A tenant brand surface keeps the light variant.
+        // biome-ignore lint/performance/noImgElement: canonical circuit master from gen-brand-assets; brand panel, not nav chrome.
         <img
-          src="/revealui-logo.svg"
+          src={hasTenantBrand ? '/revealui-logo.svg' : '/revealui-logo-dark.svg'}
           alt=""
           width={160}
           height={160}

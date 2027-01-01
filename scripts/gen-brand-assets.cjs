@@ -3,19 +3,19 @@
  * canonical SVG masters in packages/presentation/src/assets/brand/.
  * ──────────────────────────────────────────────────────────────────────────
  * Masters read:
- *   revealui-logo.svg      : kit Circuit-R master (true alpha). Transform lock
- *                            translate(256,256) scale(1.06) translate(-310,-320).
- *                            Public chrome copies this file. No plate.
- *   revealui-logo-dark.svg : the same bytes as revealui-logo.svg. Path
- *                            compatibility only. Not a second letterform and
- *                            not a #060d1a plate.
- *   favicon.svg            : the same kit master bytes (browser-tab favicon)
- *   revealui-mark.svg      : the same kit master bytes
+ *   revealui-logo.svg      : canonical Dec 5, 2026 Circuit-R, light variant
+ *                            (navy R for light surfaces), true alpha, optically
+ *                            centered. Public chrome copies this file. No plate.
+ *   revealui-logo-dark.svg : canonical Dec 5, 2026 Circuit-R, dark variant
+ *                            (light R for dark surfaces), true alpha. Kept as is.
+ *   favicon.svg            : the same light master bytes (browser-tab favicon)
+ *   revealui-mark.svg      : the same light master bytes
  *
  * Derived in this script (same letterform, never a second R, never a frost invert):
- *   icon-mark.svg      : ADAPTER-ONLY. Master on a #060d1a rounded plate
- *                        (rx=112), scale 0.742, so a circular crop does not
- *                        clip the stem or leg tip. Not the official mark.
+ *   icon-mark.svg      : ADAPTER-ONLY. Dark-variant master (light R) on a
+ *                        #060d1a rounded plate (rx=112), same letter footprint
+ *                        as before, so a circular crop does not clip the stem
+ *                        or leg tip. Not the official mark.
  *   icon-maskable.svg  : ADAPTER-ONLY. The same plate full-bleed (rx=0) for
  *                        PWA masking. Mark stays inside the 80 percent safe
  *                        zone. Not the official mark.
@@ -59,9 +59,8 @@ const MASTER_SVG = path.join(BRAND_DIR, 'revealui-logo.svg');
 const MASTER_DARK_SVG = path.join(BRAND_DIR, 'revealui-logo-dark.svg');
 const FAVICON_SVG = path.join(BRAND_DIR, 'favicon.svg');
 const MARK_SVG = path.join(BRAND_DIR, 'revealui-mark.svg');
-const MASTER_TRANSFORM = 'translate(256,256) scale(1.06) translate(-310,-320)';
-const NAVY_FILLS = ['#0a2c5a', '#002247', '#0e3468', '#9fc9ff', '#f0b519'];
-const INVERT_FILLS = ['#164687', '#0d3169', '#1e57a8', '#e8f1ff', '#082448'];
+// Markers of the rejected v2 kit R (dark fill, traces through the bowl counter).
+const REJECTED_MARKERS = ['translate(-310,-320)', 'mask="url(#cm)"', 'Q207,159'];
 const ICON_MARK_SVG = path.join(BRAND_DIR, 'icon-mark.svg');
 const ICON_MASKABLE_SVG = path.join(BRAND_DIR, 'icon-maskable.svg');
 
@@ -98,40 +97,29 @@ const MASKABLE_SIZES = [192, 512];
 const OFFICIAL_KIT_PNG_APPS = new Set(['marketing', 'admin']);
 const TILE_BG = '#060d1a';
 
-function assertNavyCircuitRMaster(masterSvg) {
-  if (!masterSvg.includes(MASTER_TRANSFORM)) {
-    throw new Error('revealui-logo.svg is missing the locked origin translate(-310,-320) at scale(1.06)');
+function assertCanonicalCircuitRMaster(masterSvg, variant) {
+  const marker = 'id="circuit-r-' + variant + '"';
+  if (!masterSvg.includes(marker)) {
+    throw new Error(
+      'revealui-logo' + (variant === 'dark' ? '-dark' : '') + '.svg is missing ' + marker + '. ' +
+        'Masters must be the canonical Dec 5, 2026 optically centered Circuit-R.',
+    );
   }
   if (masterSvg.includes('<rect') || masterSvg.includes(TILE_BG)) {
     throw new Error(
-      'revealui-logo.svg must stay true-alpha. A #060d1a plate is adapter-only (icon-mark / maskable / apple-touch).',
+      'Circuit-R masters must stay true-alpha. A #060d1a plate is adapter-only (icon-mark / maskable / apple-touch).',
     );
   }
-  if (!masterSvg.includes('mask="url(#cm)"') || !masterSvg.includes('maskUnits="userSpaceOnUse"')) {
-    throw new Error('revealui-logo.svg is missing empty-bowl mask #cm');
-  }
-  if (!masterSvg.includes('overflow="hidden"') || !masterSvg.includes('style="overflow:hidden"')) {
-    throw new Error(
-      'revealui-logo.svg must clip the 1.06 scale group (overflow hidden) so the mark does not paint a scrollbar',
-    );
-  }
-  for (const fill of NAVY_FILLS) {
-    if (!masterSvg.includes(fill)) {
-      throw new Error(`revealui-logo.svg is missing navy Circuit-R fill ${fill}`);
-    }
-  }
-  for (const fill of INVERT_FILLS) {
+  for (const fill of REJECTED_MARKERS) {
     if (masterSvg.includes(fill)) {
       throw new Error(
-        `revealui-logo.svg contains frost-invert fill ${fill}. Dark must copy the navy letter.`,
+        'Circuit-R master contains rejected v2 kit marker ' + fill + '. Do not restore the rejected dark-fill R.',
       );
     }
   }
-}
-
-function deriveDarkFromLight(masterSvg) {
-  assertNavyCircuitRMaster(masterSvg);
-  return masterSvg;
+  if (!masterSvg.includes('overflow="hidden"') || !masterSvg.includes('style="overflow:hidden"')) {
+    throw new Error('Circuit-R master must keep overflow hidden so the mark does not paint a scrollbar');
+  }
 }
 
 function resolveSharp() {
@@ -183,8 +171,13 @@ async function main() {
   }
 
   const circuitMaster = fs.readFileSync(MASTER_SVG, 'utf8');
-  assertNavyCircuitRMaster(circuitMaster);
-  fs.writeFileSync(MASTER_DARK_SVG, deriveDarkFromLight(circuitMaster));
+  assertCanonicalCircuitRMaster(circuitMaster, 'light');
+  // revealui-logo-dark.svg is its own canonical variant (the Dec 5 light R for
+  // dark surfaces). It is no longer a byte copy of revealui-logo.svg.
+  if (!fs.existsSync(MASTER_DARK_SVG)) {
+    throw new Error('missing dark master: ' + MASTER_DARK_SVG);
+  }
+  assertCanonicalCircuitRMaster(fs.readFileSync(MASTER_DARK_SVG, 'utf8'), 'dark');
   fs.writeFileSync(FAVICON_SVG, circuitMaster);
   fs.writeFileSync(MARK_SVG, circuitMaster);
   // icon-mark.svg and icon-maskable.svg are locked ADAPTER files.
@@ -226,7 +219,7 @@ async function main() {
   }
   console.log(
     `brand: favicon.svg and revealui-mark.svg (kit master bytes), ` +
-      `revealui-logo-dark.svg (same bytes), favicon.ico (transparent, no plate), ` +
+      `revealui-logo-dark.svg (canonical dark-surface variant, kept), favicon.ico (transparent, no plate), ` +
       `favicon-32.png, apple-touch-icon.png (iOS adapter, 180), ` +
       `icon-192/512.png (transparent any), icon-maskable-192/512.png`,
   );

@@ -167,7 +167,7 @@ describe('NavBar (marketing)', () => {
     expect(screen.queryByRole('link', { name: 'Products' })).toBeNull();
   });
 
-  it('ships the circuit master as the nav mark, not a faceted sibling', () => {
+  it('ships the canonical Dec 5 circuit master as the nav mark, not a faceted sibling', () => {
     const publicLogo = readFileSync(
       path.resolve(process.cwd(), 'public/revealui-logo.svg'),
       'utf8',
@@ -177,7 +177,8 @@ describe('NavBar (marketing)', () => {
       'utf8',
     );
     expect(publicLogo).toBe(master);
-    expect(publicLogo.includes('Q207,159')).toBe(true);
+    expect(publicLogo.includes('id="circuit-r-light"')).toBe(true);
+    expect(publicLogo.includes('Q207,159')).toBe(false);
     expect(publicLogo.includes('<circle')).toBe(true);
     expect(publicLogo.includes('overflow="hidden"')).toBe(true);
     expect(publicLogo.includes('M26 50')).toBe(false);

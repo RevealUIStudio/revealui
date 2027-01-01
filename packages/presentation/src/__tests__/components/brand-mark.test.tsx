@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { RevealUIMark } from '../../components/brand-mark.js';
@@ -35,5 +37,54 @@ describe('RevealUIMark', () => {
     const { container } = render(<RevealUIMark title="RevealUI" />);
     const mark = container.querySelector('[role="img"]');
     expect(mark).toHaveAttribute('aria-label', 'RevealUI');
+  });
+});
+
+describe('RevealUIMark theme variant', () => {
+  it('stacks both variants in one grid cell so either can be hidden without collapse', () => {
+    const { container } = render(<RevealUIMark title="RevealUI" />);
+    const wrapper = container.querySelector('[role="img"]');
+    expect(wrapper?.className).toContain('inline-grid');
+    expect(wrapper?.className).toContain('*:col-start-1');
+    expect(wrapper?.className).toContain('*:row-start-1');
+    const dark = container.querySelector('img[data-circuit-r="dark"]');
+    expect(dark?.className).not.toContain('absolute');
+  });
+
+  it('shows the navy R on light themes and the light R on dark themes via tokens.css', () => {
+    const css = readFileSync(path.resolve(process.cwd(), '../tokens/src/tokens.css'), 'utf8');
+    const rule = (selector: string): string => {
+      const start = css.indexOf(selector);
+      expect(start, selector).toBeGreaterThan(-1);
+      return css.slice(start, css.indexOf('}', start));
+    };
+    // Dark-first default: light R.
+    expect(rule(':root {\n  --circuit-r-on-light')).toContain('--circuit-r-on-light: none');
+    expect(rule(':root {\n  --circuit-r-on-light')).toContain('--circuit-r-on-dark: inline');
+    // Explicit light theme: navy R.
+    expect(rule('[data-theme="light"] {\n  --circuit-r-on-light')).toContain(
+      '--circuit-r-on-light: inline',
+    );
+    expect(rule('[data-theme="light"] {\n  --circuit-r-on-light')).toContain(
+      '--circuit-r-on-dark: none',
+    );
+    // Explicit dark theme, including nested scopes: light R.
+    expect(rule('[data-theme="dark"] {\n  --circuit-r-on-light')).toContain(
+      '--circuit-r-on-light: none',
+    );
+    expect(rule('[data-theme="dark"] {\n  --circuit-r-on-light')).toContain(
+      '--circuit-r-on-dark: inline',
+    );
+    // System light preference only when no explicit theme is set: navy R.
+    const media = css.indexOf(
+      '@media (prefers-color-scheme: light) {\n  :root:not([data-theme="dark"]):not([data-theme="light"]) {\n    --circuit-r-on-light: inline',
+    );
+    expect(media).toBeGreaterThan(-1);
+    expect(rule('img[data-circuit-r="light"]')).toContain(
+      'display: var(--circuit-r-on-light, none)',
+    );
+    expect(rule('img[data-circuit-r="dark"]')).toContain(
+      'display: var(--circuit-r-on-dark, inline)',
+    );
   });
 });

@@ -30,8 +30,8 @@ export interface RevealUIWordmarkProps {
  * fill is about 1.93:1 on the light header and fails axe. Both tokens flip
  * with the light and dark ladders in `@revealui/tokens`. No theme prop
  * needed. The
- * monogram is `RevealUIMark`, which renders the kit master asset. Light and
- * dark files are the same bytes. See `src/assets/brand/` for the source of truth.
+ * monogram is `RevealUIMark`, which renders the kit master asset and shows
+ * the variant that matches the theme. See `src/assets/brand/` for the source of truth.
  */
 function WordmarkLabel({ label }: { label: string }): React.JSX.Element {
   const brandText = 'var(--rvui-brand-text, #003d94)';
