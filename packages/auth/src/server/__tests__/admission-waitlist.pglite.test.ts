@@ -131,9 +131,9 @@ describe('getAdmissionWaitlistByToken', () => {
     const r = await enqueueAdmissionWaitlist({ email: 'done@example.com', snapshotId: null });
     await markAdmissionWaitlistConverted(r.id, new Date('2026-09-02T00:00:00Z'));
     expect(await getAdmissionWaitlistByToken(r.waitlistToken)).toBeNull();
-    const any = await getAdmissionWaitlistByTokenAnyStatus(r.waitlistToken);
-    expect(any?.status).toBe('converted');
-    expect(any?.convertedAt?.toISOString()).toBe('2026-09-02T00:00:00.000Z');
+    const anyStatusRow = await getAdmissionWaitlistByTokenAnyStatus(r.waitlistToken);
+    expect(anyStatusRow?.status).toBe('converted');
+    expect(anyStatusRow?.convertedAt?.toISOString()).toBe('2026-09-02T00:00:00.000Z');
   });
 
   it('marks converted with the current time by default', async () => {
