@@ -107,6 +107,7 @@ describe('generate_series bounds are cast (GAP-338)', () => {
     expect(findUncastGenerateSeriesBounds('a.ts', outside)).toHaveLength(0);
   });
 
+  // Source scan reads and parses every file across six packages and apps; CI took 8.1 s under coverage.
   it('every generate_series bound in the scanned source is cast', () => {
     const problems: string[] = [];
     let scanned = 0;
@@ -118,5 +119,5 @@ describe('generate_series bounds are cast (GAP-338)', () => {
     }
     expect(scanned).toBeGreaterThan(100);
     expect(problems).toEqual([]);
-  });
+  }, 60_000);
 });
