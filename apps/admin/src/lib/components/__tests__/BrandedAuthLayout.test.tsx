@@ -20,8 +20,13 @@ describe('BrandedAuthLayout', () => {
         <p>form</p>
       </BrandedAuthLayout>,
     );
-    const mark = document.querySelector('img[src="/revealui-logo.svg"]');
+    // Default brand panel is midnight, so the dark variant (light R) is shown.
+    const panel = document.querySelector('aside');
+    const mark = panel?.querySelector('img[src="/revealui-logo-dark.svg"]');
     expect(mark).not.toBeNull();
+    // The panel logo itself is the 160px image; BuiltWithRevealUI marks are separate.
+    const panelLogo = panel?.querySelector('img[width="160"]');
+    expect(panelLogo?.getAttribute('src')).toBe('/revealui-logo-dark.svg');
     expect(screen.getByRole('heading', { name: 'RevealUI' })).toBeTruthy();
   });
 
@@ -47,6 +52,7 @@ describe('BrandedAuthLayout', () => {
     const panel = container.querySelector('aside');
     expect(panel?.getAttribute('data-theme')).toBeNull();
     expect(panel?.className).toContain('bg-[var(--tenant-brand,var(--rvui-surface-3))]');
+    expect(document.querySelector('img[src="/revealui-logo.svg"]')).not.toBeNull();
   });
 
   it('prefers a tenant logo URL when set', () => {

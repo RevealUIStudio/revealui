@@ -353,3 +353,46 @@
     --rvui-shadow-glow-accent: 0 0 24px var(--rvui-accent-glow);
   }
 }
+
+/* ===============================================================
+ * CIRCUIT-R MARK: show the variant that matches the surface theme
+ *
+ * RevealUIMark overlays revealui-logo.svg (navy R, light surfaces) and
+ * revealui-logo-dark.svg (light R, dark surfaces) inside one square wrapper.
+ * The theme rules follow the same precedence as the color tokens:
+ *   dark-first :root default          -> light R
+ *   prefers-color-scheme: light, no explicit [data-theme] -> navy R
+ *   nearest [data-theme="light"]      -> navy R
+ *   nearest [data-theme="dark"]       -> light R
+ * Custom properties inherit, so a nested [data-theme] scope (for example
+ * the midnight auth brand panel) wins over the page theme.
+ * =============================================================== */
+:root {
+  --circuit-r-on-light: none;
+  --circuit-r-on-dark: inline;
+}
+
+[data-theme="light"] {
+  --circuit-r-on-light: inline;
+  --circuit-r-on-dark: none;
+}
+
+[data-theme="dark"] {
+  --circuit-r-on-light: none;
+  --circuit-r-on-dark: inline;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]):not([data-theme="light"]) {
+    --circuit-r-on-light: inline;
+    --circuit-r-on-dark: none;
+  }
+}
+
+img[data-circuit-r="light"] {
+  display: var(--circuit-r-on-light, none);
+}
+
+img[data-circuit-r="dark"] {
+  display: var(--circuit-r-on-dark, inline);
+}

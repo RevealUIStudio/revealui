@@ -18,17 +18,17 @@ const STEM = 'M172,150 Q207,159 242,150';
 const BOWL = 'M242,150 L300,143';
 const LEG = 'M219.6,335.1';
 const FACETED_A = 'M26 50';
-const FACETED_B = 'M34 11';
 const NAVY_STEM = '#0a2c5a';
 const NAVY_BOWL = '#002247';
 const NAVY_LEG = '#0e3468';
-const FROST_TRACE = '#9fc9ff';
-const AMBER_VIA = '#f0b519';
 const NAVY_PLATE = '#060d1a';
-const TILE_SCALE = 'scale(0.742)';
-const MASTER_SCALE = 'scale(1.06)';
-const MASTER_TRANSFORM = 'translate(256,256) scale(1.06) translate(-310,-320)';
-const KIT_MASTER_SHA256 = 'a94031503236900c7711cc3c9b766e584fc1079ff820a05a969e8cc1d7acfa33';
+// Canonical Dec 5, 2026 optically centered Circuit-R, traced to vector on Jan 1, 2027.
+const CANON_LIGHT_SHA256 = '446397e05bd568a3bbbb301028dd2541c52aafefc8189e4ca332af6ef7bc370e';
+const CANON_DARK_SHA256 = 'bfdd4f61d077671c2ccc4950a46e7477e9e04cd9d99e07ed3c8fe0a85ef71714';
+const CANON_ICON_MARK_SHA256 = 'f4a27c49e0c03d0f20181e00e2920bae0d4b00a62176adc0e662d527d242f1de';
+const CANON_MASKABLE_SHA256 = '43d401131495767e86109b81bb98687a6551244aba5ff650a43402993449daa9';
+// Rejected dark-fill R with traces through the bowl counter. Must never return.
+const REJECTED_SHA256 = 'a94031503236900c7711cc3c9b766e584fc1079ff820a05a969e8cc1d7acfa33';
 const PRODUCT_LOGO_PATHS = [
   'packages/presentation/src/assets/brand/revealui-logo.svg',
   'packages/presentation/src/assets/brand/revealui-logo-dark.svg',
@@ -39,97 +39,54 @@ const PRODUCT_LOGO_PATHS = [
   'apps/docs/public/revealui-logo.svg',
   'apps/docs/public/revealui-logo-dark.svg',
 ] as const;
-const SCYTHE_CLIP = 'M219.6,335.1';
-const SCYTHE_TIP = '488.0,484.0';
 
 const INVERT_STEM = '#164687';
-const INVERT_BOWL = '#0d3169';
-const INVERT_LEG = '#1e57a8';
 const INVERT_TRACE = '#e8f1ff';
-const INVERT_HAIRLINE = '#082448';
-const SURFACE_0_PLATE = '<rect width="512" height="512" fill="#060d1a"';
 
 describe('Circuit-R brand family', () => {
-  it('keeps the light Circuit-R master as the v2 scythe, optically placed', () => {
+  it('keeps the light Circuit-R master as the canonical Dec 5 optically centered regen', () => {
     const master = readBrand('revealui-logo.svg');
-    expect(master.includes(MASTER_SCALE)).toBe(true);
-    expect(master.includes(MASTER_TRANSFORM)).toBe(true);
-    expect(master.includes(STEM)).toBe(true);
-    expect(master.includes(BOWL)).toBe(true);
-    expect(master.includes(LEG)).toBe(true);
-    expect(master.includes(SCYTHE_CLIP)).toBe(true);
-    expect(master.includes(SCYTHE_TIP)).toBe(true);
-    expect(master.includes('translate(-330,-320)')).toBe(false);
-    expect(master.includes('translate(-290,-320)')).toBe(false);
-    expect(master.includes(NAVY_STEM)).toBe(true);
-    expect(master.includes(NAVY_BOWL)).toBe(true);
-    expect(master.includes(NAVY_LEG)).toBe(true);
-    expect(master.includes(FROST_TRACE)).toBe(true);
-    expect(master.includes(AMBER_VIA)).toBe(true);
-    expect(master.includes('<circle')).toBe(true);
-    expect(master.includes(FACETED_A)).toBe(false);
-    expect(master.includes(FACETED_B)).toBe(false);
-    expect(master.includes('fill="#dfeeff" fill-rule="evenodd"')).toBe(false);
-    expect(master.includes('maskUnits="userSpaceOnUse"')).toBe(true);
-    expect(master.includes('maskContentUnits="userSpaceOnUse"')).toBe(true);
-    expect(master.includes('mask="url(#cm)"')).toBe(true);
-    expect(master.includes('M238,192 C300,190 345,196 360,222')).toBe(true);
-    expect(master.includes(SURFACE_0_PLATE)).toBe(false);
+    expect(sha256File(path.join(brandDir, 'revealui-logo.svg'))).toBe(CANON_LIGHT_SHA256);
+    expect(master.includes('id="circuit-r-light"')).toBe(true);
+    expect(master.includes('linearGradient id="flesh-light"')).toBe(true);
+    expect(master.includes('fill-rule="evenodd"')).toBe(true);
+    expect(master.includes(STEM)).toBe(false);
+    expect(master.includes(LEG)).toBe(false);
+    expect(master.includes('<rect')).toBe(false);
+    expect(master.includes(NAVY_PLATE)).toBe(false);
     expect(master.includes(INVERT_STEM)).toBe(false);
     expect(master.includes(INVERT_TRACE)).toBe(false);
     expect(master.includes('overflow="hidden"')).toBe(true);
     expect(master.includes('style="overflow:hidden"')).toBe(true);
+    expect(master.includes('<script')).toBe(false);
   });
 
-  it('keeps dark as the same transparent kit master bytes, not a plated invent', () => {
+  it('keeps dark as the canonical Dec 5 light R for dark surfaces, transparent, not plated', () => {
     expect(existsSync(path.join(brandDir, 'revealui-logo-dark.svg'))).toBe(true);
-    const light = readBrand('revealui-logo.svg');
     const dark = readBrand('revealui-logo-dark.svg');
-    expect(dark).toBe(light);
-    expect(dark.includes(MASTER_TRANSFORM)).toBe(true);
-    expect(dark.includes(MASTER_SCALE)).toBe(true);
-    expect(dark.includes(TILE_SCALE)).toBe(false);
-    expect(dark.includes(STEM)).toBe(true);
-    expect(dark.includes(BOWL)).toBe(true);
-    expect(dark.includes(LEG)).toBe(true);
-    expect(dark.includes(SCYTHE_CLIP)).toBe(true);
-    expect(dark.includes(SCYTHE_TIP)).toBe(true);
-    expect(dark.includes('translate(-330,-320)')).toBe(false);
-    expect(dark.includes('translate(-300,-320)')).toBe(false);
-    expect(dark.includes('translate(-290,-320)')).toBe(false);
-    expect(dark.includes(NAVY_STEM)).toBe(true);
-    expect(dark.includes(NAVY_BOWL)).toBe(true);
-    expect(dark.includes(NAVY_LEG)).toBe(true);
-    expect(dark.includes(FROST_TRACE)).toBe(true);
-    expect(dark.includes(AMBER_VIA)).toBe(true);
+    expect(sha256File(path.join(brandDir, 'revealui-logo-dark.svg'))).toBe(CANON_DARK_SHA256);
+    expect(dark.includes('id="circuit-r-dark"')).toBe(true);
+    expect(dark.includes('linearGradient id="flesh-dark"')).toBe(true);
+    expect(dark.includes(STEM)).toBe(false);
     expect(dark.includes(NAVY_PLATE)).toBe(false);
-    expect(dark.includes(SURFACE_0_PLATE)).toBe(false);
     expect(dark.includes('<rect')).toBe(false);
-    expect(dark.includes('<circle')).toBe(true);
     expect(dark.includes(INVERT_STEM)).toBe(false);
-    expect(dark.includes(INVERT_BOWL)).toBe(false);
-    expect(dark.includes(INVERT_LEG)).toBe(false);
-    expect(dark.includes(INVERT_TRACE)).toBe(false);
-    expect(dark.includes(INVERT_HAIRLINE)).toBe(false);
-    expect(dark.includes(FACETED_A)).toBe(false);
-    expect(dark.includes('fill="#dfeeff" fill-rule="evenodd"')).toBe(false);
-    expect(dark.includes('maskUnits="userSpaceOnUse"')).toBe(true);
-    expect(dark.includes('mask="url(#cm)"')).toBe(true);
-    expect(dark.includes('M238,192 C300,190 345,196 360,222')).toBe(true);
     expect(dark.includes('overflow="hidden"')).toBe(true);
     expect(dark.includes('style="overflow:hidden"')).toBe(true);
   });
 
-  it('byte-matches every public Circuit-R logo to the locked kit master', () => {
+  it('byte-matches every public Circuit-R logo to its canonical Dec 5 variant', () => {
     const repoRoot = path.resolve(brandDir, '../../../../..');
     for (const relativePath of PRODUCT_LOGO_PATHS) {
       const filePath = path.join(repoRoot, relativePath);
       expect(existsSync(filePath), relativePath).toBe(true);
-      expect(sha256File(filePath), relativePath).toBe(KIT_MASTER_SHA256);
+      const expected = relativePath.endsWith('-dark.svg') ? CANON_DARK_SHA256 : CANON_LIGHT_SHA256;
+      expect(sha256File(filePath), relativePath).toBe(expected);
+      expect(sha256File(filePath), relativePath).not.toBe(REJECTED_SHA256);
     }
   });
 
-  it('hashes every logo SVG to the kit master and allowlists plate adapters', () => {
+  it('hashes every logo SVG to its canonical variant and allowlists plate adapters', () => {
     const repoRoot = path.resolve(brandDir, '../../../../..');
     const masterNames = new Set([
       'revealui-logo.svg',
@@ -154,13 +111,18 @@ describe('Circuit-R brand family', () => {
         const base = path.basename(filePath);
         if (adapterNames.has(base)) {
           adapters.push(filePath);
-          expect(sha256File(filePath), filePath).not.toBe(KIT_MASTER_SHA256);
+          const expected =
+            base === 'icon-mark.svg' ? CANON_ICON_MARK_SHA256 : CANON_MASKABLE_SHA256;
+          expect(sha256File(filePath), filePath).toBe(expected);
           const text = readFileSync(filePath, 'utf8');
-          expect(text.includes(NAVY_PLATE), `${filePath} ADAPTER`).toBe(true);
-          expect(text.includes('<rect'), `${filePath} ADAPTER`).toBe(true);
+          expect(text.includes(NAVY_PLATE), filePath).toBe(true);
+          expect(text.includes('<rect'), filePath).toBe(true);
+          expect(text.includes('id="circuit-r-dark"'), filePath).toBe(true);
         } else if (masterNames.has(base)) {
           masters.push(filePath);
-          expect(sha256File(filePath), filePath).toBe(KIT_MASTER_SHA256);
+          const expected =
+            base === 'revealui-logo-dark.svg' ? CANON_DARK_SHA256 : CANON_LIGHT_SHA256;
+          expect(sha256File(filePath), filePath).toBe(expected);
           const text = readFileSync(filePath, 'utf8');
           expect(text.includes(NAVY_PLATE), filePath).toBe(false);
           expect(text.includes('<rect'), filePath).toBe(false);
@@ -172,30 +134,49 @@ describe('Circuit-R brand family', () => {
     expect(adapters).toHaveLength(3);
   });
 
-  it('tiles the same circuit letter on a navy plate, inset for a circular crop', () => {
+  it('keeps the 512px root sizing contract on every canonical Circuit-R SVG', () => {
+    const repoRoot = path.resolve(brandDir, '../../../../..');
+    const files = [
+      ...PRODUCT_LOGO_PATHS,
+      'apps/admin/public/favicon.svg',
+      'apps/docs/public/favicon.svg',
+      'apps/marketing/public/favicon.svg',
+      'apps/marketing/public/icon-mark.svg',
+      'packages/presentation/src/assets/brand/favicon.svg',
+      'packages/presentation/src/assets/brand/icon-mark.svg',
+      'packages/presentation/src/assets/brand/icon-maskable.svg',
+      'packages/presentation/src/assets/brand/revealui-mark.svg',
+    ];
+    expect(files).toHaveLength(16);
+    for (const file of files) {
+      const svg = readFileSync(path.join(repoRoot, file), 'utf8');
+      const root = svg.match(/<svg\b[^>]*>/)?.[0];
+      expect(root, file).toBeDefined();
+      const attrs = new Map(
+        Array.from((root ?? '').matchAll(/([\w:-]+)\s*=\s*"([^"]*)"/g), (m) => [m[1], m[2]]),
+      );
+      expect(attrs.get('width'), file).toBe('512');
+      expect(attrs.get('height'), file).toBe('512');
+      expect(attrs.get('viewBox'), file).toBe('0 0 512 512');
+      expect(attrs.get('preserveAspectRatio') ?? 'xMidYMid meet', file).toBe('xMidYMid meet');
+      expect(/id="circuit-r-(light|dark)"/.test(svg), file).toBe(true);
+    }
+  });
+
+  it('tiles the canonical light R on a navy plate, inset for a circular crop', () => {
     const iconMark = readBrand('icon-mark.svg');
     const maskable = readBrand('icon-maskable.svg');
-    const master = readBrand('revealui-logo.svg');
 
     for (const tiled of [iconMark, maskable]) {
       expect(tiled.includes(NAVY_PLATE)).toBe(true);
-      expect(tiled.includes(TILE_SCALE)).toBe(true);
-      expect(tiled.includes(MASTER_SCALE)).toBe(false);
-      expect(tiled.includes(STEM)).toBe(true);
-      expect(tiled.includes(BOWL)).toBe(true);
-      expect(tiled.includes(LEG)).toBe(true);
-      expect(tiled.includes(NAVY_STEM)).toBe(true);
-      expect(tiled.includes(FROST_TRACE)).toBe(true);
-      expect(tiled.includes(AMBER_VIA)).toBe(true);
-      expect(tiled.includes('<circle')).toBe(true);
+      expect(tiled.includes('id="circuit-r-dark"')).toBe(true);
+      expect(tiled.includes(STEM)).toBe(false);
       expect(tiled.includes('#1e57a8')).toBe(false);
       expect(tiled.includes(FACETED_A)).toBe(false);
-      expect(tiled.includes('mask="url(#cm)"')).toBe(true);
     }
 
     expect(iconMark.includes('rx="112"')).toBe(true);
     expect(maskable.includes('rx="0"')).toBe(true);
-    expect(master.includes('<circle')).toBe(true);
   });
 
   it('keeps the mono mark on this R with currentColor', () => {

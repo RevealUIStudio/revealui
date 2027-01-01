@@ -149,7 +149,32 @@ describe('NavBar (marketing)', () => {
     const dark = home.querySelector('img[src="/revealui-logo-dark.svg"]');
     expect(light).toBeTruthy();
     expect(dark).toBeTruthy();
-    expect(light?.getAttribute('class') ?? '').toContain('w-auto');
+    // The NavBar wordmark uses text-xl (20px). The square wrapper sets the size,
+    // and both theme images fill that wrapper.
+    const wrapper = light?.parentElement;
+    expect(wrapper?.tagName).toBe('SPAN');
+    expect(dark?.parentElement).toBe(wrapper);
+    expect(wrapper).toHaveClass(
+      'relative',
+      'inline-grid',
+      'aspect-square',
+      'h-[1em]',
+      'w-auto',
+      'shrink-0',
+    );
+    expect(wrapper?.parentElement).toHaveClass('text-xl');
+    for (const image of [light, dark]) {
+      expect(image).toHaveClass(
+        'absolute',
+        'inset-0',
+        'block',
+        'h-full',
+        'w-full',
+        'max-w-none',
+        'object-contain',
+      );
+      expect(image).not.toHaveClass('w-auto');
+    }
     expect(home.querySelector('[data-circuit-r-chrome]')).toBeNull();
     const nav = screen.getByRole('navigation', { name: 'Primary' });
     expect(nav.className).toContain('h-16');
@@ -167,7 +192,7 @@ describe('NavBar (marketing)', () => {
     expect(screen.queryByRole('link', { name: 'Products' })).toBeNull();
   });
 
-  it('ships the circuit master as the nav mark, not a faceted sibling', () => {
+  it('ships the canonical Dec 5 circuit master as the nav mark, not a faceted sibling', () => {
     const publicLogo = readFileSync(
       path.resolve(process.cwd(), 'public/revealui-logo.svg'),
       'utf8',
@@ -177,7 +202,8 @@ describe('NavBar (marketing)', () => {
       'utf8',
     );
     expect(publicLogo).toBe(master);
-    expect(publicLogo.includes('Q207,159')).toBe(true);
+    expect(publicLogo.includes('id="circuit-r-light"')).toBe(true);
+    expect(publicLogo.includes('Q207,159')).toBe(false);
     expect(publicLogo.includes('<circle')).toBe(true);
     expect(publicLogo.includes('overflow="hidden"')).toBe(true);
     expect(publicLogo.includes('M26 50')).toBe(false);

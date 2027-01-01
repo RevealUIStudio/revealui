@@ -8,6 +8,48 @@ audience: maintainer
 
 # RevealUI brand assets
 
+**Updated 2027-01-01: canonical Dec 5, 2026 Circuit-R.** As of Jan 1, 2027,
+the accepted optically centered Dec 5, 2026 regen is the
+canonical Circuit-R: light flesh, navy traces, ring vias, two amber vias, an
+empty bowl counter, and the scythe tail. The v2 kit SVG locked below
+(sha256 `a9403150...`) is rejected and must not be used again. The SVG masters
+in this folder are true vector traces of the Dec 5 masters.
+
+- Light variant (navy R, for light surfaces): `revealui-logo.svg`,
+  `favicon.svg`, `revealui-mark.svg`, and the app public copies. sha256
+  `446397e05bd568a3bbbb301028dd2541c52aafefc8189e4ca332af6ef7bc370e`.
+- Dark variant (light R, for dark surfaces): `revealui-logo-dark.svg` and its
+  app public copies. sha256
+  `bfdd4f61d077671c2ccc4950a46e7477e9e04cd9d99e07ed3c8fe0a85ef71714`.
+  `revealui-logo-dark.svg` is no longer a byte copy of `revealui-logo.svg`.
+- Navy plate adapters use the dark variant: `icon-mark.svg` (sha256
+  `f4a27c49e0c03d0f20181e00e2920bae0d4b00a62176adc0e662d527d242f1de`) and
+  `icon-maskable.svg` (sha256
+  `43d401131495767e86109b81bb98687a6551244aba5ff650a43402993449daa9`).
+- Every file keeps `viewBox="0 0 512 512"`, width and height 512, and
+  `overflow="hidden"`. The letter keeps the previous footprint on each tile
+  and uses the Dec 5 optical placement (x is the 50/50 blend of box center
+  and alpha centroid, y lifted 2 percent).
+- `gen-brand-assets.cjs` no longer copies `revealui-logo.svg` over
+  `revealui-logo-dark.svg`. It checks both masters for the canonical marker
+  and refuses the rejected v2 markers.
+- Revision 2: the traced masters are optimized (potrace opttolerance 1,
+  1 decimal coordinates, svgo preset-default, silhouette path shared with its
+  clip path through an internal `<use>`). Same placement, no visible change.
+- `RevealUIMark` in `brand-mark.tsx` positions both variants absolutely inside one square wrapper.
+  The Circuit-R rules at the end of `packages/tokens/src/tokens.css` show the
+  navy R on light themes and the light R on dark themes, following the same
+  precedence as the color tokens (dark-first default, system light preference,
+  explicit or nested `data-theme`). This covers the admin logo and icon, the
+  marketing NavBar wordmark, and BuiltWithRevealUI.
+- The default midnight auth brand panel uses `revealui-logo-dark.svg`.
+- Not changed here: `revealui-mark-mono.svg`, `wordmark-light.svg`, and
+  `wordmark-dark.svg` still carry the older v2 letterform outline.
+
+The older lock notes below describe the rejected v2 kit and are kept for
+history only.
+
+
 One Circuit-R family. Every colour derives from the OKLCH design tokens in
 [`packages/tokens/src/tokens.css`](../../../../tokens/src/tokens.css), re-exported as
 `@revealui/presentation/tokens.css`.
