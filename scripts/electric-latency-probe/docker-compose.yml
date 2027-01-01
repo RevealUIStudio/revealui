@@ -12,7 +12,9 @@
 #   docker compose -f scripts/electric-latency-probe/docker-compose.yml down -v
 #
 # Ports:
-#   postgres: 5434  (avoids 5432 used by other composes)
+#   postgres: internal only by default; optional loopback port 5434
+# Password: set POSTGRES_PASSWORD in scripts/electric-latency-probe/.env
+#   or export it before running docker compose.
 #   electric: 5133
 #
 
@@ -32,10 +34,8 @@ services:
       - max_replication_slots=10
     environment:
       POSTGRES_USER: revealui
-      POSTGRES_PASSWORD: revealui
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: revealui_probe
-    ports:
-      - '5434:5432'
     volumes:
       - probe-pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -55,7 +55,7 @@ services:
         condition: service_healthy
     environment:
       # Electric connects to postgres via the service name on the compose network.
-      DATABASE_URL: postgres://revealui:revealui@postgres:5432/revealui_probe?sslmode=disable
+      DATABASE_URL: postgres://revealui:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/revealui_probe?sslmode=disable
       # ELECTRIC_INSECURE=true disables the shared-secret check for local dev.
       # Probe's revealui/dev/electric/secret should be unset when running this way.
       ELECTRIC_INSECURE: 'true'

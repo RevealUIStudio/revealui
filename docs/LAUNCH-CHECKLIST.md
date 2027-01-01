@@ -160,7 +160,7 @@ Complete the Stripe checkout checklist at `docs/checklists/stripe-checkout-verif
 
 ### Track C: Perpetual Licenses
 
-- [ ] Pro Perpetual ($1,499), Agency Perpetual ($8,499), Enterprise Perpetual ($42,999) one-time price IDs created **(blocking)**
+- [ ] Owner Edition ($1,900) and renewal ($380/yr) price IDs created **(blocking)**; retired Pro/Agency/Enterprise perpetual SKUs marked retired
 - [ ] `support_expires_at` set correctly (1 year from purchase) **(blocking)**
 
 ### Track D: Professional Services

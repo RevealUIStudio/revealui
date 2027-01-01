@@ -58,8 +58,8 @@ concurrency:
 
 env:
   NODE_VERSION: "26.15.1"
-  PNPM_VERSION: "12.29.0"
-  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN || secrets.VERCEL_TOKEN }}
+  PNPM_VERSION: "12.30.1"
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
   TURBO_TEAM: ${{ vars.TURBO_TEAM || 'revealuistudio' }}
   PNPM_INSTALL_FLAGS: "--frozen-lockfile"
 
@@ -80,6 +80,12 @@ jobs:
       checks: read
     outputs:
       full_suite: ${{ steps.detect.outputs.full_suite }}
+      run_unit: ${{ steps.detect.outputs.run_unit }}
+      run_build: ${{ steps.detect.outputs.run_build }}
+      run_integration: ${{ steps.detect.outputs.run_integration }}
+      run_migrations: ${{ steps.detect.outputs.run_migrations }}
+      run_boot: ${{ steps.detect.outputs.run_boot }}
+      run_e2e: ${{ steps.detect.outputs.run_e2e }}
       reason: ${{ steps.detect.outputs.reason }}
       promotion_proven: ${{ steps.detect.outputs.promotion_proven }}
     steps:
@@ -87,7 +93,7 @@ jobs:
       # The file list still comes from the pull request API below. The
       # promotion proof and its check list come from the same base checkout.
       - name: Checkout trusted classifier
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
@@ -120,6 +126,14 @@ jobs:
           full_suite=true
           reason=default
           promotion_proven=false
+          # Per-suite flags default to the full suite (fail closed).
+          run_unit=true
+          run_build=true
+          run_integration=true
+          run_migrations=true
+          run_boot=true
+          run_e2e=true
+          classified=false
 
           promotion="$(node trusted-classifier/scripts/ci/expensive-suite.mjs --promotion-skip | tr -d '\r\n')"
           if [ "$promotion" = "promote-pr" ]; then
@@ -150,17 +164,275 @@ jobs:
 
           if [ "$full_suite" = "true" ]; then
             files=""
+            files_truncated=false
+            list_source=none
             if [ "$EVENT_NAME" = "pull_request" ] && [ -n "${PR_NUMBER:-}" ]; then
-              files="$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" --jq '.[].filename')"
+              list_source=pull_request
+              files="$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" --jq '.[] | [.status, .filename, (.previous_filename // "")] | @tsv')"
+              # The pull request files API lists at most 3000 files. Compare the
+              # listed count with the pull request changed_files count.
+              changed_files="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq '.changed_files // ""')"
             elif [ "$EVENT_NAME" = "push" ] && [ -n "${BEFORE_SHA:-}" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
-              files="$(gh api "repos/${REPO}/compare/${BEFORE_SHA}...${SHA}" --jq '.files[]?.filename // empty')"
+              list_source=push
+              files="$(gh api "repos/${REPO}/compare/${BEFORE_SHA}...${SHA}" --jq '.files[]? | [.status, .filename, (.previous_filename // "")] | @tsv')"
             fi
+            listed_count=0
             if [ -n "$files" ]; then
-              suite_line="$(printf '%s\n' "$files" | node trusted-classifier/scripts/ci/expensive-suite.mjs | tr -d '\r')"
-              full_suite="${suite_line#full_suite=}"
+              listed_count="$(printf '%s\n' "$files" | wc -l | tr -d ' ')"
+            fi
+            case "$list_source" in
+              pull_request)
+                # Fail closed when the list may be cut at the 3000-file cap or
+                # does not match the pull request changed_files count.
+                case "$changed_files" in
+                  ''|*[!0-9]*) files_truncated=true ;;
+                  *)
+                    if [ "$changed_files" != "$listed_count" ]; then
+                      files_truncated=true
+                    fi
+                    ;;
+                esac
+                if [ "$listed_count" -ge 3000 ]; then
+                  files_truncated=true
+                fi
+                ;;
+              push)
+                # The compare API lists at most 300 files.
+                if [ "$listed_count" -ge 300 ]; then
+                  files_truncated=true
+                fi
+                ;;
+            esac
+            if [ "$files_truncated" = "true" ]; then
+              echo "changed-file list may be truncated (source=${list_source} listed=${listed_count}); running every suite"
+              full_suite=true
+              run_unit=true
+              run_build=true
+              run_integration=true
+              run_migrations=true
+              run_boot=true
+              run_e2e=true
+              classified=true
+              reason=file-list-truncated
+            elif [ -n "$files" ]; then
+              classifier_input="$files"
+              # Transition: pull requests run the base commit's classifier. A
+              # classifier from before the per-suite flags prints no run_* line
+              # and reads each stdin line as a plain path, so a tab-separated
+              # rename line that ends in .md or .mdx would look like docs.
+              # Detect that old classifier with a probe line and, for it, send
+              # plain paths: the filename and any previous filename on separate
+              # lines. Any rename, copy, unknown status, previous filename on
+              # another status, or malformed line then runs every suite.
+              classifier_mode=per-suite
+              probe_out=""
+              if probe_out="$(printf 'modified\tscripts/validate/__classifier_probe__.ts\t\n' | node trusted-classifier/scripts/ci/expensive-suite.mjs | tr -d '\r')"; then
+                probe_per_suite=0
+                while IFS= read -r probe_line || [ -n "$probe_line" ]; do
+                  case "$probe_line" in
+                    run_unit=*|run_build=*|run_integration=*|run_migrations=*|run_boot=*|run_e2e=*)
+                      probe_per_suite=$((probe_per_suite + 1))
+                      ;;
+                  esac
+                done <<< "$probe_out"
+                if [ "$probe_per_suite" = "0" ]; then
+                  classifier_mode=legacy
+                fi
+              else
+                classifier_mode=legacy
+              fi
+              legacy_force_full=false
+              if [ "$classifier_mode" = "legacy" ]; then
+                classifier_input=""
+                tab="$(printf '\t')"
+                while IFS= read -r entry || [ -n "$entry" ]; do
+                  case "$entry" in
+                    *"$tab"*)
+                      status="${entry%%"$tab"*}"
+                      rest="${entry#*"$tab"}"
+                      case "$rest" in
+                        *"$tab"*)
+                          fname="${rest%%"$tab"*}"
+                          prev="${rest#*"$tab"}"
+                          ;;
+                        *)
+                          fname="$rest"
+                          prev=""
+                          ;;
+                      esac
+                      case "$prev" in
+                        *"$tab"*) legacy_force_full=true ;;
+                      esac
+                      case "$status" in
+                        added|modified|removed|changed|unchanged)
+                          if [ -n "$prev" ]; then
+                            legacy_force_full=true
+                          fi
+                          ;;
+                        *) legacy_force_full=true ;;
+                      esac
+                      if [ -z "$fname" ]; then
+                        legacy_force_full=true
+                      fi
+                      classifier_input="${classifier_input}${fname}"$'\n'
+                      if [ -n "$prev" ]; then
+                        classifier_input="${classifier_input}${prev}"$'\n'
+                      fi
+                      ;;
+                    *)
+                      classifier_input="${classifier_input}${entry}"$'\n'
+                      ;;
+                  esac
+                done <<< "$files"
+              fi
+              suite_line="$(printf '%s\n' "$classifier_input" | node trusted-classifier/scripts/ci/expensive-suite.mjs | tr -d '\r')"
+              # Read each key once. A base classifier from before the per-suite
+              # flags prints only full_suite; its missing flags are filled below.
+              full_suite=""
+              seen_full=0
+              seen_unit=0
+              seen_build=0
+              seen_integration=0
+              seen_migrations=0
+              seen_boot=0
+              seen_e2e=0
+              cls_unit=true
+              cls_build=true
+              cls_integration=true
+              cls_migrations=true
+              cls_boot=true
+              cls_e2e=true
+              while IFS= read -r out_line || [ -n "$out_line" ]; do
+                case "$out_line" in
+                  full_suite=*)
+                    seen_full=$((seen_full + 1))
+                    full_suite="${out_line#full_suite=}"
+                    ;;
+                  run_unit=*)
+                    seen_unit=$((seen_unit + 1))
+                    cls_unit="${out_line#run_unit=}"
+                    ;;
+                  run_build=*)
+                    seen_build=$((seen_build + 1))
+                    cls_build="${out_line#run_build=}"
+                    ;;
+                  run_integration=*)
+                    seen_integration=$((seen_integration + 1))
+                    cls_integration="${out_line#run_integration=}"
+                    ;;
+                  run_migrations=*)
+                    seen_migrations=$((seen_migrations + 1))
+                    cls_migrations="${out_line#run_migrations=}"
+                    ;;
+                  run_boot=*)
+                    seen_boot=$((seen_boot + 1))
+                    cls_boot="${out_line#run_boot=}"
+                    ;;
+                  run_e2e=*)
+                    seen_e2e=$((seen_e2e + 1))
+                    cls_e2e="${out_line#run_e2e=}"
+                    ;;
+                esac
+              done <<< "$suite_line"
+              if [ "$seen_full" != "1" ] || { [ "$full_suite" != "true" ] && [ "$full_suite" != "false" ]; }; then
+                full_suite=true
+              fi
+              per_suite_seen=$((seen_unit + seen_build + seen_integration + seen_migrations + seen_boot + seen_e2e))
+              if [ "$per_suite_seen" = "0" ]; then
+                # Old base classifier (full_suite only): every suite follows full_suite.
+                cls_unit="$full_suite"
+                cls_build="$full_suite"
+                cls_integration="$full_suite"
+                cls_migrations="$full_suite"
+                cls_boot="$full_suite"
+                cls_e2e="$full_suite"
+              elif [ "$seen_unit" != "1" ] || [ "$seen_build" != "1" ] || [ "$seen_integration" != "1" ] || [ "$seen_migrations" != "1" ] || [ "$seen_boot" != "1" ] || [ "$seen_e2e" != "1" ]; then
+                full_suite=true
+                cls_unit=true
+                cls_build=true
+                cls_integration=true
+                cls_migrations=true
+                cls_boot=true
+                cls_e2e=true
+              fi
+              for flag_value in "$cls_unit" "$cls_build" "$cls_integration" "$cls_migrations" "$cls_boot" "$cls_e2e"; do
+                if [ "$flag_value" != "true" ] && [ "$flag_value" != "false" ]; then
+                  full_suite=true
+                  cls_unit=true
+                  cls_build=true
+                  cls_integration=true
+                  cls_migrations=true
+                  cls_boot=true
+                  cls_e2e=true
+                fi
+              done
+              # full_suite=false (docs / copy only) always means every suite is off.
+              if [ "$full_suite" = "false" ]; then
+                cls_unit=false
+                cls_build=false
+                cls_integration=false
+                cls_migrations=false
+                cls_boot=false
+                cls_e2e=false
+              fi
+              run_unit="$cls_unit"
+              run_build="$cls_build"
+              run_integration="$cls_integration"
+              run_migrations="$cls_migrations"
+              run_boot="$cls_boot"
+              run_e2e="$cls_e2e"
+              classified=true
+              if [ "$classifier_mode" = "legacy" ] && [ "$legacy_force_full" = "true" ]; then
+                # Old base classifier and a rename, copy, unknown status,
+                # previous filename, or malformed line: every suite on.
+                echo "old base classifier with a non-plain changed-file entry; running every suite"
+                full_suite=true
+                run_unit=true
+                run_build=true
+                run_integration=true
+                run_migrations=true
+                run_boot=true
+                run_e2e=true
+                reason=default
+              fi
               if [ "${full_suite}" != "true" ]; then
                 reason=docs-copy-only
+              elif [ "$run_integration" = "false" ] && [ "$run_migrations" = "false" ] && [ "$run_boot" = "false" ] && [ "$run_e2e" = "false" ]; then
+                reason=scripts-validate-only
               fi
+            fi
+          fi
+
+          if [ "$full_suite" = "false" ]; then
+            # promote-pr, sha-covered-by-pr, or docs / copy only: every suite off.
+            run_unit=false
+            run_build=false
+            run_integration=false
+            run_migrations=false
+            run_boot=false
+            run_e2e=false
+          elif [ "$classified" != "true" ]; then
+            # Empty or unknown diff: full suite.
+            run_unit=true
+            run_build=true
+            run_integration=true
+            run_migrations=true
+            run_boot=true
+            run_e2e=true
+          fi
+
+          # Pushes to main and pull requests into main (including promotions)
+          # always run every suite.
+          if { [ "$EVENT_NAME" = "push" ] && [ "$REF" = "refs/heads/main" ]; } || { [ "$EVENT_NAME" = "pull_request" ] && [ "$BASE_REF" = "main" ]; }; then
+            full_suite=true
+            run_unit=true
+            run_build=true
+            run_integration=true
+            run_migrations=true
+            run_boot=true
+            run_e2e=true
+            if [ "$reason" = "docs-copy-only" ] || [ "$reason" = "scripts-validate-only" ] || [ "$reason" = "promote-pr" ]; then
+              reason=main-full-suite
             fi
           fi
 
@@ -168,8 +440,14 @@ jobs:
             echo "full_suite=${full_suite}"
             echo "reason=${reason}"
             echo "promotion_proven=${promotion_proven}"
+            echo "run_unit=${run_unit}"
+            echo "run_build=${run_build}"
+            echo "run_integration=${run_integration}"
+            echo "run_migrations=${run_migrations}"
+            echo "run_boot=${run_boot}"
+            echo "run_e2e=${run_e2e}"
           } >> "$GITHUB_OUTPUT"
-          echo "full_suite=${full_suite} reason=${reason} promotion_proven=${promotion_proven}"
+          echo "full_suite=${full_suite} reason=${reason} promotion_proven=${promotion_proven} run_unit=${run_unit} run_build=${run_build} run_integration=${run_integration} run_migrations=${run_migrations} run_boot=${run_boot} run_e2e=${run_e2e}"
 
   # ---------------------------------------------------------------------------
   # GAP-428: seed GHCR mirrors before any job that uses service containers.
@@ -186,7 +464,7 @@ jobs:
       packages: write
     steps:
       - name: Log in to GHCR
-        uses: docker/login-action@5e57cd118135c172c3672efd75eb46360885c0ef # v3.6.0
+        uses: docker/login-action@af1e73f918a031802d376d3c8bbc3fe56130a9b0 # v4.4.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -224,15 +502,15 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -291,7 +569,7 @@ jobs:
       # aliases are not used. The introducing pull request falls back to its
       # own runner when that file is not on the base commit yet.
       - name: Checkout base quality judges
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
@@ -353,7 +631,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [quality, ensure-ci-images, changes]
-    if: needs.changes.outputs.full_suite == 'true'
+    if: needs.changes.outputs.run_migrations == 'true'
 
     services:
       postgres:
@@ -394,15 +672,15 @@ jobs:
           --health-retries=5
 
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -447,18 +725,18 @@ jobs:
     needs: quality
 
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # turbo --affected needs merge-base with the target branch.
           # Full history ensures the merge base is always reachable.
           fetch-depth: 0
 
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -499,18 +777,18 @@ jobs:
     # to report the result instead of cancelling completed tests at the limit.
     timeout-minutes: 25
     needs: [quality, changes]
-    if: needs.changes.outputs.full_suite == 'true'
+    if: needs.changes.outputs.run_unit == 'true'
 
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -539,7 +817,7 @@ jobs:
     needs: [quality, ensure-ci-images, changes]
     # A proven promotion still runs it: a push to test never does, so there is
     # no push-run evidence for this suite.
-    if: (needs.changes.outputs.full_suite == 'true' || needs.changes.outputs.promotion_proven == 'true') && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+    if: (needs.changes.outputs.run_integration == 'true' || needs.changes.outputs.promotion_proven == 'true') && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
 
     services:
       postgres:
@@ -560,15 +838,15 @@ jobs:
           --health-retries=5
 
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -601,18 +879,18 @@ jobs:
     needs: [quality, changes]
     # A proven promotion still runs it: a push to test never does, so there is
     # no push-run evidence for this suite.
-    if: (needs.changes.outputs.full_suite == 'true' || needs.changes.outputs.promotion_proven == 'true') && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
+    if: (needs.changes.outputs.run_unit == 'true' || needs.changes.outputs.promotion_proven == 'true') && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
 
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -652,21 +930,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [quality, changes]
-    if: needs.changes.outputs.full_suite == 'true'
+    if: needs.changes.outputs.run_build == 'true'
 
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # turbo --affected needs merge-base with the target branch.
           # Full history ensures the merge base is always reachable.
           fetch-depth: 0
 
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -718,7 +996,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [quality, ensure-ci-images, changes]
-    if: needs.changes.outputs.full_suite == 'true'
+    if: needs.changes.outputs.run_boot == 'true'
 
     services:
       postgres:
@@ -739,15 +1017,15 @@ jobs:
           --health-retries=5
 
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -788,20 +1066,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [quality, changes]
-    if: needs.changes.outputs.full_suite == 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/test' || github.base_ref == 'main' || github.base_ref == 'test')
+    if: needs.changes.outputs.run_e2e == 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/test' || github.base_ref == 'main' || github.base_ref == 'test')
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/playwright-browsers
 
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -852,7 +1130,7 @@ jobs:
     needs: [e2e-prepare, ensure-ci-images, changes]
     # PRs into test as well as main: production `next start` + the Forge
     # license gate must not wait for a promote PR to fail (see #2695).
-    if: needs.changes.outputs.full_suite == 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/test' || github.base_ref == 'main' || github.base_ref == 'test')
+    if: needs.changes.outputs.run_e2e == 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/test' || github.base_ref == 'main' || github.base_ref == 'test')
 
     services:
       postgres:
@@ -876,15 +1154,15 @@ jobs:
           --health-retries=5
 
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -1053,7 +1331,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [e2e-prepare, ensure-ci-images, changes]
-    if: needs.changes.outputs.full_suite == 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/test' || github.base_ref == 'main' || github.base_ref == 'test')
+    if: needs.changes.outputs.run_e2e == 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/test' || github.base_ref == 'main' || github.base_ref == 'test')
 
     # The admin server's GAP-338/417 audit rails are fail-closed in production
     # (`next start`): a DB connection env + signing key are boot requirements.
@@ -1077,15 +1355,15 @@ jobs:
           --health-retries=5
 
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -1169,7 +1447,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [e2e-prepare, ensure-ci-images, changes]
-    if: needs.changes.outputs.full_suite == 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/test' || github.base_ref == 'main' || github.base_ref == 'test')
+    if: needs.changes.outputs.run_e2e == 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/test' || github.base_ref == 'main' || github.base_ref == 'test')
 
     # See e2e-accessibility: production admin's fail-closed audit rails
     # (GAP-338/417) require a DB env + signing key at boot.
@@ -1192,15 +1470,15 @@ jobs:
           --health-retries=5
 
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -1276,10 +1554,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: [changes, e2e-smoke, e2e-accessibility, e2e-visual]
-    if: always() && needs.changes.result == 'success' && needs.changes.outputs.full_suite == 'true'
+    if: always() && needs.changes.result == 'success' && needs.changes.outputs.run_e2e == 'true'
     steps:
       - name: Download suite reports
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
           pattern: e2e-partial-*
           path: e2e-combined
@@ -1316,7 +1594,7 @@ jobs:
       actions: read
       pull-requests: read
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -1331,14 +1609,14 @@ jobs:
           gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" --jq '.[].filename' > pr-changed-files.txt
 
       - name: Download success demo media
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         continue-on-error: true
         with:
           name: pr-verification-demo
           path: pr-verification-media
 
       - name: Download combined E2E report
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         continue-on-error: true
         with:
           name: e2e-results
@@ -1419,7 +1697,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [quality, ensure-ci-images, changes]
-    if: needs.changes.outputs.full_suite == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+    if: needs.changes.outputs.run_integration == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
 
     services:
       postgres:
@@ -1442,15 +1720,15 @@ jobs:
           --health-retries=5
 
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -1494,7 +1772,7 @@ jobs:
     if: always()
     steps:
       - name: Checkout introducing result judge
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 1
@@ -1503,7 +1781,7 @@ jobs:
           sparse-checkout-cone-mode: false
           path: head-result
       - name: Checkout trusted result judge
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
@@ -1515,6 +1793,7 @@ jobs:
       - name: Report Unit Tests
         env:
           CHECK: unit
+          SUITE_FLAG: ${{ needs.changes.outputs.run_unit }}
           CHANGES: ${{ needs.changes.result }}
           FULL_SUITE: ${{ needs.changes.outputs.full_suite }}
           RESULT: ${{ needs.test-unit.result }}
@@ -1535,7 +1814,7 @@ jobs:
     if: always()
     steps:
       - name: Checkout introducing result judge
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 1
@@ -1544,7 +1823,7 @@ jobs:
           sparse-checkout-cone-mode: false
           path: head-result
       - name: Checkout trusted result judge
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
@@ -1556,6 +1835,7 @@ jobs:
       - name: Report Build
         env:
           CHECK: build
+          SUITE_FLAG: ${{ needs.changes.outputs.run_build }}
           CHANGES: ${{ needs.changes.result }}
           FULL_SUITE: ${{ needs.changes.outputs.full_suite }}
           RESULT: ${{ needs.build.result }}
@@ -1576,7 +1856,7 @@ jobs:
     if: always()
     steps:
       - name: Checkout introducing result judge
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 1
@@ -1585,7 +1865,7 @@ jobs:
           sparse-checkout-cone-mode: false
           path: head-result
       - name: Checkout trusted result judge
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
@@ -1597,6 +1877,7 @@ jobs:
       - name: Report Drizzle Migrations
         env:
           CHECK: migrations
+          SUITE_FLAG: ${{ needs.changes.outputs.run_migrations }}
           CHANGES: ${{ needs.changes.result }}
           FULL_SUITE: ${{ needs.changes.outputs.full_suite }}
           RESULT: ${{ needs.db-migrations.result }}
@@ -1617,7 +1898,7 @@ jobs:
     if: always()
     steps:
       - name: Checkout introducing result judge
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 1
@@ -1626,7 +1907,7 @@ jobs:
           sparse-checkout-cone-mode: false
           path: head-result
       - name: Checkout trusted result judge
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
@@ -1638,6 +1919,7 @@ jobs:
       - name: Report Integration Tests
         env:
           CHECK: integration
+          SUITE_FLAG: ${{ needs.changes.outputs.run_integration }}
           CHANGES: ${{ needs.changes.result }}
           FULL_SUITE: ${{ needs.changes.outputs.full_suite }}
           PROMOTION_PROVEN: ${{ needs.changes.outputs.promotion_proven }}
@@ -1661,7 +1943,7 @@ jobs:
     if: always()
     steps:
       - name: Checkout introducing result judge
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 1
@@ -1670,7 +1952,7 @@ jobs:
           sparse-checkout-cone-mode: false
           path: head-result
       - name: Checkout trusted result judge
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
@@ -1682,6 +1964,7 @@ jobs:
       - name: Report E2E Smoke
         env:
           CHECK: e2e-smoke
+          SUITE_FLAG: ${{ needs.changes.outputs.run_e2e }}
           CHANGES: ${{ needs.changes.result }}
           FULL_SUITE: ${{ needs.changes.outputs.full_suite }}
           RESULT: ${{ needs.e2e-smoke.result }}
@@ -1702,7 +1985,7 @@ jobs:
     if: always()
     steps:
       - name: Checkout introducing result judge
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 1
@@ -1711,7 +1994,7 @@ jobs:
           sparse-checkout-cone-mode: false
           path: head-result
       - name: Checkout trusted result judge
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
@@ -1723,6 +2006,7 @@ jobs:
       - name: Report Accessibility (E2E)
         env:
           CHECK: e2e-accessibility
+          SUITE_FLAG: ${{ needs.changes.outputs.run_e2e }}
           CHANGES: ${{ needs.changes.result }}
           FULL_SUITE: ${{ needs.changes.outputs.full_suite }}
           RESULT: ${{ needs.e2e-accessibility.result }}
@@ -1743,7 +2027,7 @@ jobs:
     if: always()
     steps:
       - name: Checkout introducing result judge
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 1
@@ -1752,7 +2036,7 @@ jobs:
           sparse-checkout-cone-mode: false
           path: head-result
       - name: Checkout trusted result judge
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
@@ -1764,6 +2048,7 @@ jobs:
       - name: Report Visual Regression (E2E)
         env:
           CHECK: e2e-visual
+          SUITE_FLAG: ${{ needs.changes.outputs.run_e2e }}
           CHANGES: ${{ needs.changes.result }}
           FULL_SUITE: ${{ needs.changes.outputs.full_suite }}
           RESULT: ${{ needs.e2e-visual.result }}
@@ -1784,7 +2069,7 @@ jobs:
     if: always()
     steps:
       - name: Checkout introducing result judge
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 1
@@ -1793,7 +2078,7 @@ jobs:
           sparse-checkout-cone-mode: false
           path: head-result
       - name: Checkout trusted result judge
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
@@ -1805,6 +2090,7 @@ jobs:
       - name: Report Coverage
         env:
           CHECK: coverage
+          SUITE_FLAG: ${{ needs.changes.outputs.run_unit }}
           CHANGES: ${{ needs.changes.result }}
           FULL_SUITE: ${{ needs.changes.outputs.full_suite }}
           PROMOTION_PROVEN: ${{ needs.changes.outputs.promotion_proven }}

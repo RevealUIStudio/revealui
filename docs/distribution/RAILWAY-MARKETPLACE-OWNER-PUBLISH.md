@@ -1,15 +1,17 @@
-# Owner publish checklist — customer marketplace sales channel (GAP-430)
+# Owner publish checklist: customer marketplace sales channel (GAP-430)
+
+> RETIRED: This file is a historical record, kept temporarily for the current promotion. Do not publish or deploy from it.
 
 **Filename is historical** (`RAILWAY-MARKETPLACE-…`). Studio production hosting is
 **Vercel + Neon + Fly** only. This template is a **customer self-host sales channel**
-under `deployment/railway/*` — not Studio production.
+under `deployment/railway/*`, not Studio production.
 
 Repo SoT for the customer marketplace listing is
 [`deployment/railway/marketplace-template.json`](../../deployment/railway/marketplace-template.json)
 plus the per-service builder files
 [`deployment/railway/api.json`](../../deployment/railway/api.json) /
 [`deployment/railway/admin.json`](../../deployment/railway/admin.json).
-Closure is still **owner dashboard republish** + clean-account deploy walk —
+Closure is still **owner dashboard republish** + clean-account deploy walk:
 the live listing does not read those files by itself.
 
 Full service/env/first-boot detail:
@@ -21,8 +23,8 @@ Full service/env/first-boot detail:
 
 Pick one and put it in the listing description:
 
-1. **Licensed Fleet customers only** — visitor already has `REVEALUI_LICENSE_KEY` + public key from Studio; or
-2. **Free (OSS) try path** — set `REVEALUI_ALLOW_UNLICENSED_SELF_HOST=true` on **both** `api` and `admin`, omit license keys.
+1. **Licensed Fleet customers only**: visitor already has `REVEALUI_LICENSE_KEY` + public key from Studio; or
+2. **Free (OSS) try path**: set `REVEALUI_ALLOW_UNLICENSED_SELF_HOST=true` on **both** `api` and `admin`, omit license keys.
 
 Do not ship a public Deploy button that dead-ends at a license prompt for most visitors.
 
@@ -39,7 +41,7 @@ Create a **new** project (not Studio prod). Order:
 |---|---------|--------|---------------------|
 | 1 | `postgres` | Docker `pgvector/pgvector:pg16` | **Not** plain Postgres; set `POSTGRES_*` |
 | 2 | `migrate` | `ghcr.io/revealuistudio/revealui-migrate` (`latest` from `main`, or `sha-…`) | Restart policy **NEVER**; run once after postgres healthy |
-| 3 | `api` | This GitHub repo, root context | Variable `RAILWAY_DOCKERFILE_PATH=apps/server/Dockerfile` (and/or Builder = Dockerfile with that path). Public domain. **Do not** rely on Config File Path — new Railway services cannot opt into Config as Code, so `/deployment/railway/api.json` is never applied on a fresh Deploy Now. |
+| 3 | `api` | This GitHub repo, root context | Variable `RAILWAY_DOCKERFILE_PATH=apps/server/Dockerfile` (and/or Builder = Dockerfile with that path). Public domain. **Do not** rely on Config File Path: new Railway services cannot opt into Config as Code, so `/deployment/railway/api.json` is never applied on a fresh Deploy Now. |
 | 4 | `admin` | This GitHub repo, root context | Variable `RAILWAY_DOCKERFILE_PATH=apps/admin/Dockerfile` (and/or Builder = Dockerfile with that path). Public domain. Same Config File Path caveat as `api` (`deployment/railway/admin.json` is not applied on Deploy Now). |
 
 Generate secrets with `openssl` (see README env tables). Set Free flag **or** real license keys on **api and admin**.
@@ -68,9 +70,9 @@ and empty `startCommand`. Both failed with **No start command detected.**
 `/health` and `/api/health` returned HTTP 404. Postgres and migrate were fine.
 
 The published `manifest.json` had `rootDirectory: null`, `startCommand: null`,
-and no Dockerfile path — so it never picked up `deployment/railway/*.json`.
+and no Dockerfile path, so it never picked up `deployment/railway/*.json`.
 
-**Joshua (owner) dashboard republish — do this on the existing listing, do not
+**Joshua (owner) dashboard republish: do this on the existing listing, do not
 create a second RevealUI template:**
 
 1. Open the RevealUI template editor (Workspace → Templates → RevealUI), or

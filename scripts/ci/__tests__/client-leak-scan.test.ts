@@ -253,7 +253,7 @@ describe('client leak scan workflows keep the pattern list away from pull reques
     expect(publisher.split('secrets.CLIENT_LEAK_PATTERNS').length - 1).toBe(1);
     const scanStep = publisher.slice(publisher.indexOf('- name: Scan the head'));
     expect(scanStep.indexOf('secrets.CLIENT_LEAK_PATTERNS')).toBeLessThan(
-      scanStep.indexOf('- name: Close check run'),
+      scanStep.indexOf('- name: Close check run as the App'),
     );
   });
 
@@ -263,10 +263,10 @@ describe('client leak scan workflows keep the pattern list away from pull reques
     expect(tree.indexOf('exit 1')).toBeLessThan(tree.indexOf('git init'));
   });
 
-  it('has read-only contents and writes checks only', () => {
+  it('gives GITHUB_TOKEN read permissions only; the App token writes the check', () => {
     expect(publisher).toContain('\npermissions:\n  contents: read\n');
-    expect(publisher).toContain('  checks: write\n');
-    expect(publisher.includes(': write')).toBe(true);
-    expect(publisher.match(/: write/g)?.length).toBe(1);
+    expect(publisher.includes('statuses: write')).toBe(false);
+    expect(publisher.match(/^\s*(?!permission-)[a-z-]+: write$/gm)).toBeNull();
+    expect(publisher).toContain('permission-checks: write');
   });
 });

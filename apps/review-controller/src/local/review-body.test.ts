@@ -274,18 +274,19 @@ describe('laptop review body builder (one builder for every event)', () => {
     ).toThrow(GitHubAppError);
   });
 
-  it.each(['APPROVE', 'REQUEST_CHANGES', 'NEEDS_HUMAN'] as const)(
-    'runs the same sanitizer and assertion for a %s verdict with hostile finding text',
-    (kind) => {
-      const verdict = verdictOf({
-        verdict: kind,
-        findings: HOSTILE.map((text) => finding({ text })),
-      });
-      const body = build(verdict, true);
-      expect(() => assertSafeReviewBody(body)).not.toThrow();
-      for (const line of body.split('\n').slice(1)) expect(line.startsWith('<')).toBe(false);
-    },
-  );
+  it.each([
+    'APPROVE',
+    'REQUEST_CHANGES',
+    'NEEDS_HUMAN',
+  ] as const)('runs the same sanitizer and assertion for a %s verdict with hostile finding text', (kind) => {
+    const verdict = verdictOf({
+      verdict: kind,
+      findings: HOSTILE.map((text) => finding({ text })),
+    });
+    const body = build(verdict, true);
+    expect(() => assertSafeReviewBody(body)).not.toThrow();
+    for (const line of body.split('\n').slice(1)) expect(line.startsWith('<')).toBe(false);
+  });
 
   it('aborts rather than send a path that would carry a marker on line 1', () => {
     const marked = new Set(['ci/guardrail2.yml']);

@@ -63,15 +63,15 @@ Server fallback (when Stripe unreachable): `apps/server/src/routes/pricing.ts:50
 | Standard | 60,000 | $50 one-time | $0.00083/task (17% off Starter) |
 | Scale | 350,000 | $250 one-time | $0.00071/task (29% off Starter) |
 
-### Track C: Perpetual licenses (one-time + support)
+### Track C: Owner Edition (one-time license + renewal)
 
-| Tier | Price | Annual support renewal |
+| Tier | Price | Annual renewal |
 |---|---|---|
-| Pro Perpetual | $1,499 | $149/yr |
-| Agency Perpetual | not a public catalog SKU | studio SKU on revealuistudio.com |
-| Enterprise Perpetual | $42,999 | $3,999/yr |
+| RevealUI Owner Edition | $1,900 | $380/yr |
+| Retired agency one-time SKU (Dec 1, 2026) | retired | not a public catalog SKU |
+| Retired enterprise one-time SKU (Dec 1, 2026) | retired | Enterprise is inquire only |
 
-**Status:** `comingSoon: false` in `packages/contracts/src/pricing.ts` (all three Track C tiers; asserted by `apps/server/src/routes/__tests__/pricing-accuracy.test.ts`). Marketing must NOT label Track C "Coming soon" and must NOT blank the Track C row. Public doors: Pro Perpetual keeps Buy. Agency Perpetual is not a public catalog SKU (studio SKU on revealuistudio.com). Enterprise subscription and Enterprise Perpetual public CTAs are Contact sales / inquire, not a published monthly Enterprise price or Agency catalog SKU. Zero sales is not a hide reason. Live catalog rides the 2026-06-26 Stripe live flip (see §3).
+**Status:** `comingSoon: false` in `packages/contracts/src/public-catalog.ts` (asserted by `apps/server/src/routes/__tests__/pricing-accuracy.test.ts`). Marketing must NOT label Track C "Coming soon" and must NOT blank the Track C row. Public doors: RevealUI Owner Edition keeps Buy. The retired agency and enterprise one-time SKUs are retired (Dec 1, 2026). Enterprise public CTA is Contact sales / inquire, not a published monthly Enterprise price. Zero sales is not a hide reason. Live catalog rides the 2026-06-26 Stripe live flip (see §3).
 
 ### Track D: Professional Services
 
@@ -99,12 +99,12 @@ Current studio ladder: Consultation $300/hr, Pilot $3,997 (includes 1 Adapter, w
 
 | Feature | Status | Notes |
 |---|---|---|
-| Stripe live payments | **Live** | `STRIPE_LIVE_MODE` flipped ON 2026-06-26 (owner directive). Charge gate (owner, 2026-08-19): take orders when 24h+7d UX is real. Zero sales is not a hide reason. Leave Pro/Max 7-day trial and Pro Perpetual Buy. Agency Perpetual is not a public catalog SKU (studio SKU on revealuistudio.com). Enterprise subscription and Enterprise Perpetual public doors are Contact sales / inquire, not unattended Fleet boot. Do not list Starter Kit, Fleet-as-SKU, or Agency perpetual on the public catalog. Do not say "accept payments today" and do not claim strangers are buying. Zero paying customers is still true. The retired "live keys in flight" line is false. |
+| Stripe live payments | **Live** | `STRIPE_LIVE_MODE` flipped ON 2026-06-26 (owner directive). Charge gate (owner, 2026-08-19): take orders when 24h+7d UX is real. Zero sales is not a hide reason. Leave Pro/Max 7-day trial and Owner Edition Buy. The retired agency and enterprise one-time SKUs are retired (Dec 1, 2026). Enterprise public door is Contact sales / inquire, not unattended Fleet boot. Do not list Starter Kit, Fleet-as-SKU, or Agency perpetual on the public catalog. Do not say "accept payments today" and do not claim strangers are buying. Zero paying customers is still true. The retired "live keys in flight" line is false. |
 | Dashboard Agent Chat | **Shipped** | Live at admin.revealui.com. |
 | Documentation Site | **Shipped** | docs.revealui.com. |
 | x402 Agent Payments | **Planned** | `X402_ENABLED=false` default; code-complete but dormant, enabled only by owner directive. Tracked in [revealui#526](https://github.com/RevealUIStudio/revealui/issues/526) section D. |
 | MCP Marketplace (third-party publishing) | **Planned** | First-party catalog (13 servers) shipped; third-party publishing + revenue share not built. NO "80/20 revenue share" claims. |
-| Perpetual Licenses (Track C) | **Shipped** | `comingSoon: false` in contracts. Marketing `/roadmap` lists Track C under Recently shipped. Live catalog rides the 2026-06-26 Stripe live flip. Public Enterprise Perpetual door is Contact sales; Pro Perpetual Buy stays. Agency Perpetual is not a public catalog SKU. |
+| Owner Edition (Track C) | **Shipped** | `comingSoon: false` in contracts. Marketing `/roadmap` lists Track C under Recently shipped. Live catalog rides the 2026-06-26 Stripe live flip. RevealUI Owner Edition Buy stays; retired Pro/Agency/Enterprise perpetual SKUs are not public catalog offers. |
 | RevealUI Fleet pull-and-run kit | **In flight** | CI pushes `ghcr.io/revealuistudio/revealui-{api,admin,migrate}`. The launched customer pull-and-run kit is not a finished product. Do not say "designed, not built." |
 | Visual Editing | **Planned** | Live-preview / edit-session surface ([#1816](https://github.com/RevealUIStudio/revealui/issues/1816)). Not a no-code drag-and-drop builder. |
 | Enterprise SSO / SAML | **In flight** | Operator preview on test (OIDC + SAML SP-initiated, Admin UI + routes). Not customer-walked; [#449](https://github.com/RevealUIStudio/revealui/issues/449) still open. Guide: [FORGE_SSO_SETUP.md](./FORGE_SSO_SETUP.md). SCIM is not built. |

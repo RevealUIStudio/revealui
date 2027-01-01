@@ -55,14 +55,14 @@ const SAMPLE_V2_BLOB = 'eyJ2IjoidjIiLCJjIjoiYWJjZGVmZ2hpamtsbW5vcCIsImsiOlsxLDIs
 // Decoded: {"v":"v2","c":"abcdefghijklmnop","k":[1,2,3]}
 
 describe('admin posture preflight', () => {
-  it.each(['hosted', 'forge'] as const)(
-    'accepts explicit %s without API dependencies',
-    async (mode) => {
-      const result = await validatePulledEnv({ REVEALUI_DEPLOYMENT_MODE: mode }, 'admin');
-      expect(result.ok).toBe(true);
-      expect(result.mode).toBe(mode);
-    },
-  );
+  it.each([
+    'hosted',
+    'forge',
+  ] as const)('accepts explicit %s without API dependencies', async (mode) => {
+    const result = await validatePulledEnv({ REVEALUI_DEPLOYMENT_MODE: mode }, 'admin');
+    expect(result.ok).toBe(true);
+    expect(result.mode).toBe(mode);
+  });
 
   it('rejects a legacy validation bypass for admin', async () => {
     const result = await validatePulledEnv(
@@ -72,14 +72,16 @@ describe('admin posture preflight', () => {
     expect(result.ok).toBe(false);
   });
 
-  it.each(['', 'hosetd', VERCEL_SENSITIVE_PLACEHOLDER, SAMPLE_V2_BLOB])(
-    'rejects unknown admin posture %s',
-    async (mode) => {
-      const result = await validatePulledEnv({ REVEALUI_DEPLOYMENT_MODE: mode }, 'admin');
-      expect(result.ok).toBe(false);
-      expect(result.mode).toBeNull();
-    },
-  );
+  it.each([
+    '',
+    'hosetd',
+    VERCEL_SENSITIVE_PLACEHOLDER,
+    SAMPLE_V2_BLOB,
+  ])('rejects unknown admin posture %s', async (mode) => {
+    const result = await validatePulledEnv({ REVEALUI_DEPLOYMENT_MODE: mode }, 'admin');
+    expect(result.ok).toBe(false);
+    expect(result.mode).toBeNull();
+  });
 
   it('accepts only maintained target arguments', () => {
     expect(parseAppArgument([])).toBe('api');
@@ -130,14 +132,16 @@ describe('validatePulledEnv', () => {
       validateStartup({ ...validHostedEnv(), NODE_ENV: 'production' }, { lenient: true }),
     ).not.toThrow();
   });
-  it.each(['', 'hosetd', VERCEL_SENSITIVE_PLACEHOLDER, SAMPLE_V2_BLOB])(
-    'rejects an unobservable or invalid production mode %s',
-    async (mode) => {
-      const result = await validatePulledEnv(validHostedEnv({ REVEALUI_DEPLOYMENT_MODE: mode }));
-      expect(result.ok).toBe(false);
-      expect(result.message).toContain('REVEALUI_DEPLOYMENT_MODE');
-    },
-  );
+  it.each([
+    '',
+    'hosetd',
+    VERCEL_SENSITIVE_PLACEHOLDER,
+    SAMPLE_V2_BLOB,
+  ])('rejects an unobservable or invalid production mode %s', async (mode) => {
+    const result = await validatePulledEnv(validHostedEnv({ REVEALUI_DEPLOYMENT_MODE: mode }));
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain('REVEALUI_DEPLOYMENT_MODE');
+  });
 
   it('accepts explicit hosted mode without an API-local license signer', async () => {
     const result = await validatePulledEnv(

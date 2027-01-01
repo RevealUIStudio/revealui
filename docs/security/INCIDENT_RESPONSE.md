@@ -13,7 +13,7 @@ last-updated: 2026-05-29
 
 This document defines how RevealUI detects, responds to, and recovers from security incidents. It covers the production infrastructure (Vercel, NeonDB, Cloudflare R2, Stripe) and the open-source supply chain (npm, GitHub).
 
-> **Infrastructure note (updated 2026-07-11).** Supabase was removed as an internal datastore (ADR `2026-05-01-supabase-removal.md`); NeonDB is the sole database and the runtime no longer reads Supabase credentials. Railway was dropped as a hosting target (the ElectricSQL sync host re-platforms to Fly.io); no Railway service is in production. The retired Supabase and Railway steps have been removed from the runbooks below. See [ASSET_INVENTORY.md](./ASSET_INVENTORY.md) for authoritative infrastructure status.
+> **Infrastructure note (updated 2026-12-04).** Supabase was removed as an internal datastore (ADR `2026-05-01-supabase-removal.md`); NeonDB is the sole database and the runtime no longer reads Supabase credentials. The ElectricSQL sync host now runs on Fly.io; the former hosting provider is not in production. The retired Supabase steps, and the retired former-host steps, have been removed from the runbooks below. See [ASSET_INVENTORY.md](./ASSET_INVENTORY.md) for authoritative infrastructure status.
 
 ## 2. Contacts
 

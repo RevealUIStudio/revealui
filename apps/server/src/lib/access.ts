@@ -19,8 +19,11 @@
  * Mirrors apps/admin/src/lib/access/roles/isAdminRole.ts on the admin side.
  */
 
-import { getExplicitDeploymentMode } from '@revealui/core/deployment-mode';
-import { canAdministerAllContent as canAdministerContentForDeployment } from '@revealui/utils/validation';
+import { type DeploymentMode, getExplicitDeploymentMode } from '@revealui/core/deployment-mode';
+import {
+  canAdministerAllContent as canAdministerContentForDeployment,
+  isAdminRole,
+} from '@revealui/utils/validation';
 import { type ApiAuthUser, isPlatformSuperAdmin } from './api-roles.js';
 
 /** DB roles that grant admin-level access to admin/owner-gated server routes. */
@@ -38,4 +41,31 @@ export function isFleetOperator(user: ApiAuthUser | null | undefined): boolean {
 /** AUTH-001: hosted workspace seats do not confer platform content authority. */
 export function canAdministerAllContent(user: ApiAuthUser | null | undefined): boolean {
   return canAdministerContentForDeployment(user, getExplicitDeploymentMode());
+}
+
+/**
+ * Stripe refunds. On hosted (and when the deployment mode is not explicit)
+ * only the verified platform operator may issue refunds. On self-hosted Forge
+ * the install owner and admins keep refunding their own payments, and the
+ * operator is allowed as well.
+ */
+export function canIssueRefunds(
+  user: ApiAuthUser | null | undefined,
+  mode: DeploymentMode | null = getExplicitDeploymentMode(),
+): boolean {
+  if (!user) return false;
+  if (isFleetOperator(user)) return true;
+  return mode === 'forge' && isAdminRole(user.role);
+}
+
+/**
+ * Revenue metrics. On hosted (and when the deployment mode is not explicit)
+ * only the verified platform operator may read them. On self-hosted Forge
+ * the install owner and admins keep access to their own revenue.
+ */
+export function canViewPlatformRevenue(
+  user: ApiAuthUser | null | undefined,
+  mode: DeploymentMode | null = getExplicitDeploymentMode(),
+): boolean {
+  return canIssueRefunds(user, mode);
 }

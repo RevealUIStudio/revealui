@@ -442,8 +442,12 @@ NODE_ENV=test
 REVEALUI_SECRET=test-secret-that-is-at-least-32-characters-long-for-testing-purposes
 REVEALUI_PUBLIC_SERVER_URL=http://localhost:4000
 NEXT_PUBLIC_SERVER_URL=http://localhost:4000
-POSTGRES_URL=postgresql://test:test@localhost:5432/test_revealui
-DATABASE_URL=postgresql://test:test@localhost:5432/test_revealui
+POSTGRES_URL=postgresql://test:<TEST_POSTGRES_PASSWORD>@localhost:5432/test_revealui
+DATABASE_URL=postgresql://test:<TEST_POSTGRES_PASSWORD>@localhost:5432/test_revealui
+# Required for the bundled test database (infrastructure/docker-compose/services/test.yml).
+# Set a strong value before starting Docker Compose, for example with: openssl rand -hex 32
+TEST_POSTGRES_PASSWORD=
+# Replace <TEST_POSTGRES_PASSWORD> in the URLs; for the bundled database use localhost:5433.
 # Object storage — Cloudflare R2 (optional in tests; only needed when testing media uploads)
 R2_ACCOUNT_ID=test-account
 R2_ACCESS_KEY_ID=test-key-id

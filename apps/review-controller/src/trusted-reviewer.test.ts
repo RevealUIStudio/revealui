@@ -70,23 +70,23 @@ describe('trusted reviewer', () => {
       policyVersion: 'review-policy-1',
       model: 'gpt-6-astra',
     };
-    it.each(['off', 'laptop'] as const)(
-      'skips with no model call and no review when the base names %s',
-      async (mode) => {
-        const client = github();
-        const review = vi.fn(async () => ({
-          verdict: 'approve' as const,
-          summary: 'No blocking findings.',
-          findings: [],
-        }));
-        const committed = vi.fn(async (): Promise<ReviewerMode> => mode);
-        const handler = new TrustedReviewerWebhookHandler(client, config, review, committed);
-        await expect(handler.reviewPullRequest(7)).resolves.toBe('skipped');
-        expect(committed).toHaveBeenCalledWith(baseSha);
-        expect(review).not.toHaveBeenCalled();
-        expect(client.submitPullRequestReview).not.toHaveBeenCalled();
-      },
-    );
+    it.each([
+      'off',
+      'laptop',
+    ] as const)('skips with no model call and no review when the base names %s', async (mode) => {
+      const client = github();
+      const review = vi.fn(async () => ({
+        verdict: 'approve' as const,
+        summary: 'No blocking findings.',
+        findings: [],
+      }));
+      const committed = vi.fn(async (): Promise<ReviewerMode> => mode);
+      const handler = new TrustedReviewerWebhookHandler(client, config, review, committed);
+      await expect(handler.reviewPullRequest(7)).resolves.toBe('skipped');
+      expect(committed).toHaveBeenCalledWith(baseSha);
+      expect(review).not.toHaveBeenCalled();
+      expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+    });
 
     it('stops when the mode read fails, with no model call', async () => {
       const client = github();
@@ -175,38 +175,39 @@ describe('trusted reviewer', () => {
     { state: 'open', draft: true, baseRef: 'test' },
     { state: 'closed', draft: false, baseRef: 'test' },
     { state: 'open', draft: false, baseRef: 'main' },
-  ])(
-    'does not review a candidate outside ready test-targeting PRs: $state/$draft/$baseRef',
-    async ({ state, draft, baseRef }) => {
-      const client = github();
-      vi.mocked(client.getPullRequest).mockResolvedValue({
-        number: 7,
-        state,
-        draft,
-        head: { sha: headSha },
-        base: { sha: baseSha, ref: baseRef },
-      });
-      const review = vi.fn(async () => ({
-        verdict: 'approve' as const,
-        summary: 'Clean.',
-        findings: [],
-      }));
-      const handler = new TrustedReviewerWebhookHandler(
-        client,
-        {
-          repositoryId: 300,
-          reviewer: { id: 90211, login: 'revealui-reviewer[bot]' },
-          policyVersion: 'review-policy-1',
-          model: 'fixture-model',
-        },
-        review,
-        cloudMode,
-      );
-      await handler.reviewPullRequest(7);
-      expect(review).not.toHaveBeenCalled();
-      expect(client.submitPullRequestReview).not.toHaveBeenCalled();
-    },
-  );
+  ])('does not review a candidate outside ready test-targeting PRs: $state/$draft/$baseRef', async ({
+    state,
+    draft,
+    baseRef,
+  }) => {
+    const client = github();
+    vi.mocked(client.getPullRequest).mockResolvedValue({
+      number: 7,
+      state,
+      draft,
+      head: { sha: headSha },
+      base: { sha: baseSha, ref: baseRef },
+    });
+    const review = vi.fn(async () => ({
+      verdict: 'approve' as const,
+      summary: 'Clean.',
+      findings: [],
+    }));
+    const handler = new TrustedReviewerWebhookHandler(
+      client,
+      {
+        repositoryId: 300,
+        reviewer: { id: 90211, login: 'revealui-reviewer[bot]' },
+        policyVersion: 'review-policy-1',
+        model: 'fixture-model',
+      },
+      review,
+      cloudMode,
+    );
+    await handler.reviewPullRequest(7);
+    expect(review).not.toHaveBeenCalled();
+    expect(client.submitPullRequestReview).not.toHaveBeenCalled();
+  });
 
   it('rejects a candidate that becomes draft during review', async () => {
     const client = github();
@@ -2336,22 +2337,22 @@ describe('trusted reviewer sweep dedupe', () => {
     expect(client.createIssueComment).not.toHaveBeenCalled();
   });
 
-  it.each(['review_model_quota_exhausted', 'review_model_rate_limited'])(
-    'writes no marker for the provider refusal %s',
-    async (code) => {
-      const client = withComments([]);
-      const handler = new TrustedReviewerWebhookHandler(
-        client,
-        config,
-        async () => {
-          throw new GitHubAppError(code);
-        },
-        cloudMode,
-      );
-      await expect(handler.reviewPullRequest(7, { sweep: true })).rejects.toMatchObject({ code });
-      expect(client.createIssueComment).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    'review_model_quota_exhausted',
+    'review_model_rate_limited',
+  ])('writes no marker for the provider refusal %s', async (code) => {
+    const client = withComments([]);
+    const handler = new TrustedReviewerWebhookHandler(
+      client,
+      config,
+      async () => {
+        throw new GitHubAppError(code);
+      },
+      cloudMode,
+    );
+    await expect(handler.reviewPullRequest(7, { sweep: true })).rejects.toMatchObject({ code });
+    expect(client.createIssueComment).not.toHaveBeenCalled();
+  });
 
   it('writes no marker when the head moved during the review', async () => {
     const client = withComments([]);

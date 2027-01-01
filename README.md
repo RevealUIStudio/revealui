@@ -261,11 +261,13 @@ Three dev modes:
 
 ```bash
 cp .env.production.example .env
-# Edit .env with your values
+# Edit .env with your values, including a strong POSTGRES_PASSWORD
 docker compose up -d
 ```
 
-Services: PostgreSQL (5432), API (3004), Admin (4000), Marketing (3000).
+Services: PostgreSQL (internal only), API (3004), Admin (4000), Marketing (3000).
+
+PostgreSQL is available only on the internal Docker Compose network by default. Set a strong `POSTGRES_PASSWORD` before starting, and put the API and admin apps behind a TLS reverse proxy. For optional access from the host at `127.0.0.1:5432`, run `docker compose -f docker-compose.yml -f docker-compose.localhost.yml up -d`.
 
 ### Option C: Dev Containers
 

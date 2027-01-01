@@ -1,0 +1,7 @@
+# Optional local access to PostgreSQL from the host, bound to loopback only.
+# This file is not loaded automatically. Run from the repository root:
+#   docker compose -f packages/mcp/docker-compose.yml -f packages/mcp/docker-compose.localhost.yml up -d
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5432:5432"

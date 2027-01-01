@@ -76,7 +76,7 @@ The runtime is provider-agnostic by contract and ships with no default AI vendor
 | Target | Role |
 |---|---|
 | **Vercel** | HTTP layer (`apps/marketing`, `apps/docs`, `apps/admin`, `apps/server` functions). |
-| **Fly** | Long-running services (ElectricSQL sync, optional dedicated `apps/server` worker) configured via `apps/server/fly.toml` + `apps/server/Dockerfile.worker`. Railway was dropped as a target. |
+| **Fly** | Long-running services (ElectricSQL sync, optional dedicated `apps/server` worker) configured via `apps/server/fly.toml` + `apps/server/Dockerfile.worker`. |
 | **Self-host** | Any infrastructure that runs Node 26 + Postgres + Hono. The runtime is portable by contract. |
 
 ## License posture

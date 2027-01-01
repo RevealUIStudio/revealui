@@ -50,7 +50,7 @@ describe('QuoteCalculator', () => {
     expect(card.textContent ?? '').toContain('Free');
     expect(card.textContent ?? '').toContain('$49');
     expect(card.textContent ?? '').toContain('$99');
-    expect(card.textContent ?? '').toContain('$1,499');
+    expect(card.textContent ?? '').toContain('$1,900');
     expectNoStudioPrices(card.textContent ?? '');
   });
 

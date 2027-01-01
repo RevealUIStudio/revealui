@@ -93,7 +93,7 @@ export default function ApiKeysPageClient({ providers, isHosted }: ApiKeysPageCl
   const configuredProvider = providers.find((p) => p.id === currentProvider);
 
   return (
-    <LicenseGate feature="ai">
+    <LicenseGate feature="ai" allowFreeBuiltinAgents>
       <div className="min-h-screen">
         <div className="p-4 sm:p-6 max-w-lg">
           {/* Status banner */}

@@ -518,6 +518,7 @@ export {
 // Pricing
 // =============================================================================
 
+export * from './plan-limits.js';
 export {
   allowsUnattendedCheckout,
   allowsUnattendedPerpetualCheckout,

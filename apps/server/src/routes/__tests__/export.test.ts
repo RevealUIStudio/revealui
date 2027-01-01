@@ -4,74 +4,51 @@
  * Covers:
  *   GET /export/:collection  -  Export collection data as JSON or CSV
  *
- * Critical focus: auth enforcement, sensitive field stripping, format handling
+ * Critical focus: operator vs account scoping, sensitive field stripping, format handling
  */
 
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// ─── Mocks ────────────────────────────────────────────────────────────────────
-
-const { mockPostQueries, mockSiteQueries, mockUserQueries, mockMediaQueries } = vi.hoisted(() => ({
-  mockPostQueries: {
-    getAllPosts: vi.fn(),
-  },
-  mockSiteQueries: {
-    getAllSites: vi.fn(),
-  },
-  mockUserQueries: {
-    getAllUsers: vi.fn(),
-  },
-  mockMediaQueries: {
-    getAllMedia: vi.fn(),
-  },
-}));
+const { mockPostQueries, mockPageQueries, mockSiteQueries, mockUserQueries, mockMediaQueries } =
+  vi.hoisted(() => ({
+    mockPostQueries: {
+      getAllPosts: vi.fn(),
+    },
+    mockPageQueries: {
+      getPages: vi.fn(),
+    },
+    mockSiteQueries: {
+      getAllSites: vi.fn(),
+      getSiteContentActor: vi.fn(),
+    },
+    mockUserQueries: {
+      getAllUsers: vi.fn(),
+    },
+    mockMediaQueries: {
+      getAllMedia: vi.fn(),
+    },
+  }));
 
 vi.mock('@revealui/db/queries/posts', () => mockPostQueries);
+vi.mock('@revealui/db/queries/pages', () => mockPageQueries);
 vi.mock('@revealui/db/queries/sites', () => mockSiteQueries);
 vi.mock('@revealui/db/queries/users', () => mockUserQueries);
 vi.mock('@revealui/db/queries/media', () => mockMediaQueries);
 
-// Mock pages table + drizzle operators for the pages query
-const { mockPages } = vi.hoisted(() => ({
-  mockPages: { status: 'status', deletedAt: 'deletedAt' },
-}));
-
-vi.mock('@revealui/db/schema', () => ({
-  pages: mockPages,
-}));
-
-vi.mock('drizzle-orm', () => ({
-  and: (...args: unknown[]) => args,
-  eq: (col: unknown, val: unknown) => ({ col, val }),
-  isNull: (col: unknown) => ({ isNull: col }),
-}));
-
-// ─── Import under test ───────────────────────────────────────────────────────
-
 import exportApp from '../content/export.js';
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
 
 interface UserCtx {
   id: string;
   role: string;
+  emailVerified?: boolean;
+  _json?: { roles: string[] };
 }
 
 function buildApp(user: UserCtx | null = null) {
   const app = new Hono();
-
-  // Mock DB that supports db.select().from().where().limit()
-  const mockDb = {
-    select: () => ({
-      from: () => ({
-        where: () => ({
-          limit: vi.fn().mockResolvedValue([]),
-        }),
-      }),
-    }),
-  };
+  const mockDb = {};
 
   app.use('*', async (c, next) => {
     c.set('db' as never, mockDb as never);
@@ -91,19 +68,33 @@ function buildApp(user: UserCtx | null = null) {
   return app;
 }
 
-const adminUser: UserCtx = { id: 'admin-1', role: 'admin' };
+const operatorUser: UserCtx = {
+  id: 'operator-1',
+  role: 'owner',
+  emailVerified: true,
+  _json: { roles: ['super-admin'] },
+};
+const customerAdminUser: UserCtx = { id: 'admin-1', role: 'admin', emailVerified: true };
 const regularUser: UserCtx = { id: 'user-1', role: 'user' };
-
-// ─── Tests ───────────────────────────────────────────────────────────────────
 
 describe('Export API', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    process.env.REVEALUI_DEPLOYMENT_MODE = 'hosted';
+    mockSiteQueries.getSiteContentActor.mockImplementation(async (_db: unknown, userId: string) => {
+      if (userId === operatorUser.id) return operatorUser;
+      if (userId === customerAdminUser.id) {
+        return { id: customerAdminUser.id, role: 'admin', emailVerified: true, _json: {} };
+      }
+      return null;
+    });
   });
 
-  // ─── Auth ────────────────────────────────────────────────────────────────
+  afterEach(() => {
+    delete process.env.REVEALUI_DEPLOYMENT_MODE;
+  });
 
-  describe('Authentication', () => {
+  describe('Authentication and Authorization', () => {
     it('rejects unauthenticated users', async () => {
       const app = buildApp(null);
       const res = await app.request('/export/posts');
@@ -117,9 +108,120 @@ describe('Export API', () => {
 
       expect(res.status).toBe(403);
     });
+
+    it('rejects customer admin exporting users on hosted deployments', async () => {
+      const app = buildApp(customerAdminUser);
+      const res = await app.request('/export/users');
+
+      expect(res.status).toBe(403);
+      expect(mockUserQueries.getAllUsers).not.toHaveBeenCalled();
+    });
+
+    it('allows verified operator with owner role to export users on hosted deployments', async () => {
+      mockUserQueries.getAllUsers.mockResolvedValue([
+        { id: 'u1', email: 'user@test.com', role: 'viewer' },
+      ]);
+
+      const app = buildApp(operatorUser);
+      const res = await app.request('/export/users');
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.count).toBe(1);
+    });
+
+    it('allows verified operator with viewer role to export users on hosted deployments', async () => {
+      const viewerOperator: UserCtx = { id: 'operator-viewer', role: 'viewer' };
+      mockSiteQueries.getSiteContentActor.mockResolvedValueOnce({
+        id: viewerOperator.id,
+        role: 'viewer',
+        emailVerified: true,
+        _json: { roles: ['super-admin'] },
+      });
+      mockUserQueries.getAllUsers.mockResolvedValue([
+        { id: 'u1', email: 'user@test.com', role: 'viewer' },
+      ]);
+
+      const app = buildApp(viewerOperator);
+      const res = await app.request('/export/users');
+
+      expect(res.status).toBe(200);
+    });
+
+    it('allows install admin to export users on forge deployments', async () => {
+      process.env.REVEALUI_DEPLOYMENT_MODE = 'forge';
+      mockUserQueries.getAllUsers.mockResolvedValue([
+        { id: 'u1', email: 'user@test.com', role: 'viewer' },
+      ]);
+
+      const app = buildApp(customerAdminUser);
+      const res = await app.request('/export/users');
+
+      expect(res.status).toBe(200);
+    });
   });
 
-  // ─── JSON Export ─────────────────────────────────────────────────────────
+  describe('Collection Scoping', () => {
+    it('scopes posts and media exports to caller for customer admins on hosted', async () => {
+      mockPostQueries.getAllPosts.mockResolvedValue([]);
+      mockMediaQueries.getAllMedia.mockResolvedValue([]);
+
+      const app = buildApp(customerAdminUser);
+      await app.request('/export/posts?status=published');
+      await app.request('/export/media');
+
+      expect(mockPostQueries.getAllPosts).toHaveBeenCalledWith(
+        expect.any(Object),
+        expect.objectContaining({ status: 'published', authorId: customerAdminUser.id }),
+      );
+      expect(mockMediaQueries.getAllMedia).toHaveBeenCalledWith(
+        expect.any(Object),
+        expect.objectContaining({ uploadedBy: customerAdminUser.id }),
+      );
+    });
+
+    it('passes deployment-aware access scope for sites and pages exports', async () => {
+      mockSiteQueries.getAllSites.mockResolvedValue([]);
+      mockPageQueries.getPages.mockResolvedValue([]);
+
+      const app = buildApp(customerAdminUser);
+      await app.request('/export/sites?status=active');
+      await app.request('/export/pages?status=published');
+
+      expect(mockSiteQueries.getAllSites).toHaveBeenCalledWith(
+        expect.any(Object),
+        expect.objectContaining({
+          status: 'active',
+          access: expect.objectContaining({ mode: 'hosted' }),
+        }),
+      );
+      expect(mockPageQueries.getPages).toHaveBeenCalledWith(
+        expect.any(Object),
+        expect.objectContaining({
+          status: 'published',
+          access: expect.objectContaining({ mode: 'hosted' }),
+        }),
+      );
+    });
+
+    it('does not restrict authorId or uploadedBy for platform operator', async () => {
+      mockPostQueries.getAllPosts.mockResolvedValue([]);
+      mockMediaQueries.getAllMedia.mockResolvedValue([]);
+
+      const app = buildApp(operatorUser);
+      await app.request('/export/posts');
+      await app.request('/export/media');
+
+      expect(mockPostQueries.getAllPosts).toHaveBeenCalledWith(
+        expect.any(Object),
+        expect.objectContaining({ authorId: undefined }),
+      );
+      expect(mockMediaQueries.getAllMedia).toHaveBeenCalledWith(
+        expect.any(Object),
+        expect.objectContaining({ uploadedBy: undefined }),
+      );
+    });
+  });
 
   describe('JSON Export', () => {
     it('exports posts as JSON by default', async () => {
@@ -128,7 +230,7 @@ describe('Export API', () => {
         { id: 'p2', title: 'Post 2', status: 'draft' },
       ]);
 
-      const app = buildApp(adminUser);
+      const app = buildApp(operatorUser);
       const res = await app.request('/export/posts');
 
       expect(res.status).toBe(200);
@@ -144,7 +246,7 @@ describe('Export API', () => {
         { id: 's1', name: 'Site 1', status: 'active' },
       ]);
 
-      const app = buildApp(adminUser);
+      const app = buildApp(operatorUser);
       const res = await app.request('/export/sites?status=active');
 
       expect(res.status).toBe(200);
@@ -157,7 +259,7 @@ describe('Export API', () => {
       const date = new Date('2026-01-15T12:00:00Z');
       mockPostQueries.getAllPosts.mockResolvedValue([{ id: 'p1', title: 'Test', createdAt: date }]);
 
-      const app = buildApp(adminUser);
+      const app = buildApp(operatorUser);
       const res = await app.request('/export/posts');
 
       const body = await res.json();
@@ -178,7 +280,7 @@ describe('Export API', () => {
         },
       ]);
 
-      const app = buildApp(adminUser);
+      const app = buildApp(operatorUser);
       const res = await app.request('/export/users');
 
       const body = await res.json();
@@ -193,15 +295,13 @@ describe('Export API', () => {
     });
   });
 
-  // ─── CSV Export ──────────────────────────────────────────────────────────
-
   describe('CSV Export', () => {
     it('exports posts as CSV', async () => {
       mockPostQueries.getAllPosts.mockResolvedValue([
         { id: 'p1', title: 'Hello World', status: 'published' },
       ]);
 
-      const app = buildApp(adminUser);
+      const app = buildApp(operatorUser);
       const res = await app.request('/export/posts?format=csv');
 
       expect(res.status).toBe(200);
@@ -217,7 +317,7 @@ describe('Export API', () => {
     it('returns empty string for empty collection CSV export', async () => {
       mockPostQueries.getAllPosts.mockResolvedValue([]);
 
-      const app = buildApp(adminUser);
+      const app = buildApp(operatorUser);
       const res = await app.request('/export/posts?format=csv');
 
       expect(res.status).toBe(200);
@@ -226,11 +326,9 @@ describe('Export API', () => {
     });
   });
 
-  // ─── Validation ──────────────────────────────────────────────────────────
-
   describe('Validation', () => {
     it('rejects invalid collection names', async () => {
-      const app = buildApp(adminUser);
+      const app = buildApp(operatorUser);
       const res = await app.request('/export/tickets');
 
       expect(res.status).toBe(400);
@@ -241,7 +339,7 @@ describe('Export API', () => {
     it('returns empty data for collection with no rows', async () => {
       mockMediaQueries.getAllMedia.mockResolvedValue([]);
 
-      const app = buildApp(adminUser);
+      const app = buildApp(operatorUser);
       const res = await app.request('/export/media');
 
       expect(res.status).toBe(200);

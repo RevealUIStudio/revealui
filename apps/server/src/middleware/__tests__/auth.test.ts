@@ -49,16 +49,16 @@ type TestVariables = { user: any; session: any };
 // Tests  -  authMiddleware
 // ---------------------------------------------------------------------------
 describe('authMiddleware', () => {
-  it.each([{ session: { metadata: { recovery: true } } }, { user: { mustRotatePassword: true } }])(
-    'rejects restricted identities for required private reads: %j',
-    async (restriction) => {
-      mockedGetSession.mockResolvedValue(mockSession(restriction));
-      const app = new Hono<{ Variables: TestVariables }>();
-      app.use('*', authMiddleware());
-      app.get('/api/v1/content/pages', (c) => c.json({ id: c.get('user')?.id }));
-      expect((await app.request('/api/v1/content/pages')).status).toBe(403);
-    },
-  );
+  it.each([
+    { session: { metadata: { recovery: true } } },
+    { user: { mustRotatePassword: true } },
+  ])('rejects restricted identities for required private reads: %j', async (restriction) => {
+    mockedGetSession.mockResolvedValue(mockSession(restriction));
+    const app = new Hono<{ Variables: TestVariables }>();
+    app.use('*', authMiddleware());
+    app.get('/api/v1/content/pages', (c) => c.json({ id: c.get('user')?.id }));
+    expect((await app.request('/api/v1/content/pages')).status).toBe(403);
+  });
 
   it('keeps public reads anonymous while allowing recovery current-session inspection', async () => {
     mockedGetSession.mockResolvedValue(mockSession({ session: { metadata: { recovery: true } } }));

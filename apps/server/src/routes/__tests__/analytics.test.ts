@@ -71,6 +71,8 @@ interface MockUser {
   email: string | null;
   name: string;
   role: string;
+  emailVerified?: boolean | null;
+  _json?: unknown;
 }
 
 const mockedGetClient = vi.mocked(getClient);
@@ -360,6 +362,17 @@ function adminUser(): MockUser {
   return { id: 'u_admin', email: 'admin@example.com', name: 'Admin User', role: 'admin' };
 }
 
+function operatorUser(): MockUser {
+  return {
+    id: 'u_operator',
+    email: 'operator@example.com',
+    name: 'Operator User',
+    role: 'admin',
+    emailVerified: true,
+    _json: { roles: ['super-admin'] },
+  };
+}
+
 function dbForActivation(perAccountRows: unknown[], day7Rows: unknown[]) {
   const calls: number[] = [];
   return {
@@ -385,7 +398,46 @@ describe('GET /analytics/activation', () => {
     expect(res.status).toBe(403);
   });
 
-  it('computes activation counts and day-7 return rate for an admin', async () => {
+  it('returns 403 for a hosted non-operator admin', async () => {
+    const prevMode = process.env.REVEALUI_DEPLOYMENT_MODE;
+    process.env.REVEALUI_DEPLOYMENT_MODE = 'hosted';
+    try {
+      mockedGetClient.mockReturnValue(dbForActivation([], []) as never);
+      const app = createApp(adminUser());
+      const res = await app.request('/analytics/activation', { method: 'GET' });
+      expect(res.status).toBe(403);
+    } finally {
+      if (prevMode === undefined) delete process.env.REVEALUI_DEPLOYMENT_MODE;
+      else process.env.REVEALUI_DEPLOYMENT_MODE = prevMode;
+    }
+  });
+
+  it('allows an install admin in forge mode', async () => {
+    const prevMode = process.env.REVEALUI_DEPLOYMENT_MODE;
+    process.env.REVEALUI_DEPLOYMENT_MODE = 'forge';
+    try {
+      mockedGetClient.mockReturnValue(
+        dbForActivation(
+          [
+            {
+              accountId: 'acct_1',
+              ownerCreatedAt: '2026-01-01T00:00:00Z',
+              firstAgentActionAt: null,
+            },
+          ],
+          [],
+        ) as never,
+      );
+      const app = createApp(adminUser());
+      const res = await app.request('/analytics/activation', { method: 'GET' });
+      expect(res.status).toBe(200);
+    } finally {
+      if (prevMode === undefined) delete process.env.REVEALUI_DEPLOYMENT_MODE;
+      else process.env.REVEALUI_DEPLOYMENT_MODE = prevMode;
+    }
+  });
+
+  it('computes activation counts and day-7 return rate for a verified operator', async () => {
     const db = dbForActivation(
       [
         {
@@ -399,7 +451,7 @@ describe('GET /analytics/activation', () => {
     );
     mockedGetClient.mockReturnValue(db as never);
 
-    const app = createApp(adminUser());
+    const app = createApp(operatorUser());
     const res = await app.request('/analytics/activation', { method: 'GET' });
 
     expect(res.status).toBe(200);
@@ -420,7 +472,7 @@ describe('GET /analytics/activation', () => {
     );
     mockedGetClient.mockReturnValue(db as never);
 
-    const app = createApp(adminUser());
+    const app = createApp(operatorUser());
     const res = await app.request('/analytics/activation', { method: 'GET' });
 
     expect(res.status).toBe(200);

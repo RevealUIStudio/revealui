@@ -1,9 +1,9 @@
 /**
  * Order CRUD routes
  *
- * GET /orders          -  List orders (admin: all; authenticated: own orders)
+ * GET /orders          -  List orders (operator: all; authenticated: own and managed-account orders)
  * POST /orders         -  Create an order (authenticated)
- * GET /orders/:id      -  Get order by ID (admin or owner)
+ * GET /orders/:id      -  Get order by ID (operator, owner, or account admin)
  * PATCH /orders/:id    -  Update order status (admin-only)
  */
 
@@ -16,6 +16,7 @@ import { asNonEmptyTuple } from '../../lib/type-guards.js';
 import { ErrorSchema, IdParam } from '../_helpers/content-schemas.js';
 import { PaginationQuery } from '../_helpers/pagination.js';
 import { dateToString } from '../_helpers/serialize.js';
+import { resolveContentScope, scopeAllowsOwner } from './content-scope.js';
 import type { ContentVariables } from './index.js';
 
 const app = new OpenAPIHono<{ Variables: ContentVariables }>();
@@ -110,9 +111,12 @@ app.openapi(
 
     const { status, limit, offset } = c.req.valid('query');
 
-    // Admin sees all orders; non-admin sees only their own
-    const customerId = hasApiRole(user, 'admin') ? undefined : user.id;
-    const filterOpts = { customerId, status };
+    // Operators list every order. Everyone else sees their own orders and
+    // orders placed by members of accounts they own or administer.
+    const scope = await resolveContentScope(db, user);
+    const filterOpts: { customerIds?: readonly string[]; status?: string } = scope.isOperator
+      ? { status }
+      : { customerIds: scope.ownerIds ?? [user.id], status };
     const [data, totalDocs] = await Promise.all([
       orderQueries.getAllOrders(db, { ...filterOpts, limit, offset }),
       orderQueries.countOrders(db, filterOpts),
@@ -219,8 +223,9 @@ app.openapi(
     const order = await orderQueries.getOrderById(db, id);
     if (!order) throw new HTTPException(404, { message: 'Order not found' });
 
-    // Non-admin can only view their own orders
-    if (!hasApiRole(user, 'admin') && order.customerId !== user.id) {
+    // Non-operators can only view orders in their own scope
+    const scope = await resolveContentScope(db, user);
+    if (!scopeAllowsOwner(scope, order.customerId)) {
       throw new HTTPException(403, { message: 'Forbidden' });
     }
 
@@ -270,6 +275,10 @@ app.openapi(
     const { id } = c.req.valid('param');
     const existing = await orderQueries.getOrderById(db, id);
     if (!existing) throw new HTTPException(404, { message: 'Order not found' });
+    const scope = await resolveContentScope(db, user);
+    if (!scopeAllowsOwner(scope, existing.customerId)) {
+      throw new HTTPException(403, { message: 'Forbidden' });
+    }
 
     const body = c.req.valid('json');
     const order = await orderQueries.updateOrder(db, id, body);

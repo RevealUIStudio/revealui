@@ -1,5 +1,7 @@
 # RevealUI on Railway (marketplace template)
 
+> RETIRED: This file is a historical record, kept temporarily for the current promotion. Do not publish or deploy from it.
+
 This directory holds the config-as-code files for a Railway template listing
 that deploys RevealUI Free (OSS) as a self-host try path: pgvector, migrate,
 api, and admin. Unlicensed Free is the default public listing. It is a second
@@ -18,7 +20,7 @@ running-but-unusable deployment.
 RevealUI's self-hosted runtime enforces a real license at boot for operator-built
 Fleet kits (this is by design, not a bug we're working around, and it
 does not change here). As of GAP-436 (owner-ruled 2026-07-26), a **plain**
-self-hosted boot — this template included — can instead run at Free (OSS)
+self-hosted boot (this template included) can instead run at Free (OSS)
 tier with no license at all: set `REVEALUI_ALLOW_UNLICENSED_SELF_HOST=true` on
 **both the `api` and `admin` services** (Railway env vars are per-service; the
 admin app runs its own copy of the license gate and will crash-loop without the
@@ -26,10 +28,10 @@ flag) and skip `REVEALUI_LICENSE_KEY` / `REVEALUI_LICENSE_PUBLIC_KEY`
 entirely. This template is for:
 
 - Anyone who wants to try RevealUI's Free (OSS) tier on Railway with a single
-  click, no license required — set `REVEALUI_ALLOW_UNLICENSED_SELF_HOST=true`
+  click, no license required: set `REVEALUI_ALLOW_UNLICENSED_SELF_HOST=true`
   and omit the license vars.
 - An existing licensed Enterprise customer moving a self-host deployment to
-  Railway — set `REVEALUI_LICENSE_KEY` / `REVEALUI_LICENSE_PUBLIC_KEY` and
+  Railway: set `REVEALUI_LICENSE_KEY` / `REVEALUI_LICENSE_PUBLIC_KEY` and
   leave `REVEALUI_ALLOW_UNLICENSED_SELF_HOST` unset. Fleet is not a public
   pricing SKU; do not sell a Fleet license from this listing.
 - A prospect who has requested a trial license from RevealUI Studio for a
@@ -37,7 +39,7 @@ entirely. This template is for:
 
 Deploying this template with a license key present that is invalid, expired,
 or mismatched still produces a container that starts, logs a clear error, and
-exits — `REVEALUI_ALLOW_UNLICENSED_SELF_HOST` only ever relaxes the
+exits: `REVEALUI_ALLOW_UNLICENSED_SELF_HOST` only ever relaxes the
 requirement for a **completely absent** key; it never weakens verification of
 a key you do supply.
 
@@ -150,7 +152,7 @@ with the same path). Committed SoT:
 
 See [`marketplace-template.json`](./marketplace-template.json). Owner
 **republish** of the existing listing is required before a stranger click
-picks this up — copy those variables into the template editor, save, then
+picks this up: copy those variables into the template editor, save, then
 confirm `manifest.json` lists `RAILWAY_DOCKERFILE_PATH` on `api` and
 `admin`. Exact dashboard clicks:
 [RAILWAY-MARKETPLACE-OWNER-PUBLISH.md](../../docs/distribution/RAILWAY-MARKETPLACE-OWNER-PUBLISH.md)
@@ -260,7 +262,7 @@ and `apps/server/src/lib/required-env.ts` actually check today, not the
 | `REVEALUI_KEK` | required, secret | Same value as `api`'s |
 | `REVEALUI_AUDIT_SIGNING_KEY` | required, secret | Same value as `api`'s |
 | `REVEALUI_LICENSE_KEY` / `REVEALUI_LICENSE_PUBLIC_KEY` | required unless running Free tier | Same values as `api`'s. Omit both for the Free-tier path. Secret. |
-| `REVEALUI_ALLOW_UNLICENSED_SELF_HOST` | optional | Same value as `api`'s — the admin app runs its own copy of the license gate, so the flag must be set here too. |
+| `REVEALUI_ALLOW_UNLICENSED_SELF_HOST` | optional | Same value as `api`'s: the admin app runs its own copy of the license gate, so the flag must be set here too. |
 | `NEXT_PUBLIC_API_URL` / `API_URL` | required | `https://${{api.RAILWAY_PUBLIC_DOMAIN}}`. Build-time var; see the ordering note above. |
 | `REVEALUI_PUBLIC_SERVER_URL` / `NEXT_PUBLIC_SERVER_URL` | required | `https://${{admin.RAILWAY_PUBLIC_DOMAIN}}` |
 | `REVEALUI_ADMIN_EMAIL` | required for first login | Your email. Seeds the first admin user on first boot. |
@@ -313,7 +315,7 @@ The listing already uses the Free (OSS) try path
 (`REVEALUI_ALLOW_UNLICENSED_SELF_HOST=true` on both `api` and `admin`).
 Keep that. After any template edit, **republish** the existing slug and
 check [manifest.json](https://railway.com/deploy/revealui/manifest.json)
-for `RAILWAY_DOCKERFILE_PATH` on both git services — otherwise Deploy Now
+for `RAILWAY_DOCKERFILE_PATH` on both git services: otherwise Deploy Now
 hits Railpack **No start command** again.
 
 Dashboard steps:

@@ -16,7 +16,7 @@ classification: internal
 
 This policy establishes the cadence, process, and documentation requirements for periodic access reviews across all RevealUI systems and services. Access reviews ensure that permissions remain appropriate, accounts are active, and the principle of least privilege is maintained.
 
-> **Infrastructure note (updated 2026-07-11).** Supabase was removed as an internal datastore (ADR `2026-05-01-supabase-removal.md`) and RevealUI holds no active Supabase organization to review. Railway was dropped as a hosting target (the ElectricSQL sync host re-platforms to Fly.io). The 2026-Q2 record in §6 is preserved as a dated point-in-time artifact; the current review scope and template below no longer include Supabase. See [ASSET_INVENTORY.md](./ASSET_INVENTORY.md) for the authoritative infrastructure status.
+> **Infrastructure note (updated 2026-12-04).** Supabase was removed as an internal datastore (ADR `2026-05-01-supabase-removal.md`) and RevealUI holds no active Supabase organization to review. The ElectricSQL sync host now runs on Fly.io; the former hosting provider is out of the current review scope. The 2026-Q2 record in §6 is preserved as a dated point-in-time artifact; the current review scope and template below no longer include Supabase. See [ASSET_INVENTORY.md](./ASSET_INVENTORY.md) for the authoritative infrastructure status.
 
 ## 2. Scope
 

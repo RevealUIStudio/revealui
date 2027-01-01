@@ -58,21 +58,23 @@ describe('Actual release CLI canonical publication boundary', () => {
     expect(effects.logger.startExecution).not.toHaveBeenCalled();
   });
 
-  it.each(['oss', 'pro', 'publish', 'tag'])(
-    'refuses local %s execution with nonzero audit outcome',
-    async (command) => {
-      const cli = new ReleaseCLI({
-        argv: [command, '--version', 'v1.2.3', '--force'],
-        exitOnComplete: false,
-      });
-      await cli.run();
-      expect(effects.exec).not.toHaveBeenCalled();
-      expect(effects.logger.endExecution).toHaveBeenCalledWith(
-        'release-execution',
-        expect.objectContaining({ success: false }),
-      );
-    },
-  );
+  it.each([
+    'oss',
+    'pro',
+    'publish',
+    'tag',
+  ])('refuses local %s execution with nonzero audit outcome', async (command) => {
+    const cli = new ReleaseCLI({
+      argv: [command, '--version', 'v1.2.3', '--force'],
+      exitOnComplete: false,
+    });
+    await cli.run();
+    expect(effects.exec).not.toHaveBeenCalled();
+    expect(effects.logger.endExecution).toHaveBeenCalledWith(
+      'release-execution',
+      expect.objectContaining({ success: false }),
+    );
+  });
 
   it('keeps every root release simulation alias within the same safe parser', async () => {
     const manifest = JSON.parse(
@@ -94,20 +96,20 @@ describe('Actual release CLI canonical publication boundary', () => {
     expect(effects.exec).not.toHaveBeenCalled();
   });
 
-  it.each(['status', 'preview'])(
-    'preserves supported %s execution and failure propagation',
-    async (command) => {
-      effects.exec.mockResolvedValue({
-        success: false,
-        exitCode: 3,
-        message: 'status unavailable',
-      });
-      await new ReleaseCLI({ argv: [command, '--force'], exitOnComplete: false }).run();
-      expect(effects.exec).toHaveBeenCalledOnce();
-      expect(effects.logger.endExecution).toHaveBeenCalledWith(
-        'release-execution',
-        expect.objectContaining({ success: false }),
-      );
-    },
-  );
+  it.each([
+    'status',
+    'preview',
+  ])('preserves supported %s execution and failure propagation', async (command) => {
+    effects.exec.mockResolvedValue({
+      success: false,
+      exitCode: 3,
+      message: 'status unavailable',
+    });
+    await new ReleaseCLI({ argv: [command, '--force'], exitOnComplete: false }).run();
+    expect(effects.exec).toHaveBeenCalledOnce();
+    expect(effects.logger.endExecution).toHaveBeenCalledWith(
+      'release-execution',
+      expect.objectContaining({ success: false }),
+    );
+  });
 });

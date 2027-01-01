@@ -6,7 +6,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.12.1",
     "@biomejs/biome": "catalog:",
-    "@changesets/cli": "^2.31.0",
+    "@changesets/cli": "^3.0.3",
     "@electric-sql/pglite": "catalog:",
     "@modelcontextprotocol/sdk": "^1.31.0",
     "@playwright/test": "catalog:",
@@ -43,13 +43,13 @@
     "pg": "catalog:",
     "playwright": "^1.61.1",
     "size-limit": "^12.1.0",
-    "smol-toml": "^1.6.1",
+    "smol-toml": "^1.9.1",
     "syncpack": "^14.3.1",
     "tsx": "catalog:",
     "turbo": "^2.10.4",
     "typescript": "catalog:",
     "undici": "^7.30.1",
-    "vercel": "^52.2.1",
+    "vercel": "^69.1.0",
     "vercel-mcp": "^0.0.7",
     "vitest": "catalog:",
     "yaml": "catalog:",
@@ -64,11 +64,11 @@
       "biome format --write --no-errors-on-unmatched"
     ]
   },
-  "packageManager": "pnpm@12.29.0",
+  "packageManager": "pnpm@12.30.1",
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "12.29.0",
+      "version": ">=12.30.1",
       "onFail": "error"
     }
   },
@@ -207,6 +207,8 @@
     "validate:agent-authorize-chokepoints": "node --import tsx scripts/validate/agent-authorize-chokepoints.ts",
     "validate:kek-rotation": "vitest run scripts/security/__tests__/rotate-kek.test.ts",
     "validate:migrations": "node --import tsx scripts/validate/migration-journal.ts",
+    "validate:journal-when": "node --import tsx scripts/validate/drizzle-journal-when.ts",
+    "test:journal-when": "node --import tsx --test scripts/validate/__tests__/drizzle-journal-when.test.ts",
     "validate:prod-env": "node --import tsx scripts/validate/prod-env.ts",
     "validate:vercel-settings": "node --import tsx scripts/validate/vercel-project-settings.ts",
     "validate:raw-sql": "node --import tsx scripts/validate/raw-sql.ts",
@@ -216,7 +218,6 @@
     "validate:marketing-deploy-lockstep": "vitest run scripts/validate/__tests__/marketing-deploy-lockstep.test.ts && node --import tsx scripts/validate/marketing-deploy-lockstep.ts",
     "validate:stripe-catalog": "vitest run scripts/setup/__tests__/stripe-catalog.test.ts scripts/setup/__tests__/stripe-catalog-lockstep.test.ts",
     "validate:dockerfile-deps": "node --import tsx scripts/validate/dockerfile-deps-lockstep.ts",
-    "validate:railway-marketplace": "vitest run scripts/validate/__tests__/railway-marketplace-template.test.ts && node --import tsx scripts/validate/railway-marketplace-template.ts",
     "validate:vscode-marketplace": "vitest run scripts/validate/__tests__/vscode-marketplace-package.test.ts && node --import tsx scripts/validate/vscode-marketplace-package.ts",
     "package:vscode-plugin": "node --import tsx scripts/validate/vscode-marketplace-package.ts --pack",
     "validate:secret-paths": "vitest run scripts/sync/__tests__/secret-paths-lockstep.test.ts",

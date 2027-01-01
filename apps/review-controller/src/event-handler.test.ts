@@ -661,28 +661,30 @@ describe('shadow webhook event handler', () => {
     ).toMatchObject({ status: 'observed', review: { receiptReview: { verdict } } });
   });
 
-  it.each(['pending', 'unknown', null, 123])(
-    'rejects unsupported webhook state %s',
-    async (state) => {
-      const { observations, handler } = fixtures();
-      await handler.process(
-        webhook('pull_request_review', {
-          action: 'submitted',
-          pull_request: { number: 7 },
-          review: {
-            id: 83,
-            user: { id: 90210, login: 'chatgpt-codex-connector[bot]', type: 'Bot' },
-            commit_id: 'a'.repeat(40),
-            state,
-            body: 'No blocking findings.',
-          },
-        }),
-      );
-      expect(vi.mocked(observations.recordPullRequest).mock.calls[0]?.[0].reviewEvidence).toEqual({
-        status: 'not_requested',
-      });
-    },
-  );
+  it.each([
+    'pending',
+    'unknown',
+    null,
+    123,
+  ])('rejects unsupported webhook state %s', async (state) => {
+    const { observations, handler } = fixtures();
+    await handler.process(
+      webhook('pull_request_review', {
+        action: 'submitted',
+        pull_request: { number: 7 },
+        review: {
+          id: 83,
+          user: { id: 90210, login: 'chatgpt-codex-connector[bot]', type: 'Bot' },
+          commit_id: 'a'.repeat(40),
+          state,
+          body: 'No blocking findings.',
+        },
+      }),
+    );
+    expect(vi.mocked(observations.recordPullRequest).mock.calls[0]?.[0].reviewEvidence).toEqual({
+      status: 'not_requested',
+    });
+  });
 
   it('creates an approving receipt-review candidate only for a clean exact-head Codex review', async () => {
     const { observations, handler } = fixtures();
@@ -716,92 +718,92 @@ describe('shadow webhook event handler', () => {
     });
   });
 
-  it.each(['approved', 'APPROVED'])(
-    'accepts only the configured reviewer App identity for %s and excludes legacy stored approvals',
-    async (state) => {
-      const { privateKey } = generateKeyPairSync('ed25519');
-      const { client, observations } = fixtures();
-      const policy: ReceiptPolicy = {
-        mode: 'shadow',
-        repositoryFullName: 'RevealUIStudio/revealui',
-        keyId: 'receipt-key-1',
-        privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
-        version: 'policy-1',
-        maxLifetimeMs: 21_600_000,
-        requiredChecks: [{ name: 'CI', appId: 77 }],
-        trustedReviewer: {
-          login: 'revealui-reviewer[bot]',
-          id: 90211,
-          policyVersion: 'review-policy-1',
-          model: 'gpt-6-astra',
-        },
-      };
-      const handler = new ShadowWebhookHandler(client, observations, policy);
-      const boundBody = JSON.stringify({
-        binding: {
-          version: 1,
-          repositoryId: 300,
-          pullRequest: 7,
-          headSha: 'a'.repeat(40),
-          baseSha: 'b'.repeat(40),
-          manifestSha256: createHash('sha256').update('[]').digest('hex'),
-          policyVersion: 'review-policy-1',
-          model: 'gpt-6-astra',
-        },
-        summary: 'No blocking findings.',
-        findings: [],
-      });
-      const review = (id: number, login: string, commit = 'a'.repeat(40), body = boundBody) =>
-        webhook('pull_request_review', {
-          action: 'submitted',
-          pull_request: { number: 7 },
-          review: {
-            id: 83,
-            user: { id, login, type: 'Bot' },
-            commit_id: commit,
-            state,
-            body,
-            submitted_at: '2026-10-06T12:02:00Z',
-          },
-        });
-      vi.mocked(client.listPullRequestReviews).mockResolvedValue([
-        {
-          id: 83,
-          user: { id: 90211, login: 'revealui-reviewer[bot]', type: 'Bot' },
-          commit_id: 'a'.repeat(40),
-          state: 'APPROVED',
-          body: boundBody,
-        },
-      ]);
-      await handler.process(review(90210, 'chatgpt-codex-connector[bot]'));
-      await handler.process(review(90210, 'revealui-reviewer[bot]'));
-      await handler.process(review(90211, 'revealui-reviewer[bot]', 'b'.repeat(40)));
-      await handler.process(review(90211, 'revealui-reviewer[bot]', 'a'.repeat(40), '{}'));
-      await handler.process(review(90211, 'revealui-reviewer[bot]'));
-      const calls = vi.mocked(observations.recordPullRequest).mock.calls;
-      expect(calls[0]?.[0].reviewEvidence).toEqual({ status: 'not_requested' });
-      expect(calls[1]?.[0].reviewEvidence).toEqual({ status: 'not_requested' });
-      expect(calls[2]?.[0].reviewEvidence).toMatchObject({
-        status: 'observed',
-        review: { exactHead: false },
-      });
-      expect(calls[3]?.[0].reviewEvidence).toMatchObject({
-        status: 'observed',
-        review: { receiptReview: { verdict: 'request-changes' } },
-      });
-      expect(calls[4]?.[0].reviewEvidence).toMatchObject({
-        status: 'observed',
+  it.each([
+    'approved',
+    'APPROVED',
+  ])('accepts only the configured reviewer App identity for %s and excludes legacy stored approvals', async (state) => {
+    const { privateKey } = generateKeyPairSync('ed25519');
+    const { client, observations } = fixtures();
+    const policy: ReceiptPolicy = {
+      mode: 'shadow',
+      repositoryFullName: 'RevealUIStudio/revealui',
+      keyId: 'receipt-key-1',
+      privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
+      version: 'policy-1',
+      maxLifetimeMs: 21_600_000,
+      requiredChecks: [{ name: 'CI', appId: 77 }],
+      trustedReviewer: {
+        login: 'revealui-reviewer[bot]',
+        id: 90211,
+        policyVersion: 'review-policy-1',
+        model: 'gpt-6-astra',
+      },
+    };
+    const handler = new ShadowWebhookHandler(client, observations, policy);
+    const boundBody = JSON.stringify({
+      binding: {
+        version: 1,
+        repositoryId: 300,
+        pullRequest: 7,
+        headSha: 'a'.repeat(40),
+        baseSha: 'b'.repeat(40),
+        manifestSha256: createHash('sha256').update('[]').digest('hex'),
+        policyVersion: 'review-policy-1',
+        model: 'gpt-6-astra',
+      },
+      summary: 'No blocking findings.',
+      findings: [],
+    });
+    const review = (id: number, login: string, commit = 'a'.repeat(40), body = boundBody) =>
+      webhook('pull_request_review', {
+        action: 'submitted',
+        pull_request: { number: 7 },
         review: {
-          provider: 'trusted-reviewer-app',
-          receiptReview: {
-            system: 'openai-api-trusted-reviewer-app',
-            reviewerId: 'github-user:90211',
-            verdict: 'approve',
-          },
+          id: 83,
+          user: { id, login, type: 'Bot' },
+          commit_id: commit,
+          state,
+          body,
+          submitted_at: '2026-10-06T12:02:00Z',
         },
       });
-    },
-  );
+    vi.mocked(client.listPullRequestReviews).mockResolvedValue([
+      {
+        id: 83,
+        user: { id: 90211, login: 'revealui-reviewer[bot]', type: 'Bot' },
+        commit_id: 'a'.repeat(40),
+        state: 'APPROVED',
+        body: boundBody,
+      },
+    ]);
+    await handler.process(review(90210, 'chatgpt-codex-connector[bot]'));
+    await handler.process(review(90210, 'revealui-reviewer[bot]'));
+    await handler.process(review(90211, 'revealui-reviewer[bot]', 'b'.repeat(40)));
+    await handler.process(review(90211, 'revealui-reviewer[bot]', 'a'.repeat(40), '{}'));
+    await handler.process(review(90211, 'revealui-reviewer[bot]'));
+    const calls = vi.mocked(observations.recordPullRequest).mock.calls;
+    expect(calls[0]?.[0].reviewEvidence).toEqual({ status: 'not_requested' });
+    expect(calls[1]?.[0].reviewEvidence).toEqual({ status: 'not_requested' });
+    expect(calls[2]?.[0].reviewEvidence).toMatchObject({
+      status: 'observed',
+      review: { exactHead: false },
+    });
+    expect(calls[3]?.[0].reviewEvidence).toMatchObject({
+      status: 'observed',
+      review: { receiptReview: { verdict: 'request-changes' } },
+    });
+    expect(calls[4]?.[0].reviewEvidence).toMatchObject({
+      status: 'observed',
+      review: {
+        provider: 'trusted-reviewer-app',
+        receiptReview: {
+          system: 'openai-api-trusted-reviewer-app',
+          reviewerId: 'github-user:90211',
+          verdict: 'approve',
+        },
+      },
+    });
+  });
 
   it('does not treat a comment-only review with no inline comments as approval', async () => {
     const { observations, handler } = fixtures();
@@ -839,68 +841,69 @@ describe('shadow webhook event handler', () => {
       incomingState: 'APPROVED',
       storedRevisionSha: 'b'.repeat(40),
     },
-  ] as const)(
-    'keeps same-head negative or malformed evidence authoritative when $incomingState follows stored $storedState',
-    async ({ storedState, incomingState, ...stored }) => {
-      const { privateKey } = generateKeyPairSync('ed25519');
-      const policy: ReceiptPolicy = {
-        mode: 'shadow',
-        repositoryFullName: 'RevealUIStudio/revealui',
-        keyId: 'receipt-key-1',
-        privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
-        version: 'policy-1',
-        maxLifetimeMs: 21_600_000,
-        requiredChecks: [{ name: 'CI', appId: 77 }],
-      };
-      const { client, observations } = fixtures();
-      vi.mocked(observations.listReviewObservations).mockResolvedValue([
-        {
-          provider: 'codex-subscription',
-          reviewerLogin: 'chatgpt-codex-connector[bot]',
-          reviewerId: 90210,
-          reviewId: 81,
-          reviewedHeadSha: 'a'.repeat(40),
-          currentHeadSha: 'a'.repeat(40),
-          state: storedState,
-          action: 'submitted',
-          observedAt: '2026-10-06T11:59:00Z',
-          bodySha256: '1'.repeat(64),
-          inlineCommentCount: 0,
-          inlineComments: [],
-          submittedAt: '2026-10-06T11:59:00Z',
-          exactHead: true,
-          receiptReview: {
-            reviewerId: 'github-user:90210',
-            system: 'openai-codex-subscription',
-            executionId: 'github-review:81',
-            revisionSha: 'storedRevisionSha' in stored ? stored.storedRevisionSha : 'a'.repeat(40),
-            verdict: storedState === 'approved' ? 'approve' : 'request-changes',
-            criticalFindings: 0,
-            highFindings: 0,
-          },
+  ] as const)('keeps same-head negative or malformed evidence authoritative when $incomingState follows stored $storedState', async ({
+    storedState,
+    incomingState,
+    ...stored
+  }) => {
+    const { privateKey } = generateKeyPairSync('ed25519');
+    const policy: ReceiptPolicy = {
+      mode: 'shadow',
+      repositoryFullName: 'RevealUIStudio/revealui',
+      keyId: 'receipt-key-1',
+      privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
+      version: 'policy-1',
+      maxLifetimeMs: 21_600_000,
+      requiredChecks: [{ name: 'CI', appId: 77 }],
+    };
+    const { client, observations } = fixtures();
+    vi.mocked(observations.listReviewObservations).mockResolvedValue([
+      {
+        provider: 'codex-subscription',
+        reviewerLogin: 'chatgpt-codex-connector[bot]',
+        reviewerId: 90210,
+        reviewId: 81,
+        reviewedHeadSha: 'a'.repeat(40),
+        currentHeadSha: 'a'.repeat(40),
+        state: storedState,
+        action: 'submitted',
+        observedAt: '2026-10-06T11:59:00Z',
+        bodySha256: '1'.repeat(64),
+        inlineCommentCount: 0,
+        inlineComments: [],
+        submittedAt: '2026-10-06T11:59:00Z',
+        exactHead: true,
+        receiptReview: {
+          reviewerId: 'github-user:90210',
+          system: 'openai-codex-subscription',
+          executionId: 'github-review:81',
+          revisionSha: 'storedRevisionSha' in stored ? stored.storedRevisionSha : 'a'.repeat(40),
+          verdict: storedState === 'approved' ? 'approve' : 'request-changes',
+          criticalFindings: 0,
+          highFindings: 0,
         },
-      ]);
-      const handler = new ShadowWebhookHandler(client, observations, policy);
-      await handler.process(
-        webhook('pull_request_review', {
-          action: 'submitted',
-          pull_request: { number: 7 },
-          review: {
-            id: 82,
-            user: { id: 90210, login: 'chatgpt-codex-connector[bot]', type: 'Bot' },
-            commit_id: 'a'.repeat(40),
-            state: incomingState,
-            body: '',
-            submitted_at: '2026-10-06T12:00:00Z',
-          },
-        }),
-      );
-      expect(
-        vi.mocked(observations.recordPullRequest).mock.calls[0]?.[0].receiptEvaluation,
-      ).toMatchObject({ status: 'ineligible', reason: 'codex_review_not_approving' });
-      expect(client.getFreshMergeCandidate).not.toHaveBeenCalled();
-    },
-  );
+      },
+    ]);
+    const handler = new ShadowWebhookHandler(client, observations, policy);
+    await handler.process(
+      webhook('pull_request_review', {
+        action: 'submitted',
+        pull_request: { number: 7 },
+        review: {
+          id: 82,
+          user: { id: 90210, login: 'chatgpt-codex-connector[bot]', type: 'Bot' },
+          commit_id: 'a'.repeat(40),
+          state: incomingState,
+          body: '',
+          submitted_at: '2026-10-06T12:00:00Z',
+        },
+      }),
+    );
+    expect(
+      vi.mocked(observations.recordPullRequest).mock.calls[0]?.[0].receiptEvaluation,
+    ).toMatchObject({ status: 'ineligible', reason: 'codex_review_not_approving' });
+    expect(client.getFreshMergeCandidate).not.toHaveBeenCalled();
+  });
 
   it.each([
     { label: 'a clean Codex COMMENTED review', comments: [] },
@@ -918,65 +921,64 @@ describe('shadow webhook event handler', () => {
         },
       ],
     },
-  ])(
-    'does not mint a receipt from $label even when the exact-head checks pass',
-    async ({ comments }) => {
-      const { privateKey } = generateKeyPairSync('ed25519');
-      const policy: ReceiptPolicy = {
-        mode: 'shadow',
-        repositoryFullName: 'RevealUIStudio/revealui',
-        keyId: 'receipt-key-1',
-        privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
-        version: 'policy-1',
-        maxLifetimeMs: 21_600_000,
-        requiredChecks: [{ name: 'CI', appId: 77 }],
-      };
-      const { client, observations } = fixtures();
-      vi.mocked(client.listPullRequestReviewComments).mockResolvedValue(comments);
-      vi.mocked(client.listCheckRuns).mockResolvedValue([
-        {
-          id: 102,
-          check_suite: { id: 202 },
-          name: 'CI',
-          head_sha: 'a'.repeat(40),
-          status: 'completed',
-          conclusion: 'success',
-          completed_at: '2026-10-06T11:59:00Z',
-          app: { id: 77, slug: 'github-actions' },
-        },
-      ]);
-      const handler = new ShadowWebhookHandler(client, observations, policy);
-      await handler.process(
-        webhook('pull_request_review', {
-          action: 'submitted',
-          pull_request: { number: 7 },
-          review: {
-            id: 5459490806,
-            user: { id: 199175422, login: 'chatgpt-codex-connector[bot]', type: 'Bot' },
-            commit_id: 'a'.repeat(40),
-            state: 'COMMENTED',
-            body: 'Codex Review',
-            submitted_at: '2026-10-06T12:00:00Z',
-          },
-        }),
-      );
-      const observation = vi.mocked(observations.recordPullRequest).mock.calls[0]?.[0];
-      expect(observation?.reviewEvidence).toMatchObject({
-        status: 'observed',
+  ])('does not mint a receipt from $label even when the exact-head checks pass', async ({
+    comments,
+  }) => {
+    const { privateKey } = generateKeyPairSync('ed25519');
+    const policy: ReceiptPolicy = {
+      mode: 'shadow',
+      repositoryFullName: 'RevealUIStudio/revealui',
+      keyId: 'receipt-key-1',
+      privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
+      version: 'policy-1',
+      maxLifetimeMs: 21_600_000,
+      requiredChecks: [{ name: 'CI', appId: 77 }],
+    };
+    const { client, observations } = fixtures();
+    vi.mocked(client.listPullRequestReviewComments).mockResolvedValue(comments);
+    vi.mocked(client.listCheckRuns).mockResolvedValue([
+      {
+        id: 102,
+        check_suite: { id: 202 },
+        name: 'CI',
+        head_sha: 'a'.repeat(40),
+        status: 'completed',
+        conclusion: 'success',
+        completed_at: '2026-10-06T11:59:00Z',
+        app: { id: 77, slug: 'github-actions' },
+      },
+    ]);
+    const handler = new ShadowWebhookHandler(client, observations, policy);
+    await handler.process(
+      webhook('pull_request_review', {
+        action: 'submitted',
+        pull_request: { number: 7 },
         review: {
-          reviewedHeadSha: 'a'.repeat(40),
-          exactHead: true,
-          state: 'commented',
-          receiptReview: { verdict: 'request-changes' },
+          id: 5459490806,
+          user: { id: 199175422, login: 'chatgpt-codex-connector[bot]', type: 'Bot' },
+          commit_id: 'a'.repeat(40),
+          state: 'COMMENTED',
+          body: 'Codex Review',
+          submitted_at: '2026-10-06T12:00:00Z',
         },
-      });
-      expect(observation?.receiptEvaluation).toMatchObject({
-        status: 'ineligible',
-        reason: 'codex_review_not_approving',
-      });
-      expect(client.getFreshMergeCandidate).not.toHaveBeenCalled();
-    },
-  );
+      }),
+    );
+    const observation = vi.mocked(observations.recordPullRequest).mock.calls[0]?.[0];
+    expect(observation?.reviewEvidence).toMatchObject({
+      status: 'observed',
+      review: {
+        reviewedHeadSha: 'a'.repeat(40),
+        exactHead: true,
+        state: 'commented',
+        receiptReview: { verdict: 'request-changes' },
+      },
+    });
+    expect(observation?.receiptEvaluation).toMatchObject({
+      status: 'ineligible',
+      reason: 'codex_review_not_approving',
+    });
+    expect(client.getFreshMergeCandidate).not.toHaveBeenCalled();
+  });
 
   it('records stale Codex reviews as ineligible and ignores other review authors', async () => {
     const { observations, handler } = fixtures();

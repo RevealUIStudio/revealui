@@ -30,14 +30,10 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-revealui}
       POSTGRES_USER: ${POSTGRES_USER:-revealui}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       PGDATA: /var/lib/postgresql/data/pgdata
     volumes:
       - starter-postgres-data:/var/lib/postgresql/data
-    ports:
-      # Exposed on the host so your RevealUI app (running via `pnpm dev`)
-      # can reach it at localhost.
-      - "${POSTGRES_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-revealui}"]
       interval: 10s

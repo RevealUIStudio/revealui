@@ -38,13 +38,12 @@ describe('Omarchy honesty', () => {
     expect(README.includes('docker compose up -d')).toBe(true);
   });
 
-  it('does not overclaim exclusivity, CapCut, or Railway-as-prod', () => {
+  it('does not overclaim exclusivity, CapCut, or a hosting vendor as production', () => {
     const text = blob();
     for (const phrase of FORBIDDEN) {
       expect(text.includes(phrase), `omarchy copy must not include ${phrase}`).toBe(false);
     }
-    expect(README.includes('Railway as production')).toBe(true);
-    expect(README.toLowerCase().includes('railway is production')).toBe(false);
+    expect(README.toLowerCase().includes('railway')).toBe(false);
     expect(README.toLowerCase().includes('not required for consultation')).toBe(true);
   });
 

@@ -14,6 +14,10 @@ beforeEach(() => {
   vi.stubEnv('REVEALUI_DEPLOYMENT_MODE', 'forge');
   mockSiteQueries.actorCanReadSite.mockResolvedValue(true);
   mockSiteQueries.actorCanManageSite.mockResolvedValue(true);
+  mockSiteQueries.getSiteContentActor.mockResolvedValue(null);
+  mockUserQueries.listContentScopeUserIds.mockImplementation(
+    async (_db: unknown, userId: string) => [userId],
+  );
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -24,49 +28,63 @@ afterEach(() => {
 // const/let declarations are initialized (temporal dead zone). Use vi.hoisted()
 // so the mock objects are created in the same hoisted scope as the factories.
 
-const { mockPostQueries, mockMediaQueries, mockSiteQueries, mockPageQueries } = vi.hoisted(() => ({
-  mockPostQueries: {
-    getAllPosts: vi.fn(),
-    countPosts: vi.fn(),
-    createPost: vi.fn(),
-    getPostById: vi.fn(),
-    getPostBySlug: vi.fn(),
-    updatePost: vi.fn(),
-    deletePost: vi.fn(),
-  },
-  mockMediaQueries: {
-    getAllMedia: vi.fn(),
-    countMedia: vi.fn(),
-    getMediaById: vi.fn(),
-    updateMedia: vi.fn(),
-    deleteMedia: vi.fn(),
-  },
-  mockSiteQueries: {
-    actorCanReadSite: vi.fn(),
-    actorCanManageSite: vi.fn(),
-    getAllSites: vi.fn(),
-    countSites: vi.fn(),
-    createSite: vi.fn(),
-    getSiteById: vi.fn(),
-    updateSite: vi.fn(),
-    deleteSite: vi.fn(),
-  },
-  mockPageQueries: {
-    getAllPages: vi.fn(),
-    getPagesBySite: vi.fn(),
-    getPages: vi.fn(),
-    countPages: vi.fn(),
-    createPage: vi.fn(),
-    getPageById: vi.fn(),
-    updatePage: vi.fn(),
-    deletePage: vi.fn(),
-  },
-}));
+const { mockPostQueries, mockMediaQueries, mockSiteQueries, mockPageQueries, mockUserQueries } =
+  vi.hoisted(() => ({
+    mockUserQueries: {
+      listContentScopeUserIds: vi.fn(),
+    },
+    mockPostQueries: {
+      getAllPosts: vi.fn(),
+      countPosts: vi.fn(),
+      createPost: vi.fn(),
+      getPostById: vi.fn(),
+      getPostBySlug: vi.fn(),
+      updatePost: vi.fn(),
+      deletePost: vi.fn(),
+    },
+    mockMediaQueries: {
+      getAllMedia: vi.fn(),
+      countMedia: vi.fn(),
+      getMediaById: vi.fn(),
+      updateMedia: vi.fn(),
+      deleteMedia: vi.fn(),
+    },
+    mockSiteQueries: {
+      actorCanReadSite: vi.fn(),
+      actorCanManageSite: vi.fn(),
+      getAllSites: vi.fn(),
+      countSites: vi.fn(),
+      createSite: vi.fn(),
+      getSiteById: vi.fn(),
+      updateSite: vi.fn(),
+      deleteSite: vi.fn(),
+      getSiteContentActor: vi.fn(),
+    },
+    mockPageQueries: {
+      getAllPages: vi.fn(),
+      getPagesBySite: vi.fn(),
+      getPages: vi.fn(),
+      countPages: vi.fn(),
+      createPage: vi.fn(),
+      getPageById: vi.fn(),
+      updatePage: vi.fn(),
+      deletePage: vi.fn(),
+    },
+  }));
 
 vi.mock('@revealui/db/queries/posts', () => mockPostQueries);
 vi.mock('@revealui/db/queries/media', () => mockMediaQueries);
 vi.mock('@revealui/db/queries/sites', () => mockSiteQueries);
+vi.mock('@revealui/db/queries/users', () => mockUserQueries);
 vi.mock('@revealui/db/queries/pages', () => mockPageQueries);
+// Plan enforcement has its own database-backed tests; this suite mocks every query.
+vi.mock('../../lib/content-plan-limits.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/content-plan-limits.js')>()),
+  assertSiteWithinPlan: vi.fn(async () => {}),
+  assertPageWithinPlan: vi.fn(async () => {}),
+  assertRestoredSitePagesWithinPlan: vi.fn(async () => {}),
+  assertPublishingSessionWithinPlan: vi.fn(async () => {}),
+}));
 
 // ─── Import under test ────────────────────────────────────────────────────────
 
@@ -218,7 +236,7 @@ describe('GET /posts  -  list posts', () => {
     await app.request('/posts');
     expect(mockPostQueries.getAllPosts).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ authorId: USER_A.id }),
+      expect.objectContaining({ authorIds: [USER_A.id] }),
     );
   });
 
@@ -906,13 +924,14 @@ describe('GET /pages — creator collection scope', () => {
     });
   });
 
-  it.each(['limit=0', 'limit=101', 'offset=-1'])(
-    'rejects invalid collection bounds %s',
-    async (query) => {
-      expect((await createApp(USER_A).request(`/pages?${query}`)).status).toBe(400);
-      expect(mockPageQueries.getPages).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    'limit=0',
+    'limit=101',
+    'offset=-1',
+  ])('rejects invalid collection bounds %s', async (query) => {
+    expect((await createApp(USER_A).request(`/pages?${query}`)).status).toBe(400);
+    expect(mockPageQueries.getPages).not.toHaveBeenCalled();
+  });
 
   it('derives creator and owned-site scope from the session across multiple sites', async () => {
     expect(
@@ -1333,22 +1352,23 @@ describe('hosted site content role boundary', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
-  it.each(['admin', 'owner', 'super-admin'])(
-    'denies a foreign page to raw shell role %s',
-    async (role) => {
-      mockPageQueries.getPageById.mockResolvedValue(null);
-      mockSiteQueries.getSiteById.mockResolvedValue(makeSite({ ownerId: USER_B.id }));
-      const response = await createApp({ ...USER_A, role, emailVerified: true }).request(
-        '/pages/page-1',
-      );
-      expect(response.status).toBe(404);
-      expect(mockPageQueries.getPageById).toHaveBeenCalledWith(
-        expect.anything(),
-        'page-1',
-        expect.objectContaining({ actor: expect.objectContaining({ role }) }),
-      );
-    },
-  );
+  it.each([
+    'admin',
+    'owner',
+    'super-admin',
+  ])('denies a foreign page to raw shell role %s', async (role) => {
+    mockPageQueries.getPageById.mockResolvedValue(null);
+    mockSiteQueries.getSiteById.mockResolvedValue(makeSite({ ownerId: USER_B.id }));
+    const response = await createApp({ ...USER_A, role, emailVerified: true }).request(
+      '/pages/page-1',
+    );
+    expect(response.status).toBe(404);
+    expect(mockPageQueries.getPageById).toHaveBeenCalledWith(
+      expect.anything(),
+      'page-1',
+      expect.objectContaining({ actor: expect.objectContaining({ role }) }),
+    );
+  });
   it('allows a verified operator but denies its unverified counterpart', async () => {
     mockPageQueries.getPageById.mockResolvedValue(makePage({ siteId: 'site-1' }));
     mockSiteQueries.getSiteById.mockResolvedValue(makeSite({ ownerId: USER_B.id }));
@@ -1371,42 +1391,42 @@ describe('hosted site content role boundary', () => {
     mockPageQueries.getPageById.mockResolvedValue(null);
     expect((await createApp(null).request('/pages/page-1')).status).toBe(404);
   });
-  it.each(['draft', 'deleted'])(
-    'denies an anonymous published page under a %s site',
-    async (status) => {
-      mockPageQueries.getPageById.mockResolvedValue(null);
-      mockSiteQueries.getSiteById.mockResolvedValue(
-        status === 'deleted' ? null : makeSite({ status }),
-      );
-      expect((await createApp(null).request('/pages/page-1')).status).toBe(404);
-    },
-  );
+  it.each([
+    'draft',
+    'deleted',
+  ])('denies an anonymous published page under a %s site', async (status) => {
+    mockPageQueries.getPageById.mockResolvedValue(null);
+    mockSiteQueries.getSiteById.mockResolvedValue(
+      status === 'deleted' ? null : makeSite({ status }),
+    );
+    expect((await createApp(null).request('/pages/page-1')).status).toBe(404);
+  });
 
-  it.each(['owner', 'operator'])(
-    'hides deleted-site pages from %s without mutation',
-    async (actor) => {
-      mockPageQueries.getPageById.mockResolvedValue(null);
-      mockSiteQueries.getSiteById.mockResolvedValue(null);
-      const user =
-        actor === 'owner'
-          ? USER_A
-          : { ...ADMIN, emailVerified: true, _json: { roles: ['super-admin'] } };
-      const app = createApp(user);
-      expect((await app.request('/pages/page-1')).status).toBe(404);
-      expect(
-        (
-          await app.request('/pages/page-1', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ title: 'Changed' }),
-          })
-        ).status,
-      ).toBe(404);
-      expect((await app.request('/pages/page-1', { method: 'DELETE' })).status).toBe(404);
-      expect(mockPageQueries.updatePage).not.toHaveBeenCalled();
-      expect(mockPageQueries.deletePage).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    'owner',
+    'operator',
+  ])('hides deleted-site pages from %s without mutation', async (actor) => {
+    mockPageQueries.getPageById.mockResolvedValue(null);
+    mockSiteQueries.getSiteById.mockResolvedValue(null);
+    const user =
+      actor === 'owner'
+        ? USER_A
+        : { ...ADMIN, emailVerified: true, _json: { roles: ['super-admin'] } };
+    const app = createApp(user);
+    expect((await app.request('/pages/page-1')).status).toBe(404);
+    expect(
+      (
+        await app.request('/pages/page-1', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: 'Changed' }),
+        })
+      ).status,
+    ).toBe(404);
+    expect((await app.request('/pages/page-1', { method: 'DELETE' })).status).toBe(404);
+    expect(mockPageQueries.updatePage).not.toHaveBeenCalled();
+    expect(mockPageQueries.deletePage).not.toHaveBeenCalled();
+  });
 
   it('denies foreign site mutation to a hosted tenant admin', async () => {
     mockSiteQueries.actorCanManageSite.mockResolvedValue(false);

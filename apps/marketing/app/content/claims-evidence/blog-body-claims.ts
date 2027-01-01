@@ -6308,7 +6308,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/open-source-and-pro',
     exportPath: 'body.31',
-    text: '**Track C: Perpetual licenses** -- Pay once, use forever. Pro Perpetual is the public perpetual SKU. Enterprise Perpetual is Contact sales / inquire (unlimited self-hosted deployments after studio onboarding). Agency perpetual licensing is a studio SKU on revealuistudio.com, not a public catalog price. Each public perpetual license includes one year of priority support and all updates released during that year. After the year, the software keeps working -- you just stop getting new releases unless you renew support.',
+    text: '**Track C: Owner Edition.** RevealUI Owner Edition, $1,900 one-time. One-time, self-hosted license for your domain: built and licensed for your domain, yours to keep. Includes Pro and Max on one licensed domain, up to 15 sites, 100 users and 50,000 agent tasks a month. The first year of updates and email support is included, then $380/yr to renew.',
     evidence: [
       {
         kind: 'code',
@@ -6325,7 +6325,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/open-source-and-pro',
     exportPath: 'body.32',
-    text: 'Perpetual licenses exist because some teams have procurement processes that can\'t handle subscriptions, and because "pay once, own it forever" is a model I personally respect.',
+    text: "Owner Edition exists because some teams have procurement processes that can't handle subscriptions, and because a one-time, self-hosted license for your domain is a model I personally respect.",
     evidence: [
       {
         kind: 'code',
@@ -8025,7 +8025,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/five-primitives',
     exportPath: 'body.68',
-    text: '**Ollama** (fallback)  -  Any open source GGUF model (chat: `qwen2.5:3b`, embeddings: `nomic-embed-text`)',
+    text: '**Ollama** (fallback)  -  US open-weight local tags (chat: `gemma4:e2b`, embeddings: `nomic-embed-text`)',
     evidence: [
       {
         kind: 'code',
@@ -8706,7 +8706,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/local-first-ai-stack',
     exportPath: 'body.13',
-    text: 'As a fallback, **Ollama** supports any open source GGUF model (default: `qwen2.5:3b`):',
+    text: 'As a fallback, **Ollama** supports US open-weight local tags (default: `gemma4:e2b`):',
     evidence: [
       {
         kind: 'code',
@@ -8825,7 +8825,7 @@ export const blogBodyClaims: readonly ClaimEntry[] = [
   {
     file: 'blog/local-first-ai-stack',
     exportPath: 'body.20',
-    text: 'The "local-first" configuration is one of several inference paths. RevealUI supports Ubuntu Inference Snaps (Canonical\'s managed runtime, planned recommended) and Ollama (any open source GGUF model, default local). Cloud-compatible providers (Groq, HuggingFace, and OpenAI-compatible endpoints) are pluggable but opt-in via env vars. Pick the path that fits your trust + cost profile; there is no vendor lock-in.',
+    text: 'The "local-first" configuration is one of several inference paths. RevealUI supports Ubuntu Inference Snaps (Canonical\'s managed runtime, planned recommended) and Ollama (US open-weight local tags, default gemma4:e2b). Cloud-compatible providers (Groq, HuggingFace, and OpenAI-compatible endpoints) are pluggable but opt-in via env vars. Pick the path that fits your trust + cost profile; there is no vendor lock-in.',
     evidence: [
       {
         kind: 'code',

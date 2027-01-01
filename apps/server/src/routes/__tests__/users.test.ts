@@ -20,6 +20,10 @@ const { mockUserQueries, mockSiteQueries } = vi.hoisted(() => ({
     getUserById: vi.fn(),
     updateUser: vi.fn(),
     deleteUser: vi.fn(),
+    isUserInManagedAccounts: vi.fn(),
+    hasActiveAccountAdminMembership: vi.fn(),
+    revokeUserSessions: vi.fn(),
+    revokeCredentialsAfterEmailChange: vi.fn(),
   },
   mockSiteQueries: { getSiteContentActor: vi.fn() },
 }));
@@ -27,8 +31,29 @@ const { mockUserQueries, mockSiteQueries } = vi.hoisted(() => ({
 vi.mock('@revealui/db/queries/users', () => mockUserQueries);
 vi.mock('@revealui/db/queries/sites', () => mockSiteQueries);
 
+const OPERATOR_ACTOR = {
+  id: 'admin-1',
+  role: 'owner',
+  emailVerified: true,
+  _json: { roles: ['super-admin'] },
+};
+
 beforeEach(() => {
-  mockSiteQueries.getSiteContentActor.mockReset().mockResolvedValue(null);
+  process.env.REVEALUI_DEPLOYMENT_MODE = 'hosted';
+  mockUserQueries.isUserInManagedAccounts.mockReset().mockResolvedValue(false);
+  mockUserQueries.hasActiveAccountAdminMembership.mockReset().mockResolvedValue(false);
+  mockUserQueries.revokeUserSessions.mockReset().mockResolvedValue(undefined);
+  mockUserQueries.revokeCredentialsAfterEmailChange.mockReset().mockResolvedValue(undefined);
+  mockSiteQueries.getSiteContentActor
+    .mockReset()
+    .mockImplementation(async (_db: unknown, id: string) => {
+      if (id === 'admin-1') return OPERATOR_ACTOR;
+      return null;
+    });
+});
+
+afterEach(() => {
+  delete process.env.REVEALUI_DEPLOYMENT_MODE;
 });
 
 // ─── Import under test ───────────────────────────────────────────────────────
@@ -44,13 +69,30 @@ interface UserCtx {
   _json?: { roles: string[] };
 }
 
-const ADMIN: UserCtx = { id: 'admin-1', role: 'admin', email: 'admin@test.com' };
+const ADMIN: UserCtx = {
+  id: 'admin-1',
+  role: 'owner',
+  email: 'admin@test.com',
+  _json: { roles: ['super-admin'] },
+};
+const CUSTOMER_ADMIN: UserCtx = {
+  id: 'cust-admin-1',
+  role: 'admin',
+  email: 'customer@tenant.com',
+};
 const USER_A: UserCtx = { id: 'user-a', role: 'user' };
 
-function createApp(user: UserCtx | null = ADMIN, db: unknown = {}) {
-  const app = new Hono<{ Variables: { user: UserCtx | undefined; db: unknown } }>();
+function createApp(
+  user: UserCtx | null = ADMIN,
+  db: unknown = {},
+  session: { id?: string } | null = null,
+) {
+  const app = new Hono<{
+    Variables: { user: UserCtx | undefined; db: unknown; session?: { id?: string } | null };
+  }>();
   app.use('*', async (c, next) => {
     if (user) c.set('user', user);
+    if (session) c.set('session', session);
     c.set('db', db);
     await next();
   });
@@ -90,7 +132,11 @@ function makeUser(overrides: Partial<Record<string, unknown>> = {}) {
 
 describe('GET /users  -  list (admin-only)', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    mockUserQueries.getAllUsers.mockReset();
+    mockUserQueries.countUsers.mockReset();
+    mockUserQueries.getUserById.mockReset();
+    mockUserQueries.updateUser.mockReset();
+    mockUserQueries.deleteUser.mockReset();
   });
 
   it('returns 401 for unauthenticated request', async () => {
@@ -135,7 +181,11 @@ describe('GET /users  -  list (admin-only)', () => {
 
 describe('GET /users/:id  -  get single user', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    mockUserQueries.getAllUsers.mockReset();
+    mockUserQueries.countUsers.mockReset();
+    mockUserQueries.getUserById.mockReset();
+    mockUserQueries.updateUser.mockReset();
+    mockUserQueries.deleteUser.mockReset();
   });
 
   it('returns 401 for unauthenticated request', async () => {
@@ -216,10 +266,28 @@ describe('GET /users/:id  -  get single user', () => {
     expect(res.status).toBe(200);
   });
 
-  it('allows admin to view any user', async () => {
+  it('allows verified platform operator to view any user', async () => {
     mockUserQueries.getUserById.mockResolvedValue(makeUser({ id: 'user-b' }));
 
     const app = createApp(ADMIN);
+    const res = await app.request('/users/user-b');
+    expect(res.status).toBe(200);
+  });
+
+  it('denies hosted customer admin viewing a user outside managed accounts', async () => {
+    mockUserQueries.isUserInManagedAccounts.mockResolvedValue(false);
+
+    const app = createApp(CUSTOMER_ADMIN);
+    const res = await app.request('/users/user-b');
+    expect(res.status).toBe(403);
+    expect(mockUserQueries.getUserById).not.toHaveBeenCalled();
+  });
+
+  it('allows hosted customer admin viewing a member of a managed account', async () => {
+    mockUserQueries.isUserInManagedAccounts.mockResolvedValue(true);
+    mockUserQueries.getUserById.mockResolvedValue(makeUser({ id: 'user-b' }));
+
+    const app = createApp(CUSTOMER_ADMIN);
     const res = await app.request('/users/user-b');
     expect(res.status).toBe(200);
   });
@@ -560,16 +628,191 @@ describe('DELETE /users/:id  -  self-deletion prevention', () => {
   });
 });
 
-describe('admin role variations', () => {
+describe('hosted account scoping, protected rows, email change, and forge mode', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockUserQueries.getAllUsers.mockResolvedValue([]);
     mockUserQueries.countUsers.mockResolvedValue(0);
   });
 
-  const adminRoles = ['admin', 'super-admin', 'admin', 'super-admin'];
+  it('scopes GET /users to managedByUserId for hosted customer admins', async () => {
+    const app = createApp(CUSTOMER_ADMIN);
+    const res = await app.request('/users');
+    expect(res.status).toBe(200);
+    expect(mockUserQueries.getAllUsers).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ managedByUserId: CUSTOMER_ADMIN.id }),
+    );
+    expect(mockUserQueries.countUsers).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ managedByUserId: CUSTOMER_ADMIN.id }),
+    );
+  });
 
-  for (const role of adminRoles) {
+  it('does not lock out verified platform operator with viewer role on GET /users', async () => {
+    mockSiteQueries.getSiteContentActor.mockResolvedValueOnce({
+      id: 'op-viewer',
+      role: 'viewer',
+      emailVerified: true,
+      _json: { roles: ['super-admin'] },
+    });
+    const app = createApp({ id: 'op-viewer', role: 'viewer' });
+    const res = await app.request('/users');
+    expect(res.status).toBe(200);
+    const passed = mockUserQueries.getAllUsers.mock.calls[0]?.[1];
+    expect(passed?.managedByUserId).toBeUndefined();
+  });
+
+  it('blocks hosted customer admin from patching users outside managed accounts', async () => {
+    mockUserQueries.isUserInManagedAccounts.mockResolvedValue(false);
+    const app = createApp(CUSTOMER_ADMIN);
+    const res = await app.request('/users/user-b', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Renamed' }),
+    });
+    expect(res.status).toBe(403);
+    expect(mockUserQueries.updateUser).not.toHaveBeenCalled();
+  });
+
+  it('blocks hosted customer admin from modifying owner or operator rows', async () => {
+    mockUserQueries.isUserInManagedAccounts.mockResolvedValue(true);
+    mockUserQueries.getUserById.mockResolvedValueOnce(makeUser({ id: 'owner-1', role: 'owner' }));
+    const app = createApp(CUSTOMER_ADMIN);
+    const resOwner = await app.request('/users/owner-1', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Hijacked' }),
+    });
+    expect(resOwner.status).toBe(403);
+
+    mockUserQueries.getUserById.mockResolvedValueOnce(
+      makeUser({
+        id: 'op-1',
+        role: 'viewer',
+        emailVerified: true,
+        _json: { roles: ['super-admin'] },
+      }),
+    );
+    const resOp = await app.request('/users/op-1', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Hijacked' }),
+    });
+    expect(resOp.status).toBe(403);
+    expect(mockUserQueries.updateUser).not.toHaveBeenCalled();
+  });
+
+  it('blocks hosted customer admin from granting owner or admin roles', async () => {
+    mockUserQueries.isUserInManagedAccounts.mockResolvedValue(true);
+    mockUserQueries.getUserById.mockResolvedValue(makeUser({ id: 'member-1', role: 'viewer' }));
+    const app = createApp(CUSTOMER_ADMIN);
+    for (const targetRole of ['owner', 'admin']) {
+      const res = await app.request('/users/member-1', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: targetRole }),
+      });
+      expect(res.status).toBe(403);
+    }
+    expect(mockUserQueries.updateUser).not.toHaveBeenCalled();
+  });
+
+  it('blocks hosted customer admin from changing another user email', async () => {
+    mockUserQueries.isUserInManagedAccounts.mockResolvedValue(true);
+    mockUserQueries.getUserById.mockResolvedValue(
+      makeUser({ id: 'member-1', role: 'viewer', email: 'member@tenant.com' }),
+    );
+    const app = createApp(CUSTOMER_ADMIN);
+    const res = await app.request('/users/member-1', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'other@tenant.com' }),
+    });
+    expect(res.status).toBe(403);
+    expect(mockUserQueries.updateUser).not.toHaveBeenCalled();
+  });
+
+  it('allows hosted customer admin to change managed member role to editor', async () => {
+    mockUserQueries.isUserInManagedAccounts.mockResolvedValue(true);
+    mockUserQueries.getUserById.mockResolvedValue(makeUser({ id: 'member-1', role: 'viewer' }));
+    mockUserQueries.updateUser.mockResolvedValue(makeUser({ id: 'member-1', role: 'editor' }));
+    const app = createApp(CUSTOMER_ADMIN);
+    const res = await app.request('/users/member-1', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: 'editor' }),
+    });
+    expect(res.status).toBe(200);
+  });
+
+  it('resets email verification and revokes other sessions on self email change', async () => {
+    mockUserQueries.getUserById.mockResolvedValue(
+      makeUser({ id: 'user-a', email: 'alice@example.com', emailVerified: true }),
+    );
+    mockUserQueries.updateUser.mockResolvedValue(
+      makeUser({ id: 'user-a', email: 'alice-new@example.com', emailVerified: false }),
+    );
+    const app = createApp(USER_A, {}, { id: 'sess-current' });
+    const res = await app.request('/users/user-a', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'alice-new@example.com' }),
+    });
+    expect(res.status).toBe(200);
+    expect(mockUserQueries.updateUser).toHaveBeenCalledWith(
+      expect.any(Object),
+      'user-a',
+      expect.objectContaining({
+        email: 'alice-new@example.com',
+        emailVerified: false,
+        emailVerificationToken: null,
+        emailVerificationTokenExpiresAt: null,
+      }),
+    );
+    expect(mockUserQueries.revokeCredentialsAfterEmailChange).toHaveBeenCalledWith(
+      expect.any(Object),
+      'user-a',
+      {
+        exceptSessionId: 'sess-current',
+      },
+    );
+  });
+
+  it('blocks hosted customer admin from deleting out-of-account or owner/operator users', async () => {
+    mockUserQueries.isUserInManagedAccounts.mockResolvedValueOnce(false);
+    const app = createApp(CUSTOMER_ADMIN);
+    const resOutside = await app.request('/users/user-b', { method: 'DELETE' });
+    expect(resOutside.status).toBe(403);
+
+    mockUserQueries.isUserInManagedAccounts.mockResolvedValueOnce(true);
+    mockUserQueries.getUserById.mockResolvedValueOnce(makeUser({ id: 'owner-1', role: 'owner' }));
+    const resOwner = await app.request('/users/owner-1', { method: 'DELETE' });
+    expect(resOwner.status).toBe(403);
+    expect(mockUserQueries.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it('keeps platform-wide admin behavior in forge mode', async () => {
+    process.env.REVEALUI_DEPLOYMENT_MODE = 'forge';
+    mockUserQueries.getUserById.mockResolvedValue(makeUser({ id: 'user-b' }));
+    const app = createApp({ id: 'forge-owner', role: 'owner' });
+
+    const listRes = await app.request('/users');
+    expect(listRes.status).toBe(200);
+    const passed = mockUserQueries.getAllUsers.mock.calls[0]?.[1];
+    expect(passed?.managedByUserId).toBeUndefined();
+
+    const getRes = await app.request('/users/user-b');
+    expect(getRes.status).toBe(200);
+  });
+});
+
+describe('admin role variations', () => {
+  beforeEach(() => {
+    mockUserQueries.getAllUsers.mockResolvedValue([]);
+    mockUserQueries.countUsers.mockResolvedValue(0);
+  });
+
+  for (const role of ['admin', 'super-admin', 'owner']) {
     it(`grants admin access for role: ${role}`, async () => {
       const app = createApp({ id: 'admin-x', role });
       const res = await app.request('/users');
@@ -578,8 +821,7 @@ describe('admin role variations', () => {
   }
 
   it('denies access for non-admin roles', async () => {
-    const nonAdminRoles = ['user', 'editor', 'viewer', 'moderator', 'contributor'];
-    for (const role of nonAdminRoles) {
+    for (const role of ['user', 'viewer', 'editor', 'guest', '']) {
       const app = createApp({ id: 'user-x', role });
       const res = await app.request('/users');
       expect(res.status).toBe(403);

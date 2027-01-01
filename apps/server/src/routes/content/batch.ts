@@ -13,14 +13,24 @@ import { validateBlocks, validateContent } from '@revealui/contracts/content-val
 import { getExplicitDeploymentMode } from '@revealui/core/deployment-mode';
 import { logger } from '@revealui/core/observability/logger';
 import { withTransaction } from '@revealui/db';
+import type { Database } from '@revealui/db/client';
 import * as mediaQueries from '@revealui/db/queries/media';
 import * as pageQueries from '@revealui/db/queries/pages';
 import * as postQueries from '@revealui/db/queries/posts';
 import * as siteQueries from '@revealui/db/queries/sites';
+import * as userQueries from '@revealui/db/queries/users';
 import { createRoute, OpenAPIHono, z } from '@revealui/openapi';
+import {
+  canAdministerAllContent as canAdministerAllContentForMode,
+  isPlatformSuperAdmin,
+} from '@revealui/utils/validation';
 import { HTTPException } from 'hono/http-exception';
 import { canAdministerAllContent } from '../../lib/access.js';
-import { hasApiRole } from '../../lib/api-roles.js';
+import {
+  assertPageWithinPlan,
+  assertSiteWithinPlan,
+  PlanLimitError,
+} from '../../lib/content-plan-limits.js';
 import {
   MediaPatchSchema,
   PageCreateSchema,
@@ -31,7 +41,7 @@ import {
   SitePatchSchema,
 } from '../_helpers/content-schemas.js';
 import type { ContentVariables } from './index.js';
-import { validateSiteCreation } from './sites.js';
+import { prepareSiteUpdate, validateSiteCreation } from './sites.js';
 
 const app = new OpenAPIHono<{ Variables: ContentVariables }>();
 
@@ -101,6 +111,7 @@ async function getMutationActor(db: DatabaseClient, userId: string) {
 
 function safeMutationError(error: unknown): string {
   if (error instanceof z.ZodError) return 'Invalid mutation fields';
+  if (error instanceof PlanLimitError) return error.message;
   if (
     error instanceof Error &&
     'code' in error &&
@@ -122,8 +133,17 @@ async function requireContentMutationAuthority(
   ownerId: string | null,
 ) {
   const actor = await getMutationActor(db, userId);
-  if (!actor || (!hasApiRole(actor, 'admin') && ownerId !== userId))
+  if (!actor)
     throw new siteQueries.SiteMutationProtectedError('Current content authority required.');
+  if (ownerId === userId) return;
+  const mode = getExplicitDeploymentMode();
+  const isOperator =
+    mode === 'forge'
+      ? isPlatformSuperAdmin(actor) || canAdministerAllContentForMode(actor, mode)
+      : isPlatformSuperAdmin(actor);
+  if (isOperator) return;
+  if (ownerId && (await userQueries.isUserInManagedAccounts(db, userId, ownerId))) return;
+  throw new siteQueries.SiteMutationProtectedError('Current content authority required.');
 }
 
 async function requireSiteMutationAuthority(
@@ -164,9 +184,16 @@ async function batchCreate(
         case 'sites': {
           const data = SiteCreateSchema.parse(item);
           await validateSiteCreation(db, userId, data);
+          const { domain, ...input } = data;
+          const settings = domain ? { ...input.settings, domain } : input.settings;
+          await assertSiteWithinPlan(db as unknown as Database, userId, {
+            settings,
+            status: input.status,
+          });
           const created = await siteQueries.createSite(db, {
             id,
-            ...data,
+            ...input,
+            ...(domain ? { settings } : {}),
             ownerId: userId,
           });
           if (!created)
@@ -179,6 +206,7 @@ async function batchCreate(
           );
           requireValidContent(data.blocks, true);
           await requireSiteMutationAuthority(db, userId, siteId, 'edit');
+          await assertPageWithinPlan(db as unknown as Database, siteId, null, data.status);
           await pageQueries.createPage(db, {
             id,
             siteId,
@@ -243,16 +271,32 @@ async function batchUpdate(
           });
           break;
         }
-        case 'sites':
+        case 'sites': {
           await requireSiteMutationAuthority(db, userId, id, 'admin');
-          updated = await siteQueries.updateSite(db, id, SitePatchSchema.parse(data));
+          const input = SitePatchSchema.parse(data);
+          if (input.domain !== undefined || input.status !== undefined) {
+            const existing = await siteQueries.getSiteById(db, id);
+            if (!existing) break;
+            const update = await prepareSiteUpdate(db as unknown as Database, existing, input);
+            updated = await siteQueries.updateSite(db, id, update);
+          } else {
+            updated = await siteQueries.updateSite(db, id, input);
+          }
           break;
+        }
         case 'pages': {
           const input = PagePatchSchema.parse(data);
           requireValidContent(input.blocks, true);
           const existing = await pageQueries.getPageById(db, id);
           if (!existing) throw new Error('Page not found');
           await requireSiteMutationAuthority(db, userId, existing.siteId, 'edit');
+          await assertPageWithinPlan(
+            db as unknown as Database,
+            existing.siteId,
+            id,
+            input.status,
+            existing.status,
+          );
           updated = await pageQueries.updatePage(db, id, {
             ...input,
             publishedAt:

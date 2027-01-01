@@ -15,10 +15,11 @@ import { accountEntitlements, licenses, processedWebhookEvents } from '@revealui
 import { createRoute, OpenAPIHono, z } from '@revealui/openapi';
 import { and, count, eq, gt, gte, ne } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { hasApiRole } from '../lib/api-roles.js';
+import { canViewPlatformRevenue } from '../lib/access.js';
+import type { ApiAuthUser } from '../lib/api-roles.js';
 
 const app = new OpenAPIHono<{
-  Variables: { user: { id: string; role: string } | undefined };
+  Variables: { user: ApiAuthUser | undefined };
 }>();
 
 const ErrorSchema = z.object({ error: z.string() });
@@ -64,8 +65,8 @@ app.openapi(billingHealthRoute, async (c) => {
   if (!user) {
     throw new HTTPException(401, { message: 'Authentication required' });
   }
-  if (!hasApiRole(user, 'admin', 'owner')) {
-    throw new HTTPException(403, { message: 'Admin or owner role required' });
+  if (!canViewPlatformRevenue(user)) {
+    throw new HTTPException(403, { message: 'Operator access required' });
   }
 
   const db = getClient();

@@ -84,7 +84,7 @@ export function sessionCookieDomain(options?: SessionCookieDomainOptions): strin
  * self-host posture from requiring `SESSION_COOKIE_DOMAIN` at boot). Before
  * GAP-446 this function used a narrower, unrelated `REVEALUI_FLEET_MODE`-only
  * exemption that never recognized a plain self-host — so a stranger's fresh
- * Railway deploy (no license key, no Fleet flag) passed boot-time validation
+ * self-host deploy (no license key, no Fleet flag) passed boot-time validation
  * but threw on every successful sign-in at request time, turning a correct
  * login into a 500.
  */

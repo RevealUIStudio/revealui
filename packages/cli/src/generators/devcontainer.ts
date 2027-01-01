@@ -34,7 +34,7 @@ export async function generateDevContainer(projectPath: string): Promise<void> {
         onAutoForward: 'silent',
       },
     },
-    postCreateCommand: 'corepack enable && pnpm install',
+    postCreateCommand: 'pnpm install',
     customizations: {
       vscode: {
         extensions: [
@@ -81,7 +81,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: revealui
     volumes:
       - postgres-data:/var/lib/postgresql/data
@@ -99,14 +99,16 @@ volumes:
 RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \\
     && apt-get -y install --no-install-recommends postgresql-client
 
-# Enable pnpm
-RUN corepack enable
+# Install standalone pnpm 12.30.1 (no corepack, no global npm install)
+RUN mkdir -p /usr/local/lib/pnpm && curl -fsSL https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.30.1.tgz | tar -xz -C /usr/local/lib/pnpm --strip-components=1 && ln -sf /usr/local/lib/pnpm/pnpm /usr/local/bin/pnpm
 `;
 
   await fs.writeFile(path.join(devcontainerDir, 'Dockerfile'), dockerfile, 'utf-8');
 
   // Create README
   const readme = `# Dev Container Setup
+
+Before starting, set a strong POSTGRES_PASSWORD in .devcontainer/.env. Generate one with openssl rand -hex 32.
 
 This directory contains the Dev Container configuration for RevealUI.
 

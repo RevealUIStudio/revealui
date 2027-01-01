@@ -192,6 +192,13 @@ vi.mock('@revealui/db', () => ({
   getRestPool: vi.fn(() => null),
 }));
 
+const mockAuditLog = vi.hoisted(() => vi.fn());
+
+vi.mock('@revealui/core/security', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@revealui/core/security')>();
+  return { ...actual, audit: { log: mockAuditLog } };
+});
+
 vi.mock('@revealui/core/observability/logger', () => ({
   logger: mockLogger,
   createLogger: () => mockLogger,
@@ -209,6 +216,9 @@ interface UserContext {
   email: string | null;
   name: string;
   role: string;
+  emailVerified?: boolean;
+  mfaEnabled?: boolean;
+  _json?: unknown;
 }
 
 const MOCK_USER: UserContext = {
@@ -218,6 +228,8 @@ const MOCK_USER: UserContext = {
   role: 'admin',
 };
 
+const MFA_VERIFIED_SESSION = { id: 'sess-mfa', metadata: { mfaVerified: true } };
+
 function createApp(
   user: UserContext = MOCK_USER,
   entitlements?: {
@@ -226,6 +238,11 @@ function createApp(
     tier?: 'free' | 'pro' | 'max' | 'enterprise';
     limits?: { maxAgentTasks?: number };
   },
+  testSession?: {
+    id: string;
+    metadata?: Record<string, unknown> | null;
+    deviceAuth?: boolean;
+  } | null,
 ) {
   const app = new Hono<{
     Variables: {
@@ -245,6 +262,8 @@ function createApp(
     if (entitlements) {
       c.set('entitlements', entitlements);
     }
+    // Default test session: MFA enabled and verified, as after TOTP or passkey.
+    c.set('session' as never, testSession === undefined ? MFA_VERIFIED_SESSION : testSession);
     await next();
   });
   app.route('/', billingApp);
@@ -741,10 +760,10 @@ describe('Billing Route Tests  -  Comprehensive Coverage', { timeout: 60_000 }, 
       const app = createApp();
       const res = await app.request(get('/seats'));
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ active: 1, max: 3, tier: 'free' });
+      expect(await res.json()).toEqual({ active: 1, max: null, tier: 'free' });
     });
 
-    it('returns active member count and the pro seat cap for a pro account', async () => {
+    it('returns active member count and unlimited team seats for a pro account', async () => {
       queueSelectResults(
         [{ accountId: 'acct-1' }], // handler: membership lookup
         [{ value: 7 }], // handler: active member count
@@ -754,7 +773,7 @@ describe('Billing Route Tests  -  Comprehensive Coverage', { timeout: 60_000 }, 
       const app = createApp();
       const res = await app.request(get('/seats'));
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ active: 7, max: 25, tier: 'pro' });
+      expect(await res.json()).toEqual({ active: 7, max: null, tier: 'pro' });
     });
 
     it('reports an unlimited cap (max=null) for an enterprise account', async () => {
@@ -770,7 +789,7 @@ describe('Billing Route Tests  -  Comprehensive Coverage', { timeout: 60_000 }, 
       expect(await res.json()).toEqual({ active: 40, max: null, tier: 'enterprise' });
     });
 
-    it('surfaces a full account at the cap (active === max)', async () => {
+    it('reports no team seat cap for a pro account with 25 active members', async () => {
       queueSelectResults(
         [{ accountId: 'acct-full' }],
         [{ value: 25 }],
@@ -780,7 +799,7 @@ describe('Billing Route Tests  -  Comprehensive Coverage', { timeout: 60_000 }, 
       const app = createApp();
       const res = await app.request(get('/seats'));
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ active: 25, max: 25, tier: 'pro' });
+      expect(await res.json()).toEqual({ active: 25, max: null, tier: 'pro' });
     });
   });
 
@@ -1444,14 +1463,44 @@ describe('POST /sweep-expired-licenses', () => {
 // ─── POST /refund ─────────────────────────────────────────────────────────────
 
 describe('POST /refund', () => {
+  const savedDeploymentMode = process.env.REVEALUI_DEPLOYMENT_MODE;
+
   beforeEach(() => {
     resetChains();
     mockRefundsCreate.mockReset();
+    // The refund mechanics below run as a self-hosted Forge install owner.
+    process.env.REVEALUI_DEPLOYMENT_MODE = 'forge';
   });
 
-  const ADMIN_USER = { id: 'admin-1', email: 'admin@test.com', name: 'Admin', role: 'admin' };
-  const OWNER_USER = { id: 'owner-1', email: 'owner@test.com', name: 'Owner', role: 'owner' };
-  const MEMBER_USER = { id: 'user-1', email: 'user@test.com', name: 'User', role: 'member' };
+  afterEach(() => {
+    if (savedDeploymentMode === undefined) {
+      delete process.env.REVEALUI_DEPLOYMENT_MODE;
+    } else {
+      process.env.REVEALUI_DEPLOYMENT_MODE = savedDeploymentMode;
+    }
+  });
+
+  const ADMIN_USER = {
+    id: 'admin-1',
+    email: 'admin@test.com',
+    name: 'Admin',
+    role: 'admin',
+    mfaEnabled: true,
+  };
+  const OWNER_USER = {
+    id: 'owner-1',
+    email: 'owner@test.com',
+    name: 'Owner',
+    role: 'owner',
+    mfaEnabled: true,
+  };
+  const MEMBER_USER = {
+    id: 'user-1',
+    email: 'user@test.com',
+    name: 'User',
+    role: 'member',
+    mfaEnabled: true,
+  };
 
   it('returns 401 when not authenticated', async () => {
     const app = new Hono<{ Variables: { user: undefined; entitlements?: undefined } }>();
@@ -1604,5 +1653,288 @@ describe('POST /refund', () => {
     expect(optsOne.idempotencyKey).not.toBe(optsTwo.idempotencyKey);
     expect(optsOne.idempotencyKey).toBe('refund-ch_partial-500');
     expect(optsTwo.idempotencyKey).toBe('refund-ch_partial-1500');
+  });
+});
+
+// ─── POST /refund: operator access by deployment mode ─────────────────────────
+
+describe('POST /refund operator access', () => {
+  const savedDeploymentMode = process.env.REVEALUI_DEPLOYMENT_MODE;
+
+  const HOSTED_ACCOUNT_OWNER = {
+    id: 'customer-1',
+    email: 'customer@test.com',
+    name: 'Customer',
+    role: 'admin',
+    emailVerified: true,
+    mfaEnabled: true,
+    _json: {},
+  };
+  const FORGE_OWNER = {
+    id: 'owner-1',
+    email: 'owner@test.com',
+    name: 'Owner',
+    role: 'owner',
+    emailVerified: true,
+    mfaEnabled: true,
+  };
+  const OPERATOR = {
+    id: 'operator-1',
+    email: 'operator@test.com',
+    name: 'Operator',
+    role: 'owner',
+    emailVerified: true,
+    mfaEnabled: true,
+    _json: { roles: ['super-admin'] },
+  };
+  const UNVERIFIED_OPERATOR = { ...OPERATOR, id: 'operator-2', emailVerified: false };
+
+  beforeEach(() => {
+    resetChains();
+    mockRefundsCreate.mockReset();
+    mockRefundsCreate.mockResolvedValue({
+      id: 're_operator',
+      status: 'succeeded',
+      amount: 1500,
+      currency: 'usd',
+    });
+  });
+
+  afterEach(() => {
+    if (savedDeploymentMode === undefined) {
+      delete process.env.REVEALUI_DEPLOYMENT_MODE;
+    } else {
+      process.env.REVEALUI_DEPLOYMENT_MODE = savedDeploymentMode;
+    }
+  });
+
+  it('returns 403 on hosted for a customer account owner with DB role admin', async () => {
+    process.env.REVEALUI_DEPLOYMENT_MODE = 'hosted';
+    const app = createApp(HOSTED_ACCOUNT_OWNER);
+    const res = await app.request(post('/refund', { paymentIntentId: 'pi_hosted' }));
+    expect(res.status).toBe(403);
+    expect(mockRefundsCreate).not.toHaveBeenCalled();
+  });
+
+  it('returns 403 on hosted for DB role owner without super-admin', async () => {
+    process.env.REVEALUI_DEPLOYMENT_MODE = 'hosted';
+    const app = createApp(FORGE_OWNER);
+    const res = await app.request(post('/refund', { chargeId: 'ch_hosted' }));
+    expect(res.status).toBe(403);
+    expect(mockRefundsCreate).not.toHaveBeenCalled();
+  });
+
+  it('returns 403 when the deployment mode is not set', async () => {
+    delete process.env.REVEALUI_DEPLOYMENT_MODE;
+    const app = createApp(HOSTED_ACCOUNT_OWNER);
+    const res = await app.request(post('/refund', { paymentIntentId: 'pi_unset' }));
+    expect(res.status).toBe(403);
+    expect(mockRefundsCreate).not.toHaveBeenCalled();
+  });
+
+  it('returns 200 on hosted for the verified operator', async () => {
+    process.env.REVEALUI_DEPLOYMENT_MODE = 'hosted';
+    const app = createApp(OPERATOR);
+    const res = await app.request(post('/refund', { paymentIntentId: 'pi_operator' }));
+    expect(res.status).toBe(200);
+    expect(mockRefundsCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns 403 on hosted for an unverified super-admin', async () => {
+    process.env.REVEALUI_DEPLOYMENT_MODE = 'hosted';
+    const app = createApp(UNVERIFIED_OPERATOR);
+    const res = await app.request(post('/refund', { paymentIntentId: 'pi_unverified' }));
+    expect(res.status).toBe(403);
+    expect(mockRefundsCreate).not.toHaveBeenCalled();
+  });
+
+  it('returns 200 on Forge for the install owner', async () => {
+    process.env.REVEALUI_DEPLOYMENT_MODE = 'forge';
+    const app = createApp(FORGE_OWNER);
+    const res = await app.request(post('/refund', { chargeId: 'ch_forge' }));
+    expect(res.status).toBe(200);
+    expect(mockRefundsCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns 200 on Forge for the operator', async () => {
+    process.env.REVEALUI_DEPLOYMENT_MODE = 'forge';
+    const app = createApp(OPERATOR);
+    const res = await app.request(post('/refund', { chargeId: 'ch_forge_op' }));
+    expect(res.status).toBe(200);
+  });
+
+  it('denies a hosted customer admin refunding another tenant payment intent or charge', async () => {
+    process.env.REVEALUI_DEPLOYMENT_MODE = 'hosted';
+    const app = createApp(HOSTED_ACCOUNT_OWNER, { accountId: 'acct-customer-1' });
+    for (const body of [
+      { paymentIntentId: 'pi_other_tenant' },
+      { chargeId: 'ch_other_tenant' },
+      {
+        paymentIntentId: 'pi_other_tenant',
+        accountId: 'acct-customer-1',
+        tenantId: 'acct-customer-1',
+        customerId: 'customer-1',
+      },
+    ]) {
+      const res = await app.request(post('/refund', body));
+      expect(res.status).toBe(403);
+    }
+    expect(mockRefundsCreate).not.toHaveBeenCalled();
+  });
+
+  it('denies a hosted customer admin reading another tenant revenue metrics', async () => {
+    process.env.REVEALUI_DEPLOYMENT_MODE = 'hosted';
+    const app = createApp(HOSTED_ACCOUNT_OWNER, { accountId: 'acct-customer-1' });
+    const res = await app.request(
+      new Request('http://localhost/metrics?accountId=acct-other-tenant', {
+        headers: { 'x-account-id': 'acct-other-tenant' },
+      }),
+    );
+    expect(res.status).toBe(403);
+  });
+
+  it('returns 403 on Forge for a non-admin role', async () => {
+    process.env.REVEALUI_DEPLOYMENT_MODE = 'forge';
+    const app = createApp({
+      id: 'editor-1',
+      email: null,
+      name: 'Editor',
+      role: 'editor',
+      mfaEnabled: true,
+    });
+    const res = await app.request(post('/refund', { chargeId: 'ch_editor' }));
+    expect(res.status).toBe(403);
+  });
+});
+
+// ─── POST /refund: MFA step-up and audit event ───────────────────────────────
+
+describe('POST /refund MFA step-up and audit', () => {
+  const savedDeploymentMode = process.env.REVEALUI_DEPLOYMENT_MODE;
+  const OPERATOR = {
+    id: 'operator-1',
+    email: 'operator@test.com',
+    name: 'Operator',
+    role: 'owner',
+    emailVerified: true,
+    mfaEnabled: true,
+    _json: { roles: ['super-admin'] },
+  };
+
+  beforeEach(() => {
+    resetChains();
+    mockRefundsCreate.mockReset();
+    mockAuditLog.mockReset();
+    mockAuditLog.mockResolvedValue({});
+    mockRefundsCreate.mockResolvedValue({
+      id: 're_mfa',
+      status: 'succeeded',
+      amount: 1200,
+      currency: 'usd',
+    });
+    process.env.REVEALUI_DEPLOYMENT_MODE = 'hosted';
+  });
+
+  afterEach(() => {
+    if (savedDeploymentMode === undefined) {
+      delete process.env.REVEALUI_DEPLOYMENT_MODE;
+    } else {
+      process.env.REVEALUI_DEPLOYMENT_MODE = savedDeploymentMode;
+    }
+  });
+
+  it('returns 403 when the operator has not enabled MFA', async () => {
+    const app = createApp({ ...OPERATOR, mfaEnabled: false });
+    const res = await app.request(post('/refund', { paymentIntentId: 'pi_nomfa' }));
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { code?: string }).code).toBe('MFA_REQUIRED');
+    expect(mockRefundsCreate).not.toHaveBeenCalled();
+  });
+
+  it('returns 403 when MFA is enabled but not verified in this session', async () => {
+    const app = createApp(OPERATOR, undefined, { id: 'sess-plain', metadata: {} });
+    const res = await app.request(post('/refund', { paymentIntentId: 'pi_unverified_mfa' }));
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { code?: string }).code).toBe('MFA_VERIFY_REQUIRED');
+    expect(mockRefundsCreate).not.toHaveBeenCalled();
+  });
+
+  it('returns 403 for a device token session', async () => {
+    const app = createApp(OPERATOR, undefined, { id: 'device-token', deviceAuth: true });
+    const res = await app.request(post('/refund', { paymentIntentId: 'pi_device' }));
+    expect(res.status).toBe(403);
+    expect(mockRefundsCreate).not.toHaveBeenCalled();
+  });
+
+  it('returns 403 when no session is on the request', async () => {
+    const app = createApp(OPERATOR, undefined, null);
+    const res = await app.request(post('/refund', { paymentIntentId: 'pi_nosession' }));
+    expect(res.status).toBe(403);
+    expect(mockRefundsCreate).not.toHaveBeenCalled();
+  });
+
+  it('returns 200 with verified MFA and records an audit event', async () => {
+    const app = createApp(OPERATOR);
+    const res = await app.request(
+      post('/refund', { paymentIntentId: 'pi_audit', amount: 1200, reason: 'duplicate' }),
+    );
+    expect(res.status).toBe(200);
+    expect(mockAuditLog).toHaveBeenCalledTimes(1);
+    expect(mockAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'billing.refund',
+        result: 'success',
+        actor: expect.objectContaining({ id: OPERATOR.id }),
+        resource: { type: 'billing.refund', id: 're_mfa' },
+        metadata: expect.objectContaining({
+          refundId: 're_mfa',
+          amount: 1200,
+          paymentIntentId: 'pi_audit',
+          reason: 'duplicate',
+        }),
+      }),
+    );
+  });
+
+  it.each(['owner', 'admin'])('requires MFA on Forge for %s', async (role) => {
+    process.env.REVEALUI_DEPLOYMENT_MODE = 'forge';
+    const forgeUser = {
+      id: 'forge-1',
+      email: 'forge@test.com',
+      name: 'Forge User',
+      role,
+      emailVerified: true,
+      mfaEnabled: false,
+    };
+    const noMfa = await createApp(forgeUser).request(post('/refund', { chargeId: 'ch_forge_mfa' }));
+    expect(noMfa.status).toBe(403);
+    expect(((await noMfa.json()) as { code?: string }).code).toBe('MFA_REQUIRED');
+
+    const unverified = await createApp({ ...forgeUser, mfaEnabled: true }, undefined, {
+      id: 'sess-plain',
+      metadata: {},
+    }).request(post('/refund', { chargeId: 'ch_forge_mfa' }));
+    expect(unverified.status).toBe(403);
+    expect(((await unverified.json()) as { code?: string }).code).toBe('MFA_VERIFY_REQUIRED');
+    expect(mockRefundsCreate).not.toHaveBeenCalled();
+
+    const verified = await createApp({ ...forgeUser, mfaEnabled: true }).request(
+      post('/refund', { chargeId: 'ch_forge_mfa' }),
+    );
+    expect(verified.status).toBe(200);
+    expect(mockRefundsCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('still returns 200 when the audit write fails', async () => {
+    mockAuditLog.mockRejectedValue(new Error('audit down'));
+    const app = createApp(OPERATOR);
+    const res = await app.request(post('/refund', { chargeId: 'ch_audit_fail' }));
+    expect(res.status).toBe(200);
+  });
+
+  it('does not record an audit event when the caller is refused', async () => {
+    const app = createApp({ ...OPERATOR, mfaEnabled: false });
+    await app.request(post('/refund', { paymentIntentId: 'pi_refused' }));
+    expect(mockAuditLog).not.toHaveBeenCalled();
   });
 });

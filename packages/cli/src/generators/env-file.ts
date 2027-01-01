@@ -48,8 +48,12 @@ export async function generateEnvFile(projectPath: string, config: EnvConfig): P
     lines.push(`POSTGRES_URL=${config.database.postgresUrl}`);
   } else {
     lines.push('# Local Postgres default - matches the Dev Container / Devbox database.');
+    lines.push(
+      '# Set a strong value before starting Docker Compose, for example with: openssl rand -hex 32',
+    );
+    lines.push('POSTGRES_PASSWORD=');
     lines.push('# Point this at a hosted Postgres (e.g. NeonDB) when you have one.');
-    lines.push('POSTGRES_URL=postgresql://postgres:postgres@localhost:5432/revealui');
+    lines.push('POSTGRES_URL=postgresql://postgres:<POSTGRES_PASSWORD>@localhost:5432/revealui');
   }
 
   lines.push('');

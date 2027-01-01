@@ -307,7 +307,7 @@ There is no `.github/workflows/staging-performance.yml` file in this repo; the s
     # Vercel
     npx vercel --prod=false
 
-    # Fly.io (Railway was the retired origin — dropped per ADR 2026-05-18)
+    # Fly.io (cut over from the retired origin host per ADR 2026-05-18)
     flyctl deploy
 
     # Render

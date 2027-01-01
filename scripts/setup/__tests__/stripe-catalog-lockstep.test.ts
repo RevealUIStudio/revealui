@@ -20,11 +20,11 @@ const SEED_PRODUCT_KEYS = [
 
 const SEED_CENTS_OF_RECORD: Record<string, number> = {
   revealui_pro_monthly: 4900,
-  revealui_pro_yearly: 39900,
+  revealui_pro_yearly: 47000,
   revealui_max_monthly: 9900,
-  revealui_max_yearly: 79900,
-  revealui_pro_perpetual: 149900,
-  revealui_renewal_pro: 14900,
+  revealui_max_yearly: 95000,
+  revealui_pro_perpetual: 190000,
+  revealui_renewal_pro: 38000,
 };
 
 const DEAD_PRODUCT_KEYS = [
@@ -79,12 +79,12 @@ describe('stripe-catalog public keep-list lockstep', () => {
     expect(max?.prices.find((price) => price.key === 'revealui_max_yearly')?.trialDays).toBe(7);
   });
 
-  it('keeps Pro Perpetual and Pro Support Renewal as the only perpetual path', () => {
+  it('keeps RevealUI Owner Edition and Owner Edition Support Renewal as the only one-time path', () => {
     const perpetual = CATALOG.filter((product) => product.billingModel === 'perpetual');
     const renewals = CATALOG.filter((product) => product.billingModel === 'renewal');
-    expect(perpetual.map((product) => product.name)).toEqual(['Pro Perpetual']);
+    expect(perpetual.map((product) => product.name)).toEqual(['RevealUI Owner Edition']);
     expect(renewals.map((product) => product.key)).toEqual(['revealui_renewal_pro']);
-    expect(perpetual[0]?.renewal).toBe('$149/yr for continued support');
+    expect(perpetual[0]?.renewal).toBe('$380/yr to renew');
   });
 
   it('does not declare retired SKUs the seeder must not recreate', () => {

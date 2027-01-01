@@ -27,8 +27,35 @@ export const SlugField = z
   .max(200)
   .regex(SLUG_PATTERN, 'Slug must be lowercase alphanumeric with hyphens only');
 
+/** Customer hostname stored in the existing sites.settings JSON. */
+export const SiteDomainField = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(253)
+  .refine(
+    (value) => {
+      const labels = value.split('.');
+      return (
+        labels.length >= 2 &&
+        labels.every(
+          (label) =>
+            label.length > 0 &&
+            label.length <= 63 &&
+            !label.startsWith('-') &&
+            !label.endsWith('-') &&
+            [...label].every(
+              (ch) => (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch === '-',
+            ),
+        )
+      );
+    },
+    { message: 'Use a DNS hostname without a URL, port, wildcard or IP address' },
+  );
+
 /** Ordinary site PATCH and batch updates share the same public mutation fields. */
 export const SitePatchSchema = z.strictObject({
+  domain: SiteDomainField.nullable().optional(),
   name: z.string().min(1).max(200).optional(),
   slug: SlugField.optional(),
   description: z.string().max(1000).nullable().optional(),
@@ -43,6 +70,7 @@ export const SiteCreateSchema = z.strictObject({
   description: z.string().max(1000).optional(),
   status: z.enum(asNonEmptyTuple(SITE_STATUSES)).optional(),
   visibility: z.enum(asNonEmptyTuple(SITE_VISIBILITIES)).optional(),
+  domain: SiteDomainField.optional(),
   settings: z.strictObject({ consultation: SiteConsultationBindingSchema }).optional(),
 });
 

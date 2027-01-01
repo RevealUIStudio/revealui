@@ -748,33 +748,48 @@ describe('reconcile-customers Studio Consultation skip', () => {
     };
   }
 
-  it.each(['true', 'TRUE', ' true ', '1', 'yes', 'Yes', 'dry_run', ' DRY_RUN '])(
-    'skips a customer whose dry_run metadata is the explicit dry-run value %j',
-    async (value) => {
-      const body = await scanDryRunValue(value);
+  it.each([
+    'true',
+    'TRUE',
+    ' true ',
+    '1',
+    'yes',
+    'Yes',
+    'dry_run',
+    ' DRY_RUN ',
+  ])('skips a customer whose dry_run metadata is the explicit dry-run value %j', async (value) => {
+    const body = await scanDryRunValue(value);
 
-      expect(body.orphaned).toBe(0);
-      expect(body.alerted).toBe(0);
-      expect(body.skippedDryRun).toBe(1);
-      expect(body.results[0]?.outcome).toBe('skipped-dry-run');
-      expect(hoisted.insertMock).not.toHaveBeenCalled();
-      expect(hoisted.sendCronFailureAlert).not.toHaveBeenCalled();
-    },
-  );
+    expect(body.orphaned).toBe(0);
+    expect(body.alerted).toBe(0);
+    expect(body.skippedDryRun).toBe(1);
+    expect(body.results[0]?.outcome).toBe('skipped-dry-run');
+    expect(hoisted.insertMock).not.toHaveBeenCalled();
+    expect(hoisted.sendCronFailureAlert).not.toHaveBeenCalled();
+  });
 
-  it.each(['False', 'FALSE', ' false ', '0', 'no', 'NO', 'off', 'Off', '', '   ', 'maybe'])(
-    'still alerts when dry_run metadata is %j, which is not an explicit dry-run value',
-    async (value) => {
-      const body = await scanDryRunValue(value);
+  it.each([
+    'False',
+    'FALSE',
+    ' false ',
+    '0',
+    'no',
+    'NO',
+    'off',
+    'Off',
+    '',
+    '   ',
+    'maybe',
+  ])('still alerts when dry_run metadata is %j, which is not an explicit dry-run value', async (value) => {
+    const body = await scanDryRunValue(value);
 
-      expect(body.orphaned).toBe(1);
-      expect(body.alerted).toBe(1);
-      expect(body.skippedDryRun).toBe(0);
-      expect(body.results[0]?.outcome).toBe('orphan-newly-alerted');
-      expect(body.results[0]?.customerId).toBe('cus_dry_run_value');
-      expect(hoisted.insertMock).toHaveBeenCalledTimes(1);
-    },
-  );
+    expect(body.orphaned).toBe(1);
+    expect(body.alerted).toBe(1);
+    expect(body.skippedDryRun).toBe(0);
+    expect(body.results[0]?.outcome).toBe('orphan-newly-alerted');
+    expect(body.results[0]?.customerId).toBe('cus_dry_run_value');
+    expect(hoisted.insertMock).toHaveBeenCalledTimes(1);
+  });
 
   it('counts skipped dry-run customers in the response and the completion summary log', async () => {
     const dryRunA = makeStripeCustomer({ id: 'cus_count_dry_a', metadata: { dry_run: 'true' } });

@@ -1,6 +1,7 @@
 'use client';
 
 import type { A2AAgentCard } from '@revealui/contracts';
+import { isBuiltinAgentId } from '@revealui/core/deployment-mode';
 import {
   Badge,
   Breadcrumb,
@@ -13,11 +14,13 @@ import {
 import { Field, Label } from '@revealui/presentation/client';
 import { useRouter } from 'next/navigation';
 import { type ChangeEvent, use, useEffect, useState } from 'react';
+import { isLicensedFeatureUnlocked } from '@/lib/access/license-honesty';
 import { AgentContexts } from '@/lib/components/agents/agent-contexts';
 import { AgentMemory } from '@/lib/components/agents/agent-memory';
 import { TaskHistory } from '@/lib/components/agents/task-history';
 import { TaskTester } from '@/lib/components/agents/task-tester';
 import { LicenseGate } from '@/lib/components/LicenseGate';
+import { useLicense } from '@/lib/providers/LicenseProvider';
 import { apiFetch } from '@/lib/utils/csrf';
 
 interface PageProps {
@@ -30,10 +33,15 @@ interface AgentDef {
   systemPrompt: string;
 }
 
-const BUILTIN_AGENTS = new Set(['revealui-creator', 'revealui-ticket-agent']);
-
 export default function AgentDetailPage({ params }: PageProps) {
   const { agentId } = use(params);
+  const { features, tier, isFleetOperator } = useLicense();
+  const hasProAi = isLicensedFeatureUnlocked({
+    feature: 'ai',
+    features,
+    tier,
+    isFleetOperator,
+  });
   const router = useRouter();
   const [card, setCard] = useState<A2AAgentCard | null>(null);
   const [loading, setLoading] = useState(true);
@@ -161,7 +169,7 @@ export default function AgentDetailPage({ params }: PageProps) {
   }
 
   return (
-    <LicenseGate feature="ai">
+    <LicenseGate feature="ai" allowFreeBuiltinAgents={isBuiltinAgentId(agentId)}>
       <div className="min-h-screen">
         {/* Breadcrumb header */}
         <div className="border-b border-border bg-card px-6 py-4">
@@ -269,16 +277,18 @@ export default function AgentDetailPage({ params }: PageProps) {
                         <h1 className="text-xl font-semibold text-foreground">{card.name}</h1>
                         <div className="flex shrink-0 items-center gap-2">
                           <Badge intent="success">v{card.version}</Badge>
-                          <Button
-                            type="button"
-                            onClick={handleEditStart}
-                            disabled={loadingDef}
-                            appearance="outline"
-                            variant="neutral"
-                            size="sm"
-                          >
-                            {loadingDef ? '...' : 'Edit'}
-                          </Button>
+                          {hasProAi && (
+                            <Button
+                              type="button"
+                              onClick={handleEditStart}
+                              disabled={loadingDef}
+                              appearance="outline"
+                              variant="neutral"
+                              size="sm"
+                            >
+                              {loadingDef ? '...' : 'Edit'}
+                            </Button>
+                          )}
                         </div>
                       </div>
                       <p className="mt-2 text-sm text-muted-foreground">{card.description}</p>
@@ -374,7 +384,7 @@ export default function AgentDetailPage({ params }: PageProps) {
                 </LinkButton>
 
                 {/* Danger zone  -  built-in agents are protected */}
-                {!BUILTIN_AGENTS.has(agentId) && (
+                {!isBuiltinAgentId(agentId) && (
                   <div className="rounded-xl border border-error/30 bg-error/10 p-5">
                     <h2 className="mb-3 text-sm font-medium text-error">Danger Zone</h2>
                     {isConfirmingRetire ? (

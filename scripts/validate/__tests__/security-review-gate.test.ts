@@ -220,14 +220,14 @@ describe('decideReviewGate — a live REQUEST-CHANGES holds, overriding the labe
 });
 
 describe('decideReviewGate: a review receipt is the only grant', () => {
-  it.each([noMarker, clearVerdict])(
-    'denies labels, reviews and reviewer markers without a receipt',
-    (verdict) => {
-      expect(
-        decideReviewGate({ verdict, labels: [CLEAR_LABEL], reviewDecision: 'APPROVED' }).action,
-      ).toBe('hold');
-    },
-  );
+  it.each([
+    noMarker,
+    clearVerdict,
+  ])('denies labels, reviews and reviewer markers without a receipt', (verdict) => {
+    expect(
+      decideReviewGate({ verdict, labels: [CLEAR_LABEL], reviewDecision: 'APPROVED' }).action,
+    ).toBe('hold');
+  });
   it('clears an exact-head receipt without a request label', () => {
     expect(
       decideReviewGate({
@@ -718,10 +718,13 @@ describe('signed merged feature promotion coverage', () => {
     vi.stubEnv('REVFLEET_OVERRIDE_SIGNERS', 'anchor');
     expect(fixture({ useConfiguredAnchor: true })).toEqual([{ number: 91, hasVerdict: false }]);
   });
-  it.each([{ signed: false }, { sameHead: false }, { member: false }, { hold: true }])(
-    'denies missing or mismatched owner evidence %j',
-    (options) => expect(fixture(options)[0].hasVerdict).toBe(false),
-  );
+  it.each([
+    { signed: false },
+    { sameHead: false },
+    { member: false },
+    { hold: true },
+  ])('denies missing or mismatched owner evidence %j', (options) =>
+    expect(fixture(options)[0].hasVerdict).toBe(false));
 });
 
 it('real SSHSIG passes through the existing compiled resolver and sensitive gate decision', () => {
@@ -893,29 +896,28 @@ describe('receipt mode fails closed', () => {
     ['   ', 'receipts'],
   ] as const;
 
-  it.each(malformedReceiptModes)(
-    'holds unrecognized or malformed receipt mode repo=%j ref=%j',
-    (repo, ref) => {
-      vi.stubEnv('REVIEW_RECEIPT_REPO', repo);
-      vi.stubEnv('REVIEW_RECEIPT_REF', ref);
-      const ghImpl = vi.fn(() => 'should-not-load');
-      expect(buildReviewReceiptRequest(target, 91, featureHead)).toMatchObject({
-        enabled: false,
-        reason: 'invalid-receipt-mode',
-        path: '',
-        url: '',
-      });
-      expect(fetchReviewReceipt(target, 91, featureHead, ghImpl)).toEqual({
-        body: '',
-        reason: 'invalid-receipt-mode',
-      });
-      expect(ghImpl).not.toHaveBeenCalled();
-      expect(verifyPrOwnerRecord(data, 91, target, discussion)).toMatchObject({
-        action: 'hold',
-        reason: 'invalid-receipt-mode',
-      });
-    },
-  );
+  it.each(
+    malformedReceiptModes,
+  )('holds unrecognized or malformed receipt mode repo=%j ref=%j', (repo, ref) => {
+    vi.stubEnv('REVIEW_RECEIPT_REPO', repo);
+    vi.stubEnv('REVIEW_RECEIPT_REF', ref);
+    const ghImpl = vi.fn(() => 'should-not-load');
+    expect(buildReviewReceiptRequest(target, 91, featureHead)).toMatchObject({
+      enabled: false,
+      reason: 'invalid-receipt-mode',
+      path: '',
+      url: '',
+    });
+    expect(fetchReviewReceipt(target, 91, featureHead, ghImpl)).toEqual({
+      body: '',
+      reason: 'invalid-receipt-mode',
+    });
+    expect(ghImpl).not.toHaveBeenCalled();
+    expect(verifyPrOwnerRecord(data, 91, target, discussion)).toMatchObject({
+      action: 'hold',
+      reason: 'invalid-receipt-mode',
+    });
+  });
 });
 
 describe('oversized and misbound receipts fail closed', () => {

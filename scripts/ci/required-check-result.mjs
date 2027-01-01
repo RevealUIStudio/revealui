@@ -20,6 +20,10 @@ import { fileURLToPath } from 'node:url';
  * @property {string} eventName
  * @property {string} ref
  * @property {string} baseRef
+ * @property {string} [suiteFlag] the suite's own run flag from the
+ *   changes job (run_unit, run_build, run_migrations, run_integration, or
+ *   run_e2e). Undefined only when the caller does not pass SUITE_FLAG at
+ *   all (legacy callers); an empty or unexpected value fails closed.
  * @property {string} [promotionProven] "true" when the changes job proved a
  *   test to main promotion green on its push run (Integration Tests and
  *   Coverage still run on that promotion PR)
@@ -71,6 +75,7 @@ export function inputFromEnv(env) {
     ref: env.REF ?? '',
     baseRef: env.BASE_REF ?? '',
     promotionProven: env.PROMOTION_PROVEN ?? '',
+    suiteFlag: 'SUITE_FLAG' in env ? (env.SUITE_FLAG ?? '') : undefined,
   };
 }
 
@@ -100,7 +105,27 @@ export function evaluateRequiredResult(input) {
     return { ok: true, message: `${label} green` };
   }
 
-  const suiteScheduled = input.fullSuite === 'true' || input.promotionProven === 'true';
+  // Per-suite flag. Undefined keeps the legacy full_suite rule. 'false'
+  // means the path classifier did not schedule this suite. 'true' means it
+  // did. Anything else (empty or unexpected) fails closed: a skip is never
+  // accepted.
+  const flag = input.suiteFlag;
+  const legacy = flag === undefined;
+  if (!legacy && flag !== 'true' && flag !== 'false') {
+    if (input.result === 'skipped') {
+      return {
+        ok: false,
+        message: `${label} skipped with missing or unexpected suite flag '${flag}'`,
+      };
+    }
+  }
+  const flagInvalid = !legacy && flag !== 'true' && flag !== 'false';
+  const suiteOff = legacy ? input.fullSuite !== 'true' : flag === 'false';
+  const suiteScheduled = flagInvalid
+    ? true
+    : legacy
+      ? input.fullSuite === 'true' || input.promotionProven === 'true'
+      : flag === 'true' || input.promotionProven === 'true';
 
   if (input.check === 'integration') {
     const scheduled =
@@ -109,7 +134,7 @@ export function evaluateRequiredResult(input) {
       return {
         ok: true,
         message:
-          'Integration Tests skipped (docs/copy, promote, push-to-test, or SHA already covered)',
+          'Integration Tests skipped (docs/copy, scripts/validate only, promote, push-to-test, or SHA already covered)',
       };
     }
     return {
@@ -137,10 +162,10 @@ export function evaluateRequiredResult(input) {
     return { ok: false, message: `unknown check: ${input.check}` };
   }
 
-  if (input.result === 'skipped' && input.fullSuite !== 'true') {
+  if (input.result === 'skipped' && !flagInvalid && suiteOff) {
     return {
       ok: true,
-      message: `${label} skipped (docs/copy, promote, or SHA already covered)`,
+      message: `${label} skipped (docs/copy, scripts/validate only, promote, or SHA already covered)`,
     };
   }
 

@@ -85,12 +85,12 @@ build prerequisites without failing the build.
 | ------------------------ | ------------------------------ | ------------------------------------------ |
 | `version-policy.ts`      | `pnpm validate:versions`       | Enforce the versioning policy              |
 | `migration-journal.ts`   | `pnpm validate:migrations`     | Verify migration journal integrity         |
+| `drizzle-journal-when.ts` | `pnpm validate:journal-when -- --base-ref <ref>` | Fail when a new journal `when` is not strictly after every `when` on the PR base branch. Tests: `pnpm test:journal-when`. Pull request job: `Drizzle journal when order`. |
 | `catalog-changeset.ts`   | `pnpm validate:catalog`        | Check the changeset catalog (warn)         |
 | `mixed-changesets.ts`    | `pnpm validate:changesets`     | Flag mixed OSS/Pro changesets              |
 | `changelog-format.ts`    | `pnpm validate:changelogs`     | Enforce changelog format                   |
 | `pricing-lockstep.ts`    | `pnpm validate:pricing-lockstep` | Keep pricing sources in lockstep         |
 | `dockerfile-deps-lockstep.ts` | `pnpm validate:dockerfile-deps` | Keep Dockerfile package.json COPY lists in lockstep with the app workspace closure (GAP-379) |
-| `railway-marketplace-template.ts` | `pnpm validate:railway-marketplace` | Keep the customer Railway marketplace template on Dockerfile paths so Deploy Now cannot Railpack-fail (GAP-430) |
 | `prod-env.ts`            | `pnpm validate:prod-env`       | Validate production env configuration      |
 | `gitignore-pro.ts`       | `pnpm validate:gitignore`      | Enforce Pro-package gitignore policy       |
 | `seed-script-wiring.ts`  | `pnpm validate:seed-wiring`    | Verify seed scripts are wired correctly    |

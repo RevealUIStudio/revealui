@@ -524,22 +524,22 @@ describe('typedCollectionStorage pages bridge', () => {
     expect(calls.set[0]).toMatchObject({ deletedAt: expect.any(Date) });
   });
 
-  it.each(['another-owned', 'foreign'])(
-    'rejects moving a page to %s without a write',
-    async (siteId) => {
-      const { chain, calls } = createPagesChain([[pageRow]]);
-      getRestClient.mockReturnValue(chain);
-      await expect(
-        createTypedCollectionStorage()?.update?.(pagesCollection, {
-          id: 'page_1',
-          data: { siteId },
-          req: { user: { id: 'actor' } } as never,
-        }),
-      ).rejects.toMatchObject({ statusCode: 400 });
-      expect(actorCanManageSite.mock.calls.map((args) => args[2])).toEqual(['fleet-marketing']);
-      expect(calls.set).toHaveLength(0);
-    },
-  );
+  it.each([
+    'another-owned',
+    'foreign',
+  ])('rejects moving a page to %s without a write', async (siteId) => {
+    const { chain, calls } = createPagesChain([[pageRow]]);
+    getRestClient.mockReturnValue(chain);
+    await expect(
+      createTypedCollectionStorage()?.update?.(pagesCollection, {
+        id: 'page_1',
+        data: { siteId },
+        req: { user: { id: 'actor' } } as never,
+      }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(actorCanManageSite.mock.calls.map((args) => args[2])).toEqual(['fleet-marketing']);
+    expect(calls.set).toHaveLength(0);
+  });
 
   it('allows an explicit unchanged site on an otherwise authorized update', async () => {
     const { chain, calls } = createPagesChain([[pageRow], [pageRow]]);

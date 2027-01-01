@@ -33,6 +33,131 @@ export function isCheapCopyPath(file) {
 }
 
 /**
+ * Per-suite CI path classes (fail closed).
+ *
+ * Every suite flag defaults to 'true'. A changed path may lower a flag only
+ * when it is on one of two allowlists:
+ *   - docs / marketing copy (isCheapCopyPath, unchanged): lowers every suite.
+ *   - scripts/validate/** (non-markdown files): lowers integration, drizzle
+ *     migrations, server tsx boot, and E2E; unit tests and build stay on.
+ * Any path outside both allowlists, any unsafe path (absolute, backslash,
+ * control character, percent sign, leading or trailing whitespace, empty,
+ * '.' or '..' segment, trailing slash), any rename, copy, or unknown status,
+ * a previous filename, an empty list, or a malformed list raises every suite
+ * flag back to 'true'.
+ */
+
+export const SUITE_FLAGS = [
+  'run_unit',
+  'run_build',
+  'run_integration',
+  'run_migrations',
+  'run_boot',
+  'run_e2e',
+];
+
+const PLAIN_STATUSES = new Set(['added', 'modified', 'removed', 'changed', 'unchanged']);
+
+/**
+ * @param {unknown} file
+ * @returns {boolean}
+ */
+export function isSafeRepoPath(file) {
+  if (typeof file !== 'string' || file.length === 0) return false;
+  if (file !== file.trim()) return false;
+  if (file.startsWith('/') || file.endsWith('/')) return false;
+  if (file.includes('\\') || file.includes('%')) return false;
+  for (const ch of file) {
+    const code = ch.codePointAt(0) ?? 0;
+    if (code < 0x20 || code === 0x7f) return false;
+  }
+  return file.split('/').every((segment) => segment.length > 0 && segment !== '.' && segment !== '..');
+}
+
+/**
+ * scripts/validate/** files that are not docs / copy. Markdown under
+ * scripts/validate keeps the docs / copy class.
+ *
+ * @param {string} file
+ * @returns {boolean}
+ */
+export function isValidatePath(file) {
+  return isSafeRepoPath(file) && file.startsWith('scripts/validate/') && !isCheapCopyPath(file);
+}
+
+/**
+ * Parses one changed-file line. Plain `path` lines count as modified. Tab
+ * separated `status<TAB>path` and `status<TAB>path<TAB>previous_path` lines
+ * carry the GitHub file status.
+ *
+ * @param {string} line
+ * @returns {{ status: string, path: string, previousPath: string } | null}
+ */
+export function parseChangedFileLine(line) {
+  const parts = line.split('\t');
+  if (parts.length === 1) return { status: 'modified', path: parts[0] ?? '', previousPath: '' };
+  if (parts.length === 2) return { status: parts[0] ?? '', path: parts[1] ?? '', previousPath: '' };
+  if (parts.length === 3) {
+    return { status: parts[0] ?? '', path: parts[1] ?? '', previousPath: parts[2] ?? '' };
+  }
+  return null;
+}
+
+/**
+ * @param {unknown} files changed paths, or parsed entries
+ * @returns {{ run_unit: boolean, run_build: boolean, run_integration: boolean, run_migrations: boolean, run_boot: boolean, run_e2e: boolean }}
+ */
+export function classifySuiteFlags(files) {
+  const all = {
+    run_unit: true,
+    run_build: true,
+    run_integration: true,
+    run_migrations: true,
+    run_boot: true,
+    run_e2e: true,
+  };
+  if (!Array.isArray(files) || files.length === 0) return all;
+  let sawValidate = false;
+  for (const item of files) {
+    const entry =
+      typeof item === 'string' ? { status: 'modified', path: item, previousPath: '' } : item;
+    if (entry === null || typeof entry !== 'object') return all;
+    // Own properties only: inherited Object.prototype values never classify.
+    if (!Object.hasOwn(entry, 'status') || !Object.hasOwn(entry, 'path')) return all;
+    const status = entry.status;
+    const file = entry.path;
+    const previousPath = Object.hasOwn(entry, 'previousPath') ? (entry.previousPath ?? '') : '';
+    if (typeof status !== 'string' || !PLAIN_STATUSES.has(status)) return all;
+    if (previousPath !== '') return all;
+    if (!isSafeRepoPath(file)) return all;
+    if (isCheapCopyPath(file)) continue;
+    if (isValidatePath(file)) {
+      sawValidate = true;
+      continue;
+    }
+    return all;
+  }
+  if (sawValidate) {
+    return {
+      run_unit: true,
+      run_build: true,
+      run_integration: false,
+      run_migrations: false,
+      run_boot: false,
+      run_e2e: false,
+    };
+  }
+  return {
+    run_unit: false,
+    run_build: false,
+    run_integration: false,
+    run_migrations: false,
+    run_boot: false,
+    run_e2e: false,
+  };
+}
+
+/**
  * @typedef {Object} PromotionEvent
  * @property {string} eventName
  * @property {string} baseRef
@@ -155,11 +280,66 @@ export function parseChangedFiles(raw) {
 }
 
 /**
+ * CI mode parser. Unlike parseChangedFiles it does not trim, so leading or
+ * trailing whitespace stays part of the path and fails closed. Returns null
+ * when a blank line sits between entries (malformed list).
+ *
+ * @param {string} raw
+ * @returns {({ status: string, path: string, previousPath: string } | null)[] | null}
+ */
+export function parseCiChangedFiles(raw) {
+  const lines = raw.split('\n').map((line) => (line.endsWith('\r') ? line.slice(0, -1) : line));
+  while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+  if (lines.some((line) => line.length === 0)) return null;
+  return lines.map((line) => parseChangedFileLine(line));
+}
+
+/**
  * @param {string[]} files
  * @returns {string}
  */
 export function formatCiOutputs(files) {
-  return `full_suite=${shouldRunFullSuite(files)}\n`;
+  const flags = classifySuiteFlags(files);
+  // full_suite keeps its original meaning (false only for docs / copy only).
+  // Entries carry a status: a rename, copy, unknown status, previous
+  // filename, or unsafe path keeps full_suite true.
+  const paths = Array.isArray(files)
+    ? files.map((item) =>
+        typeof item === 'string'
+          ? item
+          : item && typeof item === 'object' && Object.hasOwn(item, 'path')
+            ? item.path
+            : undefined,
+      )
+    : null;
+  const plainStatuses =
+    Array.isArray(files) &&
+    files.every((item) => {
+      if (typeof item === 'string') return true;
+      if (item === null || typeof item !== 'object') return false;
+      if (!Object.hasOwn(item, 'status') || !Object.hasOwn(item, 'path')) return false;
+      const previousPath = Object.hasOwn(item, 'previousPath') ? (item.previousPath ?? '') : '';
+      return (
+        PLAIN_STATUSES.has(item.status) && previousPath === '' && isSafeRepoPath(item.path)
+      );
+    });
+  const fullSuite =
+    paths === null || !plainStatuses || paths.some((file) => typeof file !== 'string')
+      ? true
+      : shouldRunFullSuite(paths);
+  const lines = [`full_suite=${fullSuite}`];
+  for (const key of SUITE_FLAGS) {
+    lines.push(`${key}=${flags[key] === false ? 'false' : 'true'}`);
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+/**
+ * Fail-closed CI output used when the changed-file list could not be read.
+ * @returns {string}
+ */
+export function formatCiOutputsAllTrue() {
+  return `${['full_suite=true', ...SUITE_FLAGS.map((key) => `${key}=true`)].join('\n')}\n`;
 }
 
 /**
@@ -193,8 +373,16 @@ async function main() {
   }
   const mode = process.argv.includes('--ds') ? 'ds' : 'ci';
   const raw = await readStdin();
-  const files = parseChangedFiles(raw);
-  const output = mode === 'ds' ? formatDsOutputs(files) : formatCiOutputs(files);
+  let output;
+  if (mode === 'ds') {
+    output = formatDsOutputs(parseChangedFiles(raw));
+  } else {
+    const entries = parseCiChangedFiles(raw);
+    output =
+      entries === null || entries.some((entry) => entry === null)
+        ? formatCiOutputsAllTrue()
+        : formatCiOutputs(entries);
+  }
   process.stdout.write(output.endsWith('\n') ? output : `${output}\n`);
 }
 

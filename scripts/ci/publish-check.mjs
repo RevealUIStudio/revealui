@@ -25,12 +25,13 @@
  *
  * Env: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_SERVER_URL.
  *
- * Optional EXPECT_APP_ID: when set (gate publisher App leg), every check run
+ * Optional EXPECT_APP_ID: when set (gate publisher App), every check run
  * the API returns must belong to that App id and to the exact --sha, or the
  * script fails. Unset, the behavior is unchanged (GitHub Actions publish).
  * With EXPECT_APP_ID set, a close by --id first reads the check run and
- * refuses, before any write, unless it is the App's own open "Security review
- * gate" check run on the exact --sha.
+ * refuses, before any write, unless it is the App's own open check run with
+ * the requested name on the exact --sha. App close by id is allowed only for
+ * "Security review gate" and "Client / prospect name leak scan".
  */
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -45,6 +46,9 @@ const ALLOWED_NAMES = new Set([
 ]);
 const SUMMARY_MAX = 60000;
 const APP_GATE_NAME = 'Security review gate';
+const LEAK_SCAN_NAME = 'Client / prospect name leak scan';
+/** Check names an App close by id may complete. */
+const APP_CLOSE_NAMES = new Set([APP_GATE_NAME, LEAK_SCAN_NAME]);
 
 /**
  * @param {string} outcome
@@ -93,6 +97,9 @@ export function parseArgs(argv) {
   if (flags.id !== undefined && flags.id !== '' && !/^[0-9]+$/.test(flags.id)) {
     throw new Error('check id must be numeric');
   }
+  if (flags.publish !== undefined) {
+    throw new Error('--publish is not supported');
+  }
   return { mode, ...flags };
 }
 
@@ -140,15 +147,17 @@ export function assertBound(checkRun, expected, sha) {
  * @param {string} expected
  * @param {string} sha
  * @param {string} id
+ * @param {string} [name] requested check name; defaults to the Security review gate
  */
-export function assertCloseTarget(checkRun, expected, sha, id) {
+export function assertCloseTarget(checkRun, expected, sha, id, name = APP_GATE_NAME) {
   if (!expected) throw new Error('close target check needs an expected app id');
   if (!appMatches(checkRun, expected)) throw new Error('check run belongs to an unexpected app');
   if (checkRun?.head_sha !== sha) throw new Error('check run is not on the expected head');
   if (typeof checkRun?.id !== 'number' || String(checkRun.id) !== id) {
     throw new Error('check run id does not match --id');
   }
-  if (checkRun?.name !== APP_GATE_NAME) throw new Error('check run is not the Security review gate');
+  if (!APP_CLOSE_NAMES.has(name)) throw new Error('check name is not an App close by id name');
+  if (checkRun?.name !== name) throw new Error(`check run is not the ${name}`);
   if (typeof checkRun?.status !== 'string' || checkRun.status === 'completed') {
     throw new Error('check run is already completed or has no status');
   }
@@ -226,8 +235,18 @@ export async function run(argv, env = process.env) {
   const output = { title: `${args.name}: ${conclusion}`, summary: `\`\`\`\n${summary}\n\`\`\`` };
   const body = { status: 'completed', conclusion, output, details_url: detailsUrl, external_id: runId };
   if (args.id && expected) {
-    if (args.name !== APP_GATE_NAME) throw new Error('App close by id is only for the Security review gate');
-    assertCloseTarget(await send('GET', `${api}/${args.id}`, token), expected, args.sha, args.id);
+    if (!APP_CLOSE_NAMES.has(args.name)) {
+      throw new Error(
+        'App close by id is only for the Security review gate or the Client / prospect name leak scan',
+      );
+    }
+    assertCloseTarget(
+      await send('GET', `${api}/${args.id}`, token),
+      expected,
+      args.sha,
+      args.id,
+      args.name,
+    );
   }
   const closed = args.id
     ? await send('PATCH', `${api}/${args.id}`, token, body)

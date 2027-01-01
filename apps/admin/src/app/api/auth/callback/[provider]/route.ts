@@ -130,8 +130,11 @@ export async function GET(
     }
 
     // GAP-256 PR-3b: for net-new OAuth identities, admit before users insert (K13)
-    let oauthAdmitCohort: { maxSites: number; maxUsers: number; maxAgentTasks: number } | null =
-      null;
+    let oauthAdmitCohort: {
+      maxSites: number;
+      maxUsers?: number | null;
+      maxAgentTasks: number;
+    } | null = null;
     if (!existingOAuth) {
       const admit = await admitFreeIntake({
         channel: 'free_signup',

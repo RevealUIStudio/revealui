@@ -282,9 +282,11 @@ describe('GET /api/pricing', () => {
     const res = await app.request('/');
     const data = await res.json();
 
-    const proPerpetual = data.perpetual.find((t: { name: string }) => t.name === 'Pro Perpetual');
-    expect(proPerpetual.price).toBe('$1,499');
-    expect(proPerpetual.renewal).toBe('$149/yr for continued support');
+    const proPerpetual = data.perpetual.find(
+      (t: { name: string }) => t.name === 'RevealUI Owner Edition',
+    );
+    expect(proPerpetual.price).toBe('$1,900');
+    expect(proPerpetual.renewal).toBe('$380/yr to renew');
   });
 
   it('response matches expected shape', async () => {
@@ -439,14 +441,14 @@ describe('GET /api/pricing  -  Stripe integration', () => {
     sharedMockList.mockResolvedValue({
       data: [
         {
-          name: 'Pro Perpetual',
+          name: 'RevealUI Owner Edition',
           metadata: {
             revealui_track: 'perpetual',
             revealui_tier: 'pro_perpetual',
             revealui_price_note: 'one-time',
-            revealui_renewal: '$149/yr for continued support',
+            revealui_renewal: '$380/yr to renew',
           },
-          default_price: { unit_amount: 149900 },
+          default_price: { unit_amount: 190000 },
         },
       ],
     });
@@ -455,10 +457,12 @@ describe('GET /api/pricing  -  Stripe integration', () => {
     expect(res.status).toBe(200);
     const data = await res.json();
 
-    const proPerpetual = data.perpetual.find((t: { name: string }) => t.name === 'Pro Perpetual');
-    expect(proPerpetual.price).toBe('$1,499');
+    const proPerpetual = data.perpetual.find(
+      (t: { name: string }) => t.name === 'RevealUI Owner Edition',
+    );
+    expect(proPerpetual.price).toBe('$1,900');
     expect(proPerpetual.priceNote).toBe('one-time');
-    expect(proPerpetual.renewal).toBe('$149/yr for continued support');
+    expect(proPerpetual.renewal).toBe('$380/yr to renew');
   });
 
   it('falls back to defaults when Stripe throws a generic error', async () => {
@@ -663,14 +667,16 @@ describe('GET /api/pricing  -  metadata defaults and edge cases', () => {
 
   it('defaults perpetual priceNote to "one-time" and renewal to empty string when metadata is absent', async () => {
     mockProductsList.mockResolvedValue({
-      data: [makeStripeProduct('Pro Perpetual', 'perpetual', 'pro_perpetual', 149900)],
+      data: [makeStripeProduct('RevealUI Owner Edition', 'perpetual', 'pro_perpetual', 190000)],
     });
 
     const res = await app.request('/');
     const data = await res.json();
 
-    const proPerpetual = data.perpetual.find((t: { name: string }) => t.name === 'Pro Perpetual');
-    expect(proPerpetual.price).toBe('$1,499');
+    const proPerpetual = data.perpetual.find(
+      (t: { name: string }) => t.name === 'RevealUI Owner Edition',
+    );
+    expect(proPerpetual.price).toBe('$1,900');
     expect(proPerpetual.priceNote).toBe('one-time');
     expect(proPerpetual.renewal).toBe('');
   });
@@ -803,10 +809,17 @@ describe('GET /api/pricing  -  metadata defaults and edge cases', () => {
   it('enriches all three perpetual tiers simultaneously from Stripe', async () => {
     mockProductsList.mockResolvedValue({
       data: [
-        makeStripeProduct('Pro Perpetual', 'perpetual', 'pro_perpetual', 149900, undefined, {
-          revealui_price_note: 'one-time',
-          revealui_renewal: '$149/yr',
-        }),
+        makeStripeProduct(
+          'RevealUI Owner Edition',
+          'perpetual',
+          'pro_perpetual',
+          190000,
+          undefined,
+          {
+            revealui_price_note: 'one-time',
+            revealui_renewal: '$380/yr',
+          },
+        ),
         makeStripeProduct('Agency Perpetual', 'perpetual', 'agency_perpetual', 849900, undefined, {
           revealui_price_note: 'one-time',
           revealui_renewal: '$799/yr',
@@ -829,8 +842,8 @@ describe('GET /api/pricing  -  metadata defaults and edge cases', () => {
     const data = await res.json();
 
     expect(data.perpetual).toHaveLength(1);
-    const pro = data.perpetual.find((t: { name: string }) => t.name === 'Pro Perpetual');
-    expect(pro.price).toBe('$1,499');
+    const pro = data.perpetual.find((t: { name: string }) => t.name === 'RevealUI Owner Edition');
+    expect(pro.price).toBe('$1,900');
     const agency = data.perpetual.find((t: { name: string }) => t.name === 'Agency Perpetual');
     expect(agency).toBeUndefined();
     const serialized = JSON.stringify(data);
@@ -856,7 +869,9 @@ describe('GET /api/pricing  -  metadata defaults and edge cases', () => {
     expect(pro.price).toBe('$39');
     expect(data.credits).toEqual([]);
     // Perpetual: fallback
-    const proPerpetual = data.perpetual.find((t: { name: string }) => t.name === 'Pro Perpetual');
-    expect(proPerpetual.price).toBe('$1,499');
+    const proPerpetual = data.perpetual.find(
+      (t: { name: string }) => t.name === 'RevealUI Owner Edition',
+    );
+    expect(proPerpetual.price).toBe('$1,900');
   });
 });

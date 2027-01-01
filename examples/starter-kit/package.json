@@ -2,7 +2,7 @@
   "name": "revealui-starter-kit",
   "version": "0.1.0",
   "private": true,
-  "description": "RevealUI Starter Kit \u2014 launch-ready self-host config, deploy scripts, and governed-agent recipes on top of create-revealui.",
+  "description": "RevealUI Starter Kit - launch-ready self-host config, deploy scripts, and governed-agent recipes on top of create-revealui.",
   "type": "module",
   "scripts": {
     "recipe:action": "tsx src/recipes/01-single-governed-action.ts",
@@ -13,13 +13,13 @@
   },
   "dependencies": {
     "@revealui/security": "^0.6.0",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^25.9.4",
-    "tsx": "^4.23.0",
+    "@types/node": "^26.6.6",
+    "tsx": "^4.23.15",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.11"
+    "vitest": "^5.1.0"
   },
   "engines": {
     "node": ">=26.15.1"

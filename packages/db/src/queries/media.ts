@@ -2,20 +2,23 @@
  * Media database queries
  */
 
-import { and, count, desc, eq, isNull, like } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, like, sql } from 'drizzle-orm';
 import type { Database } from '../client/index.js';
 import { media } from '../schema/admin.js';
 
 /** Count media matching filters (for pagination) */
 export async function countMedia(
   db: Database,
-  options: { mimeType?: string; uploadedBy?: string } = {},
+  options: { mimeType?: string; uploadedBy?: string; uploadedByIds?: readonly string[] } = {},
 ) {
-  const { mimeType, uploadedBy } = options;
+  const { mimeType, uploadedBy, uploadedByIds } = options;
   const conditions = [
     isNull(media.deletedAt),
     ...(mimeType ? [like(media.mimeType, `${mimeType}%`)] : []),
     ...(uploadedBy ? [eq(media.uploadedBy, uploadedBy)] : []),
+    ...(uploadedByIds
+      ? [uploadedByIds.length > 0 ? inArray(media.uploadedBy, [...uploadedByIds]) : sql`false`]
+      : []),
   ];
   const result = await db
     .select({ total: count() })
@@ -26,13 +29,22 @@ export async function countMedia(
 
 export async function getAllMedia(
   db: Database,
-  options: { mimeType?: string; uploadedBy?: string; limit?: number; offset?: number } = {},
+  options: {
+    mimeType?: string;
+    uploadedBy?: string;
+    uploadedByIds?: readonly string[];
+    limit?: number;
+    offset?: number;
+  } = {},
 ) {
-  const { mimeType, uploadedBy, limit = 20, offset = 0 } = options;
+  const { mimeType, uploadedBy, uploadedByIds, limit = 20, offset = 0 } = options;
   const conditions = [
     isNull(media.deletedAt),
     ...(mimeType ? [like(media.mimeType, `${mimeType}%`)] : []),
     ...(uploadedBy ? [eq(media.uploadedBy, uploadedBy)] : []),
+    ...(uploadedByIds
+      ? [uploadedByIds.length > 0 ? inArray(media.uploadedBy, [...uploadedByIds]) : sql`false`]
+      : []),
   ];
   return db
     .select()

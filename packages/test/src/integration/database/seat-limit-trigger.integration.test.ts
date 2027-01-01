@@ -16,6 +16,7 @@
  *   6. PostgreSQL error code is check_violation so callers can classify
  */
 
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from '../../utils/drizzle-test-db.js';
 
@@ -108,16 +109,13 @@ describe('account_memberships seat-limit trigger (CR8-P2-03)', () => {
     await createMembership('mm-1', 'acct-pro-full', 'v-0');
     await createMembership('mm-2', 'acct-pro-full', 'v-1');
 
-    // Third insert should fail with check_violation via trigger RAISE EXCEPTION.
-    await expect(createMembership('mm-3', 'acct-pro-full', 'v-2')).rejects.toThrow(
-      /seat_limit_reached/,
-    );
+    // Team seats are unlimited, even when the stored entitlement has a legacy cap.
+    await createMembership('mm-3', 'acct-pro-full', 'v-2');
 
-    // Confirm only two rows persisted.
     const result = await db.pglite.query<{ count: string }>(
       `SELECT COUNT(*)::text AS count FROM account_memberships WHERE account_id = 'acct-pro-full'`,
     );
-    expect(result.rows[0]?.count).toBe('2');
+    expect(result.rows[0]?.count).toBe('3');
   });
 
   it('no-ops when entitlement row is missing (unlimited default)', async () => {
@@ -163,11 +161,9 @@ describe('account_memberships seat-limit trigger (CR8-P2-03)', () => {
     await createMembership('am-4', 'acct-mixed', 'y-3', 'invited');
     await createMembership('am-5', 'acct-mixed', 'y-4', 'revoked');
 
-    // Adding another active should fail.
+    // Adding another active member is allowed.
     await createUser('y-5');
-    await expect(createMembership('am-6', 'acct-mixed', 'y-5', 'active')).rejects.toThrow(
-      /seat_limit_reached/,
-    );
+    await createMembership('am-6', 'acct-mixed', 'y-5', 'active');
 
     // But another invited is fine.
     await createUser('y-6');
@@ -186,24 +182,29 @@ describe('account_memberships seat-limit trigger (CR8-P2-03)', () => {
     await createMembership('pm-3', 'acct-promote', 'z-2', 'invited');
 
     // Promoting the invited row would bring active count from 2 → 3 (> 2).
-    await expect(
-      db.pglite.query(`UPDATE account_memberships SET status = 'active' WHERE id = 'pm-3'`),
-    ).rejects.toThrow(/seat_limit_reached/);
+    await db.pglite.query(`UPDATE account_memberships SET status = 'active' WHERE id = 'pm-3'`);
+    const result = await db.pglite.query<{ status: string }>(
+      `SELECT status FROM account_memberships WHERE id = 'pm-3'`,
+    );
+    expect(result.rows[0]?.status).toBe('active');
   });
 
-  it('uses check_violation error code so callers can classify', async () => {
+  it('reapplies the unlimited team seats migration idempotently', async () => {
     await createAccount('acct-err');
     await createEntitlement('acct-err', 'pro', { maxUsers: 1 });
     await createUser('err-0');
     await createUser('err-1');
     await createMembership('err-m-1', 'acct-err', 'err-0');
 
-    try {
-      await createMembership('err-m-2', 'acct-err', 'err-1');
-      expect.fail('should have thrown');
-    } catch (err) {
-      const code = (err as { code?: string }).code;
-      expect(code).toBe('23514'); // PostgreSQL check_violation
-    }
+    const migration = readFileSync(
+      new URL('../../../../db/migrations/0056_unlimited_team_seats.sql', import.meta.url),
+      'utf8',
+    );
+    await db.pglite.exec(migration);
+    await createMembership('err-m-2', 'acct-err', 'err-1');
+    const result = await db.pglite.query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count FROM account_memberships WHERE account_id = 'acct-err'`,
+    );
+    expect(result.rows[0]?.count).toBe('2');
   });
 });

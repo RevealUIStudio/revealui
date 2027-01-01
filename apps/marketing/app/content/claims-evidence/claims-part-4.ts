@@ -112,13 +112,13 @@ export const claimsPart4: readonly ClaimEntry[] = [
   {
     file: 'fair-source.ts',
     exportPath: 'FAIR_SOURCE_FAQS[2].question',
-    text: 'When exactly does each release convert to MIT?',
+    text: 'When does the 1.x line convert to MIT?',
     evidence: [LICENSE_MIT],
   },
   {
     file: 'fair-source.ts',
     exportPath: 'FAIR_SOURCE_FAQS[2].answer',
-    text: 'Check the LICENSE shipped with the version you use. Its Change Date and fourth-anniversary provision determine MIT conversion; a version tag alone does not establish a new two-year clock.',
+    text: 'The 1.x line converts to the MIT license on April 8, 2028. Check the LICENSE shipped with the version you use.',
     evidence: [LICENSE_MIT, FAIR_SOURCE_PAGE],
   },
   {
@@ -690,7 +690,7 @@ export const claimsPart4: readonly ClaimEntry[] = [
   {
     file: 'legal/refund-policy.ts',
     exportPath: 'REFUND_POLICY_SECTIONS[0].heading',
-    text: '1. Perpetual licenses (Pro Perpetual)',
+    text: '1. One-time license (Owner Edition)',
     evidence: [LEGAL_REFUND_CONTENT, REFUND_ROUTE],
   },
   {
@@ -732,7 +732,7 @@ export const claimsPart4: readonly ClaimEntry[] = [
   {
     file: 'legal/refund-policy.ts',
     exportPath: 'REFUND_POLICY_SECTIONS[2].paragraphs[0]',
-    text: 'If you bought something through a Studio-confirmed request or invoice that is not a subscription or perpetual license, contact us for a refund. Those orders are not self-serve catalog items.',
+    text: 'If you bought something through a Studio-confirmed request or invoice that is not a subscription or Owner Edition license, contact us for a refund. Those orders are not self-serve catalog items.',
     evidence: [LEGAL_REFUND_CONTENT, REFUND_ROUTE],
   },
   {
@@ -763,7 +763,7 @@ export const claimsPart4: readonly ClaimEntry[] = [
   {
     file: 'legal/refund-policy.ts',
     exportPath: 'REFUND_POLICY_SECTIONS[4].listItems[2]',
-    text: 'For a perpetual license, your license key is revoked once the refund is issued.',
+    text: 'For Owner Edition, your license key is revoked once the refund is issued.',
     evidence: [LEGAL_REFUND_CONTENT, REFUND_ROUTE],
   },
   {
@@ -850,7 +850,7 @@ export const claimsPart4: readonly ClaimEntry[] = [
   {
     file: 'legal/security.ts',
     exportPath: 'SECURITY_SECTIONS[1].paragraphs[0]',
-    text: 'We do not currently run a paid bug-bounty program. We are pre-revenue and cannot honestly promise bounty payouts that we may not be able to fund. If you find a material issue we will discuss recognition, swag, or (once we are revenue-generating) a discretionary reward.',
+    text: 'We do not currently run a paid bug-bounty program. Submitting a report does not guarantee compensation. If you find a material issue, we may discuss recognition or a discretionary reward.',
     evidence: [LEGAL_SECURITY_CONTENT],
   },
   {

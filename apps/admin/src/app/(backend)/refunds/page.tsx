@@ -161,7 +161,8 @@ function RefundsDashboard() {
     };
   }, []);
 
-  const isAdmin = user?.role === 'admin' || user?.role === 'owner';
+  // Role gating lives in the server layout (layout.tsx) and the API route.
+  // The old exact role check here locked out owner and super-admin sessions.
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -262,20 +263,6 @@ function RefundsDashboard() {
               sign in
             </a>{' '}
             to access this page.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  // Not an admin
-  if (!isAdmin) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center p-6">
-        <div className="rounded-lg border border-error/30 bg-error/10 p-6 text-center">
-          <h2 className="text-lg font-semibold text-error">Access Denied</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Admin or owner role is required to issue refunds.
           </p>
         </div>
       </div>

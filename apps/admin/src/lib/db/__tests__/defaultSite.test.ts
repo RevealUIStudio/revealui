@@ -29,18 +29,16 @@ describe('resolveDefaultSiteId', () => {
     );
     await expect(resolveDefaultSiteId('actor')).resolves.toBe(DEFAULT_CMS_SITE_ID);
   });
-  it.each([undefined, { id: DEFAULT_CMS_SITE_ID, ownerId: 'other' }])(
-    'never falls back to an absent or another user canonical site: %j',
-    async (canonical) => {
-      mockGetAllSites.mockResolvedValueOnce([]);
-      mockGetSiteById.mockResolvedValueOnce(
-        (canonical ?? null) as Awaited<ReturnType<typeof getSiteById>>,
-      );
-      await expect(resolveDefaultSiteId('actor')).rejects.toBeInstanceOf(
-        SiteSelectionRequiredError,
-      );
-    },
-  );
+  it.each([
+    undefined,
+    { id: DEFAULT_CMS_SITE_ID, ownerId: 'other' },
+  ])('never falls back to an absent or another user canonical site: %j', async (canonical) => {
+    mockGetAllSites.mockResolvedValueOnce([]);
+    mockGetSiteById.mockResolvedValueOnce(
+      (canonical ?? null) as Awaited<ReturnType<typeof getSiteById>>,
+    );
+    await expect(resolveDefaultSiteId('actor')).rejects.toBeInstanceOf(SiteSelectionRequiredError);
+  });
   it('requires an authenticated caller before querying global sites', async () => {
     await expect(resolveDefaultSiteId('')).rejects.toThrow('Authenticated');
     expect(mockGetAllSites).not.toHaveBeenCalled();
