@@ -149,7 +149,32 @@ describe('NavBar (marketing)', () => {
     const dark = home.querySelector('img[src="/revealui-logo-dark.svg"]');
     expect(light).toBeTruthy();
     expect(dark).toBeTruthy();
-    expect(light?.getAttribute('class') ?? '').toContain('w-auto');
+    // The NavBar wordmark uses text-xl (20px). The square wrapper sets the size,
+    // and both theme images fill that wrapper.
+    const wrapper = light?.parentElement;
+    expect(wrapper?.tagName).toBe('SPAN');
+    expect(dark?.parentElement).toBe(wrapper);
+    expect(wrapper).toHaveClass(
+      'relative',
+      'inline-grid',
+      'aspect-square',
+      'h-[1em]',
+      'w-auto',
+      'shrink-0',
+    );
+    expect(wrapper?.parentElement).toHaveClass('text-xl');
+    for (const image of [light, dark]) {
+      expect(image).toHaveClass(
+        'absolute',
+        'inset-0',
+        'block',
+        'h-full',
+        'w-full',
+        'max-w-none',
+        'object-contain',
+      );
+      expect(image).not.toHaveClass('w-auto');
+    }
     expect(home.querySelector('[data-circuit-r-chrome]')).toBeNull();
     const nav = screen.getByRole('navigation', { name: 'Primary' });
     expect(nav.className).toContain('h-16');
