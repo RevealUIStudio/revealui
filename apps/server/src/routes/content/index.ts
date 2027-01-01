@@ -52,7 +52,15 @@ import usersRoutes from './users.js';
 
 export type ContentVariables = {
   db: DatabaseClient;
-  user?: { id: string; role: string };
+  user?: {
+    id: string;
+    role: string;
+    email?: string | null;
+    name?: string | null;
+    emailVerified?: boolean | null;
+    _json?: unknown;
+  };
+  session?: { id?: string } | null;
   /** Set by request-id middleware on the parent app. Absent in isolated route tests. */
   requestId?: string;
 };

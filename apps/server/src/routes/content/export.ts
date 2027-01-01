@@ -12,14 +12,20 @@
  * Rate limit: 5 req/15min (exports can be heavy)
  */
 
+import { type DeploymentMode, getExplicitDeploymentMode } from '@revealui/core/deployment-mode';
 import * as mediaQueries from '@revealui/db/queries/media';
+import * as pageQueries from '@revealui/db/queries/pages';
 import * as postQueries from '@revealui/db/queries/posts';
 import * as siteQueries from '@revealui/db/queries/sites';
 import * as userQueries from '@revealui/db/queries/users';
-import { pages } from '@revealui/db/schema';
 import { createRoute, OpenAPIHono, z } from '@revealui/openapi';
-import { and, eq, isNull } from 'drizzle-orm';
+import {
+  canAdministerAllContent,
+  isPlatformSuperAdmin,
+  type PlatformAuthUser,
+} from '@revealui/utils/validation';
 import { HTTPException } from 'hono/http-exception';
+import { isAdminRole } from '../../lib/access.js';
 import { hasApiRole } from '../../lib/api-roles.js';
 import { ErrorSchema } from '../_helpers/content-schemas.js';
 import type { ContentVariables } from './index.js';
@@ -93,6 +99,10 @@ function toCsv(rows: Record<string, unknown>[]): string {
 interface FetchOptions {
   status?: string;
   limit: number;
+  userId: string;
+  actor: PlatformAuthUser;
+  mode: DeploymentMode | null;
+  isOperator: boolean;
 }
 
 async function fetchCollection(
@@ -100,22 +110,26 @@ async function fetchCollection(
   collection: CollectionName,
   options: FetchOptions,
 ): Promise<Record<string, unknown>[]> {
-  const { status, limit } = options;
+  const { status, limit, userId, actor, mode, isOperator } = options;
 
   switch (collection) {
     case 'posts': {
-      const rows = await postQueries.getAllPosts(db, { status, limit, offset: 0 });
+      const rows = await postQueries.getAllPosts(db, {
+        status,
+        authorId: isOperator ? undefined : userId,
+        limit,
+        offset: 0,
+      });
       return rows as unknown as Record<string, unknown>[];
     }
     case 'pages': {
-      // Pages are scoped per-site in normal queries; export fetches across all sites
-      const conditions = [isNull(pages.deletedAt), ...(status ? [eq(pages.status, status)] : [])];
-      const result = await db
-        .select()
-        .from(pages)
-        .where(and(...conditions))
-        .limit(limit);
-      return result as unknown as Record<string, unknown>[];
+      const rows = await pageQueries.getPages(db, {
+        status,
+        limit,
+        offset: 0,
+        access: { actor, mode },
+      });
+      return rows as unknown as Record<string, unknown>[];
     }
     case 'users': {
       const rows = await userQueries.getAllUsers(db, { status, limit, offset: 0 });
@@ -129,11 +143,20 @@ async function fetchCollection(
       });
     }
     case 'sites': {
-      const rows = await siteQueries.getAllSites(db, { status, limit, offset: 0 });
+      const rows = await siteQueries.getAllSites(db, {
+        status,
+        limit,
+        offset: 0,
+        access: { actor, mode },
+      });
       return rows as unknown as Record<string, unknown>[];
     }
     case 'media': {
-      const rows = await mediaQueries.getAllMedia(db, { limit, offset: 0 });
+      const rows = await mediaQueries.getAllMedia(db, {
+        uploadedBy: isOperator ? undefined : userId,
+        limit,
+        offset: 0,
+      });
       return rows as unknown as Record<string, unknown>[];
     }
   }
@@ -199,7 +222,17 @@ app.openapi(
   async (c) => {
     const user = c.get('user');
     if (!user) throw new HTTPException(401, { message: 'Authentication required' });
-    if (!hasApiRole(user, 'admin')) {
+
+    const db = c.get('db');
+    const mode = getExplicitDeploymentMode();
+    const canonicalActor = await siteQueries.getSiteContentActor(db, user.id);
+    const isOperator =
+      mode === 'forge'
+        ? isPlatformSuperAdmin(canonicalActor) ||
+          canAdministerAllContent(canonicalActor ?? user, mode)
+        : isPlatformSuperAdmin(canonicalActor);
+
+    if (!(isOperator || hasApiRole(user, 'admin') || isAdminRole(user.role))) {
       throw new HTTPException(403, { message: 'Admin access required' });
     }
 
@@ -217,10 +250,19 @@ app.openapi(
       );
     }
 
-    const db = c.get('db');
+    if (collection === 'users' && !isOperator) {
+      throw new HTTPException(403, {
+        message: 'Platform operator access required to export users',
+      });
+    }
+
     const rows = await fetchCollection(db, collection as CollectionName, {
       status,
       limit: MAX_EXPORT_ROWS,
+      userId: user.id,
+      actor: canonicalActor ?? user,
+      mode,
+      isOperator,
     });
 
     // Serialize Date objects to ISO strings for consistent output

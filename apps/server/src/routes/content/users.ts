@@ -13,13 +13,14 @@
  */
 
 import { UserRoleSchema } from '@revealui/contracts';
+import { getExplicitDeploymentMode } from '@revealui/core/deployment-mode';
 import { logger } from '@revealui/core/observability/logger';
 import { audit, getClientIp } from '@revealui/core/security';
 import type { Database } from '@revealui/db/client';
 import { getSiteContentActor } from '@revealui/db/queries/sites';
 import * as userQueries from '@revealui/db/queries/users';
 import { createRoute, OpenAPIHono, z } from '@revealui/openapi';
-import { isPlatformSuperAdmin } from '@revealui/utils/validation';
+import { canAdministerAllContent, isPlatformSuperAdmin } from '@revealui/utils/validation';
 import { HTTPException } from 'hono/http-exception';
 import { isAdminRole } from '../../lib/access.js';
 import { ErrorSchema, IdParam } from '../_helpers/content-schemas.js';
@@ -114,6 +115,32 @@ function serializeUser(
 }
 
 // =============================================================================
+// Authority Helpers
+// =============================================================================
+
+async function resolveUserManagementAuthority(
+  db: Database,
+  sessionUser: NonNullable<ContentVariables['user']>,
+) {
+  const mode = getExplicitDeploymentMode();
+  const canonicalActor = await getSiteContentActor(db, sessionUser.id);
+  const isOperator =
+    mode === 'forge'
+      ? isPlatformSuperAdmin(canonicalActor) ||
+        canAdministerAllContent(canonicalActor ?? sessionUser, mode)
+      : isPlatformSuperAdmin(canonicalActor);
+  return { mode, canonicalActor, isOperator };
+}
+
+function isProtectedAccountRow(user: {
+  role?: string | null;
+  emailVerified?: boolean | null;
+  _json?: unknown;
+}): boolean {
+  return user.role === 'owner' || user.role === 'super-admin' || isPlatformSuperAdmin(user);
+}
+
+// =============================================================================
 // Routes
 // =============================================================================
 
@@ -135,17 +162,20 @@ app.openapi(
   async (c) => {
     const user = c.get('user');
     if (!user) throw new HTTPException(401, { message: 'Authentication required' });
-    if (!isAdminRole(user.role)) {
+
+    const db = c.get('db');
+    const { isOperator } = await resolveUserManagementAuthority(db, user);
+    if (!(isOperator || isAdminRole(user.role))) {
       throw new HTTPException(403, { message: 'Admin access required' });
     }
 
-    const db = c.get('db');
     const { page, limit, status, role, search } = c.req.valid('query');
     const offset = (page - 1) * limit;
+    const scope = isOperator ? {} : { managedByUserId: user.id };
 
     const [docs, totalDocs] = await Promise.all([
-      userQueries.getAllUsers(db, { status, role, search, limit, offset }),
-      userQueries.countUsers(db, { status, role, search }),
+      userQueries.getAllUsers(db, { ...scope, status, role, search, limit, offset }),
+      userQueries.countUsers(db, { ...scope, status, role, search }),
     ]);
 
     const totalPages = Math.ceil(totalDocs / limit);
@@ -197,14 +227,19 @@ app.openapi(
     const { id } = c.req.valid('param');
 
     const db = c.get('db');
-    // Canonical verified platform operators may validate fulfillment buyers,
-    // including an operator whose account-wide role is viewer.
-    if (
-      !isAdminRole(sessionUser.role) &&
-      sessionUser.id !== id &&
-      !isPlatformSuperAdmin(await getSiteContentActor(db, sessionUser.id))
-    ) {
-      throw new HTTPException(403, { message: 'Forbidden' });
+    if (sessionUser.id !== id) {
+      // Canonical verified platform operators may read any user,
+      // including an operator whose account-wide role is viewer.
+      const { isOperator } = await resolveUserManagementAuthority(db, sessionUser);
+      if (!isOperator) {
+        if (!isAdminRole(sessionUser.role)) {
+          throw new HTTPException(403, { message: 'Forbidden' });
+        }
+        const inManagedAccounts = await userQueries.isUserInManagedAccounts(db, sessionUser.id, id);
+        if (!inManagedAccounts) {
+          throw new HTTPException(403, { message: 'Forbidden' });
+        }
+      }
     }
 
     const user = await userQueries.getUserById(db, id);
@@ -256,16 +291,32 @@ app.openapi(
     if (!sessionUser) throw new HTTPException(401, { message: 'Authentication required' });
 
     const { id } = c.req.valid('param');
-    const isAdmin = isAdminRole(sessionUser.role);
+    const isSelf = sessionUser.id === id;
+    const db = c.get('db');
+    const { isOperator } = await resolveUserManagementAuthority(db, sessionUser);
+    const isAdmin = isOperator || isAdminRole(sessionUser.role);
 
-    // Non-admins can only update their own profile
-    if (!isAdmin && sessionUser.id !== id) {
-      throw new HTTPException(403, { message: 'Forbidden' });
+    if (!isSelf) {
+      if (!isAdmin) {
+        throw new HTTPException(403, { message: 'Forbidden' });
+      }
+      if (!isOperator) {
+        const inManagedAccounts = await userQueries.isUserInManagedAccounts(db, sessionUser.id, id);
+        if (!inManagedAccounts) {
+          throw new HTTPException(403, { message: 'Forbidden' });
+        }
+      }
     }
 
-    const db = c.get('db');
     const existing = await userQueries.getUserById(db, id);
     if (!existing) throw new HTTPException(404, { message: 'User not found' });
+
+    // Only platform operators may modify owner or operator rows.
+    if (!isOperator && isProtectedAccountRow(existing)) {
+      throw new HTTPException(403, {
+        message: 'Only platform operators can modify owner or operator accounts',
+      });
+    }
 
     const body = c.req.valid('json');
 
@@ -273,6 +324,31 @@ app.openapi(
     if (!isAdmin && (body.role !== undefined || body.status !== undefined)) {
       throw new HTTPException(403, { message: 'Only admins can change role or status' });
     }
+
+    // Non-operators cannot grant owner, admin, or super-admin roles
+    if (
+      !isOperator &&
+      body.role !== undefined &&
+      isAdminRole(body.role) &&
+      (!isSelf || body.role !== existing.role)
+    ) {
+      throw new HTTPException(403, {
+        message: 'Only platform operators can grant owner or admin roles',
+      });
+    }
+
+    const normalizedNextEmail = body.email?.trim();
+    const emailChanged =
+      normalizedNextEmail !== undefined &&
+      normalizedNextEmail.toLowerCase() !== (existing.email ?? '').trim().toLowerCase();
+
+    // Non-operators cannot change another user's email
+    if (emailChanged && !isSelf && !isOperator) {
+      throw new HTTPException(403, {
+        message: 'Only platform operators can change another user email',
+      });
+    }
+
     if (body.status === 'deleted')
       await userQueries.assertUserDomainCleanupComplete(db, id).catch((error: unknown) => {
         if (
@@ -298,14 +374,29 @@ app.openapi(
     }
 
     // Strip any sensitive fields that might sneak through
-    const sanitized = Object.fromEntries(
-      Object.entries(body).filter(([key]) => !SENSITIVE_FIELDS.has(key)),
+    const sanitized: Record<string, unknown> = Object.fromEntries(
+      Object.entries(body).filter(
+        ([key]) => !SENSITIVE_FIELDS.has(key) && (emailChanged || key !== 'email'),
+      ),
     );
+    if (emailChanged) {
+      sanitized.email = normalizedNextEmail;
+      sanitized.emailVerified = false;
+      sanitized.emailVerificationToken = null;
+      sanitized.emailVerificationTokenExpiresAt = null;
+    }
+
+    const rawSessionId = c.get('session')?.id;
+    const exceptSessionId =
+      isSelf && rawSessionId && rawSessionId !== 'device-token' ? rawSessionId : undefined;
 
     const nextRole = typeof sanitized.role === 'string' ? sanitized.role : undefined;
     if (nextRole === undefined || nextRole === existing.role) {
       const updated = await userQueries.updateUser(db, id, sanitized).catch(rethrowDomainCleanup);
       if (!updated) throw new HTTPException(404, { message: 'User not found' });
+      if (emailChanged) {
+        await userQueries.revokeUserSessions(db, id, { exceptSessionId });
+      }
       return c.json({ success: true as const, data: serializeUser(updated) }, 200);
     }
 
@@ -351,6 +442,9 @@ app.openapi(
         }
         const row = await userQueries.updateUser(tx, id, sanitized).catch(rethrowDomainCleanup);
         if (!row) throw new HTTPException(404, { message: 'User not found' });
+        if (emailChanged) {
+          await userQueries.revokeUserSessions(tx, id, { exceptSessionId });
+        }
         return row;
       });
       return c.json({ success: true as const, data: serializeUser(updated) }, 200);
@@ -391,6 +485,10 @@ app.openapi(
       throw auditWriteHttpError(err);
     }
 
+    if (emailChanged) {
+      await userQueries.revokeUserSessions(db, id, { exceptSessionId });
+    }
+
     return c.json({ success: true as const, data: serializeUser(updated) }, 200);
   },
 );
@@ -429,7 +527,10 @@ app.openapi(
   async (c) => {
     const sessionUser = c.get('user');
     if (!sessionUser) throw new HTTPException(401, { message: 'Authentication required' });
-    if (!isAdminRole(sessionUser.role)) {
+
+    const db = c.get('db');
+    const { isOperator } = await resolveUserManagementAuthority(db, sessionUser);
+    if (!(isOperator || isAdminRole(sessionUser.role))) {
       throw new HTTPException(403, { message: 'Admin access required' });
     }
 
@@ -440,9 +541,21 @@ app.openapi(
       throw new HTTPException(400, { message: 'Cannot delete your own account' });
     }
 
-    const db = c.get('db');
+    if (!isOperator) {
+      const inManagedAccounts = await userQueries.isUserInManagedAccounts(db, sessionUser.id, id);
+      if (!inManagedAccounts) {
+        throw new HTTPException(403, { message: 'Forbidden' });
+      }
+    }
+
     const existing = await userQueries.getUserById(db, id);
     if (!existing) throw new HTTPException(404, { message: 'User not found' });
+
+    if (!isOperator && isProtectedAccountRow(existing)) {
+      throw new HTTPException(403, {
+        message: 'Only platform operators can delete owner or operator accounts',
+      });
+    }
 
     await userQueries.deleteUser(db, id).catch((error: unknown) => {
       if (
