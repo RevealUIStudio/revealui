@@ -400,6 +400,13 @@
       "when": 1798500000000,
       "tag": "0056_unlimited_team_seats",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1798835944195,
+      "tag": "0057_x402_settlements",
+      "breakpoints": true
     }
   ]
 }
