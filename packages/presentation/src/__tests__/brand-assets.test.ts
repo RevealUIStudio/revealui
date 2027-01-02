@@ -206,22 +206,21 @@ describe('Circuit-R brand family', () => {
     expect(existsSync(path.join(brandDir, 'icon-96.png'))).toBe(true);
   });
 
-  it('keeps wordmarks on this R with outlined RevealUI type', () => {
+  it('keeps README wordmarks on the Dec 5 Circuit-R with outlined RevealUI type', () => {
     const light = readBrand('wordmark-light.svg');
     const dark = readBrand('wordmark-dark.svg');
+    const dec5 = 'M745.2 868.6a3 3 0 0 0-2.1-.1';
     for (const wordmark of [light, dark]) {
-      expect(wordmark.includes(STEM)).toBe(true);
-      expect(wordmark.includes(BOWL)).toBe(true);
-      expect(wordmark.includes(LEG)).toBe(true);
+      expect(wordmark.includes(dec5)).toBe(true);
+      expect(wordmark.includes(STEM)).toBe(false);
+      expect(wordmark.includes(BOWL)).toBe(false);
+      expect(wordmark.includes(LEG)).toBe(false);
       expect(wordmark.includes(FACETED_A)).toBe(false);
       expect(wordmark.includes('<text')).toBe(false);
+      expect(wordmark.includes('#EEB300')).toBe(true);
     }
-    expect(light.includes(NAVY_STEM)).toBe(true);
-    expect(light.includes(NAVY_BOWL)).toBe(true);
-    expect(light.includes(NAVY_LEG)).toBe(true);
-    expect(dark.includes(NAVY_STEM)).toBe(true);
-    expect(dark.includes(NAVY_BOWL)).toBe(true);
-    expect(dark.includes(NAVY_LEG)).toBe(true);
+    expect(light.includes('#012149')).toBe(true);
+    expect(dark.includes('#F8FAFD')).toBe(true);
     expect(dark.includes(INVERT_STEM)).toBe(false);
     expect(dark.includes(INVERT_TRACE)).toBe(false);
   });

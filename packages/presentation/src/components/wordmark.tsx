@@ -1,6 +1,5 @@
 import type React from 'react';
 import { cn } from '../utils/cn.js';
-import { RevealUIMark } from './brand-mark.js';
 
 const PRODUCT_WORDMARK = 'RevealUI';
 
@@ -10,61 +9,41 @@ export interface RevealUIWordmarkProps {
   /** Accepted for existing call sites. Does not swap in a second letterform. */
   reveal?: boolean;
   /**
-   * Visible wordmark. Defaults to "RevealUI".
-   * The Studio site (separate repo) passes "RevealUI Studio" so its header
-   * is not the same lockup as the product. The Circuit-R mark stays the
-   * transparent kit master: no tile and no plate behind it.
+   * Visible wordmark. Defaults to RevealUI.
+   * Pass RevealUI Studio only where the Studio name is required outside top navigation.
+   * Top navigation must not write RevealUI Studio beside the Circuit-R.
    */
   label?: string;
 }
 
 /**
- * The RevealUI wordmark: the Circuit-R monogram plus "RevealUI" set in the
- * brand display face.
- *
- * The "RevealUI" text is real HTML, not SVG `<text>`: SVG text does not
- * inherit page fonts in `<img>`/favicon contexts (it falls back to an
- * arbitrary system font), so this is the reliable way to get the display
- * face applied. "Reveal" tracks `--rvui-brand-text` and "UI" tracks
- * `--rvui-warning-text` (the AA text step in the amber family). The accent
- * fill is about 1.93:1 on the light header and fails axe. Both tokens flip
- * with the light and dark ladders in `@revealui/tokens`. No theme prop
- * needed. The
- * monogram is `RevealUIMark`, which renders the kit master asset and shows
- * the variant that matches the theme. See `src/assets/brand/` for the source of truth.
+ * Outlined wordmark. The Dec 5 Circuit-R is the R of RevealUI.
+ * Letters are Inter 700 outlines, matching the approved v19A end card.
+ * Dark asset: Reveal in #F8FAFD, UI in #EEB300.
+ * Light asset: Reveal in #012149, UI in #EEB300.
+ * Do not place a separate Circuit-R beside this image.
+ * Host apps must copy the wordmark SVGs to /brand/ before this component can load them.
  */
-function WordmarkLabel({ label }: { label: string }): React.JSX.Element {
-  const brandText = 'var(--rvui-brand-text, #003d94)';
-  const usesProductName = label === PRODUCT_WORDMARK || label.startsWith(`${PRODUCT_WORDMARK} `);
-  if (!usesProductName) {
-    return <span style={{ color: brandText }}>{label}</span>;
-  }
-  const suffix = label.slice(PRODUCT_WORDMARK.length);
-  return (
-    <>
-      <span style={{ color: brandText }}>Reveal</span>
-      <span style={{ color: 'var(--rvui-warning-text, #6b4a00)' }}>UI</span>
-      {suffix.length > 0 ? <span style={{ color: brandText }}>{suffix}</span> : null}
-    </>
-  );
-}
-
 export function RevealUIWordmark({
   className,
-  reveal = true,
+  reveal: _reveal = true,
   label = PRODUCT_WORDMARK,
 }: RevealUIWordmarkProps): React.JSX.Element {
+  const studio = label === 'RevealUI Studio' || label.startsWith('RevealUI Studio');
+  const stem = studio ? 'revealui-studio-wordmark' : 'revealui-wordmark';
   return (
-    <span className={cn('inline-flex items-center gap-[0.2em] text-2xl', className)}>
-      <RevealUIMark reveal={reveal} className="h-[1em] w-auto shrink-0" />
-      <span
-        className="font-extrabold tracking-tight"
-        style={{
-          fontFamily: 'var(--rvui-font-display, "Inter Tight", "Inter", system-ui, sans-serif)',
-        }}
-      >
-        <WordmarkLabel label={label} />
-      </span>
+    <span className={cn('inline-flex items-center text-2xl', className)}>
+      <img
+        src={'/brand/' + stem + '-light.svg'}
+        alt=""
+        data-circuit-r="light" className="block h-[1.15em] w-auto max-w-none"
+      />
+      <img
+        src={'/brand/' + stem + '-dark.svg'}
+        alt=""
+        data-circuit-r="dark" className="block h-[1.15em] w-auto max-w-none"
+      />
+      <span className="sr-only">{studio ? 'RevealUI Studio' : 'RevealUI'}</span>
     </span>
   );
 }

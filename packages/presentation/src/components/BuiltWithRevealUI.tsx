@@ -51,8 +51,11 @@ export function BuiltWithRevealUI({
         className,
       )}
     >
-      <RevealUIMark className="size-3.5" reveal={false} />
-      {variant === 'full' && <span>Built with RevealUI</span>}
+      {variant === 'logo' ? (
+        <RevealUIMark className="size-3.5" reveal={false} />
+      ) : (
+        <span>Built with RevealUI</span>
+      )}
     </a>
   );
 }

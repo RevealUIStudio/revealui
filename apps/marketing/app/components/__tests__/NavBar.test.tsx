@@ -119,21 +119,21 @@ describe('NavBar (marketing)', () => {
     expect(home).toHaveAttribute('aria-current', 'page');
   });
 
-  it('shows the Circuit-R mark plus the RevealUI wordmark', () => {
+  it('shows the single Dec 5 Circuit-R wordmark', () => {
     renderNavBar();
     const nav = screen.getByRole('navigation', { name: 'Primary' });
     expect(nav).toHaveTextContent('RevealUI');
     expect(nav).not.toHaveTextContent('RevealUI Studio');
     const home = screen.getByRole('link', { name: 'RevealUI home' });
     expect(home).toBeInTheDocument();
-    expect(home).toHaveTextContent('Reveal');
-    expect(home).toHaveTextContent('UI');
+    expect(home.querySelector('img[src="/brand/revealui-wordmark-light.svg"]')).toBeTruthy();
+    expect(home.querySelector('img[src="/revealui-logo.svg"]')).toBeNull();
   });
 
   it('renders the circuit master, not the faceted or tiled mark', () => {
     const { container } = renderNavBar();
     const home = screen.getByRole('link', { name: 'RevealUI home' });
-    expect(home.querySelector('img[src="/revealui-logo.svg"]')).toBeTruthy();
+    expect(home.querySelector('img[src="/brand/revealui-wordmark-light.svg"]')).toBeTruthy();
     expect(container.querySelector('img[src="/icon-mark.svg"]')).toBeNull();
     expect(container.querySelector('img[src="/favicon.svg"]')).toBeNull();
     expect(container.querySelector('img[src="/revealui-mark.svg"]')).toBeNull();
@@ -142,38 +142,17 @@ describe('NavBar (marketing)', () => {
     expect(container.innerHTML.includes('M34 11')).toBe(false);
   });
 
-  it('keeps the transparent circuit master beside the wordmark in an h-16 row', () => {
+  it('keeps the outlined wordmark in an h-16 row', () => {
     const { container } = renderNavBar();
     const home = screen.getByRole('link', { name: 'RevealUI home' });
-    const light = home.querySelector('img[src="/revealui-logo.svg"]');
-    const dark = home.querySelector('img[src="/revealui-logo-dark.svg"]');
+    const light = home.querySelector('img[src="/brand/revealui-wordmark-light.svg"]');
+    const dark = home.querySelector('img[src="/brand/revealui-wordmark-dark.svg"]');
     expect(light).toBeTruthy();
     expect(dark).toBeTruthy();
-    // The NavBar wordmark uses text-xl (20px). The square wrapper sets the size,
-    // and both theme images fill that wrapper.
-    const wrapper = light?.parentElement;
-    expect(wrapper?.tagName).toBe('SPAN');
-    expect(dark?.parentElement).toBe(wrapper);
-    expect(wrapper).toHaveClass(
-      'relative',
-      'inline-grid',
-      'aspect-square',
-      'h-[1em]',
-      'w-auto',
-      'shrink-0',
-    );
-    expect(wrapper?.parentElement).toHaveClass('text-xl');
+    expect(light?.parentElement).toBe(dark?.parentElement);
+    expect(light?.parentElement).toHaveClass('text-xl');
     for (const image of [light, dark]) {
-      expect(image).toHaveClass(
-        'absolute',
-        'inset-0',
-        'block',
-        'h-full',
-        'w-full',
-        'max-w-none',
-        'object-contain',
-      );
-      expect(image).not.toHaveClass('w-auto');
+      expect(image).toHaveClass('block', 'h-[1.15em]', 'w-auto', 'max-w-none');
     }
     expect(home.querySelector('[data-circuit-r-chrome]')).toBeNull();
     const nav = screen.getByRole('navigation', { name: 'Primary' });
