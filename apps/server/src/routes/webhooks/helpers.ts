@@ -43,6 +43,7 @@ import {
   coerceHostedTier,
   type HostedTier,
 } from '../../lib/hosted-entitlement.js';
+import { sanitizeErrorTrace } from '../../lib/sanitize-error-trace.js';
 import { assertSeatAvailable } from '../../lib/seat-count-guard.js';
 import { getServices, type ProtectedStripe } from '../../lib/services-loader.js';
 import { getHostedLimitsForTier } from '../../lib/tier-limits.js';
@@ -720,11 +721,12 @@ export async function syncHostedSubscriptionState(
           customerId: params.customerId,
           stripeObjectId: params.subscriptionId ?? null,
           objectType: 'subscription',
-          errorTrace:
+          errorTrace: sanitizeErrorTrace(
             `Entitlement tier unresolvable for account ${accountId} ` +
-            `(customer ${params.customerId}, status ${params.status}): no tier on the webhook, ` +
-            'entitlement, or subscription. Entitlement write skipped to avoid a silent downgrade ' +
-            'to free. Remedy: fix the Stripe product/price tier metadata and resend the event.',
+              `(status ${params.status}): no tier on the webhook, ` +
+              'entitlement, or subscription. Entitlement write skipped to avoid a silent downgrade ' +
+              'to free. Remedy: fix the Stripe product/price tier metadata and resend the event.',
+          ),
         })
         .onConflictDoNothing();
     } catch (insertErr) {

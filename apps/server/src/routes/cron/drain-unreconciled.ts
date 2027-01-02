@@ -37,6 +37,7 @@ import { and, asc, eq, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { sendCronFailureAlert } from '../../lib/cron-alerts.js';
 import { revealuiCronSecretMatches } from '../../lib/cron-auth.js';
+import { sanitizeErrorTrace } from '../../lib/sanitize-error-trace.js';
 import { getServices } from '../../lib/services-loader.js';
 import { isSyntheticEventId } from '../../lib/synthetic-events.js';
 import { replayStripeEvent } from '../../lib/webhook-replay.js';
@@ -47,26 +48,6 @@ const app = new Hono();
 const DEFAULT_BATCH_SIZE = 10;
 const DEFAULT_DURATION_BUDGET_MS = 20_000;
 const CRITICAL_AGE_MS = 24 * 60 * 60 * 1000;
-
-type Outcome =
-  | 'replayed'
-  | 'duplicate'
-  | 'event-missing'
-  | 'stripe-error'
-  | 'handler-error'
-  | 'timeout'
-  /** A cron-authored alert marker, not a Stripe event. Left unresolved on purpose. */
-  | 'skipped-synthetic';
-
-interface Result {
-  eventId: string;
-  eventType: string;
-  outcome: Outcome;
-  status?: number;
-  detail?: string;
-  ageMs: number;
-  critical: boolean;
-}
 
 app.post('/drain-unreconciled', async (c) => {
   const provided = c.req.header('X-Cron-Secret') || c.req.header('x-cron-secret');
@@ -115,11 +96,10 @@ app.post('/drain-unreconciled', async (c) => {
     .limit(batchSize);
 
   if (rows.length === 0) {
-    return c.json({ scanned: 0, replayed: 0, remaining: 0, results: [] }, 200);
+    return c.json({ scanned: 0, replayed: 0, critical: 0, remaining: 0 }, 200);
   }
 
   const startedAt = Date.now();
-  const results: Result[] = [];
   let replayed = 0;
   let criticalCount = 0;
 
@@ -136,24 +116,10 @@ app.post('/drain-unreconciled', async (c) => {
     // unresolved until the raising cron heals the underlying drift (and resolves
     // its own row) or an operator does. See lib/synthetic-events.ts.
     if (isSyntheticEventId(row.eventId)) {
-      results.push({
-        eventId: row.eventId,
-        eventType: row.eventType,
-        outcome: 'skipped-synthetic',
-        ageMs,
-        critical,
-      });
       continue;
     }
 
     if (Date.now() - startedAt >= durationBudgetMs) {
-      results.push({
-        eventId: row.eventId,
-        eventType: row.eventType,
-        outcome: 'timeout',
-        ageMs,
-        critical,
-      });
       continue;
     }
 
@@ -179,14 +145,6 @@ app.post('/drain-unreconciled', async (c) => {
           ),
         );
       replayed += 1;
-      results.push({
-        eventId: row.eventId,
-        eventType: row.eventType,
-        outcome: outcome.duplicate ? 'duplicate' : 'replayed',
-        status: outcome.status,
-        ageMs,
-        critical,
-      });
       continue;
     }
 
@@ -204,22 +162,15 @@ app.post('/drain-unreconciled', async (c) => {
             isNull(unreconciledWebhooks.resolvedAt),
           ),
         );
-      results.push({
-        eventId: row.eventId,
-        eventType: row.eventType,
-        outcome: 'event-missing',
-        detail: outcome.detail,
-        ageMs,
-        critical,
-      });
       continue;
     }
 
     // stripe-error or handler-error: leave unresolved, log, move on.
-    const detail =
+    const rawDetail =
       outcome.kind === 'handler-error'
         ? `handler returned ${outcome.status}: ${JSON.stringify(outcome.body)}`
         : outcome.detail;
+    const detail = rawDetail ? sanitizeErrorTrace(rawDetail) : undefined;
 
     if (critical) {
       logger.error(
@@ -245,16 +196,6 @@ app.post('/drain-unreconciled', async (c) => {
         detail,
       });
     }
-
-    results.push({
-      eventId: row.eventId,
-      eventType: row.eventType,
-      outcome: outcome.kind === 'handler-error' ? 'handler-error' : 'stripe-error',
-      ...(outcome.kind === 'handler-error' ? { status: outcome.status } : {}),
-      detail,
-      ageMs,
-      critical,
-    });
   }
 
   return c.json(
@@ -264,7 +205,6 @@ app.post('/drain-unreconciled', async (c) => {
       critical: criticalCount,
       remaining: rows.length === batchSize ? 'possibly-more' : 0,
       durationMs: Date.now() - startedAt,
-      results,
     },
     200,
   );

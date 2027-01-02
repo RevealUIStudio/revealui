@@ -39,6 +39,7 @@ import { Hono } from 'hono';
 import type Stripe from 'stripe';
 import { sendCronFailureAlert } from '../../lib/cron-alerts.js';
 import { revealuiCronSecretMatches } from '../../lib/cron-auth.js';
+import { sanitizeErrorTrace } from '../../lib/sanitize-error-trace.js';
 import { getServices } from '../../lib/services-loader.js';
 
 const app = new Hono();
@@ -49,17 +50,6 @@ const DEFAULT_LOOKBACK_DAYS = 60;
 const UNSYNCED_EVENT_TYPE = 'subscription.unsynced';
 
 const LIVE_STATUSES = new Set(['trialing', 'active', 'past_due', 'incomplete']);
-
-interface SubscriptionScanResult {
-  subscriptionId: string;
-  status: string;
-  outcome:
-    | 'skipped-not-live'
-    | 'skipped-no-customer'
-    | 'matched'
-    | 'orphan-already-tracked'
-    | 'orphan-newly-alerted';
-}
 
 app.post('/reconcile-stripe-subscriptions', async (c) => {
   // ── auth gate (mirrors reconcile-customers) ───────────────────────────
@@ -114,12 +104,11 @@ app.post('/reconcile-stripe-subscriptions', async (c) => {
       err instanceof Error ? err : undefined,
       { detail },
     );
-    return c.json({ error: 'stripe-error', detail }, 502);
+    return c.json({ error: 'stripe-error', detail: sanitizeErrorTrace(detail) }, 502);
   }
 
   const subscriptions = page.data;
   const startedAt = Date.now();
-  const results: SubscriptionScanResult[] = [];
   let liveCount = 0;
   let orphanedCount = 0;
   let alertedCount = 0;
@@ -127,7 +116,6 @@ app.post('/reconcile-stripe-subscriptions', async (c) => {
   for (const sub of subscriptions) {
     // ── LIVE check ────────────────────────────────────────────────────
     if (!LIVE_STATUSES.has(sub.status)) {
-      results.push({ subscriptionId: sub.id, status: sub.status, outcome: 'skipped-not-live' });
       continue;
     }
     liveCount += 1;
@@ -143,7 +131,6 @@ app.post('/reconcile-stripe-subscriptions', async (c) => {
         subscriptionId: sub.id,
         status: sub.status,
       });
-      results.push({ subscriptionId: sub.id, status: sub.status, outcome: 'skipped-no-customer' });
       continue;
     }
 
@@ -155,7 +142,6 @@ app.post('/reconcile-stripe-subscriptions', async (c) => {
       .limit(1);
 
     if (localMatches.length > 0) {
-      results.push({ subscriptionId: sub.id, status: sub.status, outcome: 'matched' });
       continue;
     }
 
@@ -169,20 +155,12 @@ app.post('/reconcile-stripe-subscriptions', async (c) => {
       .limit(1);
 
     if (existingAlert.length > 0) {
-      results.push({
-        subscriptionId: sub.id,
-        status: sub.status,
-        outcome: 'orphan-already-tracked',
-      });
       continue;
     }
 
-    // ── write a fresh alert row ────────────────────────────────────────
-    const errorTrace = [
-      `Unsynced Stripe subscription ${sub.id} (status: ${sub.status}, customer: ${customerId}) has no account_subscriptions row.`,
-      'Hosted entitlement state was never created — likely a failed checkout.session.completed webhook during an outage.',
-      'Remedy: resend the checkout.session.completed event from the Stripe dashboard.',
-    ].join(' ');
+    // Write a fresh alert row with a fixed error code (no Stripe IDs in error_trace).
+    const errorTrace =
+      'ERR_UNSYNCED_STRIPE_SUBSCRIPTION: manual reconciliation required via Stripe Dashboard';
 
     try {
       await db.insert(unreconciledWebhooks).values({
@@ -195,39 +173,29 @@ app.post('/reconcile-stripe-subscriptions', async (c) => {
       });
       alertedCount += 1;
       logger.error(
-        `[reconcile-stripe-subscriptions] CRITICAL: unsynced Stripe subscription ${sub.id}`,
+        '[reconcile-stripe-subscriptions] CRITICAL: unsynced Stripe subscription detected',
         undefined,
         {
-          subscriptionId: sub.id,
-          customerId,
           status: sub.status,
         },
       );
       void sendCronFailureAlert({
         jobName: 'reconcile-stripe-subscriptions',
-        error: new Error(`CRITICAL: unsynced Stripe subscription ${sub.id}`),
+        error: new Error('CRITICAL: unsynced Stripe subscription detected'),
         severity: 'error',
         metadata: {
-          subscriptionId: sub.id,
-          customerId,
           status: sub.status,
         },
       });
-      results.push({ subscriptionId: sub.id, status: sub.status, outcome: 'orphan-newly-alerted' });
     } catch (err) {
       // Insert can fail under multi-region race (two ticks both see the
       // orphan, both try to insert; the second hit is a primary-key conflict
       // because both ticks hash the same syntheticEventId). Treat as
       // already-tracked rather than re-throwing — the row is the goal.
       logger.warn(
-        `[reconcile-stripe-subscriptions] insert into unreconciledWebhooks raced for ${sub.id} — treating as already-tracked`,
-        { detail: err instanceof Error ? err.message : String(err) },
+        '[reconcile-stripe-subscriptions] insert into unreconciledWebhooks raced; treating as already-tracked',
+        { detail: sanitizeErrorTrace(err instanceof Error ? err.message : String(err)) },
       );
-      results.push({
-        subscriptionId: sub.id,
-        status: sub.status,
-        outcome: 'orphan-already-tracked',
-      });
     }
   }
 
@@ -252,7 +220,6 @@ app.post('/reconcile-stripe-subscriptions', async (c) => {
       alerted: alertedCount,
       hasMore: page.has_more,
       durationMs: Date.now() - startedAt,
-      results,
     },
     200,
   );

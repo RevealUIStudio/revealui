@@ -68,6 +68,7 @@ import { Hono } from 'hono';
 import type Stripe from 'stripe';
 import { sendCronFailureAlert } from '../../lib/cron-alerts.js';
 import { revealuiCronSecretMatches } from '../../lib/cron-auth.js';
+import { sanitizeErrorTrace } from '../../lib/sanitize-error-trace.js';
 import { getServices } from '../../lib/services-loader.js';
 
 const app = new Hono();
@@ -88,17 +89,6 @@ const DRY_RUN_METADATA_KEY = 'dry_run';
  * a falsy or unknown stamp such as `False`, `0`, `no` or `off` still alerts.
  */
 const DRY_RUN_TRUE_VALUES: ReadonlySet<string> = new Set(['true', '1', 'yes', 'dry_run']);
-
-interface CustomerScanResult {
-  customerId: string;
-  email: string | null;
-  outcome:
-    | 'matched'
-    | 'orphan-already-tracked'
-    | 'orphan-newly-alerted'
-    | 'skipped-studio-consultation'
-    | 'skipped-dry-run';
-}
 
 function isStudioConsultationInvoiceCustomer(
   metadata: Stripe.Metadata | null | undefined,
@@ -170,7 +160,7 @@ app.post('/reconcile-customers', async (c) => {
       err instanceof Error ? err : undefined,
       { detail },
     );
-    return c.json({ error: 'stripe-error', detail }, 502);
+    return c.json({ error: 'stripe-error', detail: sanitizeErrorTrace(detail) }, 502);
   }
 
   const customers = page.data;
@@ -183,14 +173,12 @@ app.post('/reconcile-customers', async (c) => {
         alerted: 0,
         skippedDryRun: 0,
         hasMore: page.has_more,
-        results: [],
       },
       200,
     );
   }
 
   const startedAt = Date.now();
-  const results: CustomerScanResult[] = [];
   let orphanedCount = 0;
   let alertedCount = 0;
   let skippedDryRunCount = 0;
@@ -214,11 +202,6 @@ app.post('/reconcile-customers', async (c) => {
       .limit(1);
 
     if (userMatches.length > 0) {
-      results.push({
-        customerId: customer.id,
-        email: customer.email ?? null,
-        outcome: 'matched',
-      });
       continue;
     }
 
@@ -230,28 +213,14 @@ app.post('/reconcile-customers', async (c) => {
       .limit(1);
 
     if (subscriptionMatches.length > 0) {
-      results.push({
-        customerId: customer.id,
-        email: customer.email ?? null,
-        outcome: 'matched',
-      });
       continue;
     }
 
     // Studio Consultation invoices live outside the product tenant path.
     // A matched user or subscription above still wins.
     if (isStudioConsultationInvoiceCustomer(customer.metadata)) {
-      logger.info(
-        `[reconcile-customers] skipped Studio Consultation invoice customer ${customer.id}`,
-        {
-          customerId: customer.id,
-          reason: 'studio-consultation-metadata',
-        },
-      );
-      results.push({
-        customerId: customer.id,
-        email: customer.email ?? null,
-        outcome: 'skipped-studio-consultation',
+      logger.info('[reconcile-customers] skipped Studio Consultation invoice customer', {
+        reason: 'studio-consultation-metadata',
       });
       continue;
     }
@@ -260,14 +229,8 @@ app.post('/reconcile-customers', async (c) => {
     // existing customer.orphaned row untouched: this path only skips the insert.
     if (isDryRunCustomer(customer.metadata)) {
       skippedDryRunCount += 1;
-      logger.info(`[reconcile-customers] skipped dry-run customer ${customer.id}`, {
-        customerId: customer.id,
+      logger.info('[reconcile-customers] skipped dry-run customer', {
         reason: 'dry-run-metadata',
-      });
-      results.push({
-        customerId: customer.id,
-        email: customer.email ?? null,
-        outcome: 'skipped-dry-run',
       });
       continue;
     }
@@ -284,23 +247,12 @@ app.post('/reconcile-customers', async (c) => {
     if (existingAlert.length > 0) {
       // Already tracked — silent skip so we don't double-page on every
       // tick. The drainer / dashboard owns lifecycle from here.
-      results.push({
-        customerId: customer.id,
-        email: customer.email ?? null,
-        outcome: 'orphan-already-tracked',
-      });
       continue;
     }
 
-    // ── write a fresh alert row ────────────────────────────────────────
-    // Schema requires `error_trace` notNull — synthesize a description
-    // that captures everything an admin needs without re-querying Stripe.
-    const errorTrace = [
-      `Orphaned Stripe customer ${customer.id} has no local users row and no accountSubscriptions row.`,
-      `Stripe customer email: ${customer.email ?? '(unset)'}.`,
-      `Stripe customer created: ${new Date(customer.created * 1000).toISOString()}.`,
-      'Surface 10 Gap B / GAP-143 — manual reconciliation required.',
-    ].join(' ');
+    // Write a fresh alert row with a fixed error code (no email or customer ID in error_trace).
+    const errorTrace =
+      'ERR_ORPHANED_STRIPE_CUSTOMER: manual reconciliation required via Stripe Dashboard';
 
     try {
       await db.insert(unreconciledWebhooks).values({
@@ -312,29 +264,16 @@ app.post('/reconcile-customers', async (c) => {
         errorTrace,
       });
       alertedCount += 1;
-      logger.error(
-        `[reconcile-customers] CRITICAL: orphaned Stripe customer ${customer.id}`,
-        undefined,
-        {
-          customerId: customer.id,
-          email: customer.email ?? null,
-          createdUnix: customer.created,
-        },
-      );
+      logger.error('[reconcile-customers] CRITICAL: orphaned Stripe customer detected', undefined, {
+        createdUnix: customer.created,
+      });
       void sendCronFailureAlert({
         jobName: 'reconcile-customers',
-        error: new Error(`CRITICAL: orphaned Stripe customer ${customer.id}`),
+        error: new Error('CRITICAL: orphaned Stripe customer detected'),
         severity: 'error',
         metadata: {
-          customerId: customer.id,
-          email: customer.email ?? null,
           createdUnix: customer.created,
         },
-      });
-      results.push({
-        customerId: customer.id,
-        email: customer.email ?? null,
-        outcome: 'orphan-newly-alerted',
       });
     } catch (err) {
       // Insert can fail under multi-region race (two ticks both see the
@@ -342,14 +281,9 @@ app.post('/reconcile-customers', async (c) => {
       // because both ticks hash the same syntheticEventId). Treat as
       // already-tracked rather than re-throwing — the row is the goal.
       logger.warn(
-        `[reconcile-customers] insert into unreconciledWebhooks raced for ${customer.id} — treating as already-tracked`,
-        { detail: err instanceof Error ? err.message : String(err) },
+        '[reconcile-customers] insert into unreconciledWebhooks raced; treating as already-tracked',
+        { detail: sanitizeErrorTrace(err instanceof Error ? err.message : String(err)) },
       );
-      results.push({
-        customerId: customer.id,
-        email: customer.email ?? null,
-        outcome: 'orphan-already-tracked',
-      });
     }
   }
 
@@ -384,7 +318,6 @@ app.post('/reconcile-customers', async (c) => {
       skippedDryRun: skippedDryRunCount,
       hasMore: page.has_more,
       durationMs: Date.now() - startedAt,
-      results,
     },
     200,
   );

@@ -46,7 +46,7 @@ vi.mock('@revealui/services', () => ({
   },
 }));
 
-vi.mock('../../lib/cron-alerts.js', () => ({
+vi.mock('../../../lib/cron-alerts.js', () => ({
   sendCronFailureAlert: hoisted.sendCronFailureAlertMock,
 }));
 
@@ -246,14 +246,13 @@ describe('reconcile-stripe-subscriptions orphan detection', () => {
     expect(body.live).toBe(1);
     expect(body.orphaned).toBe(1);
     expect(body.alerted).toBe(1);
-    expect(body.results[0].outcome).toBe('orphan-newly-alerted');
-    expect(body.results[0].subscriptionId).toBe('sub_orphan_1');
+    expect(body).not.toHaveProperty('results');
 
     expect(hoisted.insertMock).toHaveBeenCalledTimes(1);
     expect(hoisted.logger.error).toHaveBeenCalledWith(
-      expect.stringContaining('unsynced Stripe subscription sub_orphan_1'),
+      expect.stringContaining('unsynced Stripe subscription detected'),
       undefined,
-      expect.objectContaining({ subscriptionId: 'sub_orphan_1', customerId: 'cus_abc' }),
+      expect.objectContaining({ status: 'trialing' }),
     );
   });
 
@@ -279,7 +278,7 @@ describe('reconcile-stripe-subscriptions orphan detection', () => {
     };
     expect(body.orphaned).toBe(0);
     expect(body.alerted).toBe(0);
-    expect(body.results[0].outcome).toBe('matched');
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.insertMock).not.toHaveBeenCalled();
   });
 
@@ -305,7 +304,7 @@ describe('reconcile-stripe-subscriptions orphan detection', () => {
     expect(body.live).toBe(0);
     expect(body.orphaned).toBe(0);
     expect(body.alerted).toBe(0);
-    expect(body.results[0].outcome).toBe('skipped-not-live');
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.insertMock).not.toHaveBeenCalled();
   });
 });
@@ -343,7 +342,7 @@ describe('reconcile-stripe-subscriptions idempotency', () => {
     };
     expect(body.orphaned).toBe(1);
     expect(body.alerted).toBe(0);
-    expect(body.results[0].outcome).toBe('orphan-already-tracked');
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.insertMock).not.toHaveBeenCalled();
     expect(hoisted.logger.error).not.toHaveBeenCalled();
   });
@@ -375,9 +374,11 @@ describe('reconcile-stripe-subscriptions idempotency', () => {
     };
     expect(body.orphaned).toBe(1);
     expect(body.alerted).toBe(0);
-    expect(body.results[0].outcome).toBe('orphan-already-tracked');
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.logger.warn).toHaveBeenCalledWith(
-      expect.stringContaining('raced for sub_orphan_race'),
+      expect.stringContaining(
+        'insert into unreconciledWebhooks raced; treating as already-tracked',
+      ),
       expect.any(Object),
     );
   });
@@ -426,5 +427,50 @@ describe('reconcile-stripe-subscriptions Stripe error handling', () => {
     expect(body.error).toBe('stripe-error');
     expect(body.detail).toContain('Stripe is down');
     expect(hoisted.logger.error).toHaveBeenCalled();
+  });
+});
+
+describe('reconcile-stripe-subscriptions PII and Stripe ID redaction regression', () => {
+  const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+  const STRIPE_ID_RE = /\b(?:cus|sub|pi|in)_/;
+
+  it('emits no email or Stripe ID in errorTrace, logger.error, sendCronFailureAlert, or HTTP 200 JSON', async () => {
+    const sub = makeStripeSubscription({
+      id: 'sub_TESTFIXTURE',
+      status: 'active',
+      customer: 'cus_TESTFIXTURE',
+    });
+    hoisted.subscriptionsListMock.mockResolvedValueOnce(makeListResponse([sub]));
+    hoisted.getClientMock.mockReturnValue(
+      buildDbMock({
+        selectQueue: [
+          { table: 'accountSubscriptions', rows: [] },
+          { table: 'unreconciledWebhooks', rows: [] },
+        ],
+      }),
+    );
+
+    const res = await invoke(GOOD_SECRET);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    const bodyJson = JSON.stringify(body);
+    expect(body).not.toHaveProperty('results');
+    expect(bodyJson).not.toMatch(EMAIL_RE);
+    expect(bodyJson).not.toMatch(STRIPE_ID_RE);
+
+    const valuesMock = hoisted.insertMock.mock.results[0]?.value?.values as ReturnType<
+      typeof vi.fn
+    >;
+    const inserted = valuesMock?.mock.calls[0]?.[0] as { errorTrace?: string };
+    expect(inserted?.errorTrace).not.toMatch(EMAIL_RE);
+    expect(inserted?.errorTrace).not.toMatch(STRIPE_ID_RE);
+
+    const errLogJson = JSON.stringify(hoisted.logger.error.mock.calls);
+    expect(errLogJson).not.toMatch(EMAIL_RE);
+    expect(errLogJson).not.toMatch(STRIPE_ID_RE);
+
+    const alertJson = JSON.stringify(hoisted.sendCronFailureAlertMock.mock.calls);
+    expect(alertJson).not.toMatch(EMAIL_RE);
+    expect(alertJson).not.toMatch(STRIPE_ID_RE);
   });
 });
