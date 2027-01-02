@@ -20,6 +20,12 @@ export interface SubscriptionTier {
   cta: string;
   ctaHref: string;
   highlighted: boolean;
+  /** Internal: sold only through Contact sales with a custom quote. */
+  inquireOnly?: boolean;
+  /** Internal: available through unattended self-serve checkout. */
+  selfServeCheckout?: boolean;
+  /** Internal: free tier with neither self-serve checkout nor sales inquiry. */
+  freeTier?: boolean;
 }
 
 export interface PerpetualTier {
@@ -96,6 +102,9 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
   {
     id: 'free',
     name: 'Free (OSS)',
+    inquireOnly: false,
+    selfServeCheckout: false,
+    freeTier: true,
     description: 'Build with the free core on your infrastructure.',
     features: [
       'Admin collections for offers and pages you ship (not a Contents/Videos CMS SKU)',
@@ -114,6 +123,9 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
   {
     id: 'pro',
     name: 'Pro',
+    inquireOnly: false,
+    selfServeCheckout: true,
+    freeTier: false,
     description: 'Add agent features and higher limits to your runtime.',
     features: [
       'Admin collections for offers and pages you ship (not a Contents/Videos CMS SKU)',
@@ -140,6 +152,9 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
   {
     id: 'max',
     name: 'Max',
+    inquireOnly: false,
+    selfServeCheckout: true,
+    freeTier: false,
     description: 'Unattended inference and higher limits.',
     features: [
       'Everything in Pro',
@@ -157,6 +172,9 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
   {
     id: 'enterprise',
     name: 'Enterprise',
+    inquireOnly: true,
+    selfServeCheckout: false,
+    freeTier: false,
     description: 'Discuss licensing for larger deployments and your requirements.',
     features: [
       'Everything in Max',
@@ -174,6 +192,65 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
     highlighted: false,
   },
 ];
+
+export type SubscriptionSalesResolution =
+  | { kind: 'inquire-only' }
+  | { kind: 'self-serve' }
+  | { kind: 'free' }
+  | { kind: 'invalid'; reason: string };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Validate the canonical tier configuration. Any ambiguity is invalid. */
+export function resolveSubscriptionSales(tierId: string): SubscriptionSalesResolution {
+  const entries: readonly unknown[] = SUBSCRIPTION_TIERS;
+  const matches = entries.filter(isRecord).filter((tier) => tier.id === tierId);
+  if (matches.length === 0) {
+    return { kind: 'invalid', reason: 'subscription tier configuration is missing' };
+  }
+  if (matches.length !== 1) {
+    return { kind: 'invalid', reason: 'subscription tier configuration is duplicated' };
+  }
+  const tier = matches[0];
+  if (!isRecord(tier)) {
+    return { kind: 'invalid', reason: 'subscription tier configuration is missing' };
+  }
+  for (const flag of ['inquireOnly', 'selfServeCheckout', 'freeTier'] as const) {
+    if (!Object.hasOwn(tier, flag)) {
+      return { kind: 'invalid', reason: `subscription tier flag ${flag} is missing` };
+    }
+    if (typeof tier[flag] !== 'boolean') {
+      return { kind: 'invalid', reason: `subscription tier flag ${flag} is not a boolean` };
+    }
+  }
+  const selected = [tier.inquireOnly, tier.selfServeCheckout, tier.freeTier].filter(Boolean).length;
+  if (selected !== 1) {
+    return { kind: 'invalid', reason: 'subscription tier sales flags conflict' };
+  }
+  if (tier.inquireOnly === true) {
+    for (const field of ['price', 'period', 'annualPrice', 'annualPeriod'] as const) {
+      if (tier[field] !== undefined) {
+        return { kind: 'invalid', reason: `inquire-only tier conflicts with catalog ${field}` };
+      }
+    }
+    return { kind: 'inquire-only' };
+  }
+  if (tier.selfServeCheckout === true) return { kind: 'self-serve' };
+  return { kind: 'free' };
+}
+
+/** Preserve the public pricing response by removing internal sales flags. */
+export function toPublicSubscriptionTier(tier: SubscriptionTier): SubscriptionTier {
+  const {
+    inquireOnly: _inquireOnly,
+    selfServeCheckout: _selfServeCheckout,
+    freeTier: _freeTier,
+    ...publicTier
+  } = tier;
+  return publicTier;
+}
 
 /** Public + in-app Enterprise door. Not a Stripe checkout session. */
 export const ENTERPRISE_SALES_HREF = 'https://revealui.com/contact' as const;

@@ -875,3 +875,22 @@ describe('GET /api/pricing  -  metadata defaults and edge cases', () => {
     expect(proPerpetual.price).toBe('$1,900');
   });
 });
+
+describe('GET /api/pricing internal sales flags', () => {
+  it('keeps internal sales flags out of the public response', async () => {
+    const res = await app.request('/');
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as { subscriptions: Array<Record<string, unknown>> };
+    expect(data.subscriptions.map((tier) => tier.id)).toEqual(['free', 'pro', 'max', 'enterprise']);
+    for (const tier of data.subscriptions) {
+      expect(tier).not.toHaveProperty('inquireOnly');
+      expect(tier).not.toHaveProperty('selfServeCheckout');
+      expect(tier).not.toHaveProperty('freeTier');
+    }
+    const enterprise = data.subscriptions.find((tier) => tier.id === 'enterprise');
+    expect(enterprise).not.toHaveProperty('price');
+    expect(enterprise).not.toHaveProperty('annualPrice');
+    const free = data.subscriptions.find((tier) => tier.id === 'free');
+    expect(free?.price).toBe('$0');
+  });
+});

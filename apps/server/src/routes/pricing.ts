@@ -6,15 +6,17 @@
  */
 
 import {
-  allowsUnattendedCheckout,
   canonicalFounderServiceId,
   isPublicPerpetualCatalogName,
-  type LicenseTierId,
   PERPETUAL_TIERS,
   type PricingResponse,
   type ServiceOffering,
   SUBSCRIPTION_TIERS,
 } from '@revealui/contracts/pricing';
+import {
+  resolveSubscriptionSales,
+  toPublicSubscriptionTier,
+} from '@revealui/contracts/public-catalog';
 import { CircuitBreaker, CircuitBreakerOpenError } from '@revealui/core/error-handling';
 import { logger } from '@revealui/core/observability/logger';
 import { createRoute, OpenAPIHono, z } from '@revealui/openapi';
@@ -214,10 +216,6 @@ async function fetchStripePrices(): Promise<StripeProductMap | null> {
   }
 }
 
-function isInquireOnlySubscription(tierId: string): boolean {
-  return tierId !== 'free' && !allowsUnattendedCheckout(tierId as LicenseTierId);
-}
-
 function resolveSubscriptionAmount(
   tierId: string,
   stripePrice: { price: string; period?: string } | undefined,
@@ -240,8 +238,9 @@ function buildPricingResponse(stripePrices: StripeProductMap | null): PricingRes
   const subscriptions = SUBSCRIPTION_TIERS.map((tier) => {
     // Enterprise stays in the catalog as contact-sales / inquire — no monthly
     // unit amount, even if Stripe or FALLBACK_PRICING_JSON still list $1,499.
-    if (isInquireOnlySubscription(tier.id)) {
-      return { ...tier };
+    const sales = resolveSubscriptionSales(tier.id);
+    if (sales.kind === 'inquire-only' || sales.kind === 'invalid') {
+      return toPublicSubscriptionTier(tier);
     }
     const stripePrice = stripePrices?.subscriptions.get(tier.id);
     const fallback = FALLBACK_SUBSCRIPTION_PRICES[tier.id];
@@ -251,7 +250,7 @@ function buildPricingResponse(stripePrices: StripeProductMap | null): PricingRes
       annualGuardEnv && process.env[annualGuardEnv]
         ? HARDCODED_ANNUAL_SUBSCRIPTION_PRICES[tier.id]
         : undefined;
-    return { ...tier, ...resolvedPrice, ...annualPrices };
+    return { ...toPublicSubscriptionTier(tier), ...resolvedPrice, ...annualPrices };
   });
 
   // Credit packs ($10 / $50 / $250) are not sold on the public catalog.

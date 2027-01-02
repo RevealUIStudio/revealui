@@ -58,6 +58,8 @@ vi.mock('../billing/helpers.js', () => ({
   withStripe: (...a: unknown[]) => withStripe(...a),
 }));
 
+import { readFileSync } from 'node:fs';
+import { SUBSCRIPTION_TIERS } from '@revealui/contracts/public-catalog';
 import paidSignupRoute from '../admission/paid-signup.js';
 
 function createApp() {
@@ -164,5 +166,131 @@ describe('POST /admission/paid-signup (HC4)', () => {
     });
 
     expect(ensurePaidPendingEntitlement).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('paid signup sales policy on both mounted routes', () => {
+  const createCheckout = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    isSignupAllowed.mockReturnValue(true);
+    process.env.ADMIN_URL = 'https://admin.example.com';
+    admitFreeIntake.mockResolvedValue({ decision: 'admit', reason: 'paying_bypass' });
+    signUp.mockResolvedValue({
+      success: true,
+      user: { id: 'user-1', email: 'payer@example.com' },
+      sessionToken: 'sess-token',
+    });
+    ensurePaidPendingEntitlement.mockResolvedValue({ accountId: 'acct-1' });
+    assertLiveCatalogComplete.mockResolvedValue(undefined);
+    resolveCatalogPriceId.mockImplementation(async (tier: string) => `price_${tier}_month`);
+    ensureStripeCustomer.mockResolvedValue('cus_1');
+    createCheckout.mockResolvedValue({ url: 'https://checkout.stripe.test/session' });
+    withStripe.mockImplementation(async (fn: (stripe: unknown) => Promise<unknown>) =>
+      fn({ checkout: { sessions: { create: createCheckout } } }),
+    );
+  });
+
+  function request(prefix: string, tier: string) {
+    const app = new Hono();
+    app.route('/api/admission', paidSignupRoute);
+    app.route('/api/v1/admission', paidSignupRoute);
+    return app.request(`${prefix}/paid-signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'payer@example.com',
+        password: 'SecurePass123456',
+        name: 'Paying User',
+        tier,
+      }),
+    });
+  }
+
+  it('matches the application mounts', () => {
+    const source = readFileSync(new URL('../../app.ts', import.meta.url), 'utf8');
+    expect(source).toContain("app.route('/api/admission', admissionPaidSignupRoute);");
+    expect(source).toContain("app.route('/api/v1/admission', admissionPaidSignupRoute);");
+  });
+
+  describe.each(['/api/admission', '/api/v1/admission'])('%s', (prefix) => {
+    it('rejects an inquire-only tier with 400 before creating a user or checkout', async () => {
+      const res = await request(prefix, 'enterprise');
+      expect(res.status).toBe(400);
+      expect(await res.text()).toContain('Contact sales');
+      expect(admitFreeIntake).not.toHaveBeenCalled();
+      expect(signUp).not.toHaveBeenCalled();
+      expect(ensurePaidPendingEntitlement).not.toHaveBeenCalled();
+      expect(resolveCatalogPriceId).not.toHaveBeenCalled();
+      expect(ensureStripeCustomer).not.toHaveBeenCalled();
+      expect(withStripe).not.toHaveBeenCalled();
+      expect(createCheckout).not.toHaveBeenCalled();
+    });
+
+    it.each(['pro', 'max'] as const)('creates checkout for fixed-price tier %s', async (tier) => {
+      const res = await request(prefix, tier);
+      expect(res.status).toBe(201);
+      expect(await res.json()).toEqual(
+        expect.objectContaining({
+          success: true,
+          checkoutUrl: 'https://checkout.stripe.test/session',
+        }),
+      );
+      expect(resolveCatalogPriceId).toHaveBeenCalledWith(tier, 'subscription');
+      expect(createCheckout).toHaveBeenCalledTimes(1);
+      expect(createCheckout.mock.calls[0]?.[0]).toEqual(
+        expect.objectContaining({
+          mode: 'subscription',
+          line_items: expect.arrayContaining([{ price: `price_${tier}_month`, quantity: 1 }]),
+        }),
+      );
+    });
+
+    it('fails closed before signup when tier configuration is missing or conflicting', async () => {
+      const tier = SUBSCRIPTION_TIERS.find((item) => item.id === 'pro');
+      if (!tier) throw new Error('test catalog tier missing');
+      const original = { ...tier };
+      try {
+        delete tier.inquireOnly;
+        expect((await request(prefix, 'pro')).status).toBe(400);
+        tier.inquireOnly = true;
+        expect((await request(prefix, 'pro')).status).toBe(400);
+        expect(signUp).not.toHaveBeenCalled();
+        expect(createCheckout).not.toHaveBeenCalled();
+      } finally {
+        Object.assign(tier, original);
+      }
+    });
+
+    it('checks again before creating checkout if the tier becomes inquire-only', async () => {
+      const tier = SUBSCRIPTION_TIERS.find((item) => item.id === 'pro');
+      if (!tier) throw new Error('test catalog tier missing');
+      const original = { ...tier };
+      try {
+        signUp.mockImplementationOnce(async () => {
+          Object.assign(tier, {
+            inquireOnly: true,
+            selfServeCheckout: false,
+            freeTier: false,
+          });
+          return {
+            success: true,
+            user: { id: 'user-1', email: 'payer@example.com' },
+            sessionToken: 'sess-token',
+          };
+        });
+        const res = await request(prefix, 'pro');
+        expect(res.status).toBe(502);
+        expect(await res.json()).toEqual(
+          expect.objectContaining({ checkoutUrl: null, checkoutError: true }),
+        );
+        expect(resolveCatalogPriceId).not.toHaveBeenCalled();
+        expect(ensureStripeCustomer).not.toHaveBeenCalled();
+        expect(createCheckout).not.toHaveBeenCalled();
+      } finally {
+        Object.assign(tier, original);
+      }
+    });
   });
 });
