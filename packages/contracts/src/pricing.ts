@@ -46,6 +46,7 @@ import {
   PILOT_SERVICE_ID,
   PROOF_SPRINT_SERVICE_ID,
   PUBLIC_PERPETUAL_TIERS,
+  resolveSubscriptionSales,
   type ServiceOffering,
   SUBSCRIPTION_TIERS,
   type SubscriptionTier,
@@ -352,7 +353,7 @@ export function getTiersFromCurrent(currentTier: LicenseTierId): SubscriptionTie
  * {@link allowsUnattendedPerpetualCheckout} (Pro only).
  */
 export function allowsUnattendedCheckout(tier: LicenseTierId): boolean {
-  return tier === 'pro' || tier === 'max';
+  return resolveSubscriptionSales(tier).kind === 'self-serve';
 }
 
 /**

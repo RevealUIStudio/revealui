@@ -14,6 +14,7 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { ensurePaidPendingEntitlement } from '../../lib/ensure-paid-pending-entitlement.js';
+import { assertUnattendedCheckoutAllowed } from '../../lib/unattended-checkout.js';
 import {
   assertLiveCatalogComplete,
   ensureStripeCustomer,
@@ -44,6 +45,7 @@ async function createPaidSignupCheckoutSession(params: {
   email: string;
   tier: 'pro' | 'max' | 'enterprise';
 }): Promise<string> {
+  assertUnattendedCheckoutAllowed(params.tier);
   await assertLiveCatalogComplete();
 
   const resolvedPriceId = await resolveCatalogPriceId(params.tier, 'subscription');
@@ -117,6 +119,8 @@ async function createPaidSignupCheckoutSession(params: {
  */
 app.post('/paid-signup', zValidator('json', PaidSignupBodySchema), async (c) => {
   const { email, password, name, tier } = c.req.valid('json');
+  // Reject before admission or user creation, using the same guard as billing.
+  assertUnattendedCheckoutAllowed(tier);
   const normalizedEmail = email.trim().toLowerCase();
 
   if (!isSignupAllowed(normalizedEmail)) {

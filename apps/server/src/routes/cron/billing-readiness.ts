@@ -7,7 +7,8 @@
  *    REVEALUI_LICENSE_PRIVATE_KEY; REVEALUI_LICENSE_SIGN_VIA_SIGNER requires
  *    the signer URL, public key, and invoke secret (no private key on serverless)
  * 3. Billing catalog DB rows exist for all tiers
- * 4. Stripe price parity against the MRR fallback (CR8-P2-04)
+ * 4. Stripe price parity against the MRR fallback (CR8-P2-04); inquire-only
+ *    subscription tiers are reported as skipped
  * 5. Stripe Tax Settings vs STRIPE_TAX_ENABLED, live mode only (GAP-437) —
  *    the authoritative control for this drift class; see inline comment
  * 6. Email provider configured (warning only  -  Gmail API via Google Workspace service account)
@@ -18,6 +19,7 @@
  * Protected by X-Cron-Secret header.
  */
 
+import { resolveSubscriptionSales } from '@revealui/contracts/public-catalog';
 import { isSignViaSigner } from '@revealui/core/license/mint-client';
 import { logger } from '@revealui/core/observability/logger';
 import { getClient } from '@revealui/db/client';
@@ -31,7 +33,7 @@ import { MRR_TIER_PRICE_FALLBACK_CENTS, type SubscriptionTierId } from '../../li
 
 const app = new Hono();
 
-/** Subscription tiers whose Stripe prices must match the MRR fallback. */
+/** Subscription tiers checked for live prices; inquire-only tiers are skipped. */
 const SUBSCRIPTION_TIERS: Array<{
   tier: SubscriptionTierId;
   priceEnvVar: 'STRIPE_PRO_PRICE_ID' | 'STRIPE_MAX_PRICE_ID' | 'STRIPE_ENTERPRISE_PRICE_ID';
@@ -96,6 +98,12 @@ interface CheckResult {
 
 interface WarningResult {
   check: string;
+  detail: string;
+}
+
+interface SkippedResult {
+  check: string;
+  status: 'skipped';
   detail: string;
 }
 
@@ -189,6 +197,7 @@ app.post('/billing-readiness', async (c) => {
 
   const results: CheckResult[] = [];
   const warnings: WarningResult[] = [];
+  const skipped: SkippedResult[] = [];
 
   // 1. Check required env vars (Stripe). License mint is section 1b.
   for (const varName of REQUIRED_ENV_VARS) {
@@ -233,11 +242,11 @@ app.post('/billing-readiness', async (c) => {
         results.push({ check: `db:${planId}`, ok: true, detail: 'ok' });
       }
     }
-  } catch (err) {
+  } catch {
     results.push({
       check: 'db:billing_catalog',
       ok: false,
-      detail: `query failed: ${err instanceof Error ? err.message : String(err)}`,
+      detail: 'query failed for billing_catalog',
     });
   }
 
@@ -264,32 +273,60 @@ app.post('/billing-readiness', async (c) => {
     });
   }
   for (const { tier, priceEnvVar } of SUBSCRIPTION_TIERS) {
-    if (!services) break;
+    const check = `stripe:price:${tier}`;
+    const sales = resolveSubscriptionSales(tier);
+    const expected = MRR_TIER_PRICE_FALLBACK_CENTS[tier];
+    let configError: string | undefined;
+    if (sales.kind === 'invalid') {
+      configError = sales.reason;
+    } else if (sales.kind === 'free') {
+      configError = 'subscription tier is configured as free, not as a paid subscription';
+    } else if (sales.kind === 'inquire-only') {
+      // Zero is the existing display placeholder for an inquire-only tier.
+      if (expected !== 0) {
+        configError = 'inquire-only tier conflicts with a fixed or invalid price fallback';
+      }
+    } else if (typeof expected !== 'number' || !Number.isSafeInteger(expected) || expected <= 0) {
+      configError = 'self-serve tier is missing a valid fixed price fallback';
+    }
+    if (configError) {
+      results.push({ check, ok: false, detail: `invalid configuration: ${configError}` });
+      continue;
+    }
+    if (sales.kind === 'inquire-only') {
+      skipped.push({
+        check,
+        status: 'skipped',
+        detail:
+          'Not applicable: this tier is inquire-only (Contact sales with a custom quote), so there is no fixed price to compare.',
+      });
+      continue;
+    }
+    if (!services) continue;
     const priceId = process.env[priceEnvVar]?.trim();
     if (!priceId) continue; // env-var absence already flagged by section 1
     try {
       const price = await services.protectedStripe.prices.retrieve(priceId);
-      const expected = MRR_TIER_PRICE_FALLBACK_CENTS[tier];
       if (price.unit_amount === null) {
         results.push({
-          check: `stripe:price:${tier}`,
+          check,
           ok: false,
-          detail: `${priceId} has no unit_amount (free-form or tiered price?)`,
+          detail: `${priceEnvVar} price has no unit_amount (free-form or tiered price?)`,
         });
       } else if (price.unit_amount !== expected) {
         results.push({
-          check: `stripe:price:${tier}`,
+          check,
           ok: false,
-          detail: `Stripe price ${price.unit_amount} cents != fallback ${expected} cents (${priceId})`,
+          detail: `Stripe price ${price.unit_amount} cents != fallback ${expected} cents (${priceEnvVar})`,
         });
       } else {
-        results.push({ check: `stripe:price:${tier}`, ok: true, detail: `${expected} cents` });
+        results.push({ check, ok: true, detail: `${expected} cents` });
       }
-    } catch (err) {
+    } catch {
       results.push({
-        check: `stripe:price:${tier}`,
+        check,
         ok: false,
-        detail: `lookup failed: ${err instanceof Error ? err.message : String(err)}`,
+        detail: `lookup failed for ${priceEnvVar}`,
       });
     }
   }
@@ -332,10 +369,10 @@ app.post('/billing-readiness', async (c) => {
           detail: `tax settings status: ${taxSettings.status}`,
         });
       }
-    } catch (err) {
+    } catch {
       warnings.push({
         check: 'stripe:tax-flag',
-        detail: `Stripe Tax Settings lookup failed (non-fatal): ${err instanceof Error ? err.message : String(err)}`,
+        detail: 'Stripe Tax Settings lookup failed (non-fatal)',
       });
     }
   }
@@ -354,6 +391,13 @@ app.post('/billing-readiness', async (c) => {
 
   const failures = results.filter((r) => !r.ok);
   const allOk = failures.length === 0;
+
+  if (skipped.length > 0) {
+    logger.info('Billing readiness checks skipped', {
+      skippedCount: skipped.length,
+      skipped: skipped.map((s) => `${s.check}: ${s.status}: ${s.detail}`),
+    });
+  }
 
   if (warnings.length > 0) {
     logger.warn('Billing readiness warnings', {
@@ -396,10 +440,8 @@ ${warnings.length > 0 ? `<h3>Warnings</h3><pre>${warnings.map((w) => `• ${w.ch
 <p style="color:#666;font-size:12px;">Automated check from api.revealui.com  -  ${new Date().toISOString()}</p>`,
         text: `Billing Readiness Check Failed\n\n${failures.length} issue(s):\n${failureList}${warningList}\n\nRun: pnpm stripe:sync-env && pnpm billing:catalog:sync`,
       });
-    } catch (emailErr) {
-      logger.error('Failed to send billing readiness alert email', undefined, {
-        detail: emailErr instanceof Error ? emailErr.message : String(emailErr),
-      });
+    } catch {
+      logger.error('Failed to send billing readiness alert email');
     }
   } else {
     logger.info('Billing readiness check passed', {
@@ -413,6 +455,8 @@ ${warnings.length > 0 ? `<h3>Warnings</h3><pre>${warnings.map((w) => `• ${w.ch
       status: allOk ? 'ok' : 'failed',
       checkCount: results.length,
       failureCount: failures.length,
+      skippedCount: skipped.length,
+      skipped: skipped.map((s) => ({ check: s.check, status: s.status, detail: s.detail })),
       failures: failures.map((f) => ({ check: f.check, detail: f.detail })),
       warningCount: warnings.length,
       warnings: warnings.map((w) => ({ check: w.check, detail: w.detail })),
