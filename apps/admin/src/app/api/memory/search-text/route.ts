@@ -14,6 +14,7 @@ import {
   embeddingNotConfiguredResponse,
   resolveRequestEmbeddingClient,
 } from '@/lib/ai/request-embedding';
+import { resolveMemoryReadScope } from '@/lib/memory/memory-read-scope';
 import { checkAIMemoryFeatureGate } from '@/lib/middleware/ai-feature-gate';
 import { createErrorResponse, createValidationErrorResponse } from '@/lib/utils/error-response';
 import { extractRequestContext } from '@/lib/utils/request-context';
@@ -24,6 +25,7 @@ export const runtime = 'nodejs';
 interface SearchTextBody {
   query?: unknown;
   options?: {
+    userId?: string;
     siteId?: string;
     agentId?: string;
     type?: string;
@@ -120,15 +122,33 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const embedding = await embeddingsMod.generateEmbedding(query, { client: embeddingClient });
 
-    // Perform vector search  -  enforce userId so non-admins can only search their own memories
-    // Strip siteId from options for non-admins to prevent cross-tenant data access
     const service = new vectorMod.VectorMemoryService();
+    const memoryScope = await resolveMemoryReadScope({
+      userId: authSession.user.id,
+      user: authSession.user,
+      requestedSiteId: options.siteId,
+    });
+    if (!memoryScope) {
+      return NextResponse.json({
+        success: true,
+        results: [],
+        count: 0,
+        query: query.substring(0, 100),
+      });
+    }
+    // Keep the per-user filter for non-admins (owner decision, Dec 11).
     const isAdmin = authSession.user.role === 'admin';
     const safeOptions = {
-      ...options,
+      siteIds: memoryScope.siteIds,
+      ...(isAdmin
+        ? typeof options.userId === 'string'
+          ? { userId: options.userId }
+          : {}
+        : { userId: authSession.user.id }),
+      agentId: options.agentId,
+      type: options.type,
       limit: options.limit ?? 10,
       threshold: options.threshold ?? 0.5,
-      ...(!isAdmin ? { userId: authSession.user.id, siteId: undefined } : {}),
     };
     const results = await service.searchSimilar(embedding.vector, safeOptions);
 
