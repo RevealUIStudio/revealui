@@ -159,18 +159,15 @@ describe('buildPaymentRequired', () => {
     expect(result3.accepts[0].maxAmountRequired).toBe('500000'); // $0.50 = 500000 atomic
   });
 
-  it('falls back to 1000 atomic units for invalid price', () => {
+  it('fails closed on an invalid configured price instead of substituting 1000', () => {
     setEnv({ X402_PRICE_PER_TASK: 'not-a-number' });
-    const result = buildPaymentRequired('https://example.com/test');
-    expect(result.accepts[0].maxAmountRequired).toBe('1000');
+    expect(() => buildPaymentRequired('https://example.com/test')).toThrow(/Invalid USDC amount/);
 
     setEnv({ X402_PRICE_PER_TASK: '-5' });
-    const result2 = buildPaymentRequired('https://example.com/test');
-    expect(result2.accepts[0].maxAmountRequired).toBe('1000');
+    expect(() => buildPaymentRequired('https://example.com/test')).toThrow(/Invalid USDC amount/);
 
     setEnv({ X402_PRICE_PER_TASK: '0' });
-    const result3 = buildPaymentRequired('https://example.com/test');
-    expect(result3.accepts[0].maxAmountRequired).toBe('1000');
+    expect(() => buildPaymentRequired('https://example.com/test')).toThrow(/Invalid USDC amount/);
   });
 });
 
