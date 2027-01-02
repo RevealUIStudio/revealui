@@ -39,6 +39,11 @@ vi.mock('@/lib/utils/error-response', () => {
   };
 });
 
+// Site scope is resolved from the database; these tests cover the embedding key only.
+vi.mock('@/lib/memory/memory-read-scope', () => ({
+  resolveMemoryReadScope: vi.fn(async () => ({ siteIds: ['site-1'] })),
+}));
+
 vi.mock('@revealui/utils/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));

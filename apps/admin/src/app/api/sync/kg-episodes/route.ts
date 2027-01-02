@@ -19,7 +19,6 @@
  * route always ingests as `manual`.
  */
 
-import { hostname } from 'node:os';
 import { getSession } from '@revealui/auth/server';
 import { getPool } from '@revealui/db/pool';
 import {
@@ -37,6 +36,7 @@ import {
   embeddingNotConfiguredResponse,
   resolveRequestEmbeddingClient,
 } from '@/lib/ai/request-embedding';
+import { resolveMemoryReadScope } from '@/lib/memory/memory-read-scope';
 import { checkAIFeatureGate } from '@/lib/middleware/ai-feature-gate';
 import {
   createApplicationErrorResponse,
@@ -136,6 +136,19 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       attributes: e.attributes,
     }));
 
+    const memoryScope = await resolveMemoryReadScope({
+      userId: session.user.id,
+      user: session.user,
+    });
+    const siteId = memoryScope?.siteIds.length === 1 ? memoryScope.siteIds[0] : undefined;
+    if (!siteId) {
+      return createApplicationErrorResponse(
+        'Site scope could not be resolved',
+        'SCOPE_UNRESOLVED',
+        403,
+      );
+    }
+
     const exec = makePoolExecutor(getPool());
     let embedder: ((text: string) => Promise<number[]>) | undefined;
     try {
@@ -153,7 +166,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         episode: {
           episodeType: 'manual',
           source: v.source,
-          siteId: `admin-explorer:${hostname()}`,
+          siteId,
           content: v.content ?? null,
           contentRef: { ...v.contentRef, viewSlug: v.viewSlug },
           referenceTime,
