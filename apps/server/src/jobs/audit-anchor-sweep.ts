@@ -45,7 +45,7 @@ import {
   signAuditAnchorRoot,
 } from '@revealui/core/security';
 import { getClient } from '@revealui/db';
-import type { Database } from '@revealui/db/client';
+import { type Database, getDatabaseDriverLabel } from '@revealui/db/client';
 import { auditAnchors, auditLog, SYSTEM_ANCHOR_SCOPE } from '@revealui/db/schema';
 import * as Sentry from '@sentry/node';
 import { and, asc, count, eq, gt, isNotNull, isNull, lte, max } from 'drizzle-orm';
@@ -235,22 +235,32 @@ function errorSummary(error: Error): string {
   return text.length > max ? text.slice(0, max) : text;
 }
 
+function driverLabel(db: Database | undefined): 'neon-http' | 'postgres-pool' {
+  if (!db) return 'postgres-pool';
+  try {
+    return getDatabaseDriverLabel(db);
+  } catch {
+    return 'postgres-pool';
+  }
+}
+
 function captureSweepException(
   error: Error,
   failureClass: AuditAnchorFailureClass,
   attempts: number,
+  db?: Database,
 ): void {
   Sentry.withScope((scope) => {
     scope.setTag('component', 'audit-anchor-sweep');
     scope.setTag('job', 'runAuditAnchorSweep');
     scope.setTag('failure_class', failureClass);
-    scope.setTag('db_driver', 'neon-http');
+    scope.setTag('db_driver', driverLabel(db));
     scope.setExtra('attempts', attempts);
     Sentry.captureException(error);
   });
 }
 
-function reportSweepDbFailure(err: unknown, attempts: number): AnchorSweepResult {
+function reportSweepDbFailure(err: unknown, attempts: number, db?: Database): AnchorSweepResult {
   const failureClass = failureClassFor(err);
   const error = err instanceof Error ? err : new Error(String(err));
   const summary = errorSummary(error);
@@ -267,7 +277,7 @@ function reportSweepDbFailure(err: unknown, attempts: number): AnchorSweepResult
     });
     if (!transientConnectCaptured) {
       transientConnectCaptured = true;
-      captureSweepException(error, failureClass, attempts);
+      captureSweepException(error, failureClass, attempts, db);
     }
   } else {
     logger.error(
@@ -277,7 +287,7 @@ function reportSweepDbFailure(err: unknown, attempts: number): AnchorSweepResult
       error,
       context,
     );
-    captureSweepException(error, failureClass, attempts);
+    captureSweepException(error, failureClass, attempts, db);
   }
 
   return {
@@ -327,11 +337,14 @@ export async function runAuditAnchorSweep(
   const retryConfig = resolveAuditAnchorDbRetry(env, options.dbRetry);
   const sleep = options.dbRetry?.sleep ?? defaultDbRetrySleep;
   let attempts = 0;
+  let usedDb: Database | undefined = options.db;
   try {
     const completed = await withTransientDbRetry(
       async () => {
         attempts += 1;
-        return executeAuditAnchorSweep(options);
+        return executeAuditAnchorSweep(options, (db) => {
+          usedDb = db;
+        });
       },
       retryConfig,
       sleep,
@@ -339,13 +352,17 @@ export async function runAuditAnchorSweep(
     noteSweepDbRecovered();
     return completed;
   } catch (err) {
-    return reportSweepDbFailure(err, attempts);
+    return reportSweepDbFailure(err, attempts, usedDb);
   }
 }
 
-async function executeAuditAnchorSweep(options: AnchorSweepOptions): Promise<AnchorSweepResult> {
+async function executeAuditAnchorSweep(
+  options: AnchorSweepOptions,
+  onDatabase?: (db: Database) => void,
+): Promise<AnchorSweepResult> {
   const env = options.env ?? process.env;
   const db = options.db ?? getClient();
+  onDatabase?.(db);
   const batchSize = options.batchSize ?? batchSizeFromEnv(env);
   const maxLagMs = options.maxLagMs ?? maxLagFromEnv(env);
   const signer = options.signer !== undefined ? options.signer : resolveRootSigner(env);
