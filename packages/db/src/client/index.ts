@@ -90,6 +90,7 @@ type DatabaseFor<TSchema extends DatabaseSchema> = PgDatabase<
 >;
 type FullDatabase = DatabaseFor<typeof schema>;
 export type Database = DatabaseFor<typeof restSchema>;
+export type DatabaseTransaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 export interface DatabaseConfig {
   connectionString: string;
@@ -446,6 +447,69 @@ export function getRestPool(): Pool | null {
   const transactionClient = getTransactionClient(restClient);
   restPool = ownedClients.get(transactionClient)?.pool ?? null;
   return restPool;
+}
+
+/**
+ * Run a callback on one checked-out PostgreSQL connection under a read-only,
+ * repeatable-read transaction. The pool is the maintained transaction pool
+ * used by getRestClient and callback transactions.
+ */
+
+/**
+ * Telemetry label for the driver that owns this client.
+ * Neon HTTP clients are registered without a pool. Pool-backed clients,
+ * including the maintained transaction transport, are labeled postgres-pool.
+ */
+export function getDatabaseDriverLabel(db: Database): 'neon-http' | 'postgres-pool' {
+  const owned = ownedClients.get(db);
+  if (owned && !owned.pool) return 'neon-http';
+  return 'postgres-pool';
+}
+
+export async function withReadOnlyRepeatableRead<T>(
+  callback: (transactionClient: Database) => Promise<T>,
+): Promise<T> {
+  const pool = getRestPool();
+  if (!pool) {
+    throw new Error('Read-only repeatable-read transactions require the PostgreSQL client pool');
+  }
+
+  const client = await pool.connect();
+  let transactionAttempted = false;
+  let destroyClient = false;
+  try {
+    transactionAttempted = true;
+    await client.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const transactionClient = drizzlePg({
+      client,
+      schema: restSchema,
+      logger: false,
+    }) as unknown as Database;
+    const result = await callback(transactionClient);
+    try {
+      await client.query('COMMIT');
+    } catch (commitError) {
+      destroyClient = true;
+      throw commitError;
+    }
+    transactionAttempted = false;
+    return result;
+  } catch (error) {
+    if (transactionAttempted) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        destroyClient = true;
+        logger.error(
+          'Database snapshot rollback failed after error',
+          rollbackError instanceof Error ? rollbackError : new Error(String(rollbackError)),
+        );
+      }
+    }
+    throw error;
+  } finally {
+    client.release(destroyClient);
+  }
 }
 
 // =============================================================================

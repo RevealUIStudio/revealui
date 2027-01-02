@@ -71,8 +71,10 @@ export {
   createRestClient,
   type Database as DatabaseClient,
   type DatabaseConfig,
+  type DatabaseTransaction,
   type DatabaseType,
   getClient,
+  getDatabaseDriverLabel,
   getPoolMetrics,
   getRestClient,
   getRestPool,
@@ -82,6 +84,7 @@ export {
   requiresTransactions,
   resetClient,
   schema,
+  withReadOnlyRepeatableRead,
   withTransaction,
 } from './client/index.js';
 // GAP-260 P4-5: per-token JTI denylist

@@ -14,6 +14,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockPoolEnd = vi.fn().mockResolvedValue(undefined);
 const mockPoolOn = vi.fn();
+const mockPoolClientQuery = vi.fn().mockResolvedValue({ rows: [], rowCount: 0 });
+const mockPoolClientRelease = vi.fn();
+const mockPoolConnect = vi.fn().mockResolvedValue({
+  query: mockPoolClientQuery,
+  release: mockPoolClientRelease,
+});
 const mockPoolInstance = {
   totalCount: 5,
   idleCount: 3,
@@ -29,6 +35,7 @@ vi.mock('pg', () => {
     waitingCount = mockPoolInstance.waitingCount;
     end = mockPoolInstance.end;
     on = mockPoolInstance.on;
+    connect = mockPoolConnect;
   }
   return { Pool: MockPool };
 });
@@ -80,6 +87,7 @@ import {
   getClient,
   getPoolMetrics,
   resetClient,
+  withReadOnlyRepeatableRead,
 } from '../../client/index.js';
 
 // ============================================================================
@@ -96,6 +104,12 @@ describe('client/index  -  pool management', () => {
     mockPoolInstance.totalCount = 5;
     mockPoolInstance.idleCount = 3;
     mockPoolInstance.waitingCount = 0;
+    mockPoolClientQuery.mockReset().mockResolvedValue({ rows: [], rowCount: 0 });
+    mockPoolClientRelease.mockReset();
+    mockPoolConnect.mockReset().mockResolvedValue({
+      query: mockPoolClientQuery,
+      release: mockPoolClientRelease,
+    });
     resetClient();
   });
 
@@ -237,6 +251,92 @@ describe('client/index  -  pool management', () => {
       // Should not throw
       resetClient();
     });
+  });
+
+  describe('withReadOnlyRepeatableRead', () => {
+    it('uses one checked-out pool client with repeatable-read and read-only settings', async () => {
+      process.env.POSTGRES_URL = 'postgresql://rest-db';
+      const result = await withReadOnlyRepeatableRead(async () => 'snapshot');
+
+      expect(result).toBe('snapshot');
+      expect(mockPoolConnect).toHaveBeenCalledOnce();
+      expect(mockPoolClientQuery.mock.calls.map(([query]) => query)).toEqual([
+        'BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY',
+        'COMMIT',
+      ]);
+      expect(mockPoolClientRelease).toHaveBeenCalledOnce();
+    });
+
+    it('rolls back callback failures and always releases the connection', async () => {
+      process.env.POSTGRES_URL = 'postgresql://rest-db';
+      await expect(
+        withReadOnlyRepeatableRead(async () => {
+          throw new Error('snapshot read failed');
+        }),
+      ).rejects.toThrow('snapshot read failed');
+
+      expect(mockPoolClientQuery.mock.calls.map(([query]) => query)).toEqual([
+        'BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY',
+        'ROLLBACK',
+      ]);
+      expect(mockPoolClientRelease).toHaveBeenCalledOnce();
+    });
+
+    it('releases the connection when BEGIN fails', async () => {
+      process.env.POSTGRES_URL = 'postgresql://rest-db';
+      mockPoolClientQuery.mockRejectedValueOnce(new Error('begin failed'));
+      const callback = vi.fn(async () => 'unreachable');
+
+      await expect(withReadOnlyRepeatableRead(callback)).rejects.toThrow('begin failed');
+
+      expect(callback).not.toHaveBeenCalled();
+      expect(mockPoolClientQuery.mock.calls.map(([query]) => query)).toEqual([
+        'BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY',
+        'ROLLBACK',
+      ]);
+      expect(mockPoolClientRelease).toHaveBeenCalledOnce();
+    });
+
+    it('rolls back after COMMIT fails and releases the connection', async () => {
+      process.env.POSTGRES_URL = 'postgresql://rest-db';
+      mockPoolClientQuery
+        .mockResolvedValueOnce({ rows: [], rowCount: 0 })
+        .mockRejectedValueOnce(new Error('commit failed'));
+
+      await expect(withReadOnlyRepeatableRead(async () => 'done')).rejects.toThrow('commit failed');
+
+      expect(mockPoolClientQuery.mock.calls.map(([query]) => query)).toEqual([
+        'BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY',
+        'COMMIT',
+        'ROLLBACK',
+      ]);
+      expect(mockPoolClientRelease).toHaveBeenCalledOnce();
+    });
+  });
+
+  it('destroys the connection when COMMIT fails', async () => {
+    process.env.POSTGRES_URL = 'postgresql://rest-db';
+    mockPoolClientQuery
+      .mockResolvedValueOnce({ rows: [], rowCount: 0 })
+      .mockRejectedValueOnce(new Error('commit failed'))
+      .mockResolvedValueOnce({ rows: [], rowCount: 0 });
+
+    await expect(withReadOnlyRepeatableRead(async () => 'done')).rejects.toThrow('commit failed');
+    expect(mockPoolClientRelease).toHaveBeenCalledWith(true);
+  });
+
+  it('destroys the connection when ROLLBACK fails', async () => {
+    process.env.POSTGRES_URL = 'postgresql://rest-db';
+    mockPoolClientQuery
+      .mockResolvedValueOnce({ rows: [], rowCount: 0 })
+      .mockRejectedValueOnce(new Error('rollback failed'));
+
+    await expect(
+      withReadOnlyRepeatableRead(async () => {
+        throw new Error('snapshot read failed');
+      }),
+    ).rejects.toThrow('snapshot read failed');
+    expect(mockPoolClientRelease).toHaveBeenCalledWith(true);
   });
 
   describe('getClient', () => {

@@ -30,7 +30,8 @@ vi.mock('@revealui/core/utils/logger', () => ({
 }));
 
 // drizzle-orm operators  -  identity pass-through
-vi.mock('drizzle-orm', () => ({
+vi.mock('drizzle-orm', async (importOriginal) => ({
+  sql: (await importOriginal<typeof import('drizzle-orm')>()).sql,
   eq: vi.fn((_col: unknown, _val: unknown) => 'eq'),
   and: vi.fn((..._args: unknown[]) => 'and'),
 }));

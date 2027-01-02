@@ -27,7 +27,7 @@ export const METRICS = {
   /** Workspaces (packages + apps). Source: claim-drift countWorkspaces. */
   workspaces: 40,
   /** Test files across the monorepo. Source: claim-drift countTestFiles. */
-  testFiles: 1571,
+  testFiles: 1677,
   /** UI components in `packages/presentation/`. Source: claim-drift countUIComponents. */
   uiComponents: 68,
   /**

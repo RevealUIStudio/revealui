@@ -15,8 +15,16 @@ import { getRevealUIInstance } from '@/lib/utils/revealui-singleton';
 
 export const dynamic = 'force-dynamic';
 
-/** Collections that hold data linked to a user  -  deleted in cascade order. */
-const CASCADED_COLLECTIONS = ['conversations', 'orders', 'subscriptions', 'events'] as const;
+/** Collections with account-owned records, deleted in cascade order.
+ * Events are global catalog content with no user ownership field; account
+ * deletion must never query or remove them through a per-user cascade.
+ */
+const CASCADED_COLLECTIONS = ['conversations', 'orders', 'subscriptions'] as const;
+const CASCADE_OWNER_FIELD = {
+  conversations: 'userId',
+  orders: 'customerId',
+  subscriptions: 'userId',
+} as const;
 const SENTRY_ERASURE_TIMEOUT_MS = 10_000;
 
 /**
@@ -26,7 +34,7 @@ const SENTRY_ERASURE_TIMEOUT_MS = 10_000;
  */
 async function deleteAllUserDocs(
   revealui: Awaited<ReturnType<typeof getRevealUIInstance>>,
-  collection: string,
+  collection: (typeof CASCADED_COLLECTIONS)[number],
   userId: string,
 ): Promise<number> {
   let totalDeleted = 0;
@@ -35,11 +43,16 @@ async function deleteAllUserDocs(
   while (true) {
     const found = await revealui.find({
       collection,
-      where: { user: { equals: userId } },
+      where: { [CASCADE_OWNER_FIELD[collection]]: { equals: userId } },
       limit: Batch,
+      overrideAccess: true,
     });
     if (found.docs.length === 0) break;
-    await Promise.all(found.docs.map((doc) => revealui.delete({ collection, id: String(doc.id) })));
+    await Promise.all(
+      found.docs.map((doc) =>
+        revealui.delete({ collection, id: String(doc.id), overrideAccess: true }),
+      ),
+    );
     totalDeleted += found.docs.length;
   }
   return totalDeleted;
@@ -247,6 +260,7 @@ async function gdprDeleteHandler(request: NextRequest) {
       await revealui.delete({
         collection: 'users',
         id: userIdToDelete,
+        overrideAccess: true,
       });
 
       // Write immutable audit trail entry
