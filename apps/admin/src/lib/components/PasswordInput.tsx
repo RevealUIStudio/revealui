@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, IconEye, IconEyeOff } from '@revealui/presentation/server';
-import type { ReactNode } from 'react';
+import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 
 interface PasswordInputProps {
   /** Whether the password is currently visible */
@@ -10,6 +10,42 @@ interface PasswordInputProps {
   onToggle: () => void;
   /** The input element (render with type={visible ? 'text' : 'password'} and className including pr-10) */
   children: ReactNode;
+  /** Forwarded from FormField so the input, not the toggle, is described. */
+  'aria-invalid'?: boolean | 'true' | 'false';
+  /** Forwarded from FormField. Merged with any described-by already on the input. */
+  'aria-describedby'?: string;
+}
+
+function joinDescribedBy(
+  existing: string | undefined,
+  extra: string | undefined,
+): string | undefined {
+  const tokens: string[] = [];
+  for (const value of [existing, extra]) {
+    if (!value) continue;
+    for (const part of value.split(' ')) {
+      if (part.length > 0 && !tokens.includes(part)) tokens.push(part);
+    }
+  }
+  return tokens.length > 0 ? tokens.join(' ') : undefined;
+}
+
+/** ARIA props FormField forwards to the wrapped input. */
+type FieldAriaProps = {
+  'aria-invalid'?: boolean | 'true' | 'false';
+  'aria-describedby'?: string;
+};
+
+function withFieldAria(
+  child: ReactElement<FieldAriaProps>,
+  ariaInvalid: boolean | 'true' | 'false' | undefined,
+  ariaDescribedBy: string | undefined,
+): ReactElement {
+  const describedBy = joinDescribedBy(child.props['aria-describedby'], ariaDescribedBy);
+  const next: FieldAriaProps = {};
+  if (ariaInvalid !== undefined) next['aria-invalid'] = ariaInvalid;
+  if (describedBy) next['aria-describedby'] = describedBy;
+  return cloneElement(child, next);
 }
 
 /**
@@ -22,10 +58,19 @@ interface PasswordInputProps {
  * </PasswordInput>
  * ```
  */
-export function PasswordInput({ visible, onToggle, children }: PasswordInputProps) {
+export function PasswordInput({
+  visible,
+  onToggle,
+  children,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': ariaDescribedBy,
+}: PasswordInputProps) {
+  const control = isValidElement<FieldAriaProps>(children)
+    ? withFieldAria(children, ariaInvalid, ariaDescribedBy)
+    : children;
   return (
     <div className="relative">
-      {children}
+      {control}
       <Button
         type="button"
         appearance="ghost"
