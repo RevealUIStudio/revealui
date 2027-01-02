@@ -60,9 +60,7 @@ jobs:
             -w "\nHTTP_STATUS:%{http_code}" \
             "$API_URL/api/cron/drain-unreconciled" || true)
           status=$(echo "$response" | grep "HTTP_STATUS:" | cut -d: -f2)
-          body=$(echo "$response" | sed '/HTTP_STATUS:/d')
           echo "Status: $status"
-          echo "Body: $body"
           if [[ "$status" != "200" ]]; then
             echo "::warning::drain-unreconciled returned $status (non-200)"
             exit 1
@@ -88,9 +86,7 @@ jobs:
             -w "\nHTTP_STATUS:%{http_code}" \
             "$API_URL/api/cron/reconcile-subscriptions" || true)
           status=$(echo "$response" | grep "HTTP_STATUS:" | cut -d: -f2)
-          body=$(echo "$response" | sed '/HTTP_STATUS:/d')
           echo "Status: $status"
-          echo "Body: $body"
           if [[ "$status" != "200" ]]; then
             echo "::warning::reconcile-subscriptions returned $status (non-200)"
             exit 1
@@ -116,9 +112,7 @@ jobs:
             -w "\nHTTP_STATUS:%{http_code}" \
             "$API_URL/api/cron/sweep-grace-periods" || true)
           status=$(echo "$response" | grep "HTTP_STATUS:" | cut -d: -f2)
-          body=$(echo "$response" | sed '/HTTP_STATUS:/d')
           echo "Status: $status"
-          echo "Body: $body"
           if [[ "$status" != "200" ]]; then
             echo "::warning::sweep-grace-periods returned $status (non-200)"
             exit 1
@@ -144,9 +138,7 @@ jobs:
             -w "\nHTTP_STATUS:%{http_code}" \
             "$API_URL/api/cron/reconcile-customers" || true)
           status=$(echo "$response" | grep "HTTP_STATUS:" | cut -d: -f2)
-          body=$(echo "$response" | sed '/HTTP_STATUS:/d')
           echo "Status: $status"
-          echo "Body: $body"
           if [[ "$status" != "200" ]]; then
             echo "::warning::reconcile-customers returned $status (non-200)"
             exit 1
@@ -172,9 +164,7 @@ jobs:
             -w "\nHTTP_STATUS:%{http_code}" \
             "$API_URL/api/cron/reconcile-stripe-subscriptions" || true)
           status=$(echo "$response" | grep "HTTP_STATUS:" | cut -d: -f2)
-          body=$(echo "$response" | sed '/HTTP_STATUS:/d')
           echo "Status: $status"
-          echo "Body: $body"
           if [[ "$status" != "200" ]]; then
             echo "::warning::reconcile-stripe-subscriptions returned $status (non-200)"
             exit 1

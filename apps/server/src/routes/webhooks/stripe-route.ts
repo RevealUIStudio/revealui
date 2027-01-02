@@ -32,6 +32,7 @@ import { and, desc, eq, isNull, lt, sql } from 'drizzle-orm';
 import type Stripe from 'stripe';
 import { sendCronFailureAlert } from '../../lib/cron-alerts.js';
 import { recordJtisForRevokedCustomerLicenses } from '../../lib/license-jti-revocation.js';
+import { sanitizeErrorTrace } from '../../lib/sanitize-error-trace.js';
 import type { ProtectedStripe } from '../../lib/services-loader.js';
 import { getPerpetualLicenseMintLimits } from '../../lib/tier-limits.js';
 import {
@@ -3259,7 +3260,7 @@ app.openapi(stripeWebhookRoute, async (c) => {
           customerId: custId ?? null,
           stripeObjectId: stripeObjId ?? null,
           objectType: objType ?? null,
-          errorTrace: msg,
+          errorTrace: sanitizeErrorTrace(msg),
         })
         .onConflictDoNothing();
     } catch (insertErr) {

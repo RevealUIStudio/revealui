@@ -202,7 +202,7 @@ describe('drain-unreconciled happy path', () => {
     };
     expect(body.scanned).toBe(1);
     expect(body.replayed).toBe(1);
-    expect(body.results[0].outcome).toBe('replayed');
+    expect(body).not.toHaveProperty('results');
 
     // The update call used to mark resolved should pass resolvedBy='cron'.
     expect(setMock).toHaveBeenCalledWith(
@@ -227,7 +227,7 @@ describe('drain-unreconciled happy path', () => {
       results: Array<{ critical: boolean }>;
     };
     expect(body.critical).toBe(1);
-    expect(body.results[0].critical).toBe(true);
+    expect(body).not.toHaveProperty('results');
   });
 });
 
@@ -271,8 +271,8 @@ describe('drain-unreconciled failures', () => {
     replayMock.mockResolvedValueOnce({ kind: 'event-missing', detail: 'No such event' });
 
     const res = await invokeDrain('test-cron-secret-xxxxxxxxxxxxxxxxxxx');
-    const body = (await res.json()) as { results: Array<{ outcome: string }> };
-    expect(body.results[0].outcome).toBe('event-missing');
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body).not.toHaveProperty('results');
     expect(setMock).toHaveBeenCalledWith(
       expect.objectContaining({ resolvedBy: 'cron:event-missing' }),
     );
@@ -363,5 +363,39 @@ describe('drain-unreconciled cron alert wiring', () => {
 
     const res = await invokeDrain(CRON_SECRET);
     expect(res.status).toBe(200);
+  });
+});
+
+describe('drain-unreconciled PII and Stripe ID redaction regression', () => {
+  const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+  const STRIPE_ID_RE = /\b(?:cus|sub|pi|in|evt)_/;
+
+  it('returns counts-only HTTP 200 JSON with no email or Stripe IDs even for synthetic orphan rows', async () => {
+    const { db } = buildDbMock([
+      {
+        eventId: 'cron-orphan:cus_TESTFIXTURE',
+        eventType: 'customer.orphaned',
+        createdAt: new Date(Date.now() - 1000),
+      },
+      {
+        eventId: 'evt_TESTFIXTURE123',
+        eventType: 'checkout.session.completed',
+        createdAt: new Date(Date.now() - 1000),
+      },
+    ]);
+    hoisted.getClientMock.mockReturnValue(db);
+    hoisted.replayMock.mockResolvedValueOnce({
+      kind: 'stripe-error',
+      detail:
+        'Failed for buyer@example.invalid cus_TESTFIXTURE sub_TESTFIXTURE pi_TESTFIXTURE in_TESTFIXTURE',
+    });
+
+    const res = await invokeDrain('test-cron-secret-xxxxxxxxxxxxxxxxxxx');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    const bodyJson = JSON.stringify(body);
+    expect(body).not.toHaveProperty('results');
+    expect(bodyJson).not.toMatch(EMAIL_RE);
+    expect(bodyJson).not.toMatch(STRIPE_ID_RE);
   });
 });

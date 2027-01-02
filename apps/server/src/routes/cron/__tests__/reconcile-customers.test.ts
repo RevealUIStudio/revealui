@@ -274,15 +274,14 @@ describe('reconcile-customers orphan detection', () => {
     expect(body.scanned).toBe(1);
     expect(body.orphaned).toBe(1);
     expect(body.alerted).toBe(1);
-    expect(body.results[0].outcome).toBe('orphan-newly-alerted');
-    expect(body.results[0].customerId).toBe('cus_orphan_1');
+    expect(body).not.toHaveProperty('results');
 
     // Insert called once with the synthetic event id + ORPHAN_EVENT_TYPE.
     expect(hoisted.insertMock).toHaveBeenCalledTimes(1);
     expect(hoisted.logger.error).toHaveBeenCalledWith(
-      expect.stringContaining('orphaned Stripe customer cus_orphan_1'),
+      expect.stringContaining('orphaned Stripe customer detected'),
       undefined,
-      expect.objectContaining({ customerId: 'cus_orphan_1', email: 'lost@example.com' }),
+      expect.objectContaining({ createdUnix: expect.any(Number) }),
     );
   });
 
@@ -306,7 +305,7 @@ describe('reconcile-customers orphan detection', () => {
     expect(body.scanned).toBe(1);
     expect(body.orphaned).toBe(0);
     expect(body.alerted).toBe(0);
-    expect(body.results[0].outcome).toBe('matched');
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.insertMock).not.toHaveBeenCalled();
   });
 
@@ -332,7 +331,7 @@ describe('reconcile-customers orphan detection', () => {
     };
     expect(body.orphaned).toBe(0);
     expect(body.alerted).toBe(0);
-    expect(body.results[0].outcome).toBe('matched');
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.insertMock).not.toHaveBeenCalled();
   });
 
@@ -365,10 +364,7 @@ describe('reconcile-customers orphan detection', () => {
     expect(body.scanned).toBe(2);
     expect(body.orphaned).toBe(1);
     expect(body.alerted).toBe(1);
-    expect(body.results.find((r) => r.customerId === 'cus_orphan_mix')?.outcome).toBe(
-      'orphan-newly-alerted',
-    );
-    expect(body.results.find((r) => r.customerId === 'cus_matched_mix')?.outcome).toBe('matched');
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.insertMock).toHaveBeenCalledTimes(1);
   });
 });
@@ -400,7 +396,7 @@ describe('reconcile-customers idempotency', () => {
     };
     expect(body.orphaned).toBe(1);
     expect(body.alerted).toBe(0); // already tracked → no fresh alert
-    expect(body.results[0].outcome).toBe('orphan-already-tracked');
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.insertMock).not.toHaveBeenCalled();
     // CRITICAL log only fires on a fresh write.
     expect(hoisted.logger.error).not.toHaveBeenCalled();
@@ -430,9 +426,11 @@ describe('reconcile-customers idempotency', () => {
     };
     expect(body.orphaned).toBe(1);
     expect(body.alerted).toBe(0);
-    expect(body.results[0].outcome).toBe('orphan-already-tracked');
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.logger.warn).toHaveBeenCalledWith(
-      expect.stringContaining('raced for cus_orphan_race'),
+      expect.stringContaining(
+        'insert into unreconciledWebhooks raced; treating as already-tracked',
+      ),
       expect.any(Object),
     );
   });
@@ -526,20 +524,13 @@ describe('reconcile-customers Studio Consultation skip', () => {
     expect(body.scanned).toBe(1);
     expect(body.orphaned).toBe(0);
     expect(body.alerted).toBe(0);
-    expect(body.results).toEqual([
-      {
-        customerId: 'cus_consultation_1',
-        email: 'buyer@example.com',
-        outcome: 'skipped-studio-consultation',
-      },
-    ]);
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.insertMock).not.toHaveBeenCalled();
     expect(hoisted.logger.error).not.toHaveBeenCalled();
     expect(hoisted.sendCronFailureAlert).not.toHaveBeenCalled();
     expect(hoisted.logger.info).toHaveBeenCalledWith(
-      expect.stringContaining('cus_consultation_1'),
+      '[reconcile-customers] skipped Studio Consultation invoice customer',
       expect.objectContaining({
-        customerId: 'cus_consultation_1',
         reason: 'studio-consultation-metadata',
       }),
     );
@@ -572,13 +563,12 @@ describe('reconcile-customers Studio Consultation skip', () => {
 
     expect(body.orphaned).toBe(1);
     expect(body.alerted).toBe(1);
-    expect(body.results[0]?.outcome).toBe('orphan-newly-alerted');
-    expect(body.results[0]?.customerId).toBe('cus_orphan_plain');
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.insertMock).toHaveBeenCalledTimes(1);
     expect(hoisted.logger.error).toHaveBeenCalledWith(
-      expect.stringContaining('orphaned Stripe customer cus_orphan_plain'),
+      expect.stringContaining('orphaned Stripe customer detected'),
       undefined,
-      expect.objectContaining({ customerId: 'cus_orphan_plain' }),
+      expect.objectContaining({ createdUnix: expect.any(Number) }),
     );
     expect(hoisted.sendCronFailureAlert).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -609,7 +599,7 @@ describe('reconcile-customers Studio Consultation skip', () => {
 
     expect(body.orphaned).toBe(0);
     expect(body.alerted).toBe(0);
-    expect(body.results[0]?.outcome).toBe('matched');
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.insertMock).not.toHaveBeenCalled();
     expect(hoisted.sendCronFailureAlert).not.toHaveBeenCalled();
     expect(hoisted.logger.error).not.toHaveBeenCalled();
@@ -646,22 +636,15 @@ describe('reconcile-customers Studio Consultation skip', () => {
     expect(res.status).toBe(200);
     expect(body.orphaned).toBe(0);
     expect(body.alerted).toBe(0);
-    expect(body.results).toEqual([
-      {
-        customerId: 'cus_dry_run_1',
-        email: 'rehearsal@example.com',
-        outcome: 'skipped-dry-run',
-      },
-    ]);
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.insertMock).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
     expect(hoisted.logger.error).not.toHaveBeenCalled();
     expect(hoisted.sendCronFailureAlert).not.toHaveBeenCalled();
     expect(hoisted.logger.info).toHaveBeenCalledWith(
-      expect.stringContaining('cus_dry_run_1'),
+      '[reconcile-customers] skipped dry-run customer',
       expect.objectContaining({
-        customerId: 'cus_dry_run_1',
         reason: 'dry-run-metadata',
       }),
     );
@@ -692,8 +675,7 @@ describe('reconcile-customers Studio Consultation skip', () => {
 
     expect(body.orphaned).toBe(1);
     expect(body.alerted).toBe(1);
-    expect(body.results[0]?.outcome).toBe('orphan-newly-alerted');
-    expect(body.results[0]?.customerId).toBe('cus_not_dry_run');
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.insertMock).toHaveBeenCalledTimes(1);
   });
 
@@ -716,7 +698,7 @@ describe('reconcile-customers Studio Consultation skip', () => {
     };
 
     expect(body.orphaned).toBe(0);
-    expect(body.results[0]?.outcome).toBe('matched');
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.insertMock).not.toHaveBeenCalled();
   });
 
@@ -763,7 +745,7 @@ describe('reconcile-customers Studio Consultation skip', () => {
     expect(body.orphaned).toBe(0);
     expect(body.alerted).toBe(0);
     expect(body.skippedDryRun).toBe(1);
-    expect(body.results[0]?.outcome).toBe('skipped-dry-run');
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.insertMock).not.toHaveBeenCalled();
     expect(hoisted.sendCronFailureAlert).not.toHaveBeenCalled();
   });
@@ -786,8 +768,7 @@ describe('reconcile-customers Studio Consultation skip', () => {
     expect(body.orphaned).toBe(1);
     expect(body.alerted).toBe(1);
     expect(body.skippedDryRun).toBe(0);
-    expect(body.results[0]?.outcome).toBe('orphan-newly-alerted');
-    expect(body.results[0]?.customerId).toBe('cus_dry_run_value');
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.insertMock).toHaveBeenCalledTimes(1);
   });
 
@@ -915,8 +896,7 @@ describe('reconcile-customers Studio Consultation skip', () => {
     };
 
     expect(body.orphaned).toBe(0);
-    expect(body.results[0]?.outcome).toBe('skipped-studio-consultation');
-    expect(body.results[0]?.customerId).toBe('cus_consultation_existing');
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.insertMock).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
@@ -946,7 +926,7 @@ describe('reconcile-customers Studio Consultation skip', () => {
 
     expect(body.orphaned).toBe(0);
     expect(body.alerted).toBe(0);
-    expect(body.results[0]?.outcome).toBe('matched');
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.insertMock).not.toHaveBeenCalled();
     expect(hoisted.sendCronFailureAlert).not.toHaveBeenCalled();
   });
@@ -968,5 +948,53 @@ describe('reconcile-customers deleted customers', () => {
     expect(body.orphaned).toBe(0);
     expect(body.alerted).toBe(0);
     expect(hoisted.insertMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('reconcile-customers PII and Stripe ID redaction regression', () => {
+  const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+  const STRIPE_ID_RE = /\b(?:cus|sub|pi|in)_/;
+
+  it('emits no email or Stripe ID in errorTrace, logger.error, sendCronFailureAlert, or HTTP 200 JSON', async () => {
+    const orphan = makeStripeCustomer({
+      id: 'cus_TESTFIXTURE',
+      email: 'buyer@example.invalid',
+    });
+    hoisted.customersListMock.mockResolvedValueOnce(makeStripeListResponse([orphan]));
+    hoisted.getClientMock.mockReturnValue(
+      buildDbMock({
+        selectQueue: [
+          { table: 'users', rows: [] },
+          { table: 'accountSubscriptions', rows: [] },
+          { table: 'unreconciledWebhooks', rows: [] },
+        ],
+      }),
+    );
+
+    const res = await invoke(GOOD_SECRET);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    const bodyJson = JSON.stringify(body);
+    expect(body).not.toHaveProperty('results');
+    expect(bodyJson).not.toMatch(EMAIL_RE);
+    expect(bodyJson).not.toMatch(STRIPE_ID_RE);
+
+    const valuesMock = hoisted.insertMock.mock.results[0]?.value?.values as ReturnType<
+      typeof vi.fn
+    >;
+    const inserted = valuesMock?.mock.calls[0]?.[0] as { errorTrace?: string };
+    expect(inserted?.errorTrace).toBe(
+      'ERR_ORPHANED_STRIPE_CUSTOMER: manual reconciliation required via Stripe Dashboard',
+    );
+    expect(inserted?.errorTrace).not.toMatch(EMAIL_RE);
+    expect(inserted?.errorTrace).not.toMatch(STRIPE_ID_RE);
+
+    const errLogJson = JSON.stringify(hoisted.logger.error.mock.calls);
+    expect(errLogJson).not.toMatch(EMAIL_RE);
+    expect(errLogJson).not.toMatch(STRIPE_ID_RE);
+
+    const alertJson = JSON.stringify(hoisted.sendCronFailureAlert.mock.calls);
+    expect(alertJson).not.toMatch(EMAIL_RE);
+    expect(alertJson).not.toMatch(STRIPE_ID_RE);
   });
 });

@@ -438,3 +438,83 @@ describe('reconciliation database errors', () => {
     });
   });
 });
+
+describe('combined reconciliation database protections', () => {
+  const neonUrl = 'postgresql://testuser:testpass@ep-example.neon.tech/testdb';
+
+  function runDetailed(args: string[], ci = false) {
+    const dir = tempDir();
+    const preload = join(dir, 'mock-pg.cjs');
+    const configFile = join(dir, 'config.json');
+    writeFileSync(
+      preload,
+      `
+const { writeFileSync } = require('node:fs');
+const Module = require('node:module');
+const pg = Module.createRequire(process.cwd() + '/package.json')('pg');
+pg.Client.prototype.connect = async function () {
+  writeFileSync(process.env.CONFIG_FILE, JSON.stringify({ ssl: this.connectionParameters.ssl }));
+};
+pg.Client.prototype.query = async function (sql) {
+  if (sql.includes('to_regclass')) return { rows: [{ exists: 'unreconciled_webhooks' }] };
+  return { rows: JSON.parse(process.env.MOCK_ROWS) };
+};
+pg.Client.prototype.end = async function () {};
+`,
+    );
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      DATABASE_URL: neonUrl,
+      POSTGRES_URL: '',
+      NODE_OPTIONS: '',
+      CONFIG_FILE: configFile,
+      MOCK_ROWS: JSON.stringify([buyerRows[0]]),
+      CI: ci ? 'true' : '',
+      GITHUB_ACTIONS: ci ? 'true' : '',
+    };
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--require',
+        preload,
+        '--import',
+        'tsx',
+        'scripts/commands/database/check-unreconciled.ts',
+        ...args,
+      ],
+      { encoding: 'utf8', cwd: ROOT, env, timeout: 15000 },
+    );
+    return {
+      ...result,
+      config: (() => {
+        try {
+          return JSON.parse(readFileSync(configFile, 'utf8'));
+        } catch {
+          return null;
+        }
+      })(),
+    };
+  }
+
+  it('verifies TLS and keeps default output aggregate', () => {
+    const result = runDetailed([]);
+    expect(result.status).toBe(1);
+    expect(result.config.ssl).toMatchObject({ rejectUnauthorized: true });
+    expect(JSON.parse(result.stdout)).toMatchObject({ count: 1 });
+    expect(JSON.parse(result.stdout).rows).toBeUndefined();
+    assertPublicSafe(result.stdout);
+  });
+
+  it('allows private detail only for a private operator', () => {
+    const local = runDetailed(['--private-detail']);
+    expect(local.status).toBe(1);
+    expect(JSON.parse(local.stdout).rows).toHaveLength(1);
+    expect(JSON.parse(local.stdout).rows[0].customerId).toBe('cus_TESTBUYER01');
+
+    const ci = runDetailed(['--private-detail'], true);
+    expect(ci.status).toBe(2);
+    expect(ci.stdout).toBe('');
+    expect(ci.stderr.trim()).toBe('Unreconciled check failed: PRIVATE_DETAIL_DISABLED_IN_CI');
+    expect(ci.config).toBeNull();
+  });
+});

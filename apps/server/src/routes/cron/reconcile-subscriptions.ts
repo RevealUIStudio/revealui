@@ -29,6 +29,7 @@ import { Hono } from 'hono';
 import type Stripe from 'stripe';
 import { sendCronFailureAlert } from '../../lib/cron-alerts.js';
 import { revealuiCronSecretMatches } from '../../lib/cron-auth.js';
+import { sanitizeErrorTrace } from '../../lib/sanitize-error-trace.js';
 import { getServices } from '../../lib/services-loader.js';
 
 const app = new Hono();
@@ -84,7 +85,6 @@ type Drift =
 
 interface DriftReport {
   accountId: string;
-  stripeSubscriptionId: string;
   drift: Drift;
   local: {
     status: string;
@@ -152,7 +152,7 @@ app.post('/reconcile-subscriptions', async (c) => {
     .limit(batchSize);
 
   if (rows.length === 0) {
-    return c.json({ scanned: 0, drift: 0, critical: 0, results: [] }, 200);
+    return c.json({ scanned: 0, drift: 0, critical: 0 }, 200);
   }
 
   const startedAt = Date.now();
@@ -178,7 +178,7 @@ app.post('/reconcile-subscriptions', async (c) => {
         typeof (err as { statusCode?: unknown }).statusCode === 'number'
           ? (err as { statusCode: number }).statusCode
           : undefined;
-      const detail = err instanceof Error ? err.message : String(err);
+      const detail = sanitizeErrorTrace(err instanceof Error ? err.message : String(err));
 
       if (status === 404) {
         // Stripe doesn't have this subscription anymore but our DB still
@@ -186,7 +186,6 @@ app.post('/reconcile-subscriptions', async (c) => {
         // service" bug — always critical.
         const report: DriftReport = {
           accountId: row.accountId,
-          stripeSubscriptionId: row.stripeSubscriptionId,
           drift: 'missing-in-stripe',
           local: {
             status: row.status,
@@ -209,7 +208,6 @@ app.post('/reconcile-subscriptions', async (c) => {
           severity: 'error',
           metadata: {
             accountId: row.accountId,
-            stripeSubscriptionId: row.stripeSubscriptionId,
             drift: 'missing-in-stripe',
           },
         });
@@ -218,7 +216,6 @@ app.post('/reconcile-subscriptions', async (c) => {
 
       const report: DriftReport = {
         accountId: row.accountId,
-        stripeSubscriptionId: row.stripeSubscriptionId,
         drift: 'stripe-error',
         local: {
           status: row.status,
@@ -229,10 +226,13 @@ app.post('/reconcile-subscriptions', async (c) => {
         detail,
       };
       drifts.push(report);
-      logger.warn(`[reconcile-subscriptions] Stripe error retrieving ${row.stripeSubscriptionId}`, {
-        accountId: row.accountId,
-        detail,
-      });
+      logger.warn(
+        `[reconcile-subscriptions] Stripe error retrieving subscription for account ${row.accountId}`,
+        {
+          accountId: row.accountId,
+          detail,
+        },
+      );
       continue;
     }
 
@@ -267,7 +267,6 @@ app.post('/reconcile-subscriptions', async (c) => {
           stripeStatus === null);
       const report: DriftReport = {
         accountId: row.accountId,
-        stripeSubscriptionId: row.stripeSubscriptionId,
         drift: 'status-mismatch',
         local: localSummary,
         stripe: stripeSummary,
@@ -288,7 +287,6 @@ app.post('/reconcile-subscriptions', async (c) => {
           severity: 'error',
           metadata: {
             accountId: row.accountId,
-            stripeSubscriptionId: row.stripeSubscriptionId,
             localStatus: row.status,
             stripeStatus: stripeStatus ?? 'null',
             drift: 'status-mismatch',
@@ -309,7 +307,6 @@ app.post('/reconcile-subscriptions', async (c) => {
     if (localPeriodEndMs !== stripePeriodEndMs) {
       const report: DriftReport = {
         accountId: row.accountId,
-        stripeSubscriptionId: row.stripeSubscriptionId,
         drift: 'period-end-mismatch',
         local: localSummary,
         stripe: stripeSummary,
@@ -326,7 +323,6 @@ app.post('/reconcile-subscriptions', async (c) => {
     if (row.cancelAtPeriodEnd !== stripeCancelAtPeriodEnd) {
       const report: DriftReport = {
         accountId: row.accountId,
-        stripeSubscriptionId: row.stripeSubscriptionId,
         drift: 'cancel-flag-mismatch',
         local: localSummary,
         stripe: stripeSummary,
@@ -346,7 +342,6 @@ app.post('/reconcile-subscriptions', async (c) => {
       drift: drifts.length,
       critical: criticalCount,
       durationMs: Date.now() - startedAt,
-      results: drifts,
     },
     200,
   );

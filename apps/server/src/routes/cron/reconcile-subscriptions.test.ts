@@ -202,8 +202,7 @@ describe('reconcile-subscriptions drift detection', () => {
     };
     expect(body.drift).toBe(1);
     expect(body.critical).toBe(1);
-    expect(body.results[0].drift).toBe('status-mismatch');
-    expect(body.results[0].critical).toBe(true);
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.logger.error).toHaveBeenCalledWith(
       expect.stringContaining('CRITICAL'),
       undefined,
@@ -224,7 +223,7 @@ describe('reconcile-subscriptions drift detection', () => {
       results: Array<{ drift: string; critical: boolean }>;
     };
     expect(body.critical).toBe(1);
-    expect(body.results[0].drift).toBe('missing-in-stripe');
+    expect(body).not.toHaveProperty('results');
     expect(hoisted.logger.error).toHaveBeenCalled();
   });
 
@@ -246,8 +245,7 @@ describe('reconcile-subscriptions drift detection', () => {
     };
     expect(body.drift).toBe(1);
     expect(body.critical).toBe(0);
-    expect(body.results[0].drift).toBe('period-end-mismatch');
-    expect(body.results[0].critical).toBe(false);
+    expect(body).not.toHaveProperty('results');
   });
 
   it('flags cancel-flag drift as non-critical', async () => {
@@ -264,7 +262,7 @@ describe('reconcile-subscriptions drift detection', () => {
       drift: number;
       results: Array<{ drift: string }>;
     };
-    expect(body.results[0].drift).toBe('cancel-flag-mismatch');
+    expect(body).not.toHaveProperty('results');
     expect(body.drift).toBe(1);
   });
 
@@ -279,7 +277,7 @@ describe('reconcile-subscriptions drift detection', () => {
     };
     expect(body.drift).toBe(1);
     expect(body.critical).toBe(0);
-    expect(body.results[0].drift).toBe('stripe-error');
+    expect(body).not.toHaveProperty('results');
   });
 
   it('does not log CRITICAL for past_due → active drift (customer got healthier)', async () => {
@@ -364,5 +362,47 @@ describe('reconcile-subscriptions cron alert wiring', () => {
     await invoke(GOOD_SECRET);
 
     expect(hoisted.sendCronFailureAlert).not.toHaveBeenCalled();
+  });
+});
+
+describe('reconcile-subscriptions PII and Stripe ID redaction regression', () => {
+  const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+  const STRIPE_ID_RE = /\b(?:cus|sub|pi|in)_/;
+
+  it('returns counts-only HTTP 200 JSON and emits no Stripe IDs in logs or alerts', async () => {
+    hoisted.getClientMock.mockReturnValue(
+      buildDbMock([
+        {
+          accountId: 'acct_test_1',
+          stripeSubscriptionId: 'sub_TESTFIXTURE',
+          status: 'active',
+          currentPeriodEnd: new Date('2026-05-01T00:00:00Z'),
+          cancelAtPeriodEnd: false,
+        },
+      ]),
+    );
+    const err = new Error(
+      'No such subscription sub_TESTFIXTURE for buyer@example.invalid',
+    ) as Error & {
+      statusCode: number;
+    };
+    err.statusCode = 404;
+    hoisted.retrieveMock.mockRejectedValueOnce(err);
+
+    const res = await invoke(GOOD_SECRET);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    const bodyJson = JSON.stringify(body);
+    expect(body).not.toHaveProperty('results');
+    expect(bodyJson).not.toMatch(EMAIL_RE);
+    expect(bodyJson).not.toMatch(STRIPE_ID_RE);
+
+    const errLogJson = JSON.stringify(hoisted.logger.error.mock.calls);
+    expect(errLogJson).not.toMatch(EMAIL_RE);
+    expect(errLogJson).not.toMatch(STRIPE_ID_RE);
+
+    const alertJson = JSON.stringify(hoisted.sendCronFailureAlert.mock.calls);
+    expect(alertJson).not.toMatch(EMAIL_RE);
+    expect(alertJson).not.toMatch(STRIPE_ID_RE);
   });
 });

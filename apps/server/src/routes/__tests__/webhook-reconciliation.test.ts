@@ -71,3 +71,39 @@ describe('webhook bug #1 — reconciliation branching contract', () => {
     expect(alertPos).toBeLessThan(branchPos);
   });
 });
+
+describe('webhook reconciliation PII redaction contracts', () => {
+  const helpersPath = resolve(routesDir, 'webhooks', 'helpers.ts');
+  const helpersSrc = readFileSync(helpersPath, 'utf8');
+  const checkUnreconPath = resolve(
+    routesDir,
+    '..',
+    '..',
+    '..',
+    '..',
+    'scripts',
+    'commands',
+    'database',
+    'check-unreconciled.ts',
+  );
+  const checkUnreconSrc = readFileSync(checkUnreconPath, 'utf8');
+
+  it('sanitizes errorTrace before inserting into unreconciledWebhooks in stripe-route.ts', () => {
+    expect(src).toContain('sanitizeErrorTrace(');
+    expect(src).toContain('errorTrace: sanitizeErrorTrace(msg)');
+  });
+
+  it('sanitizes errorTrace before inserting into unreconciledWebhooks in helpers.ts', () => {
+    expect(helpersSrc).toContain('sanitizeErrorTrace(');
+    expect(helpersSrc).toContain('errorTrace: sanitizeErrorTrace(');
+  });
+
+  it('check-unreconciled.ts enforces TLS verification and defaults to aggregate output', () => {
+    expect(checkUnreconSrc).not.toContain('rejectUnauthorized: false');
+    expect(checkUnreconSrc).toContain('rejectUnauthorized: true');
+    expect(checkUnreconSrc).toContain("'--private-detail'");
+    expect(checkUnreconSrc).toContain('SELECT event_type, created_at');
+    expect(checkUnreconSrc).toContain('summarizeUnreconciledRows(result.rows)');
+    expect(checkUnreconSrc).toContain('PRIVATE_DETAIL_DISABLED_IN_CI');
+  });
+});
