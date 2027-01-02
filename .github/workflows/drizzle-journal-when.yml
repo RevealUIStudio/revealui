@@ -14,7 +14,8 @@ on:
   pull_request:
     branches: [test, main]
     # Retargeting a pull request must re-check against the new base.
-    types: [opened, synchronize, reopened, edited, ready_for_review]
+    # Marking a draft ready does not rerun checks; existing results stay on the head SHA.
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read

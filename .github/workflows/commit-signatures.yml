@@ -11,7 +11,8 @@ name: Commit Signatures
 on:
   pull_request_target:
     branches: [test, main]
-    types: [opened, synchronize, reopened, edited, ready_for_review]
+    # Marking a draft ready does not rerun checks; existing results stay on the head SHA.
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read

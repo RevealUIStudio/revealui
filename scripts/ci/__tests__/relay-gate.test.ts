@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { closeConclusion, conclusionFor, parseArgs } from '../publish-check.mjs';
 import { resolveRelayPullRequest, selectPullRequest } from '../resolve-relay-pr.mjs';
 
@@ -392,6 +393,44 @@ describe('relay event types', () => {
       'unlabeled',
     ]);
     expect(relay).toMatch(/# Keep edited: retargeting a pull request/);
+  });
+
+  it('refreshes the security review gate and backflow check when a pull request becomes ready', () => {
+    const load = (file: string) =>
+      parse(read(`.github/workflows/${file}`)) as {
+        on: Record<string, { types?: string[]; workflows?: string[] }>;
+      };
+    const ready: Record<string, boolean> = {};
+    const skipped = [
+      'ci.yml',
+      'docker.yml',
+      'no-submodules.yml',
+      'commit-signatures.yml',
+      'copy-guard.yml',
+      'deterministic-checks.yml',
+      'drizzle-journal-when.yml',
+      'review-controller-validation.yml',
+    ];
+    for (const file of ['pr-event-relay.yml', 'backflow-main-into-test.yml', ...skipped]) {
+      const on = load(file).on;
+      ready[file] = ['pull_request', 'pull_request_target'].some((event) =>
+        on[event]?.types?.includes('ready_for_review'),
+      );
+    }
+    expect(ready).toEqual({
+      'pr-event-relay.yml': true,
+      'backflow-main-into-test.yml': true,
+      ...Object.fromEntries(skipped.map((file) => [file, false])),
+    });
+    // The ready transition re-evaluates receipts and reviews before a draft becomes mergeable.
+    expect(load('security-review-gate.yml').on.workflow_run).toEqual({
+      workflows: ['PR Event Relay'],
+      types: ['completed'],
+    });
+    expect(load('trusted-reviewer.yml').on.workflow_run).toEqual({
+      workflows: ['PR Event Relay'],
+      types: ['completed'],
+    });
   });
 });
 
