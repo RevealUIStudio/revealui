@@ -45,7 +45,8 @@ on:
     branches: [main, test]
     # A stacked PR can be retargeted to test without a new head commit.
     # Re-evaluate required checks against the new base on that edit.
-    types: [opened, synchronize, reopened, edited, ready_for_review]
+    # Marking a draft ready does not rerun checks; existing results stay on the head SHA.
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
@@ -555,6 +556,7 @@ jobs:
             scripts/ci/__tests__/deploy-ref-guard.test.ts \
             scripts/validate/__tests__/gates-resolver.test.ts \
             scripts/validate/__tests__/required-check-no-cancel.test.ts \
+            scripts/ci/__tests__/ready-for-review.test.ts \
             scripts/gates/__tests__/ci-gate-prerequisites.test.ts \
             scripts/gates/__tests__/ci-gate-worker-lifecycle.test.ts \
             scripts/docs/__tests__/generate-api-bootstrap.test.ts

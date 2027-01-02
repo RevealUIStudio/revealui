@@ -56,7 +56,8 @@ on:
       - .github/actions/setup-pnpm-node/**
   pull_request:
     branches: [test, main]
-    types: [opened, synchronize, reopened, edited, ready_for_review]
+    # Marking a draft ready does not rerun checks; existing results stay on the head SHA.
+    types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
     inputs:
       version:
